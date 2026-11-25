@@ -227,3 +227,35 @@ def test_codex_backend_converts_malformed_usage_and_records_stderr(tmp_path: Pat
     assert result.status is ReasoningStatus.FAILED
     assert "malformed" in result.errors[0]
     assert any(event.event_type == "codex.stderr" for event in result.trace)
+    assert "diagnostic warning" not in json.dumps(
+        [event.model_dump(mode="json") for event in result.trace]
+    )
+
+
+def test_codex_stderr_trace_never_persists_raw_secret_text(tmp_path: Path) -> None:
+    def runner(
+        args: list[str], input_text: str, timeout_seconds: float
+    ) -> subprocess.CompletedProcess[str]:
+        output_path = Path(args[args.index("--output-last-message") + 1])
+        output_path.write_text(json.dumps({"value": 7}), encoding="utf-8")
+        return subprocess.CompletedProcess(
+            args,
+            0,
+            json.dumps({"type": "turn.completed", "usage": {}}),
+            "AUTH_TOKEN=sentinel-secret",
+        )
+
+    result = CodexCliBackend(
+        CodexCliConfig(
+            executable="codex",
+            scratch_root=tmp_path,
+            external_transfer_authorized=True,
+            backend_version="0.147.0-test",
+        ),
+        runner=runner,
+    ).reason(request())
+
+    serialized = json.dumps([event.model_dump(mode="json") for event in result.trace])
+    assert result.status is ReasoningStatus.SUCCEEDED
+    assert "sentinel-secret" not in serialized
+    assert "sha256" in serialized

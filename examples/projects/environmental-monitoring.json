@@ -39,7 +39,7 @@
       "agent_id": "measurement-extractor",
       "purpose": "Extract environmental measurements from supplied evidence.",
       "instructions": "Use only supplied fragments and preserve fragment identifiers.",
-      "capabilities": ["evidence_extraction", "scientific_validation"],
+      "capabilities": ["evidence_extraction"],
       "completion_criteria": ["Output validates against the project schema."]
     }
   ],

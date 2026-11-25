@@ -47,7 +47,7 @@ Await the comprehensive technical research and development specification before 
 
 ### Verification evidence
 
-- The normal Python suite passed with 41 tests and one intentionally skipped opt-in live test.
+- The normal Python suite passed with 47 tests and one intentionally skipped opt-in live test.
 - The opt-in Codex integration test passed against the locally authenticated Codex CLI 0.147.0 and returned schema-valid structured output.
 - The deterministic demonstration completed successfully and wrote `runs/first-session-reviewed` with agent, artifact, fragment, observation, request, result, events, manifest, content object, and SQLite metadata.
 - Generalized-source isolation tests found no PDT, OASIS, or Population Digital Twin logic in `src/hikari`.
@@ -58,5 +58,5 @@ No demonstration ingestion, adaptation loop, Firecrawl integration, web crawling
 
 ### Pre-merge review remediation
 
-Independent review identified trust-boundary and reproducibility gaps before merge. The live backend now requires explicit transfer authorization and disables native execution, browser, app, plugin, and related tool surfaces. Execution now records terminal backend exceptions, rejects run-ID reuse, defensively snapshots and revalidates requests, activates agent instructions/criteria/budgets, and blocks unimplemented capabilities. Artifact content deduplication now preserves separate acquisition records, lineage reaches source artifacts, and the synthetic observation is constructed from the validated backend result with an exact source span.
+Independent review identified trust-boundary and reproducibility gaps before merge. The live backend now requires explicit transfer authorization, disables native execution/browser/app/plugin surfaces, and fingerprints rather than persists raw stderr. Execution now records terminal backend and serialization failures, rejects run-ID reuse, defensively snapshots and revalidates requests, activates agent instructions/criteria/budgets, records the effective budget, and blocks unimplemented capabilities including scientific validation. Artifact content deduplication now preserves separate acquisition records, SQLite handles close deterministically, lineage rejects ambiguous identifiers and reaches source artifacts, and the synthetic observation is constructed from the validated backend result with an exact source span.
 

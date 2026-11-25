@@ -313,7 +313,10 @@ def test_engine_preserves_backend_blocked_status(tmp_path: Path) -> None:
     assert outcome.status is ExecutionStatus.BLOCKED
 
 
-def test_engine_blocks_known_but_unimplemented_capability(tmp_path: Path) -> None:
+@pytest.mark.parametrize("capability", ["entity_resolution", "scientific_validation"])
+def test_engine_blocks_known_but_unimplemented_capability(
+    tmp_path: Path, capability: str
+) -> None:
     engine = ExecutionEngine(
         backend=MockReasoningBackend({}), tools=ToolRegistry(), runs_root=tmp_path
     )
@@ -321,7 +324,7 @@ def test_engine_blocks_known_but_unimplemented_capability(tmp_path: Path) -> Non
         agent_id="resolver",
         purpose="Resolve entities",
         instructions="Resolve only with supplied identifiers.",
-        capabilities=["entity_resolution"],
+        capabilities=[capability],
         completion_criteria=["Return a resolution."],
     )
     request = ReasoningRequest(
@@ -330,7 +333,72 @@ def test_engine_blocks_known_but_unimplemented_capability(tmp_path: Path) -> Non
         output_schema={"type": "object"},
     )
 
-    outcome = engine.execute(agent, request, run_id="capability-block")
+    outcome = engine.execute(
+        agent, request, run_id=f"capability-block-{capability.replace('_', '-')}"
+    )
 
     assert outcome.status is ExecutionStatus.BLOCKED
-    assert "entity_resolution" in outcome.errors[0]
+    assert capability in outcome.errors[0]
+
+
+def test_engine_finishes_run_when_result_cannot_be_serialized(tmp_path: Path) -> None:
+    class NonSerializableBackend(ReasoningBackend):
+        def reason(self, request: ReasoningRequest) -> ReasoningResult:
+            return ReasoningResult(
+                status=ReasoningStatus.SUCCEEDED,
+                structured_output={"value": object()},
+                validation=ValidationReport(valid=True),
+                backend_name="nonserializable",
+            )
+
+    engine = ExecutionEngine(
+        backend=NonSerializableBackend(), tools=ToolRegistry(), runs_root=tmp_path
+    )
+    agent = AgentDefinition(
+        agent_id="extractor",
+        purpose="Extract",
+        instructions="Use evidence.",
+        completion_criteria=["Return output."],
+    )
+    request = ReasoningRequest(
+        request_id="reason-001",
+        task_instructions="Extract.",
+        output_schema={"type": "object"},
+    )
+
+    outcome = engine.execute(agent, request, run_id="serialization-failure")
+
+    assert outcome.status is ExecutionStatus.FAILED
+    manifest = json.loads(
+        (tmp_path / "serialization-failure" / "manifest.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert manifest["status"] == "failed"
+    assert "serialization" in manifest["errors"][0].lower()
+
+
+def test_manifest_records_effective_intersected_budget(tmp_path: Path) -> None:
+    engine = ExecutionEngine(
+        backend=MockReasoningBackend({}), tools=ToolRegistry(), runs_root=tmp_path
+    )
+    agent = AgentDefinition(
+        agent_id="extractor",
+        purpose="Extract",
+        instructions="Use evidence.",
+        completion_criteria=["Return output."],
+        budget=ExecutionBudget(timeout_seconds=5),
+    )
+    request = ReasoningRequest(
+        request_id="reason-001",
+        task_instructions="Extract.",
+        output_schema={"type": "object"},
+        budget=ExecutionBudget(timeout_seconds=90),
+    )
+
+    engine.execute(agent, request, run_id="effective-budget")
+
+    manifest = json.loads(
+        (tmp_path / "effective-budget" / "manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest["execution_budget"]["timeout_seconds"] == 5

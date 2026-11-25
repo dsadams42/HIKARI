@@ -164,27 +164,40 @@ class ExecutionEngine:
                 backend_name=type(self.backend).__name__,
                 errors=(message,),
             )
-        if result.status is ReasoningStatus.SUCCEEDED:
-            local_validation = validate_structured_output(
-                result.structured_output, original_request.output_schema
-            )
-            if not local_validation.valid:
-                result = ReasoningResult(
-                    status=ReasoningStatus.FAILED,
-                    validation=local_validation,
-                    backend_name=result.backend_name,
-                    backend_version=result.backend_version,
-                    backend_configuration=result.backend_configuration,
-                    usage=result.usage,
-                    trace=result.trace,
-                    errors=local_validation.errors,
+        try:
+            if result.status is ReasoningStatus.SUCCEEDED:
+                local_validation = validate_structured_output(
+                    result.structured_output, original_request.output_schema
                 )
+                if not local_validation.valid:
+                    result = ReasoningResult(
+                        status=ReasoningStatus.FAILED,
+                        validation=local_validation,
+                        backend_name=result.backend_name,
+                        backend_version=result.backend_version,
+                        backend_configuration=result.backend_configuration,
+                        usage=result.usage,
+                        trace=result.trace,
+                        errors=local_validation.errors,
+                    )
+            result_payload = result.model_dump(mode="json")
+        except Exception as exc:
+            message = f"result validation or serialization failed: {exc}"
+            result = ReasoningResult(
+                status=ReasoningStatus.FAILED,
+                validation=ValidationReport(valid=False, errors=(message,)),
+                backend_name=result.backend_name,
+                backend_version=result.backend_version,
+                backend_configuration=result.backend_configuration,
+                errors=(message,),
+            )
+            result_payload = result.model_dump(mode="json")
         status = {
             ReasoningStatus.SUCCEEDED: ExecutionStatus.SUCCEEDED,
             ReasoningStatus.FAILED: ExecutionStatus.FAILED,
             ReasoningStatus.BLOCKED: ExecutionStatus.BLOCKED,
         }[result.status]
-        recorder.write_json("result.json", result.model_dump(mode="json"))
+        recorder.write_json("result.json", result_payload)
         recorder.append_event(
             "reasoning.completed",
             {"request_id": request.request_id, "status": result.status.value},
@@ -200,7 +213,7 @@ class ExecutionEngine:
                 "backend_configuration": result.backend_configuration,
                 "hikari_version": hikari_version,
                 "allowed_tools": list(agent.allowed_tools),
-                "execution_budget": request.budget.model_dump(mode="json"),
+                "execution_budget": effective_request.budget.model_dump(mode="json"),
                 "errors": list(result.errors),
             }
         )

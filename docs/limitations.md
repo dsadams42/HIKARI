@@ -5,6 +5,7 @@
 - The engine executes one synchronous reasoning request; it does not yet schedule dependency graphs, retry tasks, resume interrupted runs, or perform multi-agent delegation. Run-ID reuse is rejected rather than resumed.
 - The mock backend is deterministic but not a scientific model. The Codex adapter is tested live against CLI 0.147.0, whose behavior and implicit harness capabilities are experimental dependencies.
 - JSON Schema validation proves structural conformity, not scientific truth.
+- `scientific_validation` remains a known but unimplemented capability and is blocked by the current engine rather than inferred from schema conformance.
 - Artifact bytes and acquisition metadata are persisted, but all evidence objects are not yet stored transactionally in a relational schema.
 - Project packages are authored fixtures. No demonstration ingestion or knowledge-induction loop is implemented.
 

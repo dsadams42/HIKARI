@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 import uuid
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -30,23 +31,24 @@ class ArtifactStore:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS artifacts (
-                    artifact_id TEXT PRIMARY KEY,
-                    source_uri TEXT NOT NULL,
-                    retrieved_at TEXT NOT NULL,
-                    artifact_type TEXT NOT NULL,
-                    content_hash TEXT NOT NULL,
-                    media_type TEXT,
-                    local_path TEXT NOT NULL,
-                    publisher TEXT,
-                    language TEXT,
-                    metadata_json TEXT NOT NULL
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS artifacts (
+                        artifact_id TEXT PRIMARY KEY,
+                        source_uri TEXT NOT NULL,
+                        retrieved_at TEXT NOT NULL,
+                        artifact_type TEXT NOT NULL,
+                        content_hash TEXT NOT NULL,
+                        media_type TEXT,
+                        local_path TEXT NOT NULL,
+                        publisher TEXT,
+                        language TEXT,
+                        metadata_json TEXT NOT NULL
+                    )
+                    """
                 )
-                """
-            )
 
     def _object_path(self, digest: str) -> Path:
         return self.objects / digest[:2] / f"{digest}.bin"
@@ -85,28 +87,29 @@ class ArtifactStore:
             language=language,
             metadata=metadata or {},
         )
-        with self._connect() as connection:
-            connection.execute(
-                """
-                INSERT INTO artifacts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    artifact.artifact_id,
-                    artifact.source_uri,
-                    artifact.retrieved_at.isoformat(),
-                    artifact.artifact_type.value,
-                    artifact.content_hash,
-                    artifact.media_type,
-                    artifact.local_path,
-                    artifact.publisher,
-                    artifact.language,
-                    json.dumps(artifact.metadata, sort_keys=True),
-                ),
-            )
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.execute(
+                    """
+                    INSERT INTO artifacts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        artifact.artifact_id,
+                        artifact.source_uri,
+                        artifact.retrieved_at.isoformat(),
+                        artifact.artifact_type.value,
+                        artifact.content_hash,
+                        artifact.media_type,
+                        artifact.local_path,
+                        artifact.publisher,
+                        artifact.language,
+                        json.dumps(artifact.metadata, sort_keys=True),
+                    ),
+                )
         return artifact
 
     def get(self, artifact_id: str) -> SourceArtifact:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             row = connection.execute(
                 "SELECT * FROM artifacts WHERE artifact_id = ?", (artifact_id,)
             ).fetchone()

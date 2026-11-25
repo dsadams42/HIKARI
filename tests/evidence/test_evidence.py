@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 from pydantic import ValidationError
@@ -204,3 +205,41 @@ def test_lineage_rejects_missing_fragment_mapping() -> None:
 
     with pytest.raises(ValueError, match="unknown fragments"):
         graph.trace_observation("observation-a")
+
+
+def test_lineage_rejects_duplicate_observation_and_fragment_ids() -> None:
+    observation = Observation(
+        observation_id="observation-a",
+        entity_id="station",
+        attribute_id="temperature",
+        value=10,
+    )
+    fragment = EvidenceFragment(
+        fragment_id="fragment-a",
+        artifact_id="artifact-a",
+        content="10 C",
+        extraction_method="fixture",
+    )
+    with pytest.raises(ValueError, match="duplicate observation"):
+        LineageGraph(
+            derivations=[],
+            observations=[observation, observation],
+            fragments=[fragment],
+        )
+    with pytest.raises(ValueError, match="duplicate fragment"):
+        LineageGraph(
+            derivations=[],
+            observations=[observation],
+            fragments=[fragment, fragment],
+        )
+
+
+def test_artifact_store_closes_sqlite_handles_on_windows() -> None:
+    with TemporaryDirectory() as directory:
+        store = ArtifactStore(Path(directory))
+        artifact = store.put_bytes(
+            b"content",
+            source_uri="synthetic://close-test",
+            artifact_type=ArtifactType.DOCUMENT,
+        )
+        assert store.get(artifact.artifact_id).artifact_id == artifact.artifact_id

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -207,10 +208,15 @@ class CodexCliBackend(ReasoningBackend):
                     completed.stdout
                 )
                 if completed.stderr.strip():
+                    stderr_bytes = completed.stderr.encode("utf-8", errors="replace")
                     trace = trace + (
                         TraceEvent(
                             event_type="codex.stderr",
-                            payload={"text": completed.stderr[-4000:]},
+                            payload={
+                                "sha256": hashlib.sha256(stderr_bytes).hexdigest(),
+                                "character_count": len(completed.stderr),
+                                "content_redacted": True,
+                            },
                         ),
                     )
                 if usage_error:

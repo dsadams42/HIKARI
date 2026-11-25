@@ -19,6 +19,5 @@ KNOWN_CAPABILITIES = frozenset(
 IMPLEMENTED_CAPABILITIES = frozenset(
     {
         "evidence_extraction",
-        "scientific_validation",
     }
 )

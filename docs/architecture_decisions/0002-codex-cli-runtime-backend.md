@@ -18,7 +18,7 @@ Accept a result only when all of the following hold:
 3. The final-message file exists and contains a JSON object.
 4. The object passes local Draft 2020-12 JSON Schema validation.
 
-The execution engine independently validates the returned object against its pre-invocation schema snapshot. Record observable events, diagnostics, reported usage, CLI version, and backend configuration. Do not claim or require hidden chain-of-thought. Keep credentials outside configuration, prompts, logs, and repository files.
+The execution engine independently validates the returned object against its pre-invocation schema snapshot. Record observable events, a hash/count fingerprint instead of raw stderr, reported usage, CLI version, and backend configuration. Do not claim or require hidden chain-of-thought. Keep credentials outside configuration, prompts, logs, and repository files.
 
 ## Consequences
 

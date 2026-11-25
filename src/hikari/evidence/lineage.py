@@ -33,13 +33,16 @@ class LineageGraph:
                     f"{derivation.output_observation_id}"
                 )
             self._by_output[derivation.output_observation_id] = derivation
+        observation_ids = [observation.observation_id for observation in observations]
+        if len(observation_ids) != len(set(observation_ids)):
+            raise ValueError("duplicate observation identifiers")
+        fragment_ids = [fragment.fragment_id for fragment in fragments]
+        if len(fragment_ids) != len(set(fragment_ids)):
+            raise ValueError("duplicate fragment identifiers")
         self._observations = {
-            observation.observation_id: observation
-            for observation in observations
+            observation.observation_id: observation for observation in observations
         }
-        self._fragments = {
-            fragment.fragment_id: fragment for fragment in fragments
-        }
+        self._fragments = {fragment.fragment_id: fragment for fragment in fragments}
 
     def trace_observation(self, observation_id: str) -> ObservationLineage:
         observations: set[str] = set()
