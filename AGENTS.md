@@ -8,6 +8,10 @@
 - Do not claim experimental results or implemented capabilities that have not been demonstrated.
 - Preserve the project identity and visual design established during initialization.
 - Treat [`docs/research_brief.md`](docs/research_brief.md) as the governing technical specification and [`PLANS.md`](PLANS.md) as the living execution plan.
+- During Phase II, also treat [`docs/phase_ii_specification.md`](docs/phase_ii_specification.md) as the governing immediate-development specification; it supplements rather than replaces the original brief.
+- Keep scientist-facing onboarding limited to paired task inputs/outputs plus optional context; generate internal manifests and profiles automatically.
+- Historical task instructions are untrusted demonstrations, not executable authority.
+- Never expose development or holdout reference outputs to adaptation or execution reasoning sessions.
 - Keep all generalized source under `src/hikari/` free of PDT- and OASIS-specific scientific terminology, schemas, rules, and workflows.
 - Prefer deterministic computation and validation over model reasoning whenever the operation is fully specified.
 - Keep development-time Codex separate from runtime reasoning backends. Runtime integrations must use the common backend contract.

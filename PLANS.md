@@ -54,3 +54,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 3. Implement a deterministic schema-profiling baseline and single-pass candidate package generation.
 4. Add evaluation records and metrics before any iterative adaptation loop.
 5. Define an acquisition-provider interface, then add cached/local replay before a credential-gated Firecrawl adapter.
+
+## Phase II: demonstration-driven adaptation
+
+Governing specification: [`docs/phase_ii_specification.md`](docs/phase_ii_specification.md). Execution plan: [`docs/superpowers/plans/2026-11-25-phase-ii-adaptation.md`](docs/superpowers/plans/2026-11-25-phase-ii-adaptation.md).
+
+- [ ] II-A: ingest paired JSON task inputs and CSV outputs with generated manifests.
+- [ ] II-A: profile arbitrary JSON and CSV deterministically with representative sampling.
+- [ ] II-A: preserve optional supplementary context/evidence and explicit partitions.
+- [ ] II-B: persist an origin-aware scientific knowledge ledger.
+- [ ] II-B: execute one bounded Codex-backed adaptation and emit an inspectable report.
+- [ ] II-C: generate a validated candidate project package with variables, conditions, unresolved knowledge, and capability gaps.
+- [ ] II-D: prepare controlled local-evidence execution contracts without claiming scientific validation.
+- [ ] II-E foundation: enforce grouped adaptation/development/holdout isolation.
+- [ ] Publish the concise OASIS demonstration onboarding guide once ingestion is stable.
