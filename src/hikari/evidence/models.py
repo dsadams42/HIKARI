@@ -125,8 +125,10 @@ class Derivation(EvidenceModel):
 
 
 class ReviewState(str, Enum):
+    DRAFT = "draft"
     ACCEPTED = "accepted"
     REJECTED = "rejected"
+    CORRECTED = "corrected"
     UNRESOLVED = "unresolved"
     REQUIRES_HUMAN_REVIEW = "requires_human_review"
 

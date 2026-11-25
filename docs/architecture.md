@@ -32,6 +32,33 @@ SourceArtifact ─► EvidenceFragment ─► Observation ─► Derivation line
 
 The implementation is deliberately small and synchronous. The generalized source contains no PDT or OASIS scientific logic. Project semantics live in validated project packages.
 
+## Implemented Phase II adaptation path
+
+```text
+paired input.json + output.csv + optional context/evidence
+                         │
+                         ▼
+      preservation + deterministic profiles + sampling
+                         │
+          adaptation partition gate + secret redaction
+                         │
+                         ▼
+       bounded Codex AdaptationProposal (no tools)
+                         │
+                         ▼
+       trusted local assembly and contract validation
+            ┌──────────┼──────────┐
+            ▼          ▼          ▼
+       knowledge     candidate     adaptation
+         ledger       package        report
+```
+
+The adapter compares historical configurations, supplies only bounded representative output records, and keeps extraction/abstraction/induction origins distinct. Codex does not emit an executable package directly. HIKARI derives the output schema deterministically, validates demonstration references, applies stable identifiers, records unavailable capabilities as gaps, and marks learned policy as requiring confirmation. Development and holdout partitions are rejected before reasoning.
+
+Deterministic controlled-evidence parsing is implemented for UTF-8 text, visible HTML text, CSV cells, and JSON scalar values. Fragments retain character spans, sections/JSON pointers, or table row/column coordinates. PDF is explicitly unsupported rather than silently treated as complete.
+
+`ExperimentalManifest` rejects a group identifier shared across partitions and creates runtime views that omit every reference-output path. This is an isolation contract, not yet an OS sandbox or complete experimental runner.
+
 ### Runtime boundaries
 
 `ReasoningBackend` accepts a frozen top-level `ReasoningRequest` and returns a `ReasoningResult`. The engine makes independent defensive snapshots before invocation and revalidates successful output against the original schema, so a backend cannot bypass validation by mutating nested dictionaries. Both the deterministic mock and the Codex CLI adapter use the same local JSON Schema validator.
@@ -50,7 +77,7 @@ Retrieved content is untrusted data. `ArtifactStore` hashes bytes with SHA-256, 
 
 ## Proposed systems
 
-The adaptation loop, discovery/acquisition providers, multi-step orchestration, evaluation workbench, checkpoint/resume behavior, and project-package rollback remain proposed. They must build on the contracts above rather than introduce project logic into generalized modules.
+Iterative adaptation, discovery/acquisition providers, learned multi-step execution, metric scoring, checkpoint/resume behavior, and project-package rollback remain proposed. They must build on the contracts above rather than introduce project logic into generalized modules.
 
 ## Dependency posture
 

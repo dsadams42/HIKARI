@@ -60,3 +60,29 @@ No demonstration ingestion, adaptation loop, Firecrawl integration, web crawling
 
 Independent review identified trust-boundary and reproducibility gaps before merge. The live backend now requires explicit transfer authorization, disables native execution/browser/app/plugin surfaces, and fingerprints rather than persists raw stderr. Execution now records terminal backend and serialization failures, rejects run-ID reuse, defensively snapshots and revalidates requests, activates agent instructions/criteria/budgets, records the effective budget, and blocks unimplemented capabilities including scientific validation. Artifact content deduplication now preserves separate acquisition records, SQLite handles close deterministically, lineage rejects ambiguous identifiers and reaches source artifacts, and the synthetic observation is constructed from the validated backend result with an exact source span.
 
+## 2026-11-25 — Phase II single-pass project adaptation
+
+### Implemented
+
+- Added automatic paired-folder ingestion for historical `input.json` and `output.csv` artifacts, optional project context/evidence, SHA-256 identities, duplicate reporting, generated manifests, and explicit experimental partitions.
+- Added deterministic arbitrary-JSON comparison plus CSV schema, missingness, cardinality, category, numeric-range, candidate-role, and representative-record profiling.
+- Added an inspectable capability registry, origin-aware knowledge ledger, task-variable and conditional-requirement contracts, and explicit capability gaps.
+- Added a strict single-pass `AdaptationProposal` executed through the existing reasoning backend. Trusted local code derives the historical output schema and assembles the validated project package, ledger, report, and adaptation manifest.
+- Added secret-key redaction, untrusted historical-instruction handling, zero-tool adaptation calls, and rejection of development/holdout collections before backend invocation.
+- Added two materially different synthetic demonstration collections, controlled evidence parsers for text/HTML/CSV/JSON, expanded review states, and group-aware experimental manifests that omit reference outputs from runtime views.
+- Added a scientist-facing CLI and OASIS demonstration-preparation guide.
+
+### Verification evidence
+
+- The deterministic suite reached 69 passing tests with two intentionally opt-in live tests before the controlled-parser/evaluation/CLI increment; final counts are recorded in the session report after full verification.
+- The opt-in live synthetic environmental adaptation passed through the locally authenticated Codex CLI in 45.18 seconds after local proposal and package validation.
+- The live integration exposed and drove fixes for strict-schema compatibility, controlled capability vocabulary, and portable generated identifiers. Regression tests preserve each boundary.
+
+### Scientific boundary
+
+The live result establishes that a bounded model-backed pathway can transform paired demonstrations into externalized candidate knowledge and a structurally valid package. It does not establish that the learned rules are scientifically correct, uniquely identifiable, generalizable to OASIS, or superior to raw few-shot prompting. All candidate observations and critical scientific policies still require human review.
+
+### Deferred
+
+Learned-package task binding, multi-step scientific execution, transactional observation/derivation persistence, deterministic transformations, PDF parsing, evaluation metrics/baselines, iterative refinement, live acquisition, real OASIS adaptation, and scientific benchmarking remain future work.
+

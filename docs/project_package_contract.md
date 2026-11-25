@@ -17,8 +17,12 @@ The current single-file JSON/YAML package contains:
 - workflow metadata;
 - unresolved questions and competing hypotheses;
 - demonstration identifiers and extension metadata.
+- project invariants, typed task variables, and conditional requirements;
+- knowledge-ledger references and explicit generalized-capability gaps.
 
-Supported rule states are `explicitly_provided`, `human_confirmed`, `supported_by_demonstrations`, `tentatively_inferred`, `conflicting_evidence`, and `unresolved`. Demonstration-supported, tentative, and conflicting rules must retain at least one supporting demonstration identifier.
+Supported rule states additionally include `experimentally_supported` and `contradicted`. Demonstration-supported, tentative, and conflicting rules must retain at least one supporting demonstration identifier. The richer scientific knowledge ledger separately records origin, contradictory examples, alternative interpretations, confirmation requirements, revision history, and associated package versions.
+
+The single-pass adapter produces a strict intermediate proposal. Trusted HIKARI code, rather than the reasoning model, derives and validates the executable package. Known but unimplemented requirements can remain declared while agent execution is limited to implemented capabilities; both conditions are visible in the adaptation report. Unknown requirements become capability gaps and cannot be smuggled into the controlled capability vocabulary.
 
 Packages may only declare identifiers from HIKARI's controlled foundational-capability vocabulary, and agents may only reference capabilities declared by their package. At execution time, the engine separately rejects an agent capability that is known but not yet implemented by that runtime. Packages receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
 
@@ -28,4 +32,4 @@ Packages may only declare identifiers from HIKARI's controlled foundational-capa
 
 ## Deferred contract features
 
-Package directories split across ontology, discovery, extraction, derivation, validation, workflow, and ledger files are deferred until the adaptation loop demonstrates a need. Version rollback, migrations, signatures, full executable derivation validation, and adaptation-history storage are not yet implemented.
+Package directories split across ontology, discovery, extraction, derivation, validation, workflow, and ledger files are deferred until the adaptation loop demonstrates a need. Version rollback, migrations, signatures, human policy-approval promotion, full executable derivation validation, and iterative adaptation-history selection are not yet implemented.

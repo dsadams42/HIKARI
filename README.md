@@ -4,7 +4,7 @@
 
 ### Generalized by design. Specialized through learning.
 
-**Status:** Research and development · Foundational execution substrate
+**Status:** Research and development · Phase II single-pass adaptation prototype
 
 </div>
 
@@ -20,7 +20,7 @@ The following official description defines the intended research capability rath
 
 The project investigates whether scientific intelligence can be **generalized at the architectural level** and **specialized at the knowledge level**.
 
-> HIKARI is in research and development. This repository now contains a small tested execution substrate and synthetic demonstration; it does not yet contain a project-adaptation agent or scientific performance results.
+> HIKARI is in research and development. The repository now contains a tested single-pass project-adaptation prototype and controlled evidence foundations. It does not yet contain iterative adaptation, autonomous discovery, or scientific performance results.
 
 ## Project at a glance
 
@@ -82,7 +82,7 @@ Generalized execution architecture
 Reconfigurable scientific intelligence
 ```
 
-This sequence remains the research model. The current implementation establishes only its reusable contracts, execution boundary, local evidence foundation, and portable project-package boundary.
+This sequence remains the research model. The current implementation reaches a bounded first version of inductive project learning: paired JSON/CSV demonstrations are profiled, interpreted by runtime Codex, and converted by trusted local code into a validated candidate package and origin-aware knowledge ledger.
 
 ## Initial application and long-term scope
 
@@ -118,7 +118,7 @@ The first technical increment provides:
 - validated, digestible JSON/YAML project packages with visible epistemic status and unresolved knowledge;
 - two distinct synthetic project packages and one offline end-to-end evidence-extraction demonstration.
 
-No project package is learned yet. No scientific benchmark result is claimed.
+Phase II additionally implements paired-folder ingestion, deterministic JSON/CSV profiling and representative sampling, a strict Codex-backed adaptation proposal, externalized knowledge ledgers, learned package generation, explicit capability gaps, controlled local evidence parsers, and grouped experimental-partition checks. One synthetic live adaptation integration test passes. This establishes technical feasibility of the adaptation pathway, not scientific correctness or generalization.
 
 ## Setup and validation
 
@@ -137,6 +137,26 @@ The live Codex integration test is opt-in because it invokes an authenticated ex
 $env:HIKARI_RUN_LIVE_CODEX = "1"
 uv run pytest tests/integration/test_live_codex.py -q
 ```
+
+Validate a demonstration folder without any external transfer:
+
+```powershell
+uv run python -m hikari.phase_ii ingest .\examples\phase_ii\environmental_monitoring `
+  --workspace .\runs\phase-ii-ingestion `
+  --project-id environmental-monitoring
+```
+
+Run explicit, externally authorized single-pass adaptation:
+
+```powershell
+uv run python -m hikari.phase_ii adapt .\examples\phase_ii\environmental_monitoring `
+  --workspace .\runs\phase-ii-adaptation `
+  --project-id environmental-monitoring `
+  --project-name "Synthetic Environmental Monitoring" `
+  --authorize-external-transfer
+```
+
+See [`docs/oasis_demonstration_onboarding.md`](docs/oasis_demonstration_onboarding.md) before preparing real OASIS material.
 
 The deterministic demo writes an inspectable run directory containing a manifest, JSONL events, request, validated result, artifact, fragment, observation, SQLite metadata, and content-addressed source bytes.
 
@@ -184,5 +204,5 @@ For local HTTP previewing from the repository root, any simple static file serve
 
 The authoritative identity reference is [`docs/project_identity.md`](docs/project_identity.md), the governing research specification is [`docs/research_brief.md`](docs/research_brief.md), and implemented architecture is documented in [`docs/architecture.md`](docs/architecture.md).
 
-The adaptation loop, Firecrawl and other acquisition providers, multi-step orchestration, evaluation workbench, PDT package, OASIS comparison, and local-model backend remain unimplemented. The current synthetic run proves plumbing and traceability, not autonomous adaptation or scientific effectiveness.
+Iterative refinement, Firecrawl and other live acquisition providers, multi-step scientific execution, evaluation scoring, PDT adaptation, OASIS comparison, and local-model inference remain unimplemented. The current live synthetic adaptation proves a bounded model-backed learning pathway and contract enforcement, not scientific effectiveness.
 

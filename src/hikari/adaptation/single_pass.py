@@ -298,7 +298,7 @@ class SinglePassAdapter:
             requirement=item.requirement,
             reason=item.reason,
             known_capability=False,
-        ) for item in proposal.additional_capability_gaps)
+        ) for item in proposal.additional_capability_gaps if item.capability_id not in KNOWN_CAPABILITIES)
         gaps = known_gaps + unknown_gaps
         agent = AgentDefinition(
             agent_id="learned-evidence-extractor", purpose=proposal.scientific_objective,

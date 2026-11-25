@@ -7,21 +7,24 @@
 - JSON Schema validation proves structural conformity, not scientific truth.
 - `scientific_validation` remains a known but unimplemented capability and is blocked by the current engine rather than inferred from schema conformance.
 - Artifact bytes and acquisition metadata are persisted, but all evidence objects are not yet stored transactionally in a relational schema.
-- Project packages are authored fixtures. No demonstration ingestion or knowledge-induction loop is implemented.
+- Single-pass adaptation is implemented, but it has been exercised live only on a small synthetic environmental domain. This is not evidence of scientific correctness or cross-project generalization.
+- Learned packages are generated and validated but are not yet bound to a complete multi-step observation/derivation/review execution pathway.
+- CSV profiling currently reads a complete table into process memory before representative sampling; LLM context is bounded, but very large-file streaming remains unimplemented.
+- PDF parsing is explicitly unsupported. Text, HTML, CSV, and JSON parsing is deterministic and narrow.
 
 ## Deferred integrations
 
 - Firecrawl is not integrated. No credential is present, and no live acquisition call was attempted.
-- No web search, crawler, document parser, local inference server, DSPy optimizer, LangGraph runtime, or graph database is included.
+- No web search, crawler, PDF parser, local inference server, DSPy optimizer, LangGraph runtime, or graph database is included.
 - No PDT data or OASIS source code was inspected, imported, or required.
 
 ## Experimental unknowns
 
-- Whether latent scientific policies can be recovered reliably from positive demonstrations remains untested.
+- Whether latent scientific policies can be recovered reliably from real positive demonstrations remains untested.
 - The amount and diversity of demonstrations required for useful specialization is unknown.
 - Codex harness effects must be separated from HIKARI architecture effects in later experiments.
 - Scientific adjudication procedures, noninferiority margins, external-data-transfer authorization, and project-owner-provided benchmark materials remain future inputs.
 
 ## Security boundary still to prove
 
-External evidence is treated as untrusted context. Codex transfer is blocked unless explicitly authorized; the subprocess is ephemeral and read-only, and its native shell, code-host, browser, app, plugin, hook, image, and goal surfaces are disabled. The current live smoke test confirms no prohibited tool event occurred. OS-level process/container isolation beyond Codex's sandbox, acquisition-tool prompt-injection tests, secret redaction, provider rate limiting, and sandboxed generated extensions require separate implementation and evaluation.
+External evidence and historical prompts are treated as untrusted context. Codex transfer is blocked unless explicitly authorized; secret-like JSON fields are redacted; adaptation has no tools; the subprocess is ephemeral and read-only; and native shell, code-host, browser, app, plugin, hook, image, and goal surfaces are disabled. Tests cover malicious historical instructions, redaction, and holdout rejection. Free-form supplementary context redaction, OS-level process/container isolation beyond Codex's sandbox, provider rate limiting, and sandboxed generated extensions require separate implementation and evaluation.

@@ -26,8 +26,8 @@ This document tracks implementation status against the foundational [research br
 | M1 — Execution substrate | Complete for bounded single-task scope | Mock and Codex backends share one validated result contract with retained metadata |
 | M2 — Evidence and acquisition | Local foundation complete | Local artifacts and evidence lineage implemented; network acquisition deferred |
 | M3 — Project package | Minimal contract complete | Two different validated synthetic packages load without generalized-code changes |
-| M4 — Single-pass adaptation | Proposed | Paired demonstrations produce a candidate package with supported/unresolved rules |
-| M5 — Iterative adaptation/evaluation | Proposed | Bounded package revision improves measurable development performance without test leakage |
+| M4 — Single-pass adaptation | Initial implementation complete | Paired demonstrations produce a validated package, ledger, report, and capability gaps; synthetic live Codex test passes |
+| M5 — Iterative adaptation/evaluation | Isolation foundation implemented | Group-aware manifests reject partition leakage; scoring and refinement remain proposed |
 | M6 — PDT preparation | Blocked on later inputs | Synthetic contracts proven and owner-approved PDT demonstrations available |
 | M7 — Discovery/OASIS benchmarking | Proposed | Controlled comparable end-to-end experiments available |
 
@@ -59,12 +59,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 
 Governing specification: [`docs/phase_ii_specification.md`](docs/phase_ii_specification.md). Execution plan: [`docs/superpowers/plans/2026-11-25-phase-ii-adaptation.md`](docs/superpowers/plans/2026-11-25-phase-ii-adaptation.md).
 
-- [ ] II-A: ingest paired JSON task inputs and CSV outputs with generated manifests.
-- [ ] II-A: profile arbitrary JSON and CSV deterministically with representative sampling.
-- [ ] II-A: preserve optional supplementary context/evidence and explicit partitions.
-- [ ] II-B: persist an origin-aware scientific knowledge ledger.
-- [ ] II-B: execute one bounded Codex-backed adaptation and emit an inspectable report.
-- [ ] II-C: generate a validated candidate project package with variables, conditions, unresolved knowledge, and capability gaps.
-- [ ] II-D: prepare controlled local-evidence execution contracts without claiming scientific validation.
-- [ ] II-E foundation: enforce grouped adaptation/development/holdout isolation.
-- [ ] Publish the concise OASIS demonstration onboarding guide once ingestion is stable.
+- [x] II-A: ingest paired JSON task inputs and CSV outputs with generated manifests.
+- [x] II-A: profile arbitrary JSON and CSV deterministically with representative sampling.
+- [x] II-A: preserve optional supplementary context/evidence and explicit partitions.
+- [x] II-B: persist an origin-aware scientific knowledge ledger.
+- [x] II-B: execute one bounded Codex-backed adaptation and emit an inspectable report.
+- [x] II-C: generate a validated candidate project package with variables, conditions, unresolved knowledge, and capability gaps.
+- [x] II-D foundation: parse controlled text, HTML, CSV, and JSON evidence with explicit locations and no scientific-validation claim.
+- [x] II-E foundation: enforce grouped adaptation/development/holdout isolation.
+- [x] Publish the concise OASIS demonstration onboarding guide once ingestion is stable.
+
+## Next Phase II increment
+
+1. Bind unseen task configurations to learned variables and execute a learned package against controlled evidence as draft observations.
+2. Persist fragments, observations, derivations, and review decisions transactionally with package/run references.
+3. Add schema-only, raw-demonstration, and single-pass-adaptation evaluation runners and record matching metrics.
+4. Add deterministic transformations and declarative derivation execution.
+5. Add PDF parsing with page-aware completeness reporting.
+6. Implement bounded development-set refinement only after isolation and scoring are exercised.
