@@ -24,11 +24,11 @@
 - `codex exec` exposes stdin prompts, JSONL traces, JSON Schema output constraints, separate final-message output, read-only sandboxing, ephemeral sessions, and user-config isolation.
 - `app-server` and `exec-server` are experimental. `exec-server` is an execution-environment service rather than a reasoning API. The installed `mcp-server` command is already deprecated/removed in newer Codex releases and will not be used.
 - A bounded nested probe completed in 4.7 seconds with exit code 0 and returned `{"message":"hikari-runtime-ok","value":1}`. The JSONL trace contained `thread.started`, `turn.started`, `item.completed`, and `turn.completed` plus usage.
-- The implemented `CodexCliBackend` subsequently passed its opt-in integration test with a schema-constrained `{"status":"ok"}` result. Its ordinary failure-mode tests use an injected process runner and make no external call.
+- The implemented `CodexCliBackend` subsequently passed its opt-in integration test with a schema-constrained `{"status":"ok"}` result after native execution/browser/app/plugin surfaces were disabled. Its ordinary failure-mode tests use an injected process runner and make no external call. Live transfer is blocked unless the caller explicitly authorizes it.
 - Probe usage was 15,844 input tokens (10,496 cached) and 16 output tokens, demonstrating that even trivial Codex-harness calls carry substantial context overhead.
 - The probe emitted a model-cache compatibility error and PowerShell shell-snapshot warning despite successful completion. The backend must treat stderr as diagnostic data and gate success on exit status, completion event, nonempty result, and local schema validation.
 - `codex doctor --json` reported provider reachability and WebSocket handshake success. Its overall status was `fail` because the noninteractive terminal uses `TERM=dumb`; rollout/state inventory inconsistencies were warnings. Neither blocked the probe.
-- The installed CLI reports a newer version available. HIKARI pins observed behavior to 0.147.0 and will record the actual version per run rather than updating during this session.
+- The installed CLI reports a newer version available. HIKARI pins observed behavior to 0.147.0, detects and records the invoked CLI version, and does not update it during this session. When no model is explicitly configured, the run records that the CLI default is unpinned rather than implying a fixed model.
 
 ## Credentials and external services
 

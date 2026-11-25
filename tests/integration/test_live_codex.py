@@ -34,9 +34,18 @@ def test_live_codex_returns_locally_validated_structured_output(tmp_path: Path) 
             executable=executable,
             scratch_root=tmp_path,
             timeout_seconds=120,
+            external_transfer_authorized=True,
         )
     ).reason(request)
 
     assert result.status is ReasoningStatus.SUCCEEDED, result.errors
     assert result.structured_output == {"status": "ok"}
     assert result.usage is not None
+    assert result.backend_version and result.backend_version != "unavailable"
+    assert result.backend_configuration["native_tools"] == "disabled"
+    prohibited_items = {"command_execution", "tool_call", "mcp_tool_call"}
+    assert not any(
+        event.payload.get("item", {}).get("type") in prohibited_items
+        for event in result.trace
+        if isinstance(event.payload.get("item"), dict)
+    )

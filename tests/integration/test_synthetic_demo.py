@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 from pathlib import Path
 
+import pytest
+
+from hikari.core.recording import RunCollisionError
 from hikari.demo import run_demo
 
 
@@ -22,6 +26,8 @@ def test_synthetic_demo_preserves_evidence_through_observation_and_run_record(
     )
     result = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+    artifact_bytes = next((run_dir / "evidence" / "objects").rglob("*.bin")).read_bytes()
+    source_text = artifact_bytes.decode("utf-8")
 
     assert observation["evidence_fragment_ids"] == [fragment["fragment_id"]]
     assert result["structured_output"]["evidence_fragment_ids"] == [
@@ -29,6 +35,10 @@ def test_synthetic_demo_preserves_evidence_through_observation_and_run_record(
     ]
     assert manifest["status"] == "succeeded"
     assert manifest["backend"] == "mock"
+    start = fragment["location"]["character_start"]
+    end = fragment["location"]["character_end"]
+    assert source_text[start:end] == fragment["content"]
+    assert observation["value"] == result["structured_output"]["temperature_c"]
 
 
 def test_generalized_source_contains_no_benchmark_project_logic() -> None:
@@ -41,3 +51,17 @@ def test_generalized_source_contains_no_benchmark_project_logic() -> None:
             violations.append(str(path.relative_to(source_root)))
 
     assert violations == []
+
+
+def test_demo_collision_does_not_mutate_existing_run(tmp_path: Path) -> None:
+    run_demo(tmp_path, run_id="collision-demo")
+    database = tmp_path / "collision-demo" / "evidence" / "evidence.sqlite3"
+    with sqlite3.connect(database) as connection:
+        before = connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0]
+
+    with pytest.raises(RunCollisionError):
+        run_demo(tmp_path, run_id="collision-demo")
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0]
+    assert after == before

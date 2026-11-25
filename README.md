@@ -109,10 +109,10 @@ This is a prospective publication title. It does not indicate that the proposed 
 
 The first technical increment provides:
 
-- immutable typed contracts for tasks, agents, tools, budgets, reasoning requests, validated results, usage, and observable traces;
+- frozen top-level typed contracts plus defensive request snapshots and independent result validation;
 - a common reasoning interface with deterministic mock and bounded noninteractive Codex CLI implementations;
 - explicit tool registration and per-agent allowlist checks;
-- atomic run manifests, append-only JSONL events, and persisted requests/results;
+- collision-safe run identifiers, atomic terminal manifests, append-only JSONL events, and persisted agent/request/result snapshots;
 - content-addressed source artifacts with SQLite metadata;
 - generalized evidence, observation, derivation, review, and lineage objects;
 - validated, digestible JSON/YAML project packages with visible epistemic status and unresolved knowledge;

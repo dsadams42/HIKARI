@@ -27,9 +27,10 @@ class MockReasoningBackend(ReasoningBackend):
         self._response = response
 
     def reason(self, request: ReasoningRequest) -> ReasoningResult:
+        output_schema = deepcopy(request.output_schema)
         raw = self._response(request) if callable(self._response) else self._response
         output = deepcopy(dict(raw))
-        validation = validate_structured_output(output, request.output_schema)
+        validation = validate_structured_output(output, output_schema)
         trace = (
             TraceEvent(
                 event_type="mock.response",
@@ -42,6 +43,7 @@ class MockReasoningBackend(ReasoningBackend):
                 validation=validation,
                 backend_name="mock",
                 backend_version="deterministic-v1",
+                backend_configuration={"deterministic": True},
                 usage=ReasoningUsage(reasoning_calls=1),
                 trace=trace,
                 errors=validation.errors,
@@ -52,6 +54,7 @@ class MockReasoningBackend(ReasoningBackend):
             validation=validation,
             backend_name="mock",
             backend_version="deterministic-v1",
+            backend_configuration={"deterministic": True},
             usage=ReasoningUsage(reasoning_calls=1),
             trace=trace,
         )

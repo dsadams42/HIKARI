@@ -14,7 +14,7 @@ IDENTIFIER_PATTERN = r"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$"
 
 
 class ContractModel(BaseModel):
-    """Immutable base for reproducible runtime contracts."""
+    """Frozen top-level base for reproducible runtime contracts."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -100,6 +100,7 @@ class ReasoningResult(ContractModel):
     trace: tuple[TraceEvent, ...] = ()
     backend_name: str = Field(default="unknown", min_length=1)
     backend_version: str | None = None
+    backend_configuration: dict[str, Any] = Field(default_factory=dict)
     errors: tuple[str, ...] = ()
 
     @model_validator(mode="after")

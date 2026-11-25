@@ -12,14 +12,35 @@ from typing import Any
 from hikari.core.contracts import IDENTIFIER_PATTERN
 
 
+class RunCollisionError(RuntimeError):
+    """Raised when a new execution would reuse an existing run record."""
+
+
 class RunRecorder:
     """Writes one isolated run directory using atomic manifests and JSONL events."""
 
-    def __init__(self, runs_root: Path, run_id: str) -> None:
+    def __init__(
+        self,
+        runs_root: Path,
+        run_id: str,
+        *,
+        require_new: bool = False,
+    ) -> None:
         if re.fullmatch(IDENTIFIER_PATTERN, run_id) is None:
             raise ValueError("run_id must be a portable identifier")
         self.run_id = run_id
         self.run_dir = runs_root / run_id
+        execution_files = {
+            "manifest.json",
+            "events.jsonl",
+            "request.json",
+            "result.json",
+            "agent.json",
+        }
+        if require_new and self.run_dir.exists() and any(
+            (self.run_dir / name).exists() for name in execution_files
+        ):
+            raise RunCollisionError(f"run identifier already exists: {run_id}")
         self.run_dir.mkdir(parents=True, exist_ok=True)
 
     def write_manifest(self, manifest: dict[str, Any]) -> Path:

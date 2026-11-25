@@ -20,7 +20,7 @@ The current single-file JSON/YAML package contains:
 
 Supported rule states are `explicitly_provided`, `human_confirmed`, `supported_by_demonstrations`, `tentatively_inferred`, `conflicting_evidence`, and `unresolved`. Demonstration-supported, tentative, and conflicting rules must retain at least one supporting demonstration identifier.
 
-Agents may only reference capabilities declared by the package. Packages receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
+Packages may only declare identifiers from HIKARI's controlled foundational-capability vocabulary, and agents may only reference capabilities declared by their package. At execution time, the engine separately rejects an agent capability that is known but not yet implemented by that runtime. Packages receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
 
 ## Synthetic packages
 

@@ -69,6 +69,12 @@ def test_invalid_schema_and_unknown_agent_capability_are_rejected() -> None:
         ProjectPackage.model_validate(data)
 
     data = minimal_package().model_dump(mode="json")
+    data["required_capabilities"] = ["teleportation"]
+    data["agents"][0]["capabilities"] = ["teleportation"]
+    with pytest.raises(ValidationError):
+        ProjectPackage.model_validate(data)
+
+    data = minimal_package().model_dump(mode="json")
     data["agents"][0]["capabilities"] = ["project_specific_magic"]
     with pytest.raises(ValidationError):
         ProjectPackage.model_validate(data)

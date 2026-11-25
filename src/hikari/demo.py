@@ -29,6 +29,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 def run_demo(output_root: Path, *, run_id: str = "synthetic-environmental") -> dict[str, Any]:
     """Run a deterministic source-to-observation example without network or LLM calls."""
 
+    RunRecorder(output_root, run_id, require_new=True)
     package = load_project_package(
         PROJECT_ROOT / "examples" / "projects" / "environmental-monitoring.json"
     )
@@ -47,11 +48,18 @@ def run_demo(output_root: Path, *, run_id: str = "synthetic-environmental") -> d
         metadata={"synthetic": True},
     )
     fragment_id = f"fragment-{hashlib.sha256(b'12.0 degrees Celsius').hexdigest()[:12]}"
+    fragment_content = "Air temperature: 12.0 degrees Celsius"
+    source_text = source_bytes.decode("utf-8")
+    character_start = source_text.index(fragment_content)
     fragment = EvidenceFragment(
         fragment_id=fragment_id,
         artifact_id=artifact.artifact_id,
-        content="Air temperature: 12.0 degrees Celsius",
-        location=EvidenceLocation(section="measurement", character_start=94, character_end=134),
+        content=fragment_content,
+        location=EvidenceLocation(
+            section="measurement",
+            character_start=character_start,
+            character_end=character_start + len(fragment_content),
+        ),
         extraction_method="deterministic-synthetic-fixture",
     )
     output = {
@@ -87,14 +95,15 @@ def run_demo(output_root: Path, *, run_id: str = "synthetic-environmental") -> d
     if outcome.result is None or outcome.result.structured_output is None:
         raise RuntimeError(f"synthetic demonstration failed: {outcome.errors}")
 
+    structured_output = outcome.result.structured_output
     observation = Observation(
         observation_id="observation-alpha-temperature-001",
-        entity_id=output["station_id"].lower(),
+        entity_id=str(structured_output["station_id"]).lower(),
         attribute_id="temperature",
-        value=output["temperature_c"],
+        value=structured_output["temperature_c"],
         unit="Cel",
         temporal_context={"date": "2026-11-20"},
-        evidence_fragment_ids=output["evidence_fragment_ids"],
+        evidence_fragment_ids=structured_output["evidence_fragment_ids"],
         extensions={"synthetic": True},
     )
     recorder = RunRecorder(output_root, run_id)

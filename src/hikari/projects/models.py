@@ -11,6 +11,7 @@ from jsonschema.exceptions import SchemaError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import AgentDefinition, IDENTIFIER_PATTERN
+from hikari.core.capabilities import KNOWN_CAPABILITIES
 
 
 class ProjectModel(BaseModel):
@@ -83,6 +84,11 @@ class ProjectPackage(ProjectModel):
         ]
         if invalid_capabilities:
             raise ValueError(f"invalid capabilities: {invalid_capabilities}")
+        unknown_vocabulary = set(self.required_capabilities) - KNOWN_CAPABILITIES
+        if unknown_vocabulary:
+            raise ValueError(
+                f"unknown capability vocabulary: {sorted(unknown_vocabulary)}"
+            )
         declared = set(self.required_capabilities)
         for agent in self.agents:
             unknown = set(agent.capabilities) - declared

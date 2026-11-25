@@ -34,13 +34,15 @@ The implementation is deliberately small and synchronous. The generalized source
 
 ### Runtime boundaries
 
-`ReasoningBackend` accepts an immutable `ReasoningRequest` and returns a `ReasoningResult`. Both the deterministic mock and the Codex CLI adapter use the same local JSON Schema validator. A Codex result succeeds only when the subprocess exits successfully, emits `turn.completed`, writes non-empty JSON, and passes local schema validation.
+`ReasoningBackend` accepts a frozen top-level `ReasoningRequest` and returns a `ReasoningResult`. The engine makes independent defensive snapshots before invocation and revalidates successful output against the original schema, so a backend cannot bypass validation by mutating nested dictionaries. Both the deterministic mock and the Codex CLI adapter use the same local JSON Schema validator.
 
-`ExecutionEngine` currently runs one bounded reasoning operation. It checks requested tools against both the agent allowlist and the explicit registry before backend invocation. Every run records the request, result, atomic manifest, and append-only observable events.
+A Codex result succeeds only when external transfer is explicitly authorized, native shell/browser/app/plugin tool surfaces are disabled by CLI feature flags, the subprocess exits successfully, JSONL includes `turn.completed`, the final-message file contains a JSON object, and the object passes local validation. The run records the observed CLI version, backend configuration, diagnostics, and reported usage. The model remains explicitly marked unpinned when the CLI default is used.
+
+`ExecutionEngine` currently runs one bounded reasoning operation. It checks requested tools against both the agent allowlist and the explicit registry, rejects capabilities not present in the runtime implementation set, applies agent instructions and completion criteria, and intersects agent/request budgets before backend invocation. A new run ID cannot reuse an existing execution record. Backend exceptions become terminal failed records. Every run records the effective request, agent, result, atomic manifest, and append-only observable events.
 
 ### Evidence boundaries
 
-Retrieved content is untrusted data. `ArtifactStore` hashes bytes with SHA-256, stores one immutable object per digest, and records acquisition metadata in SQLite. Project-extensible Pydantic objects represent fragments, entities, claims, observations, derivations, review decisions, and collection tasks.
+Retrieved content is untrusted data. `ArtifactStore` hashes bytes with SHA-256, stores one immutable content object per digest, and records every acquisition as a distinct source-artifact row in SQLite so identical content from different URIs retains both provenance records. Project-extensible Pydantic objects represent fragments, entities, claims, observations, derivations, review decisions, and collection tasks. Lineage traversal requires observation and fragment mappings and returns source-artifact identifiers as well as observation/derivation identifiers.
 
 ### Project boundary
 

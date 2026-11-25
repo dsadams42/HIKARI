@@ -38,21 +38,25 @@ Await the comprehensive technical research and development specification before 
 
 - Preserved the technical research brief under HIKARI naming and completed environment, open-source, and dependency reviews.
 - Selected a lightweight custom Python 3.12 substrate rather than adopting a complete external agent framework.
-- Added immutable task, agent, tool, budget, request, result, validation, usage, and trace contracts.
+- Added frozen top-level task, agent, tool, budget, request, result, validation, usage, and trace contracts, with defensive execution snapshots and independent output revalidation.
 - Added deterministic mock and bounded `codex exec` backends sharing local JSON Schema validation.
 - Added explicit tool registration, agent allowlists, a single-task execution engine, atomic manifests, and append-only events.
-- Added generalized evidence objects, SHA-256 content-addressed artifact storage with SQLite metadata, and transitive derivation lineage.
+- Added generalized evidence objects, SHA-256 content-addressed bytes with distinct acquisition records in SQLite, and transitive lineage through source artifacts.
 - Added a minimal JSON/YAML project-package contract with epistemic statuses, unresolved questions, stable digests, and comparisons.
 - Added two distinct synthetic packages and a deterministic source-to-observation demonstration.
 
 ### Verification evidence
 
-- The normal Python suite passed with 30 tests and one intentionally skipped opt-in live test.
+- The normal Python suite passed with 41 tests and one intentionally skipped opt-in live test.
 - The opt-in Codex integration test passed against the locally authenticated Codex CLI 0.147.0 and returned schema-valid structured output.
-- The deterministic demonstration completed successfully and wrote `runs/first-session-final` with agent, artifact, fragment, observation, request, result, events, manifest, content object, and SQLite metadata.
+- The deterministic demonstration completed successfully and wrote `runs/first-session-reviewed` with agent, artifact, fragment, observation, request, result, events, manifest, content object, and SQLite metadata.
 - Generalized-source isolation tests found no PDT, OASIS, or Population Digital Twin logic in `src/hikari`.
 
 ### Explicitly deferred
 
 No demonstration ingestion, adaptation loop, Firecrawl integration, web crawling, multi-step orchestration, experiment scoring, PDT package, OASIS comparison, or local-model inference was implemented. The successful synthetic example validates plumbing and provenance only; it is not a scientific performance result.
+
+### Pre-merge review remediation
+
+Independent review identified trust-boundary and reproducibility gaps before merge. The live backend now requires explicit transfer authorization and disables native execution, browser, app, plugin, and related tool surfaces. Execution now records terminal backend exceptions, rejects run-ID reuse, defensively snapshots and revalidates requests, activates agent instructions/criteria/budgets, and blocks unimplemented capabilities. Artifact content deduplication now preserves separate acquisition records, lineage reaches source artifacts, and the synthetic observation is constructed from the validated backend result with an exact source span.
 

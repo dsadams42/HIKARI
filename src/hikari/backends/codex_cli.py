@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.validation import validate_structured_output
 from hikari.core.contracts import (
@@ -32,6 +34,9 @@ class CodexCliConfig:
     executable: str = "codex"
     scratch_root: Path | None = None
     timeout_seconds: float = 120.0
+    external_transfer_authorized: bool = False
+    backend_version: str | None = None
+    model: str | None = None
 
     def __post_init__(self) -> None:
         if self.timeout_seconds <= 0:
@@ -52,11 +57,20 @@ def _default_runner(
     )
 
 
-def _failed(message: str, trace: tuple[TraceEvent, ...] = ()) -> ReasoningResult:
+def _terminal_failure(
+    message: str,
+    *,
+    backend_version: str | None,
+    backend_configuration: dict[str, Any] | None = None,
+    trace: tuple[TraceEvent, ...] = (),
+    status: ReasoningStatus = ReasoningStatus.FAILED,
+) -> ReasoningResult:
     return ReasoningResult(
-        status=ReasoningStatus.FAILED,
+        status=status,
         validation=ValidationReport(valid=False, errors=(message,)),
         backend_name="codex-cli",
+        backend_version=backend_version,
+        backend_configuration=backend_configuration or {},
         trace=trace,
         errors=(message,),
     )
@@ -73,6 +87,24 @@ class CodexCliBackend(ReasoningBackend):
     ) -> None:
         self.config = config or CodexCliConfig()
         self._runner = runner or _default_runner
+        self._backend_version = self.config.backend_version or (
+            "injected-runner" if runner is not None else self._detect_version()
+        )
+
+    def _detect_version(self) -> str:
+        try:
+            completed = subprocess.run(
+                [self.config.executable, "--version"],
+                text=True,
+                capture_output=True,
+                timeout=10,
+                check=False,
+                shell=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return "unavailable"
+        version = completed.stdout.strip() or completed.stderr.strip()
+        return version[:200] if version else "unavailable"
 
     def _prompt(self, request: ReasoningRequest) -> str:
         envelope = {
@@ -90,8 +122,17 @@ class CodexCliBackend(ReasoningBackend):
             + json.dumps(envelope, ensure_ascii=False, sort_keys=True)
         )
 
+    def _backend_configuration(self) -> dict[str, Any]:
+        return {
+            "model": self.config.model or "codex-cli-default-unpinned",
+            "sandbox": "read-only",
+            "native_tools": "disabled",
+            "ephemeral": True,
+            "external_transfer_authorized": self.config.external_transfer_authorized,
+        }
+
     def _command(self, schema_path: Path, output_path: Path, workdir: Path) -> list[str]:
-        return [
+        command = [
             self.config.executable,
             "exec",
             "--cd",
@@ -102,6 +143,30 @@ class CodexCliBackend(ReasoningBackend):
             "--ephemeral",
             "--ignore-user-config",
             "--ignore-rules",
+        ]
+        for feature in (
+            "shell_tool",
+            "unified_exec",
+            "code_mode",
+            "code_mode_host",
+            "browser_use",
+            "browser_use_external",
+            "browser_use_full_cdp_access",
+            "in_app_browser",
+            "computer_use",
+            "apps",
+            "plugins",
+            "hooks",
+            "image_generation",
+            "view_image",
+            "goals",
+            "auth_elicitation",
+        ):
+            command.extend(("--disable", feature))
+        if self.config.model:
+            command.extend(("--model", self.config.model))
+        command.extend(
+            [
             "--json",
             "--color",
             "never",
@@ -110,9 +175,18 @@ class CodexCliBackend(ReasoningBackend):
             "--output-last-message",
             str(output_path),
             "-",
-        ]
+            ]
+        )
+        return command
 
     def reason(self, request: ReasoningRequest) -> ReasoningResult:
+        if not self.config.external_transfer_authorized:
+            return _terminal_failure(
+                "external transfer to Codex is not authorized",
+                backend_version=self._backend_version,
+                backend_configuration=self._backend_configuration(),
+                status=ReasoningStatus.BLOCKED,
+            )
         root = self.config.scratch_root
         if root is not None:
             root.mkdir(parents=True, exist_ok=True)
@@ -129,29 +203,70 @@ class CodexCliBackend(ReasoningBackend):
                     self._prompt(request),
                     min(request.budget.timeout_seconds, self.config.timeout_seconds),
                 )
-                trace, completed_event, usage = self._parse_events(completed.stdout)
+                trace, completed_event, usage_error, usage = self._parse_events(
+                    completed.stdout
+                )
+                if completed.stderr.strip():
+                    trace = trace + (
+                        TraceEvent(
+                            event_type="codex.stderr",
+                            payload={"text": completed.stderr[-4000:]},
+                        ),
+                    )
+                if usage_error:
+                    return _terminal_failure(
+                        usage_error,
+                        backend_version=self._backend_version,
+                        backend_configuration=self._backend_configuration(),
+                        trace=trace,
+                    )
                 if completed.returncode != 0:
-                    return _failed(
-                        f"Codex exited with status {completed.returncode}", trace
+                    return _terminal_failure(
+                        f"Codex exited with status {completed.returncode}",
+                        backend_version=self._backend_version,
+                        backend_configuration=self._backend_configuration(),
+                        trace=trace,
                     )
                 if not completed_event:
-                    return _failed("Codex did not emit turn.completed", trace)
+                    return _terminal_failure(
+                        "Codex did not emit turn.completed",
+                        backend_version=self._backend_version,
+                        backend_configuration=self._backend_configuration(),
+                        trace=trace,
+                    )
                 if not output_path.exists() or not output_path.read_text(
                     encoding="utf-8"
                 ).strip():
-                    return _failed("Codex returned no structured output", trace)
+                    return _terminal_failure(
+                        "Codex returned no structured output",
+                        backend_version=self._backend_version,
+                        backend_configuration=self._backend_configuration(),
+                        trace=trace,
+                    )
                 try:
                     output = json.loads(output_path.read_text(encoding="utf-8"))
                 except json.JSONDecodeError as exc:
-                    return _failed(f"Codex returned invalid JSON: {exc.msg}", trace)
+                    return _terminal_failure(
+                        f"Codex returned invalid JSON: {exc.msg}",
+                        backend_version=self._backend_version,
+                        backend_configuration=self._backend_configuration(),
+                        trace=trace,
+                    )
                 if not isinstance(output, dict):
-                    return _failed("Codex output must be a JSON object", trace)
+                    return _terminal_failure(
+                        "Codex output must be a JSON object",
+                        backend_version=self._backend_version,
+                        backend_configuration=self._backend_configuration(),
+                        trace=trace,
+                    )
                 validation = validate_structured_output(output, request.output_schema)
                 if not validation.valid:
                     return ReasoningResult(
                         status=ReasoningStatus.FAILED,
                         validation=validation,
                         backend_name="codex-cli",
+                        backend_version=self._backend_version,
+                        backend_configuration=self._backend_configuration(),
                         trace=trace,
                         usage=usage,
                         errors=validation.errors,
@@ -161,21 +276,32 @@ class CodexCliBackend(ReasoningBackend):
                     structured_output=output,
                     validation=validation,
                     backend_name="codex-cli",
+                    backend_version=self._backend_version,
+                    backend_configuration=self._backend_configuration(),
                     trace=trace,
                     usage=usage,
                 )
         except subprocess.TimeoutExpired:
-            return _failed("Codex reasoning call timed out")
+            return _terminal_failure(
+                "Codex reasoning call timed out",
+                backend_version=self._backend_version,
+                backend_configuration=self._backend_configuration(),
+            )
         except OSError as exc:
-            return _failed(f"Codex process could not start: {exc}")
+            return _terminal_failure(
+                f"Codex process could not start: {exc}",
+                backend_version=self._backend_version,
+                backend_configuration=self._backend_configuration(),
+            )
 
     @staticmethod
     def _parse_events(
         stdout: str,
-    ) -> tuple[tuple[TraceEvent, ...], bool, ReasoningUsage | None]:
+    ) -> tuple[tuple[TraceEvent, ...], bool, str | None, ReasoningUsage | None]:
         events: list[TraceEvent] = []
         completed = False
         usage: ReasoningUsage | None = None
+        usage_error: str | None = None
         for line in stdout.splitlines():
             try:
                 payload: Any = json.loads(line)
@@ -189,10 +315,13 @@ class CodexCliBackend(ReasoningBackend):
                 completed = True
                 raw_usage = payload.get("usage", {})
                 if isinstance(raw_usage, dict):
-                    usage = ReasoningUsage(
-                        input_tokens=raw_usage.get("input_tokens"),
-                        cached_input_tokens=raw_usage.get("cached_input_tokens"),
-                        output_tokens=raw_usage.get("output_tokens"),
-                        reasoning_calls=1,
-                    )
-        return tuple(events), completed, usage
+                    try:
+                        usage = ReasoningUsage(
+                            input_tokens=raw_usage.get("input_tokens"),
+                            cached_input_tokens=raw_usage.get("cached_input_tokens"),
+                            output_tokens=raw_usage.get("output_tokens"),
+                            reasoning_calls=1,
+                        )
+                    except (ValidationError, TypeError, ValueError) as exc:
+                        usage_error = f"Codex emitted malformed usage metadata: {exc}"
+        return tuple(events), completed, usage_error, usage

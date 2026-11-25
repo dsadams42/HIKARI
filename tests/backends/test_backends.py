@@ -44,6 +44,16 @@ def test_mock_uses_same_schema_validation_path() -> None:
     assert invalid.validation.valid is False
 
 
+def test_mock_defends_schema_from_response_callback_mutation() -> None:
+    def mutate(request_value: ReasoningRequest) -> dict[str, object]:
+        request_value.output_schema.clear()
+        return {"value": "seven"}
+
+    result = MockReasoningBackend(mutate).reason(request())
+
+    assert result.status is ReasoningStatus.FAILED
+
+
 def test_codex_backend_builds_bounded_command_and_parses_usage(tmp_path: Path) -> None:
     observed: dict[str, object] = {}
 
@@ -72,7 +82,13 @@ def test_codex_backend_builds_bounded_command_and_parses_usage(tmp_path: Path) -
         )
 
     backend = CodexCliBackend(
-        CodexCliConfig(executable="codex", scratch_root=tmp_path), runner=runner
+        CodexCliConfig(
+            executable="codex",
+            scratch_root=tmp_path,
+            external_transfer_authorized=True,
+            backend_version="0.147.0-test",
+        ),
+        runner=runner,
     )
     result = backend.reason(request())
 
@@ -84,8 +100,23 @@ def test_codex_backend_builds_bounded_command_and_parses_usage(tmp_path: Path) -
         args.index("--sandbox") : args.index("--sandbox") + 2
     ]
     assert "--output-schema" in args
+    for disabled_feature in (
+        "shell_tool",
+        "unified_exec",
+        "code_mode",
+        "code_mode_host",
+        "browser_use",
+        "computer_use",
+        "apps",
+        "plugins",
+        "hooks",
+    ):
+        assert ["--disable", disabled_feature] == args[
+            args.index(disabled_feature) - 1 : args.index(disabled_feature) + 1
+        ]
     assert args[-1] == "-"
     assert result.status is ReasoningStatus.SUCCEEDED
+    assert result.backend_version == "0.147.0-test"
     assert result.usage is not None and result.usage.input_tokens == 21
     assert any(event.event_type == "turn.completed" for event in result.trace)
 
@@ -115,6 +146,8 @@ def test_codex_backend_rejects_nonzero_incomplete_empty_and_invalid_output(
             CodexCliConfig(
                 executable="codex",
                 scratch_root=tmp_path / str(index),
+                external_transfer_authorized=True,
+                backend_version="0.147.0-test",
             ),
             runner=runner,
         )
@@ -132,8 +165,65 @@ def test_codex_backend_maps_timeout_to_failed_result(tmp_path: Path) -> None:
         raise subprocess.TimeoutExpired(args, timeout_seconds)
 
     result = CodexCliBackend(
-        CodexCliConfig(executable="codex", scratch_root=tmp_path), runner=runner
+        CodexCliConfig(
+            executable="codex",
+            scratch_root=tmp_path,
+            external_transfer_authorized=True,
+            backend_version="0.147.0-test",
+        ),
+        runner=runner,
     ).reason(request())
 
     assert result.status is ReasoningStatus.FAILED
     assert "timed out" in result.errors[0]
+
+
+def test_codex_backend_requires_explicit_external_transfer_authorization(
+    tmp_path: Path,
+) -> None:
+    invoked = False
+
+    def runner(
+        args: list[str], input_text: str, timeout_seconds: float
+    ) -> subprocess.CompletedProcess[str]:
+        nonlocal invoked
+        invoked = True
+        raise AssertionError("runner must not be called")
+
+    result = CodexCliBackend(
+        CodexCliConfig(executable="codex", scratch_root=tmp_path), runner=runner
+    ).reason(request())
+
+    assert result.status is ReasoningStatus.BLOCKED
+    assert "external transfer" in result.errors[0]
+    assert invoked is False
+
+
+def test_codex_backend_converts_malformed_usage_and_records_stderr(tmp_path: Path) -> None:
+    def runner(
+        args: list[str], input_text: str, timeout_seconds: float
+    ) -> subprocess.CompletedProcess[str]:
+        output_path = Path(args[args.index("--output-last-message") + 1])
+        output_path.write_text(json.dumps({"value": 7}), encoding="utf-8")
+        return subprocess.CompletedProcess(
+            args,
+            0,
+            json.dumps(
+                {"type": "turn.completed", "usage": {"input_tokens": "bad"}}
+            ),
+            "diagnostic warning",
+        )
+
+    result = CodexCliBackend(
+        CodexCliConfig(
+            executable="codex",
+            scratch_root=tmp_path,
+            external_transfer_authorized=True,
+            backend_version="0.147.0-test",
+        ),
+        runner=runner,
+    ).reason(request())
+
+    assert result.status is ReasoningStatus.FAILED
+    assert "malformed" in result.errors[0]
+    assert any(event.event_type == "codex.stderr" for event in result.trace)

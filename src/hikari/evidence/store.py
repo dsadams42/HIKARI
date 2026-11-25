@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -37,7 +38,7 @@ class ArtifactStore:
                     source_uri TEXT NOT NULL,
                     retrieved_at TEXT NOT NULL,
                     artifact_type TEXT NOT NULL,
-                    content_hash TEXT NOT NULL UNIQUE,
+                    content_hash TEXT NOT NULL,
                     media_type TEXT,
                     local_path TEXT NOT NULL,
                     publisher TEXT,
@@ -62,11 +63,7 @@ class ArtifactStore:
         metadata: dict[str, Any] | None = None,
     ) -> SourceArtifact:
         digest = hashlib.sha256(content).hexdigest()
-        artifact_id = f"sha256-{digest}"
-        try:
-            return self.get(artifact_id)
-        except KeyError:
-            pass
+        artifact_id = f"artifact-{uuid.uuid4()}"
 
         object_path = self._object_path(digest)
         object_path.parent.mkdir(parents=True, exist_ok=True)
