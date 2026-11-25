@@ -11,7 +11,9 @@ This document is the authoritative reference for HIKARI's name, language, scient
 
 ### Official project description
 
-HIKARI is an experimental agentic framework that learns project-specific scientific workflows from demonstrations of previously completed work, adapting a generalized execution architecture into specialized information acquisition systems without requiring bespoke software engineering for each application.
+The following canonical description defines HIKARI's intended research capability; it is not a statement of present implementation:
+
+> HIKARI is an experimental agentic framework that learns project-specific scientific workflows from demonstrations of previously completed work, adapting a generalized execution architecture into specialized information acquisition systems without requiring bespoke software engineering for each application.
 
 The project investigates whether scientific intelligence can be generalized at the architectural level and specialized at the knowledge level.
 

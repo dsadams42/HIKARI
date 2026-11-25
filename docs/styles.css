@@ -150,6 +150,7 @@ tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 
 .concept-figure { margin: 2rem 0 0; }
 .concept-figure img { width: 100%; height: auto; border: 1px solid var(--line-strong); }
+.concept-stages { display: none; }
 .concept-figure figcaption { padding: 0.85rem 1rem; color: var(--muted); border: 1px solid var(--line-strong); border-top: 0; background: var(--neutral); font: 0.84rem/1.55 var(--sans); }
 
 .oasis-boundary { margin-top: 1.8rem; padding: 1.5rem 1.6rem; border: 1px solid var(--line-strong); border-top: 5px solid var(--cyan); background: var(--neutral); }
@@ -197,7 +198,7 @@ footer p { margin: 0; color: var(--cyan); font-size: 0.82rem; font-weight: 650; 
   .header-rail { align-items: flex-start; flex-direction: column; gap: 0.35rem; letter-spacing: 0.08em; }
   .hero { padding-left: 1rem; padding-right: 1rem; }
   .hero::before, .hero::after { width: 46px; height: 46px; }
-  .hero h1 { font-size: clamp(3rem, 17vw, 4.8rem); letter-spacing: 0.12em; text-indent: 0.12em; }
+  .hero h1 { font-size: clamp(2.6rem, 15vw, 4.8rem); letter-spacing: 0.08em; text-indent: 0.08em; }
   .phase-badge { display: block; }
   .phase-badge span { display: block; width: fit-content; margin: 0 auto 0.45rem; padding: 0 0 0.35rem; border-right: 0; border-bottom: 1px solid var(--line-strong); }
   .nav-inner { justify-content: flex-start; padding: 0; }
@@ -205,6 +206,12 @@ footer p { margin: 0; color: var(--cyan); font-size: 0.82rem; font-weight: 650; 
   .page-shell { padding-left: 1rem; padding-right: 1rem; }
   .infobox dl { display: block; }
   .comparison-grid { grid-template-columns: 1fr; }
+  .concept-figure > img { display: none; }
+  .concept-stages { display: grid; gap: 0; margin: 0; padding: 0; list-style-position: inside; border: 1px solid var(--line-strong); background: var(--neutral); }
+  .concept-stages li { padding: 1rem; border-bottom: 1px solid var(--line); color: #0369A1; font-family: var(--sans); font-weight: 750; }
+  .concept-stages li:last-child { border-bottom: 0; }
+  .concept-stages strong { display: inline; margin-left: 0.35rem; color: var(--midnight); font-size: 1rem; }
+  .concept-stages span { display: block; margin: 0.35rem 0 0 1.4rem; color: var(--muted); font-size: 0.9rem; font-weight: 500; line-height: 1.5; }
   .status-board > div { display: block; }
   .status-board h3 { margin-top: 0.75rem; }
   .status-board p { margin-top: 0.35rem; }

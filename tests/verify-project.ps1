@@ -148,6 +148,15 @@ foreach ($attribute in @(
 Assert-Project ($html.Contains('conceptual model')) 'landing page labels the architecture as conceptual'
 Assert-Project ($html.Contains('has not yet been implemented or experimentally validated')) 'landing page states the implementation and validation boundary'
 Assert-Project (-not ($html -match '(?i)HIKARI (is|has) (implemented|validated|operational|production-ready)')) 'landing page avoids unsupported capability claims'
+Assert-Project ($html.Contains('class="concept-stages"')) 'landing page provides a reflowing text alternative to the architecture figure'
+Assert-Project ($html.Contains('<dd>Planned: Codex</dd>')) 'landing page labels Codex as a planned initial backend'
+Assert-Project ($html.Contains('<dd>Planned: OASIS / Population Digital Twin</dd>')) 'landing page labels OASIS as a planned benchmark'
+
+$readme = Read-ProjectText 'README.md'
+Assert-Project ($readme.Contains('defines the intended research capability')) 'README frames the official description as intended capability'
+Assert-Project ($readme.Contains('Planned — Codex')) 'README labels Codex as planned'
+Assert-Project ($readme.Contains('Planned — OASIS / Population Digital Twin')) 'README labels OASIS as planned'
+Assert-Project ($identity.Contains('defines HIKARI''s intended research capability')) 'project identity frames the official description as intended capability'
 
 if ($html) {
     try {
@@ -163,6 +172,8 @@ $css = Read-ProjectText 'docs/styles.css'
 foreach ($feature in @('@media (max-width:', '@media print', ':focus-visible', 'prefers-reduced-motion')) {
     Assert-Project ($css.Contains($feature)) "stylesheet includes $feature support"
 }
+Assert-Project ($css.Contains('.concept-stages')) 'stylesheet includes responsive concept-stage presentation'
+Assert-Project ($css.Contains('font-size: clamp(2.6rem, 15vw, 4.8rem)')) 'mobile wordmark sizing fits a 320px viewport'
 
 $combinedWeb = "$html`n$css"
 $externalRuntimePattern = '(?i)(?:<(?:script|img)[^>]+src|<link[^>]+href|url\()\s*=*\s*[\"'']?https?://'

@@ -21,9 +21,10 @@ No agent orchestration, reasoning-backend integration, crawling, Firecrawl integ
 
 ### Verification
 
-- Validated 94 project-contract checks covering required artifacts, canonical identity language, SVG/XML and HTML structure, local asset resolution, responsive and print styling, status boundaries, and PNG preview signatures.
+- Validated 103 project-contract checks covering required artifacts, canonical identity language, intended-capability framing, SVG/XML and HTML structure, local asset resolution, responsive and print styling, status boundaries, and PNG preview signatures.
 - Confirmed the landing page returns HTTP 200 from a local static server.
-- Inspected the rendered landing page at desktop width and at a 390 × 844 mobile viewport.
+- Inspected the rendered landing page at desktop width and at 390 × 844 and 320 × 800 mobile viewports.
+- Added a readable, reflowing mobile alternative to the conceptual architecture figure and explicitly marked the initial backend and benchmark as planned.
 - Inspected PNG renders of the emblem, wordmark, light logo, and dark logo against their intended backgrounds.
 - Confirmed the local Git repository has no remote configured.
 

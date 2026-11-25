@@ -14,7 +14,9 @@
 
 **HIKARI** — **Harness for Inductive Knowledge Adaptation and Reconfigurable Intelligence** — is a new, independent experimental research project investigating demonstration-driven adaptation of generalized agentic systems for scientific information acquisition.
 
-HIKARI is an experimental agentic framework that learns project-specific scientific workflows from demonstrations of previously completed work, adapting a generalized execution architecture into specialized information acquisition systems without requiring bespoke software engineering for each application.
+The following official description defines the intended research capability rather than a currently implemented system:
+
+> HIKARI is an experimental agentic framework that learns project-specific scientific workflows from demonstrations of previously completed work, adapting a generalized execution architecture into specialized information acquisition systems without requiring bespoke software engineering for each application.
 
 The project investigates whether scientific intelligence can be **generalized at the architectural level** and **specialized at the knowledge level**.
 
@@ -31,9 +33,9 @@ The project investigates whether scientific intelligence can be **generalized at
 | **Initial application** | Geospatial scientific information acquisition |
 | **Core methodology** | Demonstration-driven project adaptation |
 | **Architectural philosophy** | Generalized infrastructure with project-specific intelligence |
-| **Initial reasoning backend** | Codex |
-| **Long-term reasoning backend** | Model-agnostic, including locally hosted language models |
-| **Initial benchmark** | OASIS / Population Digital Twin |
+| **Initial reasoning backend** | Planned — Codex |
+| **Long-term reasoning backend** | Planned — model-agnostic, including locally hosted language models |
+| **Initial benchmark** | Planned — OASIS / Population Digital Twin |
 | **Development status** | Research and development |
 | **Tagline** | Generalized by design. Specialized through learning. |
 
