@@ -1,0 +1,265 @@
+"""Automatic paired-folder ingestion without a user-authored manifest."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+from hikari.demonstrations.models import (
+    DatasetPartition,
+    DemonstrationCollection,
+    IngestionIssue,
+    IssueSeverity,
+    ProjectDemonstration,
+    SupplementaryProjectContext,
+    TaskInputArtifact,
+    TaskOutputArtifact,
+)
+from hikari.evidence.models import ArtifactType
+from hikari.evidence.store import ArtifactStore
+
+
+class DemonstrationIngestionError(ValueError):
+    def __init__(self, issues: list[IngestionIssue]) -> None:
+        self.issues = tuple(issues)
+        super().__init__("; ".join(issue.message for issue in issues))
+
+
+def _digest(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def _identifier(prefix: str, material: str) -> str:
+    return f"{prefix}-{hashlib.sha256(material.encode('utf-8')).hexdigest()[:20]}"
+
+
+def _default_project_id(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not slug or not slug[0].isalpha():
+        slug = f"project-{slug or 'unnamed'}"
+    return slug
+
+
+def _validate_csv(path: Path, content: bytes) -> IngestionIssue | None:
+    if not content.strip():
+        return IngestionIssue(
+            code="empty_csv_output",
+            severity=IssueSeverity.ERROR,
+            path=str(path),
+            message=f"output CSV is empty: {path}",
+        )
+    try:
+        text = content.decode("utf-8-sig")
+        reader = csv.reader(text.splitlines())
+        header = next(reader)
+    except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
+        return IngestionIssue(
+            code="invalid_csv_output",
+            severity=IssueSeverity.ERROR,
+            path=str(path),
+            message=f"output CSV cannot be parsed: {path}: {exc}",
+        )
+    if not header or any(not column.strip() for column in header):
+        return IngestionIssue(
+            code="invalid_csv_output",
+            severity=IssueSeverity.ERROR,
+            path=str(path),
+            message=f"output CSV requires a nonempty header: {path}",
+        )
+    return None
+
+
+def _put_file(store: ArtifactStore, path: Path, artifact_type: ArtifactType) -> Any:
+    return store.put_bytes(
+        path.read_bytes(),
+        source_uri=path.resolve().as_uri(),
+        artifact_type=artifact_type,
+        media_type={".json": "application/json", ".csv": "text/csv"}.get(
+            path.suffix.lower(), "text/plain"
+        ),
+        metadata={"historical_demonstration": True, "original_name": path.name},
+    )
+
+
+def ingest_collection(
+    root: Path,
+    store_root: Path,
+    *,
+    project_id: str | None = None,
+    partition: DatasetPartition = DatasetPartition.ADAPTATION,
+) -> DemonstrationCollection:
+    """Discover paired folders, preserve originals, and generate a manifest."""
+
+    root = root.resolve()
+    project_id = project_id or _default_project_id(root.name)
+    store_root.mkdir(parents=True, exist_ok=True)
+    issues: list[IngestionIssue] = []
+    candidates: list[tuple[Path, bytes, dict[str, Any], bytes]] = []
+
+    for folder in sorted(path for path in root.iterdir() if path.is_dir()):
+        input_path = folder / "input.json"
+        output_path = folder / "output.csv"
+        for required in (input_path, output_path):
+            if not required.is_file():
+                issues.append(
+                    IngestionIssue(
+                        code="missing_pair_file",
+                        severity=IssueSeverity.ERROR,
+                        path=str(folder),
+                        message=f"missing required {required.name} in {folder}",
+                    )
+                )
+        if not input_path.is_file() or not output_path.is_file():
+            continue
+        input_bytes = input_path.read_bytes()
+        output_bytes = output_path.read_bytes()
+        try:
+            parsed_input = json.loads(input_bytes.decode("utf-8-sig"))
+            if not isinstance(parsed_input, dict):
+                raise ValueError("root must be a JSON object")
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            issues.append(
+                IngestionIssue(
+                    code="invalid_json_input",
+                    severity=IssueSeverity.ERROR,
+                    path=str(input_path),
+                    message=f"input JSON cannot be parsed: {input_path}: {exc}",
+                )
+            )
+        else:
+            candidates.append((folder, input_bytes, parsed_input, output_bytes))
+        csv_issue = _validate_csv(output_path, output_bytes)
+        if csv_issue is not None:
+            issues.append(csv_issue)
+
+    fatal = [issue for issue in issues if issue.severity is IssueSeverity.ERROR]
+    if fatal:
+        raise DemonstrationIngestionError(fatal)
+    if not candidates:
+        raise DemonstrationIngestionError(
+            [
+                IngestionIssue(
+                    code="no_demonstrations",
+                    severity=IssueSeverity.ERROR,
+                    path=str(root),
+                    message=f"no paired demonstrations found under {root}",
+                )
+            ]
+        )
+
+    store = ArtifactStore(store_root / "artifacts")
+    demonstrations: list[ProjectDemonstration] = []
+    pair_keys: dict[str, str] = {}
+    for folder, input_bytes, parsed_input, output_bytes in candidates:
+        input_hash = _digest(input_bytes)
+        output_hash = _digest(output_bytes)
+        pair_key = f"{input_hash}:{output_hash}"
+        if pair_key in pair_keys:
+            issues.append(
+                IngestionIssue(
+                    code="duplicate_demonstration",
+                    severity=IssueSeverity.WARNING,
+                    path=str(folder),
+                    message=(
+                        f"duplicate pair {folder.name}; equivalent to "
+                        f"{pair_keys[pair_key]}"
+                    ),
+                )
+            )
+            continue
+        pair_keys[pair_key] = folder.name
+        input_path = folder / "input.json"
+        output_path = folder / "output.csv"
+        input_artifact = _put_file(store, input_path, ArtifactType.DOCUMENT)
+        output_artifact = _put_file(store, output_path, ArtifactType.DATASET)
+        evidence_ids = tuple(
+            _put_file(store, path, ArtifactType.DOCUMENT).artifact_id
+            for path in sorted((folder / "evidence").rglob("*"))
+            if path.is_file()
+        ) if (folder / "evidence").is_dir() else ()
+        demonstration_id = _identifier(
+            "demo", f"{project_id}:{input_hash}:{output_hash}"
+        )
+        demonstrations.append(
+            ProjectDemonstration(
+                demonstration_id=demonstration_id,
+                project_id=project_id,
+                task_input=TaskInputArtifact(
+                    artifact_id=input_artifact.artifact_id,
+                    original_name=input_path.name,
+                    file_format="json",
+                    content_hash=input_hash,
+                    original_content=input_bytes.decode("utf-8-sig"),
+                    parsed=parsed_input,
+                ),
+                task_output=TaskOutputArtifact(
+                    artifact_id=output_artifact.artifact_id,
+                    original_name=output_path.name,
+                    file_format="csv",
+                    content_hash=output_hash,
+                ),
+                evidence_artifact_ids=evidence_ids,
+                metadata={"source_folder": folder.name},
+                partition=partition,
+            )
+        )
+
+    context: SupplementaryProjectContext | None = None
+    context_paths = [
+        path
+        for path in (root / "project_context.md", root / "project_context.txt")
+        if path.is_file()
+    ]
+    if len(context_paths) > 1:
+        raise DemonstrationIngestionError(
+            [
+                IngestionIssue(
+                    code="multiple_project_contexts",
+                    severity=IssueSeverity.ERROR,
+                    path=str(root),
+                    message="provide only one project_context.md or project_context.txt",
+                )
+            ]
+        )
+    if context_paths:
+        context_path = context_paths[0]
+        context_bytes = context_path.read_bytes()
+        context_artifact = _put_file(store, context_path, ArtifactType.DOCUMENT)
+        context = SupplementaryProjectContext(
+            artifact_id=context_artifact.artifact_id,
+            original_name=context_path.name,
+            content_hash=_digest(context_bytes),
+            original_content=context_bytes.decode("utf-8-sig"),
+        )
+
+    collection_material = json.dumps(
+        {
+            "project_id": project_id,
+            "partition": partition.value,
+            "demonstrations": sorted(d.demonstration_id for d in demonstrations),
+            "context": context.content_hash if context else None,
+        },
+        sort_keys=True,
+    )
+    collection = DemonstrationCollection(
+        collection_id=_identifier("collection", collection_material),
+        project_id=project_id,
+        partition=partition,
+        demonstrations=tuple(demonstrations),
+        supplementary_context=context,
+        issues=tuple(issues),
+        metadata={"source_root": str(root)},
+    )
+    manifest_path = store_root / "collection-manifest.json"
+    temporary = manifest_path.with_suffix(".tmp")
+    temporary.write_text(
+        json.dumps(collection.model_dump(mode="json"), indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(temporary, manifest_path)
+    return collection
