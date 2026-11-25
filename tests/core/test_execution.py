@@ -349,6 +349,7 @@ def test_engine_finishes_run_when_result_cannot_be_serialized(tmp_path: Path) ->
                 structured_output={"value": object()},
                 validation=ValidationReport(valid=True),
                 backend_name="nonserializable",
+                backend_configuration={"nonserializable": object()},
             )
 
     engine = ExecutionEngine(

@@ -188,7 +188,7 @@ class ExecutionEngine:
                 validation=ValidationReport(valid=False, errors=(message,)),
                 backend_name=result.backend_name,
                 backend_version=result.backend_version,
-                backend_configuration=result.backend_configuration,
+                backend_configuration={"serialization_failure": True},
                 errors=(message,),
             )
             result_payload = result.model_dump(mode="json")
