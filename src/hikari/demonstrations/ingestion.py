@@ -22,6 +22,7 @@ from hikari.demonstrations.models import (
 )
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.store import ArtifactStore
+from hikari.demonstrations.profiling import profile_csv, profile_json
 
 
 class DemonstrationIngestionError(ValueError):
@@ -196,12 +197,14 @@ def ingest_collection(
                     content_hash=input_hash,
                     original_content=input_bytes.decode("utf-8-sig"),
                     parsed=parsed_input,
+                    profile=profile_json(parsed_input).model_dump(mode="json"),
                 ),
                 task_output=TaskOutputArtifact(
                     artifact_id=output_artifact.artifact_id,
                     original_name=output_path.name,
                     file_format="csv",
                     content_hash=output_hash,
+                    profile=profile_csv(output_bytes).model_dump(mode="json"),
                 ),
                 evidence_artifact_ids=evidence_ids,
                 metadata={"source_folder": folder.name},
