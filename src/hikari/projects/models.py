@@ -24,6 +24,8 @@ class KnowledgeStatus(str, Enum):
     SUPPORTED_BY_DEMONSTRATIONS = "supported_by_demonstrations"
     TENTATIVELY_INFERRED = "tentatively_inferred"
     CONFLICTING_EVIDENCE = "conflicting_evidence"
+    EXPERIMENTALLY_SUPPORTED = "experimentally_supported"
+    CONTRADICTED = "contradicted"
     UNRESOLVED = "unresolved"
 
 
@@ -58,6 +60,39 @@ class UnresolvedKnowledge(ProjectModel):
     requested_evidence: str | None = None
 
 
+class TaskVariable(ProjectModel):
+    variable_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    input_path: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    data_type: str = Field(min_length=1)
+    observed_values: tuple[Any, ...] = ()
+    required: bool = True
+
+
+class ConditionalRequirement(ProjectModel):
+    requirement_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    condition: dict[str, Any]
+    requirement: str = Field(min_length=1)
+    status: KnowledgeStatus
+    supporting_demonstration_ids: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def induced_condition_has_support(self) -> ConditionalRequirement:
+        if self.status in {
+            KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS,
+            KnowledgeStatus.TENTATIVELY_INFERRED,
+        } and not self.supporting_demonstration_ids:
+            raise ValueError("induced conditional requirement needs demonstration support")
+        return self
+
+
+class CapabilityGap(ProjectModel):
+    capability_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    requirement: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+    known_capability: bool
+
+
 class ProjectPackage(ProjectModel):
     """Externalized scientific knowledge consumed by the generalized runtime."""
 
@@ -73,6 +108,11 @@ class ProjectPackage(ProjectModel):
     workflow: dict[str, Any] = Field(default_factory=dict)
     unresolved: tuple[UnresolvedKnowledge, ...] = ()
     demonstration_ids: tuple[str, ...] = ()
+    project_invariants: tuple[str, ...] = ()
+    task_variables: tuple[TaskVariable, ...] = ()
+    conditional_requirements: tuple[ConditionalRequirement, ...] = ()
+    knowledge_ledger_refs: tuple[str, ...] = ()
+    capability_gaps: tuple[CapabilityGap, ...] = ()
     extensions: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")

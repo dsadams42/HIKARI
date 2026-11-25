@@ -8,9 +8,12 @@ from pydantic import ValidationError
 
 from hikari.projects.loader import compare_packages, load_project_package, package_digest
 from hikari.projects.models import (
+    CapabilityGap,
+    ConditionalRequirement,
     KnowledgeRule,
     KnowledgeStatus,
     ProjectPackage,
+    TaskVariable,
     UnresolvedKnowledge,
 )
 
@@ -119,3 +122,45 @@ def test_two_different_synthetic_packages_load_and_compare() -> None:
     assert package_digest(environmental) != package_digest(inventory)
     assert comparison.same_project is False
     assert comparison.changed_sections
+
+
+def test_phase_ii_package_extensions_are_inspectable_and_backward_compatible() -> None:
+    legacy = load_project_package(EXAMPLES / "environmental-monitoring.json")
+    extended = legacy.model_copy(
+        update={
+            "project_invariants": ("temperature-unit-celsius",),
+            "task_variables": (
+                TaskVariable(
+                    variable_id="target-region",
+                    input_path="region",
+                    description="Geographic region changes by task.",
+                    data_type="string",
+                    observed_values=("north", "south"),
+                ),
+            ),
+            "conditional_requirements": (
+                ConditionalRequirement(
+                    requirement_id="humidity-evidence",
+                    condition={"attribute": "humidity"},
+                    requirement="Humidity values require a directly cited fragment.",
+                    status=KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS,
+                    supporting_demonstration_ids=("demo-a",),
+                ),
+            ),
+            "knowledge_ledger_refs": ("temperature-unit",),
+            "capability_gaps": (
+                CapabilityGap(
+                    capability_id="scientific_validation",
+                    requirement="Scientifically adjudicate evidence support.",
+                    reason="Only structural validation is implemented.",
+                    known_capability=True,
+                ),
+            ),
+        }
+    )
+
+    payload = extended.model_dump(mode="json")
+
+    assert legacy.task_variables == ()
+    assert payload["task_variables"][0]["input_path"] == "region"
+    assert payload["capability_gaps"][0]["known_capability"] is True

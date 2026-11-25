@@ -1,0 +1,134 @@
+"""Inspectable catalog of generalized capability contracts and status."""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES, KNOWN_CAPABILITIES
+from hikari.core.contracts import IDENTIFIER_PATTERN
+
+
+class CapabilityModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class CapabilityStatus(str, Enum):
+    IMPLEMENTED = "implemented"
+    EXPERIMENTAL = "experimental"
+    PROPOSED = "proposed"
+    UNAVAILABLE = "unavailable"
+
+
+class CapabilityDefinition(CapabilityModel):
+    capability_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    purpose: str = Field(min_length=1)
+    supported_operations: tuple[str, ...] = ()
+    input_contract: dict[str, Any] = Field(default_factory=dict)
+    output_contract: dict[str, Any] = Field(default_factory=dict)
+    configuration_parameters: dict[str, Any] = Field(default_factory=dict)
+    dependencies: tuple[str, ...] = ()
+    available_tools: tuple[str, ...] = ()
+    limitations: tuple[str, ...] = ()
+    status: CapabilityStatus
+    validation_requirements: tuple[str, ...] = ()
+
+
+class CapabilityGapDefinition(CapabilityModel):
+    capability_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    known_capability: bool
+    current_status: CapabilityStatus
+    reason: str
+
+
+class CapabilityRegistry:
+    def __init__(self, definitions: list[CapabilityDefinition]) -> None:
+        identifiers = [definition.capability_id for definition in definitions]
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError("capability identifiers must be unique")
+        self._definitions = {
+            definition.capability_id: definition for definition in definitions
+        }
+
+    def get(self, capability_id: str) -> CapabilityDefinition:
+        try:
+            return self._definitions[capability_id]
+        except KeyError as exc:
+            raise KeyError(f"unknown capability: {capability_id}") from exc
+
+    def definitions(self) -> tuple[CapabilityDefinition, ...]:
+        return tuple(self._definitions[key] for key in sorted(self._definitions))
+
+    def gaps_for(self, required: list[str] | tuple[str, ...]) -> tuple[CapabilityGapDefinition, ...]:
+        gaps: list[CapabilityGapDefinition] = []
+        for capability_id in required:
+            definition = self._definitions.get(capability_id)
+            if definition is None:
+                gaps.append(
+                    CapabilityGapDefinition(
+                        capability_id=capability_id,
+                        known_capability=False,
+                        current_status=CapabilityStatus.UNAVAILABLE,
+                        reason="No generalized capability is registered for this requirement.",
+                    )
+                )
+            elif definition.status is not CapabilityStatus.IMPLEMENTED:
+                gaps.append(
+                    CapabilityGapDefinition(
+                        capability_id=capability_id,
+                        known_capability=True,
+                        current_status=definition.status,
+                        reason=(
+                            f"Capability is registered as {definition.status.value}, "
+                            "not implemented."
+                        ),
+                    )
+                )
+        return tuple(gaps)
+
+
+_PURPOSES = {
+    "task_planning": "Decompose bounded scientific objectives into explicit tasks.",
+    "information_discovery": "Develop and refine project-guided source discovery strategies.",
+    "information_acquisition": "Acquire and preserve source artifacts through approved providers.",
+    "evidence_extraction": "Produce structured candidate observations from supplied evidence.",
+    "deterministic_transformation": "Apply trusted deterministic normalization and computation.",
+    "evidence_synthesis": "Combine supported observations while retaining dependencies.",
+    "entity_resolution": "Resolve entity identity without unsupported conflation.",
+    "spatial_resolution": "Associate observations with geographic context and uncertainty.",
+    "scientific_validation": "Assess semantic evidence support and project scientific policy.",
+    "coverage_assessment": "Identify collection gaps against project objectives.",
+}
+
+
+def default_capability_registry() -> CapabilityRegistry:
+    definitions = []
+    for capability_id in sorted(KNOWN_CAPABILITIES):
+        implemented = capability_id in IMPLEMENTED_CAPABILITIES
+        definitions.append(
+            CapabilityDefinition(
+                capability_id=capability_id,
+                purpose=_PURPOSES[capability_id],
+                supported_operations=(
+                    ("bounded_structured_extraction",) if implemented else ()
+                ),
+                status=(
+                    CapabilityStatus.IMPLEMENTED
+                    if implemented
+                    else CapabilityStatus.PROPOSED
+                ),
+                limitations=(
+                    ("Initial implementation accepts supplied evidence only.",)
+                    if implemented
+                    else ("No operational implementation is available.",)
+                ),
+                validation_requirements=(
+                    "Validate typed input and output contracts.",
+                    "Retain observable execution metadata.",
+                ),
+            )
+        )
+    return CapabilityRegistry(definitions)
+
