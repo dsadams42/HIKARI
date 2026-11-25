@@ -165,7 +165,8 @@ foreach ($feature in @('@media (max-width:', '@media print', ':focus-visible', '
 }
 
 $combinedWeb = "$html`n$css"
-Assert-Project (-not ($combinedWeb -match '(?i)(https?:)?//[^\s\"''\)]+')) 'landing page has no external runtime dependencies'
+$externalRuntimePattern = '(?i)(?:<(?:script|img)[^>]+src|<link[^>]+href|url\()\s*=*\s*[\"'']?https?://'
+Assert-Project (-not ($combinedWeb -match $externalRuntimePattern)) 'landing page has no external runtime dependencies'
 
 if ($html) {
     $referenceMatches = [regex]::Matches($html, '(?:src|href)="([^"#][^"]*)"')

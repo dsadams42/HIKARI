@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 980" role="img" aria-labelledby="title desc">
+  <title id="title">Preliminary HIKARI research concept</title>
+  <desc id="desc">Independent scientific demonstrations inform inductive knowledge learning and project-specific adaptation above a shared generalized execution architecture, producing reconfigurable scientific intelligence.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1L11 6L1 11Z" fill="#38BDF8" />
+    </marker>
+  </defs>
+  <rect width="1200" height="980" rx="28" fill="#F8FAFC" />
+  <g font-family="Avenir Next, Segoe UI, Helvetica Neue, Arial, sans-serif">
+    <text x="70" y="70" fill="#64748B" font-size="20" font-weight="700" letter-spacing="4">CONCEPTUAL RESEARCH MODEL</text>
+    <text x="70" y="112" fill="#0B1120" font-size="30" font-weight="650">Demonstrations encode project knowledge</text>
+
+    <g font-size="22" font-weight="650" text-anchor="middle">
+      <rect x="70" y="155" width="310" height="110" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" />
+      <path d="M70 155H380" stroke="#38BDF8" stroke-width="6" />
+      <text x="225" y="205" fill="#0B1120">Scientific project A</text>
+      <text x="225" y="237" fill="#64748B" font-size="17" font-weight="500">Completed work + review decisions</text>
+
+      <rect x="445" y="155" width="310" height="110" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" />
+      <path d="M445 155H755" stroke="#38BDF8" stroke-width="6" />
+      <text x="600" y="205" fill="#0B1120">Geospatial pilot</text>
+      <text x="600" y="237" fill="#64748B" font-size="17" font-weight="500">Evidence + accepted observations</text>
+
+      <rect x="820" y="155" width="310" height="110" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" />
+      <path d="M820 155H1130" stroke="#38BDF8" stroke-width="6" />
+      <text x="975" y="205" fill="#0B1120">Scientific project C</text>
+      <text x="975" y="237" fill="#64748B" font-size="17" font-weight="500">Derivations + scientific policies</text>
+    </g>
+
+    <g fill="none" stroke="#38BDF8" stroke-width="3" marker-end="url(#arrow)">
+      <path d="M225 265V315H600V345" />
+      <path d="M600 265V345" />
+      <path d="M975 265V315H600" />
+    </g>
+
+    <g text-anchor="middle">
+      <rect x="320" y="355" width="560" height="112" rx="14" fill="#0B1120" />
+      <text x="600" y="407" fill="#FFFFFF" font-size="26" font-weight="650">Inductive knowledge learning</text>
+      <text x="600" y="441" fill="#94A3B8" font-size="18">Semantics · relationships · rules · review policies</text>
+
+      <path d="M600 467V523" fill="none" stroke="#38BDF8" stroke-width="3" marker-end="url(#arrow)" />
+
+      <rect x="320" y="535" width="560" height="112" rx="14" fill="#FFFFFF" stroke="#38BDF8" stroke-width="3" />
+      <text x="600" y="587" fill="#0B1120" font-size="26" font-weight="650">Project-specific adaptation</text>
+      <text x="600" y="621" fill="#64748B" font-size="18">Configure and compose common capabilities</text>
+
+      <path d="M600 647V703" fill="none" stroke="#38BDF8" stroke-width="3" marker-end="url(#arrow)" />
+
+      <path d="M168 732L230 696H970L1032 732V820L970 856H230L168 820Z" fill="#1E293B" stroke="#38BDF8" stroke-width="3" />
+      <text x="600" y="767" fill="#38BDF8" font-size="17" font-weight="700" letter-spacing="4">COMMON FOUNDATION</text>
+      <text x="600" y="806" fill="#FFFFFF" font-size="28" font-weight="650">Generalized execution architecture</text>
+      <text x="600" y="835" fill="#94A3B8" font-size="17">Foundational capabilities remain independent of any one project</text>
+
+      <path d="M600 857V905" fill="none" stroke="#38BDF8" stroke-width="3" marker-end="url(#arrow)" />
+      <text x="600" y="947" fill="#0B1120" font-size="27" font-weight="700">Reconfigurable scientific intelligence</text>
+    </g>
+  </g>
+</svg>
+
