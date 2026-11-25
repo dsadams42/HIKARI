@@ -1,0 +1,27 @@
+# Operating-system and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Local tooling and transient output
+.superpowers/
+*.log
+tmp/
+temp/
+
+# Future language/runtime caches (no runtime is established yet)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+
