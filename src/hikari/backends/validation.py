@@ -37,4 +37,3 @@ def validate_structured_output(
         )
     )
     return ValidationReport(valid=not errors, errors=errors)
-

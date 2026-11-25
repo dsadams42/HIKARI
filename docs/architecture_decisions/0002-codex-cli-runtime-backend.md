@@ -33,4 +33,3 @@ Record observable events and reported usage. Do not claim or require hidden chai
 - **Codex app-server:** potentially useful later for persistent sessions, but currently experimental and unnecessarily complex for a bounded first backend.
 - **OpenAI API/SDK:** not selected because no API integration or API key is required for this initial environment.
 - **Interactive Codex prompts:** rejected as the runtime architecture because they do not provide a reproducible application-owned execution boundary.
-

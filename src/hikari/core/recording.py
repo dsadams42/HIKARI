@@ -54,4 +54,3 @@ class RunRecorder:
             stream.write(json.dumps(event, sort_keys=True, default=str) + "\n")
             stream.flush()
             os.fsync(stream.fileno())
-

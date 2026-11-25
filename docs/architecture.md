@@ -53,4 +53,3 @@ The adaptation loop, discovery/acquisition providers, multi-step orchestration, 
 ## Dependency posture
 
 The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, and the locally installed Codex CLI. The orchestration layer is custom. No external agent framework, crawler, hosted acquisition service, or graph database is a runtime dependency.
-

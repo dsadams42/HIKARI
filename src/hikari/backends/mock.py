@@ -55,4 +55,3 @@ class MockReasoningBackend(ReasoningBackend):
             usage=ReasoningUsage(reasoning_calls=1),
             trace=trace,
         )
-

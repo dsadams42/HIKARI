@@ -1,7 +1,7 @@
 # HIKARI Research and Development Brief
 
-> **Status:** Foundational technical specification, supplied 2026-11-25  
-> **Naming rule:** The original briefing predates the HIKARI name. “HIKARI” and “Harness for Inductive Knowledge Adaptation and Reconfigurable Intelligence” supersede generic working names throughout.  
+> **Status:** Foundational technical specification, supplied 2026-11-25
+> **Naming rule:** The original briefing predates the HIKARI name. “HIKARI” and “Harness for Inductive Knowledge Adaptation and Reconfigurable Intelligence” supersede generic working names throughout.
 > **Implementation boundary:** Proposed capabilities in this document are research objectives unless explicitly marked implemented and tested elsewhere.
 
 ## 1. Mission and research context
@@ -226,4 +226,3 @@ Report actual implementation, repository structure, decisions, framework review/
 - Project performance cannot come from covert project logic in the core.
 - Codex is an initial backend, not a permanent architectural dependency.
 - The objective is demonstration-learned scientific work, not an autonomous crawler alone.
-

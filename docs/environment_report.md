@@ -1,6 +1,6 @@
 # Environment Capability Report
 
-**Observed:** 2026-11-25  
+**Observed:** 2026-11-25
 **Scope:** Read-only inspection plus one bounded synthetic Codex invocation. No credentials were read or printed.
 
 ## Repository
@@ -39,4 +39,3 @@
 ## Initial conclusion
 
 The local environment supports the implemented Python 3.12 substrate and bounded authenticated Codex subprocess execution. Live Codex use is feasible but expensive enough that deterministic tests and the mock backend remain the default development path.
-

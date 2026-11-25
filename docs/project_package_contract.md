@@ -29,4 +29,3 @@ Agents may only reference capabilities declared by the package. Packages receive
 ## Deferred contract features
 
 Package directories split across ontology, discovery, extraction, derivation, validation, workflow, and ledger files are deferred until the adaptation loop demonstrates a need. Version rollback, migrations, signatures, full executable derivation validation, and adaptation-history storage are not yet implemented.
-

@@ -97,4 +97,3 @@
 - [x] Add an opt-in live Codex smoke test and execute one bounded structured task if available.
 - [x] Synchronize documentation with only demonstrated behavior.
 - [ ] Run all tests, static branding verification, demo, and diff checks; commit.
-

@@ -32,4 +32,3 @@ Keep provider, persistence, project-package, and execution boundaries explicit s
 ## Revisit triggers
 
 Reconsider LangGraph when experiments require durable cyclic recovery, concurrent branches, replay/forks, or multiple human interrupts and the cost of maintaining those mechanics exceeds the dependency cost.
-

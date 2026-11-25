@@ -79,4 +79,3 @@ Use test-first development. Unit tests cover contract validation, mock parity, t
 ## Deferred work
 
 Workflow graphs, persistent resumption, Firecrawl/Crawl4AI adapters, discovery, adaptation loops, package optimization, spatial resolution, evaluation treatments, PDT ingestion, and local-model inference remain explicitly deferred.
-

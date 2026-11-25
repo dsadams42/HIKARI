@@ -24,4 +24,3 @@
 ## Security boundary still to prove
 
 External evidence is treated as untrusted context in the Codex prompt, and the initial subprocess is read-only and ephemeral. Tool-mediated acquisition, prompt-injection testing, secret redaction, provider rate limiting, and sandboxed generated extensions require separate implementation and evaluation.
-

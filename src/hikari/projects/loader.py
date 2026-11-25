@@ -64,4 +64,3 @@ def compare_packages(left: ProjectPackage, right: ProjectPackage) -> PackageComp
         same_project=left.project_id == right.project_id,
         changed_sections=sections,
     )
-

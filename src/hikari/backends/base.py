@@ -13,4 +13,3 @@ class ReasoningBackend(ABC):
     @abstractmethod
     def reason(self, request: ReasoningRequest) -> ReasoningResult:
         """Execute ``request`` without changing project or framework state."""
-

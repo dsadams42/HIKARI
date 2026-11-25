@@ -17,4 +17,3 @@ Evaluation will distinguish scientific correctness, observation yield, evidence 
 ## Current reproducible checks
 
 The current tests cover typed contracts, backend failure modes, tool permissions, run recording, artifact deduplication, evidence relationships, lineage, project-package validation, generalized-source isolation, a deterministic end-to-end synthetic extraction, and an opt-in live Codex structured-output smoke test.
-

@@ -155,4 +155,3 @@ class CollectionTask(EvidenceModel):
     artifact_ids: tuple[str, ...] = ()
     observation_ids: tuple[str, ...] = ()
     execution_history: tuple[dict[str, Any], ...] = ()
-

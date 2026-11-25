@@ -8,4 +8,3 @@ from hikari.evidence.models import (
 )
 
 __all__ = ["Derivation", "EvidenceFragment", "Observation", "SourceArtifact"]
-

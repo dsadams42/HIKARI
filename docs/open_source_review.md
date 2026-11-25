@@ -1,6 +1,6 @@
 # Bounded Open-Source Architecture Review
 
-**Reviewed:** 2026-11-25  
+**Reviewed:** 2026-11-25
 **Method:** Static inspection of current repository code, manifests, tests, examples, documentation, release records, and licenses. No reviewed dependency was installed or executed.
 
 ## Decision summary
@@ -63,4 +63,3 @@ DSPy offers provider abstraction, typed signatures, composable modules, bounded 
 Optimization remains nondeterministic across hosted models even with seeds. HIKARI will record splits, seeds, provider/model versions, and caches, keep optimization offline, and avoid untrusted cloudpickle program artifacts.
 
 Sources: [commit](https://github.com/stanfordnlp/dspy/commit/644e1a93d52805fe19b796750e63e6590e2ae905), [LM adapter](https://github.com/stanfordnlp/dspy/blob/644e1a93d52805fe19b796750e63e6590e2ae905/dspy/clients/lm.py), [evaluation](https://github.com/stanfordnlp/dspy/blob/644e1a93d52805fe19b796750e63e6590e2ae905/dspy/evaluate/evaluate.py), [optimizers](https://github.com/stanfordnlp/dspy/tree/644e1a93d52805fe19b796750e63e6590e2ae905/dspy/teleprompt), [license](https://github.com/stanfordnlp/dspy/blob/644e1a93d52805fe19b796750e63e6590e2ae905/LICENSE).
-

@@ -72,4 +72,3 @@ def test_contracts_export_json_schema() -> None:
     assert {"request_id", "task_instructions", "output_schema"}.issubset(
         schema["properties"]
     )
-

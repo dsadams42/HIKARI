@@ -131,4 +131,3 @@ class ArtifactStore:
     def read_bytes(self, artifact_id: str) -> bytes:
         artifact = self.get(artifact_id)
         return (self.root / artifact.local_path).read_bytes()
-

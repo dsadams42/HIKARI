@@ -22,4 +22,3 @@ The models support multiple fragments per observation, reuse of one fragment acr
 ## Lineage guarantees and limits
 
 The current `LineageGraph` deterministically reconstructs observation and derivation dependencies and rejects cycles during traversal. It does not yet persist every evidence object in SQLite, enforce referential integrity across all identifiers, model probabilistic uncertainty, or serialize a formal provenance standard.
-

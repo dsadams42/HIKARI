@@ -98,4 +98,3 @@ class ProjectPackage(ProjectModel):
         if len(rule_ids) != len(set(rule_ids)):
             raise ValueError("knowledge rule identifiers must be unique")
         return self
-

@@ -54,4 +54,3 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 3. Implement a deterministic schema-profiling baseline and single-pass candidate package generation.
 4. Add evaluation records and metrics before any iterative adaptation loop.
 5. Define an acquisition-provider interface, then add cached/local replay before a credential-gated Firecrawl adapter.
-
