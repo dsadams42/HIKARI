@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 980" role="img" aria-labelledby="title desc">
+  <title id="title">HIKARI logo for light backgrounds</title>
+  <desc id="desc">HIKARI emblem and wordmark on a light neutral field, with the full project name and official tagline.</desc>
+  <rect width="1200" height="980" fill="#F8FAFC" />
+  <g transform="translate(440 78)">
+    <g fill="none" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M160 28V8" /><path d="M257 84L278 72" /><path d="M257 196L278 208" />
+      <path d="M160 252V272" /><path d="M63 196L42 208" /><path d="M63 84L42 72" />
+      <circle cx="160" cy="6" r="5" fill="#38BDF8" stroke="none" /><circle cx="280" cy="71" r="5" fill="#38BDF8" stroke="none" />
+      <circle cx="280" cy="209" r="5" fill="#38BDF8" stroke="none" /><circle cx="160" cy="274" r="5" fill="#38BDF8" stroke="none" />
+      <circle cx="40" cy="209" r="5" fill="#38BDF8" stroke="none" /><circle cx="40" cy="71" r="5" fill="#38BDF8" stroke="none" />
+    </g>
+    <path d="M160 28L257 84V196L160 252L63 196V84Z" fill="#FFFFFF" stroke="#0B1120" stroke-width="4" stroke-linejoin="round" />
+    <path d="M160 42L245 91V189L160 238L75 189V91Z" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linejoin="round" />
+    <g fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round"><path d="M92 101H112" /><path d="M208 101H228" /><path d="M92 179H112" /><path d="M208 179H228" /></g>
+    <path d="M122 99V181M198 99V181M122 140H198" fill="none" stroke="#0B1120" stroke-width="20" stroke-linecap="square" />
+  </g>
+  <g text-anchor="middle" font-family="Avenir Next, Segoe UI, Helvetica Neue, Arial, sans-serif">
+    <text x="600" y="522" fill="#0B1120" font-size="92" font-weight="650" letter-spacing="30">H I K A R I</text>
+    <path d="M278 574H922" fill="none" stroke="#38BDF8" stroke-width="4" />
+    <text x="600" y="646" fill="#1E293B" font-size="27" font-weight="550" letter-spacing="1">Harness for Inductive Knowledge Adaptation</text>
+    <text x="600" y="686" fill="#1E293B" font-size="27" font-weight="550" letter-spacing="1">and Reconfigurable Intelligence</text>
+    <text x="600" y="774" fill="#64748B" font-size="30" font-weight="450" letter-spacing="1.6">Generalized by design.</text>
+    <text x="600" y="816" fill="#64748B" font-size="30" font-weight="600" letter-spacing="1.6">Specialized through learning.</text>
+    <text x="600" y="902" fill="#64748B" font-size="17" font-weight="650" letter-spacing="5">SCIENTIFIC RESEARCH · PROJECT IDENTITY</text>
+  </g>
+</svg>
+
