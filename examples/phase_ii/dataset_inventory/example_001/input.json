@@ -1,0 +1,6 @@
+{
+  "objective": "Inventory public elevation datasets",
+  "theme": "elevation",
+  "geography": "national",
+  "required_fields": ["publisher", "coverage", "resolution", "license"]
+}

@@ -1,0 +1,6 @@
+{
+  "objective": "Collect daily air temperature observations",
+  "region": "north-basin",
+  "measurement": "air_temperature",
+  "requested_unit": "celsius"
+}

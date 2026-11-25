@@ -1,0 +1,3 @@
+dataset_id,title,publisher,geographic_coverage,resolution_m,license,source_url
+land-011,Synthetic Regional Land Cover,Synthetic Earth Institute,east-region,10,CC-BY-4.0,https://synthetic.example/datasets/land-011
+land-012,Synthetic Historic Land Cover,Synthetic Earth Institute,west-region,100,,https://synthetic.example/datasets/land-012

@@ -1,0 +1,3 @@
+station_id,region,observed_date,temperature_c,source_url,review_state
+sv-07,south-valley,2026-01-10,18.2,https://synthetic.example/stations/sv-07,draft
+sv-09,south-valley,2026-01-10,,https://synthetic.example/stations/sv-09,requires-review

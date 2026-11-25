@@ -1,0 +1,2 @@
+dataset_id,title,publisher,geographic_coverage,resolution_m,license,source_url
+elev-001,Synthetic National DEM,Synthetic Survey Agency,national,30,public-domain,https://synthetic.example/datasets/elev-001

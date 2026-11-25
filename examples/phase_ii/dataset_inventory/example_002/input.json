@@ -1,0 +1,6 @@
+{
+  "objective": "Inventory public land-cover datasets",
+  "theme": "land_cover",
+  "geography": "regional",
+  "required_fields": ["publisher", "coverage", "resolution", "license"]
+}

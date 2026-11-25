@@ -1,0 +1,3 @@
+station_id,region,observed_date,temperature_c,source_url,review_state
+nb-01,north-basin,2026-01-10,-2.5,https://synthetic.example/stations/nb-01,draft
+nb-02,north-basin,2026-01-10,-1.0,https://synthetic.example/stations/nb-02,draft

@@ -1,0 +1,7 @@
+{
+  "objective": "Collect daily air temperature observations",
+  "region": "coastal-zone",
+  "measurement": "air_temperature",
+  "requested_unit": "celsius",
+  "include_humidity": true
+}

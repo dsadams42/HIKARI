@@ -1,0 +1,2 @@
+station_id,region,observed_date,temperature_c,humidity_percent,source_url,review_state
+cz-03,coastal-zone,2026-01-10,11.4,84,https://synthetic.example/stations/cz-03,draft

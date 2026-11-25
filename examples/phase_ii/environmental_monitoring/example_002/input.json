@@ -1,0 +1,6 @@
+{
+  "objective": "Collect daily air temperature observations",
+  "region": "south-valley",
+  "measurement": "air_temperature",
+  "requested_unit": "celsius"
+}
