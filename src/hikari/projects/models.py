@@ -1,0 +1,101 @@
+"""Human-readable, machine-validated project package contract."""
+
+from __future__ import annotations
+
+import re
+from enum import Enum
+from typing import Any
+
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from hikari.core.contracts import AgentDefinition, IDENTIFIER_PATTERN
+
+
+class ProjectModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class KnowledgeStatus(str, Enum):
+    EXPLICITLY_PROVIDED = "explicitly_provided"
+    HUMAN_CONFIRMED = "human_confirmed"
+    SUPPORTED_BY_DEMONSTRATIONS = "supported_by_demonstrations"
+    TENTATIVELY_INFERRED = "tentatively_inferred"
+    CONFLICTING_EVIDENCE = "conflicting_evidence"
+    UNRESOLVED = "unresolved"
+
+
+class KnowledgeRule(ProjectModel):
+    rule_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    category: str = Field(pattern=IDENTIFIER_PATTERN)
+    statement: str = Field(min_length=1)
+    status: KnowledgeStatus
+    supporting_demonstration_ids: tuple[str, ...] = ()
+    supersedes_rule_id: str | None = None
+    notes: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def inferred_rules_retain_support(self) -> KnowledgeRule:
+        statuses_requiring_support = {
+            KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS,
+            KnowledgeStatus.TENTATIVELY_INFERRED,
+            KnowledgeStatus.CONFLICTING_EVIDENCE,
+        }
+        if (
+            self.status in statuses_requiring_support
+            and not self.supporting_demonstration_ids
+        ):
+            raise ValueError(f"{self.status.value} rules require demonstration support")
+        return self
+
+
+class UnresolvedKnowledge(ProjectModel):
+    issue_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    question: str = Field(min_length=1)
+    competing_hypotheses: tuple[str, ...] = Field(min_length=1)
+    requested_evidence: str | None = None
+
+
+class ProjectPackage(ProjectModel):
+    """Externalized scientific knowledge consumed by the generalized runtime."""
+
+    package_version: str = Field(pattern=r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
+    project_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    name: str = Field(min_length=1)
+    objective: str = Field(min_length=1)
+    required_capabilities: tuple[str, ...] = Field(min_length=1)
+    ontology: dict[str, Any]
+    output_schema: dict[str, Any]
+    knowledge_rules: tuple[KnowledgeRule, ...] = ()
+    agents: tuple[AgentDefinition, ...] = Field(min_length=1)
+    workflow: dict[str, Any] = Field(default_factory=dict)
+    unresolved: tuple[UnresolvedKnowledge, ...] = ()
+    demonstration_ids: tuple[str, ...] = ()
+    extensions: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_contract(self) -> ProjectPackage:
+        invalid_capabilities = [
+            capability
+            for capability in self.required_capabilities
+            if re.fullmatch(IDENTIFIER_PATTERN, capability) is None
+        ]
+        if invalid_capabilities:
+            raise ValueError(f"invalid capabilities: {invalid_capabilities}")
+        declared = set(self.required_capabilities)
+        for agent in self.agents:
+            unknown = set(agent.capabilities) - declared
+            if unknown:
+                raise ValueError(
+                    f"agent {agent.agent_id} uses undeclared capabilities: {sorted(unknown)}"
+                )
+        try:
+            Draft202012Validator.check_schema(self.output_schema)
+        except SchemaError as exc:
+            raise ValueError(f"invalid output schema: {exc.message}") from exc
+        rule_ids = [rule.rule_id for rule in self.knowledge_rules]
+        if len(rule_ids) != len(set(rule_ids)):
+            raise ValueError("knowledge rule identifiers must be unique")
+        return self
+

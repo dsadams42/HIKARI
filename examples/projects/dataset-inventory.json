@@ -1,0 +1,45 @@
+{
+  "package_version": "0.1.0",
+  "project_id": "dataset-inventory",
+  "name": "Synthetic Public Dataset Inventory",
+  "objective": "Describe public data products and their evidence-backed coverage and licensing properties.",
+  "required_capabilities": ["evidence_extraction", "entity_resolution", "scientific_validation"],
+  "ontology": {
+    "entity_types": ["dataset", "publisher"],
+    "attributes": ["geographic_coverage", "spatial_resolution", "license"]
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "dataset_title": {"type": "string"},
+      "publisher": {"type": "string"},
+      "license": {"type": ["string", "null"]},
+      "evidence_fragment_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+    },
+    "required": ["dataset_title", "publisher", "license", "evidence_fragment_ids"],
+    "additionalProperties": false
+  },
+  "knowledge_rules": [
+    {
+      "rule_id": "license-must-be-explicit",
+      "category": "validation",
+      "statement": "Do not infer a license when the publisher does not state one.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": ["inventory-demo-001", "inventory-demo-002"]
+    }
+  ],
+  "agents": [
+    {
+      "agent_id": "inventory-extractor",
+      "purpose": "Extract structured dataset inventory entries.",
+      "instructions": "Distinguish publisher claims from inferred properties and abstain on unstated licenses.",
+      "capabilities": ["evidence_extraction", "entity_resolution", "scientific_validation"],
+      "completion_criteria": ["Output validates and every reported property cites a supplied fragment."]
+    }
+  ],
+  "workflow": {"steps": ["entity_resolution", "evidence_extraction", "scientific_validation"]},
+  "unresolved": [],
+  "demonstration_ids": ["inventory-demo-001", "inventory-demo-002"],
+  "extensions": {"synthetic": true}
+}

@@ -1,0 +1,57 @@
+{
+  "package_version": "0.1.0",
+  "project_id": "environmental-monitoring",
+  "name": "Synthetic Environmental Monitoring",
+  "objective": "Extract evidence-backed environmental measurements from supplied synthetic reports.",
+  "required_capabilities": ["evidence_extraction", "deterministic_transformation", "scientific_validation"],
+  "ontology": {
+    "entity_types": ["monitoring_station"],
+    "attributes": ["temperature", "relative_humidity", "mean_temperature"]
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "station_id": {"type": "string"},
+      "temperature_c": {"type": "number"},
+      "evidence_fragment_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+    },
+    "required": ["station_id", "temperature_c", "evidence_fragment_ids"],
+    "additionalProperties": false
+  },
+  "knowledge_rules": [
+    {
+      "rule_id": "temperature-unit-celsius",
+      "category": "semantics",
+      "statement": "Reported temperature values are normalized to degrees Celsius.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": ["environment-demo-001"]
+    },
+    {
+      "rule_id": "mean-is-deterministic",
+      "category": "derivation",
+      "statement": "A mean is computed only when every required component is present.",
+      "status": "explicitly_provided"
+    }
+  ],
+  "agents": [
+    {
+      "agent_id": "measurement-extractor",
+      "purpose": "Extract environmental measurements from supplied evidence.",
+      "instructions": "Use only supplied fragments and preserve fragment identifiers.",
+      "capabilities": ["evidence_extraction", "scientific_validation"],
+      "completion_criteria": ["Output validates against the project schema."]
+    }
+  ],
+  "workflow": {"steps": ["evidence_extraction", "scientific_validation"]},
+  "unresolved": [
+    {
+      "issue_id": "conflicting-temperature-policy",
+      "question": "Which source should control when simultaneous reports conflict?",
+      "competing_hypotheses": ["prefer calibrated sensor", "require human review"],
+      "requested_evidence": "A reviewed conflicting-source example."
+    }
+  ],
+  "demonstration_ids": ["environment-demo-001"],
+  "extensions": {"synthetic": true}
+}
