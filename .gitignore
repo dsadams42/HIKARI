@@ -14,10 +14,16 @@ Desktop.ini
 tmp/
 temp/
 
-# Future language/runtime caches (no runtime is established yet)
+# Python runtime and local execution artifacts
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.venv/
+.coverage
+htmlcov/
+*.sqlite
+*.sqlite3
+runs/
 node_modules/
 dist/
 build/
