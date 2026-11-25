@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from hikari import __version__ as hikari_version
 from hikari.backends.base import ReasoningBackend
 from hikari.core.contracts import (
     AgentDefinition,
@@ -99,6 +100,7 @@ class ExecutionEngine:
             else ExecutionStatus.FAILED
         )
         recorder.write_json("request.json", request.model_dump(mode="json"))
+        recorder.write_json("agent.json", agent.model_dump(mode="json"))
         recorder.write_json("result.json", result.model_dump(mode="json"))
         recorder.append_event(
             "reasoning.completed",
@@ -111,6 +113,10 @@ class ExecutionEngine:
                 "agent_id": agent.agent_id,
                 "request_id": request.request_id,
                 "backend": result.backend_name,
+                "backend_version": result.backend_version,
+                "hikari_version": hikari_version,
+                "allowed_tools": list(agent.allowed_tools),
+                "execution_budget": request.budget.model_dump(mode="json"),
                 "errors": list(result.errors),
             }
         )

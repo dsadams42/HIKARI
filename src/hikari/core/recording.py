@@ -4,15 +4,20 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from hikari.core.contracts import IDENTIFIER_PATTERN
 
 
 class RunRecorder:
     """Writes one isolated run directory using atomic manifests and JSONL events."""
 
     def __init__(self, runs_root: Path, run_id: str) -> None:
+        if re.fullmatch(IDENTIFIER_PATTERN, run_id) is None:
+            raise ValueError("run_id must be a portable identifier")
         self.run_id = run_id
         self.run_dir = runs_root / run_id
         self.run_dir.mkdir(parents=True, exist_ok=True)

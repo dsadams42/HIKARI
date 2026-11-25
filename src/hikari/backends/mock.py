@@ -41,6 +41,7 @@ class MockReasoningBackend(ReasoningBackend):
                 status=ReasoningStatus.FAILED,
                 validation=validation,
                 backend_name="mock",
+                backend_version="deterministic-v1",
                 usage=ReasoningUsage(reasoning_calls=1),
                 trace=trace,
                 errors=validation.errors,
@@ -50,6 +51,7 @@ class MockReasoningBackend(ReasoningBackend):
             structured_output=output,
             validation=validation,
             backend_name="mock",
+            backend_version="deterministic-v1",
             usage=ReasoningUsage(reasoning_calls=1),
             trace=trace,
         )

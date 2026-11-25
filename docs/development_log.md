@@ -32,3 +32,27 @@ No agent orchestration, reasoning-backend integration, crawling, Firecrawl integ
 
 Await the comprehensive technical research and development specification before making consequential architectural decisions.
 
+## 2026-11-25 — Initial generalized execution substrate
+
+### Implemented
+
+- Preserved the technical research brief under HIKARI naming and completed environment, open-source, and dependency reviews.
+- Selected a lightweight custom Python 3.12 substrate rather than adopting a complete external agent framework.
+- Added immutable task, agent, tool, budget, request, result, validation, usage, and trace contracts.
+- Added deterministic mock and bounded `codex exec` backends sharing local JSON Schema validation.
+- Added explicit tool registration, agent allowlists, a single-task execution engine, atomic manifests, and append-only events.
+- Added generalized evidence objects, SHA-256 content-addressed artifact storage with SQLite metadata, and transitive derivation lineage.
+- Added a minimal JSON/YAML project-package contract with epistemic statuses, unresolved questions, stable digests, and comparisons.
+- Added two distinct synthetic packages and a deterministic source-to-observation demonstration.
+
+### Verification evidence
+
+- The normal Python suite passed with 30 tests and one intentionally skipped opt-in live test.
+- The opt-in Codex integration test passed against the locally authenticated Codex CLI 0.147.0 and returned schema-valid structured output.
+- The deterministic demonstration completed successfully and wrote `runs/first-session-final` with agent, artifact, fragment, observation, request, result, events, manifest, content object, and SQLite metadata.
+- Generalized-source isolation tests found no PDT, OASIS, or Population Digital Twin logic in `src/hikari`.
+
+### Explicitly deferred
+
+No demonstration ingestion, adaptation loop, Firecrawl integration, web crawling, multi-step orchestration, experiment scoring, PDT package, OASIS comparison, or local-model inference was implemented. The successful synthetic example validates plumbing and provenance only; it is not a scientific performance result.
+

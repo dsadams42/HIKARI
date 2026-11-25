@@ -4,7 +4,7 @@
 
 ### Generalized by design. Specialized through learning.
 
-**Status:** Research and development · Project establishment phase
+**Status:** Research and development · Foundational execution substrate
 
 </div>
 
@@ -20,7 +20,7 @@ The following official description defines the intended research capability rath
 
 The project investigates whether scientific intelligence can be **generalized at the architectural level** and **specialized at the knowledge level**.
 
-> HIKARI is currently in its project-establishment and research-and-development phase. The architecture described here is preliminary. No operational framework or experimental result is claimed by this repository initialization.
+> HIKARI is in research and development. This repository now contains a small tested execution substrate and synthetic demonstration; it does not yet contain a project-adaptation agent or scientific performance results.
 
 ## Project at a glance
 
@@ -33,7 +33,7 @@ The project investigates whether scientific intelligence can be **generalized at
 | **Initial application** | Geospatial scientific information acquisition |
 | **Core methodology** | Demonstration-driven project adaptation |
 | **Architectural philosophy** | Generalized infrastructure with project-specific intelligence |
-| **Initial reasoning backend** | Planned — Codex |
+| **Initial reasoning backend** | Codex CLI, behind a replaceable interface; deterministic mock for tests |
 | **Long-term reasoning backend** | Planned — model-agnostic, including locally hosted language models |
 | **Initial benchmark** | Planned — OASIS / Population Digital Twin |
 | **Development status** | Research and development |
@@ -82,7 +82,7 @@ Generalized execution architecture
 Reconfigurable scientific intelligence
 ```
 
-This sequence is a conceptual research model, not an implementation specification. Detailed architecture, evidence infrastructure, evaluation methods, and development plans will be governed by a later technical research and development specification.
+This sequence remains the research model. The current implementation establishes only its reusable contracts, execution boundary, local evidence foundation, and portable project-package boundary.
 
 ## Initial application and long-term scope
 
@@ -105,21 +105,67 @@ Preliminary working title:
 
 This is a prospective publication title. It does not indicate that the proposed architecture has been implemented or experimentally validated.
 
+## Implemented foundation
+
+The first technical increment provides:
+
+- immutable typed contracts for tasks, agents, tools, budgets, reasoning requests, validated results, usage, and observable traces;
+- a common reasoning interface with deterministic mock and bounded noninteractive Codex CLI implementations;
+- explicit tool registration and per-agent allowlist checks;
+- atomic run manifests, append-only JSONL events, and persisted requests/results;
+- content-addressed source artifacts with SQLite metadata;
+- generalized evidence, observation, derivation, review, and lineage objects;
+- validated, digestible JSON/YAML project packages with visible epistemic status and unresolved knowledge;
+- two distinct synthetic project packages and one offline end-to-end evidence-extraction demonstration.
+
+No project package is learned yet. No scientific benchmark result is claimed.
+
+## Setup and validation
+
+Python 3.12 and [`uv`](https://docs.astral.sh/uv/) are used for the reproducible development environment.
+
+```powershell
+uv sync --python 3.12 --extra dev
+uv run pytest
+uv run python -m hikari.demo --output-root runs --run-id synthetic-environmental
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
+```
+
+The live Codex integration test is opt-in because it invokes an authenticated external reasoning session:
+
+```powershell
+$env:HIKARI_RUN_LIVE_CODEX = "1"
+uv run pytest tests/integration/test_live_codex.py -q
+```
+
+The deterministic demo writes an inspectable run directory containing a manifest, JSONL events, request, validated result, artifact, fragment, observation, SQLite metadata, and content-addressed source bytes.
+
 ## Repository contents
 
 ```text
 HIKARI/
 ├── README.md
 ├── AGENTS.md
+├── PLANS.md
+├── pyproject.toml
 ├── assets/
-│   └── branding/          # Editable SVG masters and PNG previews
+│   └── branding/           # Editable SVG masters and PNG previews
+├── examples/
+│   ├── projects/           # Two synthetic project packages
+│   └── synthetic/          # Approved synthetic source evidence
+├── src/hikari/
+│   ├── backends/           # Mock and bounded Codex CLI reasoning
+│   ├── core/               # Contracts, execution, and recording
+│   ├── evidence/           # Models, content store, and lineage
+│   ├── projects/           # Package contract, loading, and comparison
+│   └── tools/              # Explicit tool registry
 ├── docs/
-│   ├── index.html         # Standalone project landing page
-│   ├── styles.css
-│   ├── project_identity.md
-│   └── development_log.md
-└── tests/
-    └── verify-project.ps1
+│   ├── index.html          # Standalone project landing page
+│   ├── architecture.md
+│   ├── evidence_model.md
+│   ├── experimental_design.md
+│   └── project_package_contract.md
+└── tests/                  # Unit, integration, isolation, and branding checks
 ```
 
 ## View the landing page
@@ -136,7 +182,7 @@ For local HTTP previewing from the repository root, any simple static file serve
 
 ## Development boundary
 
-This initialization establishes identity, documentation, branding, and a static project landing page only. It intentionally does **not** implement agent orchestration, reasoning backends, web crawling, Firecrawl integration, evidence models, project-adaptation agents, scientific evaluation frameworks, project-specific workflows, or local language-model infrastructure.
+The authoritative identity reference is [`docs/project_identity.md`](docs/project_identity.md), the governing research specification is [`docs/research_brief.md`](docs/research_brief.md), and implemented architecture is documented in [`docs/architecture.md`](docs/architecture.md).
 
-The authoritative identity reference is [`docs/project_identity.md`](docs/project_identity.md). Consequential architectural decisions are deferred until the comprehensive technical specification is supplied.
+The adaptation loop, Firecrawl and other acquisition providers, multi-step orchestration, evaluation workbench, PDT package, OASIS comparison, and local-model backend remain unimplemented. The current synthetic run proves plumbing and traceability, not autonomous adaptation or scientific effectiveness.
 

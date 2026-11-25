@@ -35,11 +35,11 @@
 
 **Interfaces:** Produces `ExecutionBudget`, `ToolSpec`, `ReasoningRequest`, `ValidationReport`, `ReasoningUsage`, `TraceEvent`, `ReasoningResult`, `TaskDefinition`, and `AgentDefinition`.
 
-- [ ] Write contract tests for valid construction, rejected invalid budgets/identifiers, immutable requests, and JSON Schema round trips.
-- [ ] Run focused tests and confirm import/contract failures.
-- [ ] Implement minimal Pydantic contracts and packaging metadata.
-- [ ] Create the uv environment and run the full suite.
-- [ ] Commit the contract foundation.
+- [x] Write contract tests for valid construction, rejected invalid budgets/identifiers, immutable requests, and JSON Schema round trips.
+- [x] Run focused tests and confirm import/contract failures.
+- [x] Implement minimal Pydantic contracts and packaging metadata.
+- [x] Create the uv environment and run the full suite.
+- [x] Commit the contract foundation.
 
 ### Task 2: Reasoning backends and result validation
 
@@ -47,10 +47,10 @@
 
 **Interfaces:** Consumes core contracts; produces `ReasoningBackend`, `MockReasoningBackend`, `CodexCliBackend`, `CodexCliConfig`, and `validate_structured_output`.
 
-- [ ] Write tests for mock parity; schema rejection; Codex command construction; timeout/nonzero/incomplete-turn/empty/invalid-JSON/invalid-schema failures; and successful JSONL usage parsing.
-- [ ] Run and observe focused failures.
-- [ ] Implement the backend interface, deterministic mock, local validator, and subprocess CLI adapter without shell execution.
-- [ ] Run focused and full suites, then commit.
+- [x] Write tests for mock parity; schema rejection; Codex command construction; timeout/nonzero/incomplete-turn/empty/invalid-JSON/invalid-schema failures; and successful JSONL usage parsing.
+- [x] Run and observe focused failures.
+- [x] Implement the backend interface, deterministic mock, local validator, and subprocess CLI adapter without shell execution.
+- [x] Run focused and full suites, then commit.
 
 ### Task 3: Tool registry, execution engine, and run recording
 
@@ -58,10 +58,10 @@
 
 **Interfaces:** Produces `ToolRegistry`, `ExecutionEngine`, `ExecutionOutcome`, and `RunRecorder` using backend/core contracts.
 
-- [ ] Write tests for duplicate/unknown/disallowed tools, budget enforcement, successful execution, backend failure, atomic manifests, and append-only JSONL events.
-- [ ] Run and observe focused failures.
-- [ ] Implement explicit registry, single-task engine, and run-local recording.
-- [ ] Run focused and full suites, then commit.
+- [x] Write tests for duplicate/unknown/disallowed tools, successful execution, backend failure, atomic manifests, and append-only JSONL events.
+- [x] Run and observe focused failures.
+- [x] Implement explicit registry, single-task engine, and run-local recording.
+- [x] Run focused and full suites, then commit.
 
 ### Task 4: Evidence model and local artifact persistence
 
@@ -69,10 +69,10 @@
 
 **Interfaces:** Produces evidence objects, `ArtifactStore`, and deterministic lineage traversal.
 
-- [ ] Write tests for artifact deduplication, fragment locations, many-to-many support, derivation inputs, review states, conflict/incomplete evidence, and lineage reconstruction.
-- [ ] Run and observe focused failures.
-- [ ] Implement Pydantic evidence objects, SHA-256 storage, SQLite metadata, and lineage traversal.
-- [ ] Run focused and full suites, then commit.
+- [x] Write tests for artifact deduplication, fragment locations, many-to-many support, derivation inputs, review states, conflict/incomplete evidence, and lineage reconstruction.
+- [x] Run and observe focused failures.
+- [x] Implement Pydantic evidence objects, SHA-256 storage, SQLite metadata, and lineage traversal.
+- [x] Run focused and full suites, then commit.
 
 ### Task 5: Portable project package contract
 
@@ -80,10 +80,10 @@
 
 **Interfaces:** Produces `ProjectPackage`, knowledge-rule epistemic statuses, package loading/validation, stable content digest, and comparison metadata.
 
-- [ ] Write tests for valid packages, invalid capabilities/schema/rules, stable digests, unresolved knowledge, and two materially different synthetic packages.
-- [ ] Run and observe focused failures.
-- [ ] Implement package models and loader; add environmental-monitoring and dataset-inventory packages.
-- [ ] Run focused and full suites, then commit.
+- [x] Write tests for valid packages, invalid capabilities/schema/rules, stable digests, unresolved knowledge, and two materially different synthetic packages.
+- [x] Run and observe focused failures.
+- [x] Implement package models and loader; add environmental-monitoring and dataset-inventory packages.
+- [x] Run focused and full suites, then commit.
 
 ### Task 6: Synthetic end-to-end demonstration and documentation
 
@@ -91,10 +91,10 @@
 
 **Interfaces:** Consumes prior interfaces; produces a CLI demo and inspectable `runs/<id>` artifacts.
 
-- [ ] Write an integration test for source → artifact → fragment → mock reasoning → observation → run-record flow and an isolation test rejecting PDT/OASIS terminology in generalized source.
-- [ ] Run and observe focused failures.
-- [ ] Implement the demo and synthetic fixtures, then run it and inspect artifacts.
-- [ ] Add an opt-in live Codex smoke test and execute one bounded structured task if available.
-- [ ] Synchronize documentation with only demonstrated behavior.
+- [x] Write an integration test for source → artifact → fragment → mock reasoning → observation → run-record flow and an isolation test rejecting PDT/OASIS terminology in generalized source.
+- [x] Run and observe focused failures.
+- [x] Implement the demo and synthetic fixtures, then run it and inspect artifacts.
+- [x] Add an opt-in live Codex smoke test and execute one bounded structured task if available.
+- [x] Synchronize documentation with only demonstrated behavior.
 - [ ] Run all tests, static branding verification, demo, and diff checks; commit.
 

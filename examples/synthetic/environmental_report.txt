@@ -1,0 +1,8 @@
+SYNTHETIC EVIDENCE — NOT A REAL MEASUREMENT
+
+Station: ALPHA-01
+Observation date: 2026-11-20
+Air temperature: 12.0 degrees Celsius
+Relative humidity: not reported
+
+This fixture exists only to test HIKARI evidence lineage.

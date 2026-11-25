@@ -61,6 +61,11 @@ def test_recorder_writes_atomic_manifest_and_append_only_events(tmp_path: Path) 
     assert not list(run_dir.glob("*.tmp"))
 
 
+def test_recorder_rejects_nonportable_run_identifiers(tmp_path: Path) -> None:
+    with pytest.raises(ValueError):
+        RunRecorder(tmp_path, "../outside")
+
+
 def test_engine_executes_one_bounded_reasoning_task_and_records_it(tmp_path: Path) -> None:
     registry = ToolRegistry()
     registry.register(tool_spec(), lambda payload: payload)
@@ -95,6 +100,9 @@ def test_engine_executes_one_bounded_reasoning_task_and_records_it(tmp_path: Pat
         (tmp_path / "run-001" / "manifest.json").read_text(encoding="utf-8")
     )
     assert manifest["backend"] == "mock"
+    assert manifest["backend_version"] == "deterministic-v1"
+    assert manifest["hikari_version"] == "0.1.0"
+    assert (tmp_path / "run-001" / "agent.json").is_file()
     assert manifest["status"] == "succeeded"
 
 
