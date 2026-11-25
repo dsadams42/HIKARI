@@ -10,6 +10,7 @@ Desktop.ini
 
 # Local tooling and transient output
 .superpowers/
+.worktrees/
 *.log
 tmp/
 temp/
