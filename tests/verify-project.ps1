@@ -79,7 +79,7 @@ foreach ($instruction in @(
     'generalized architecture and project-specific adaptation',
     'Do not incorporate project-specific scientific assumptions',
     'Do not claim experimental results or implemented capabilities',
-    'Await the comprehensive technical development specification'
+    'docs/research_brief.md) as the governing technical specification'
 )) {
     Assert-Project ($agents.Contains($instruction)) "AGENTS.md preserves instruction: $instruction"
 }
