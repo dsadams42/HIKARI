@@ -51,6 +51,7 @@ def test_tentative_model_hypothesis_cannot_be_authoritative() -> None:
             authoritative=True,
         )
 
+
 def test_demonstration_supported_assertion_requires_demonstration_reference() -> None:
     with pytest.raises(ValidationError, match="requires demonstration support"):
         KnowledgeAssertion(
