@@ -30,6 +30,37 @@ web.metric(
 )
 st.caption(f"Project-scoped workbench storage: {status['workspace']}")
 
+multilingual = status["multilingual"]
+st.subheader("Local multilingual runtime", icon=":material/translate:")
+language, translation, models = st.columns(3)
+language.metric(
+    "Language detection", "Available" if multilingual["lingua_available"] else "Unavailable"
+)
+translation.metric(
+    "Local translation",
+    "Available"
+    if multilingual["ctranslate2_available"]
+    and multilingual["sentencepiece_available"]
+    else "Unavailable",
+)
+models.metric("Installed routes", len(multilingual["installed_models"]))
+if multilingual["installed_models"]:
+    st.dataframe(
+        pd.DataFrame(multilingual["installed_models"]),
+        hide_index=True,
+        width="stretch",
+    )
+else:
+    st.info(
+        "No checksum-validated translation routes are installed. Ordinary English-only "
+        "workflows remain available; multilingual packages will report a missing route."
+    )
+if multilingual["error_type"]:
+    st.warning(
+        "The approved model catalog or installation manifest could not be read "
+        f"({multilingual['error_type']}). No local path or credential is displayed."
+    )
+
 if status["firecrawl_credential_present"] and not status["firecrawl_authorized"]:
     st.info(
         "A Firecrawl credential is present, but HIKARI live transfer authorization is "

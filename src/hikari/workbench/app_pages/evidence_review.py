@@ -14,7 +14,7 @@ from hikari.workbench.shared import (
     offline_backend,
     project_root,
 )
-from hikari.workbench.viewmodels import observation_rows
+from hikari.workbench.viewmodels import multilingual_observation, observation_rows
 
 
 projects = list_projects()
@@ -67,6 +67,63 @@ for fragment_id in observation.evidence_fragment_ids:
         st.json(artifact.model_dump(mode="json"), expanded=False)
         st.json(fragment.location.model_dump(mode="json"), expanded=False)
         st.code(fragment.content, language=None)
+
+if observation.translation_record_ids or observation.translation_interpretation_ids:
+    multilingual = multilingual_observation(
+        application.repository, observation_id
+    )
+    st.subheader("Multilingual evidence", icon=":material/translate:")
+    st.caption(
+        "Original source evidence remains authoritative. Translations and terminology "
+        "interpretations are derived aids with separate provenance and review state."
+    )
+    translation_by_fragment = {
+        item["fragment_id"]: item for item in multilingual["translations"]
+    }
+    for fragment in multilingual["fragments"]:
+        translation = translation_by_fragment.get(fragment["fragment_id"])
+        original_column, translation_column = st.columns(2)
+        with original_column.container(border=True):
+            st.markdown("**Original source evidence (authoritative)**")
+            st.caption(
+                f"{fragment['fragment_id']} · {fragment['source_uri']}"
+            )
+            st.code(fragment["original_text"], language=None)
+        with translation_column.container(border=True):
+            st.markdown("**Literal translation (derived aid)**")
+            if translation is None:
+                st.warning("No persisted literal translation is linked to this fragment.")
+            else:
+                st.caption(
+                    f"{translation['source_language']} → {translation['target_language']} · "
+                    f"{translation['provider_id']} · {translation['model_id']}"
+                )
+                st.code(translation["literal_text"], language=None)
+                st.caption(
+                    "Model digest: "
+                    f"{translation['model_digest']} · License: "
+                    f"{translation['license'] or 'not present in active catalog'}"
+                )
+                for failed in translation["failed_checks"]:
+                    st.error(
+                        f"Preservation failure: {failed['check_type']}",
+                        title="Translation requires review",
+                    )
+                for warning in translation["warnings"]:
+                    st.warning(warning)
+    for interpretation in multilingual["interpretations"]:
+        with st.expander(
+            f"Terminology interpretation · {interpretation['interpretation_id']}",
+            expanded=interpretation["review_required"],
+        ):
+            st.caption("Derived interpretation; the literal translation remains unchanged.")
+            st.code(interpretation["interpreted_text"], language=None)
+            if interpretation["alternatives"]:
+                st.markdown("**Alternative interpretations**")
+                for alternative in interpretation["alternatives"]:
+                    st.markdown(f"- {alternative}")
+            for warning in interpretation["warnings"]:
+                st.warning(warning)
 derivation = application.repository.derivation_for_output(observation_id)
 if derivation is not None:
     st.subheader("Derivation and applied rule", icon=":material/function:")
