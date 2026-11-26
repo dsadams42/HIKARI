@@ -1,0 +1,2 @@
+entity_id,capacity_kw,duration_h,generation_kwh,derivation,source_uri
+installation-3,4,5,20,capacity*duration,synthetic://energy/source-3

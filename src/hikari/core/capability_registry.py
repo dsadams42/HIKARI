@@ -102,6 +102,31 @@ _PURPOSES = {
     "coverage_assessment": "Identify collection gaps against project objectives.",
 }
 
+_OPERATIONS = {
+    "task_planning": ("compile_workflow", "bind_task_variables"),
+    "information_discovery": ("plan_queries", "rank_sources"),
+    "information_acquisition": ("local", "replay", "live"),
+    "evidence_extraction": ("bounded_structured_extraction",),
+    "deterministic_transformation": ("transform", "derive"),
+    "evidence_synthesis": ("multi_observation_derivation",),
+    "entity_resolution": ("exact", "normalized", "candidate_similarity"),
+    "spatial_resolution": ("validate_coordinates", "point_in_polygon"),
+    "scientific_validation": ("technical", "semantic", "abstain"),
+    "coverage_assessment": ("assess", "target_follow_up"),
+}
+
+_LIMITATIONS = {
+    "information_acquisition": (
+        "Live acquisition requires explicit provider authorization and budget.",
+    ),
+    "spatial_resolution": (
+        "The initial deterministic implementation supports controlled WGS84 fixtures.",
+    ),
+    "scientific_validation": (
+        "Automated validation produces draft decisions and never authoritative approval.",
+    ),
+}
+
 
 def default_capability_registry() -> CapabilityRegistry:
     definitions = []
@@ -111,16 +136,14 @@ def default_capability_registry() -> CapabilityRegistry:
             CapabilityDefinition(
                 capability_id=capability_id,
                 purpose=_PURPOSES[capability_id],
-                supported_operations=(
-                    ("bounded_structured_extraction",) if implemented else ()
-                ),
+                supported_operations=_OPERATIONS.get(capability_id, ()) if implemented else (),
                 status=(
                     CapabilityStatus.IMPLEMENTED
                     if implemented
                     else CapabilityStatus.PROPOSED
                 ),
                 limitations=(
-                    ("Initial implementation accepts supplied evidence only.",)
+                    _LIMITATIONS.get(capability_id, ())
                     if implemented
                     else ("No operational implementation is available.",)
                 ),

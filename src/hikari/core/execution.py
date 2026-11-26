@@ -9,7 +9,7 @@ from pathlib import Path
 from hikari import __version__ as hikari_version
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.validation import validate_structured_output
-from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
+from hikari.core.capabilities import DIRECT_REASONING_CAPABILITIES
 from hikari.core.contracts import (
     AgentDefinition,
     ExecutionBudget,
@@ -45,7 +45,7 @@ class ExecutionEngine:
         backend: ReasoningBackend,
         tools: ToolRegistry,
         runs_root: Path,
-        available_capabilities: set[str] | frozenset[str] = IMPLEMENTED_CAPABILITIES,
+        available_capabilities: set[str] | frozenset[str] = DIRECT_REASONING_CAPABILITIES,
     ) -> None:
         self.backend = backend
         self.tools = tools

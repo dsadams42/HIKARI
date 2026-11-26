@@ -171,8 +171,10 @@ def test_single_pass_adaptation_builds_package_ledger_report_and_artifacts(
     assert model_claim.authoritative is False
     assert outcome.report.package_valid is True
     assert outcome.report.executable_with_current_capabilities is False
-    assert outcome.report.capability_gaps[0].capability_id == "scientific_validation"
-    assert [gap.capability_id for gap in outcome.report.capability_gaps].count("scientific_validation") == 1
+    assert not any(
+        gap.capability_id == "scientific_validation"
+        for gap in outcome.report.capability_gaps
+    )
     assert next(gap for gap in outcome.report.capability_gaps if gap.capability_id == "image_segmentation").known_capability is False
     assert outcome.backend_result.backend_name == "mock"
     assert backend.request is not None

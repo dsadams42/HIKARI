@@ -1,0 +1,8 @@
+{
+  "entity_id": "station-1",
+  "indicator": "nitrogen",
+  "value": "3",
+  "unit": "mg/L",
+  "date": "2026-01-15",
+  "source_uri": "synthetic://environmental/source-1"
+}

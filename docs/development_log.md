@@ -9,6 +9,34 @@
 - Audited the existing runtime/persistence, validation/evaluation, and acquisition/workbench surfaces. The audits confirm that Phase II primitives are reusable but no Phase III gate is yet integrated end to end.
 - Ruling: establish the shared SQLite database boundary with the workflow runtime before extending it into the full scientific repository. This avoids a temporary workflow-only persistence mechanism while retaining Gate 1 as the first functional implementation target.
 
+## 2026-11-25 — Phase III integrated application and synthetic portfolio
+
+### Implemented
+
+- Added one application facade that compiles unseen tasks, ingests controlled
+  evidence, executes persistent workflows, performs bounded structured extraction,
+  applies package-declared transformations, validates and coverage-assesses draft
+  observations, resumes after restart, and exposes review and export services.
+- Added replay discovery-to-execution integration and a CLI for local runs, status,
+  resume, review, and export.
+- Added an application-level T1/T2/T3/T5 comparative service.
+- Added six clearly labeled synthetic projects with four paired demonstrations,
+  three development tasks, three holdout-input tasks, isolated references,
+  mixed-format sources, replay corpora, conflicts, duplicates, irrelevant sources,
+  and prompt-injection fixtures.
+- Updated the capability registry to reflect implemented Phase III services while
+  retaining a separate least-privilege capability set for the legacy one-shot
+  reasoning engine.
+
+### Verification and scientific boundary
+
+The deterministic suite reached 199 passing tests with five opt-in integrations
+skipped. A separate opt-in test passed through actual Codex CLI 0.147.0 and produced
+a cited synthetic nitrogen observation through the integrated application path.
+The controlled comparison verifies evaluation plumbing, not treatment performance.
+The agent-authored synthetic portfolio is development evidence and is not an
+independent frozen transfer experiment.
+
 ## 2026-11-25 — Phase III coverage and gap-driven collection
 
 ### Implemented

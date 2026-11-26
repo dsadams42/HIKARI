@@ -15,9 +15,24 @@ KNOWN_CAPABILITIES = frozenset(
     }
 )
 
-# Only capabilities exercised by the first single-task substrate.
+# Capabilities with executable Phase III implementations.  Availability is still
+# checked per workflow because a provider, policy, or authorization may be absent.
 IMPLEMENTED_CAPABILITIES = frozenset(
     {
+        "task_planning",
+        "information_discovery",
+        "information_acquisition",
         "evidence_extraction",
+        "deterministic_transformation",
+        "evidence_synthesis",
+        "entity_resolution",
+        "spatial_resolution",
+        "scientific_validation",
+        "coverage_assessment",
     }
 )
+
+# The original one-shot ExecutionEngine has no service orchestration and may only
+# perform bounded extraction directly.  Other capabilities execute through the
+# Phase III workflow runtime and its registered application-owned handlers.
+DIRECT_REASONING_CAPABILITIES = frozenset({"evidence_extraction"})

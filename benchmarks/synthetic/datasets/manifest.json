@@ -1,0 +1,11 @@
+{
+  "synthetic": true,
+  "project": "Synthetic scientific dataset inventory",
+  "adaptation_pair_count": 4,
+  "development_task_count": 3,
+  "holdout_task_count": 3,
+  "reference_root": "../_references/datasets",
+  "frozen_transfer_designated": false,
+  "independently_authored": false,
+  "warning": "Agent-authored fixtures support integration testing and do not constitute an independent generalization experiment."
+}

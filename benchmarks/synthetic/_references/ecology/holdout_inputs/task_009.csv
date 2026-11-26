@@ -1,0 +1,2 @@
+entity_id,species,estimate,unit,method,uncertainty,source_uri
+study-9,species-9,19,index,observational,+/-0.9,synthetic://ecology/source-9

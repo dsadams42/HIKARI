@@ -1,0 +1,8 @@
+{
+  "entity_id": "dataset-1",
+  "dataset_name": "Atlas 1",
+  "publisher": "Synthetic Data Office",
+  "coverage": "region-1",
+  "license": "CC-BY-4.0",
+  "source_uri": "synthetic://datasets/source-1"
+}

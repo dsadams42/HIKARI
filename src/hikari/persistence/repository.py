@@ -303,7 +303,7 @@ class ScientificRepository:
     def register_package(self, package: PackageRecord) -> str:
         with self.database.transaction() as connection:
             connection.execute(
-                "INSERT INTO project_packages VALUES (?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO project_packages VALUES (?, ?, ?, ?, ?)",
                 (
                     package.package_digest,
                     package.project_id,
@@ -312,12 +312,24 @@ class ScientificRepository:
                     package.created_at.isoformat(),
                 ),
             )
+            row = connection.execute(
+                "SELECT project_id, package_version, content_json FROM project_packages "
+                "WHERE package_digest = ?",
+                (package.package_digest,),
+            ).fetchone()
+            expected = _dump_value(package.content)
+            if row is None or (
+                row["project_id"], row["package_version"], row["content_json"]
+            ) != (package.project_id, package.package_version, expected):
+                raise IdempotencyConflictError(
+                    "project package version is already registered with different content"
+                )
         return package.package_digest
 
     def register_task(self, task: ScientificTaskRecord) -> str:
         with self.database.transaction() as connection:
             connection.execute(
-                "INSERT INTO scientific_tasks VALUES (?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO scientific_tasks VALUES (?, ?, ?, ?, ?)",
                 (
                     task.task_id,
                     task.project_id,
@@ -326,6 +338,18 @@ class ScientificRepository:
                     task.created_at.isoformat(),
                 ),
             )
+            row = connection.execute(
+                "SELECT project_id, package_digest, configuration_json "
+                "FROM scientific_tasks WHERE task_id = ?",
+                (task.task_id,),
+            ).fetchone()
+            expected = _dump_value(task.configuration)
+            if row is None or (
+                row["project_id"], row["package_digest"], row["configuration_json"]
+            ) != (task.project_id, task.package_digest, expected):
+                raise IdempotencyConflictError(
+                    f"scientific task {task.task_id} is already registered differently"
+                )
         return task.task_id
 
     def add_entity(self, entity: Entity) -> str:

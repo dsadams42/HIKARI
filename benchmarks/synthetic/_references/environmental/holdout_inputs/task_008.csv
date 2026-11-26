@@ -1,0 +1,2 @@
+entity_id,indicator,value,unit,date,source_uri
+station-8,nitrogen,17,mg/L,2026-08-15,synthetic://environmental/source-8

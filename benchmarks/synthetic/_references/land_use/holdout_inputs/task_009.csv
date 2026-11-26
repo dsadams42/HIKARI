@@ -1,0 +1,2 @@
+entity_id,period,original_class,harmonized_class,area_ha,uncertainty,source_uri
+district-9,1990,wood lot,forest,19,approximate,synthetic://land-use/source-9

@@ -1,0 +1,2 @@
+entity_id,asset_name,alias,category,latitude,longitude,source_uri
+asset-2,Beacon 2,B-2,monitoring-hub,42.0,-72.0,synthetic://infrastructure/source-2

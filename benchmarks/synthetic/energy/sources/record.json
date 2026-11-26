@@ -1,0 +1,8 @@
+{
+  "entity_id": "installation-1",
+  "capacity_kw": "2",
+  "duration_h": "3",
+  "generation_kwh": "6",
+  "derivation": "capacity*duration",
+  "source_uri": "synthetic://energy/source-1"
+}

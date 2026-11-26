@@ -1,0 +1,9 @@
+{
+  "entity_id": "study-1",
+  "species": "species-1",
+  "estimate": "3",
+  "unit": "index",
+  "method": "observational",
+  "uncertainty": "+/-0.1",
+  "source_uri": "synthetic://ecology/source-1"
+}

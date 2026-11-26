@@ -206,6 +206,31 @@ def test_atomic_write_rolls_back_every_scientific_record_on_failure(tmp_path: Pa
         repository.get_entity(entity.entity_id)
 
 
+def test_package_and_task_registration_are_idempotent_but_not_overwritable(
+    tmp_path: Path,
+) -> None:
+    repository = _repository(tmp_path)
+    package = PackageRecord(
+        package_digest="b" * 64,
+        project_id="project-001",
+        package_version="0.2.0",
+        content={"objective": "Synthetic scientific persistence test."},
+    )
+    task = ScientificTaskRecord(
+        task_id="task-001",
+        project_id="project-001",
+        package_digest="b" * 64,
+        configuration={"region": "north"},
+    )
+
+    assert repository.register_package(package) == package.package_digest
+    assert repository.register_task(task) == task.task_id
+    with pytest.raises(IdempotencyConflictError, match="registered differently"):
+        repository.register_task(
+            task.model_copy(update={"configuration": {"region": "south"}})
+        )
+
+
 def test_observation_idempotency_replays_identical_write_and_rejects_conflict(
     tmp_path: Path,
 ) -> None:

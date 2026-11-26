@@ -1,0 +1,9 @@
+{
+  "entity_id": "asset-1",
+  "asset_name": "Beacon 1",
+  "alias": "B-1",
+  "category": "monitoring-hub",
+  "latitude": "41.0",
+  "longitude": "-71.0",
+  "source_uri": "synthetic://infrastructure/source-1"
+}

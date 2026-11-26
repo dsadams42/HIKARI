@@ -1,0 +1,9 @@
+{
+  "entity_id": "district-1",
+  "period": "1910",
+  "original_class": "wood lot",
+  "harmonized_class": "forest",
+  "area_ha": "3",
+  "uncertainty": "approximate",
+  "source_uri": "synthetic://land-use/source-1"
+}
