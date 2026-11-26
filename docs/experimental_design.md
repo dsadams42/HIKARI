@@ -20,6 +20,15 @@ Planned stages separately evaluate evidence-to-output extraction, multi-evidence
 
 Order- and runtime-identifier-independent record matching now supports project-defined composite keys, field comparisons, and numerical tolerances. Duplicate keys fail rather than being paired arbitrarily. Implemented metrics include field and record correctness, reference coverage, correct coverage, provenance completeness, unsupported-output rate, abstention agreement, reasoning calls, tool calls, and runtime. Machine-readable JSON and human-readable Markdown reports associate results with treatments, dataset partitions, and package digests. Scientific comparability and noninferiority margins must still be defined before final benchmarking.
 
+### Acquisition-provider experiment
+
+Codex native web search and Firecrawl are separate acquisition treatments. The provider
+comparison service sends identical evaluator-approved queries and result limits to each selected
+provider, preserves raw candidate URLs and failures, and reports unique/duplicate candidates,
+evaluator-declared relevant-source recall, requests, results, bytes, and runtime. Provider corpora
+and ranking behavior can differ, so this comparison does not treat identical queries as identical
+evidence access and does not combine discovery relevance with T1-T5 scientific correctness.
+
 ## Isolation foundation
 
 `ExperimentalManifest` assigns whole experimental items to adaptation, development, or holdout partitions. Construction fails when a group, artifact hash, or source-family identifier crosses partitions. Input references must be relative and traversal-free, and runtime views omit reference-output paths.

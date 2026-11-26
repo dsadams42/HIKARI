@@ -82,7 +82,7 @@ Open **Scientific collection** and choose:
 
 - **Local** for uploaded text, HTML, CSV, JSON, or text-based PDF evidence.
 - **Replay** for a controlled cached discovery corpus.
-- **Live** only when an acquisition provider is explicitly configured and authorized. The current workbench blocks live mode otherwise.
+- **Codex web** for bounded live public search through the locally authenticated Codex CLI. This mode requires its own authorization checkbox and can be constrained to allowed domains.
 
 For local execution:
 
@@ -92,6 +92,8 @@ For local execution:
 4. Select **Launch supervised task**.
 
 For replay discovery, select the synthetic corpus and provide comma-separated terminology and optional preferred source categories. Replay requests are cached and audited; they are never labeled live.
+
+For Codex web discovery, provide terminology, optional allowed domains, explicit Codex-web authorization, acquisition limits, and the separate Codex evidence-transfer authorization. Search results are live. Retrieved content is a provisional citation-backed model representation, not a byte-exact page snapshot, and every resulting observation remains subject to review.
 
 Workflow results distinguish completion, human review, partial completion, blocked operations, terminal failure, and exhausted budgets. A partial result is not a successful task.
 
@@ -131,6 +133,8 @@ synthetic experiments, not independent scientific evaluation. The workbench's co
 button remains a protocol/plumbing check unless its configured executor is explicitly an
 actual reasoning treatment.
 
+The **Acquisition provider comparison** section can run the same approved queries through Codex web and, when separately credentialed and authorized, Firecrawl. It writes independent JSON and Markdown provider metrics and never displays credential values.
+
 Actual treatment executors, evaluator-owned references, and preregistered comparison criteria are required before scientific conclusions.
 
 ## 10. Use the Phase IV CLI
@@ -146,8 +150,25 @@ uv run hikari export-pilot-demonstration --help
 ```
 
 `initialize-project` accepts the three onboarding modes. `run-collection` owns persistent
-multi-round replay execution; `resume-collection` continues an interrupted or incomplete
-run without duplicating prior observations. Pilot export succeeds only after review.
+multi-round replay or Codex-web execution; `resume-collection` continues an interrupted or
+incomplete run without duplicating prior observations. Pilot export succeeds only after review.
+
+Example bounded Codex-web collection arguments:
+
+```powershell
+uv run hikari run-collection `
+  --workspace .\runs\approved-live `
+  --package .\projects\example\project-package.json `
+  --task .\tasks\public-task.json `
+  --collection-id public-live-001 `
+  --terminology "public land cover dataset" `
+  --provider codex-web `
+  --codex-web-allowed-domain usgs.gov `
+  --authorize-codex-web `
+  --authorize-external-transfer `
+  --max-acquisition-requests 4 `
+  --max-acquisition-results 8
+```
 
 ## 11. Diagnose status
 
@@ -170,6 +191,7 @@ Run `uv run hikari --help` for complete argument requirements.
 - **PDF incomplete:** image-only, mixed, malformed, or complex-layout PDFs are flagged. Do not treat partial extraction as complete evidence.
 - **Export rejected:** accepted fields may be incomplete or violate the package schema. Correct review state or package policy; do not bypass validation.
 - **Firecrawl blocked:** no live request is attempted without a credential, explicit authorization, and a bounded budget.
+- **Codex web blocked:** confirm `codex` is installed and authenticated, then provide the per-run authorization flag or checkbox. An empty result with a recorded runtime error is a failed acquisition, not evidence that no relevant public source exists.
 - **Holdout access denied:** this is expected. Evaluation references belong to the evaluator process and must not be copied into runtime workspaces.
 
 ## 13. Prepare real OASIS demonstrations

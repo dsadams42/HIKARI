@@ -11,27 +11,27 @@ from pathlib import Path
 
 from hikari.acquisition.base import AcquisitionProvider
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
-from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
+from hikari.adaptation.single_pass import SinglePassAdapter
+from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.codex_cli import CodexCliBackend, CodexCliConfig
 from hikari.backends.mock import MockReasoningBackend
-from hikari.adaptation.single_pass import SinglePassAdapter
-from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.collection.models import CollectionBudget
 from hikari.collection.service import CollectionCoordinator
 from hikari.collection.store import CollectionStore
-from hikari.discovery.service import DiscoveryObjective
+from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
 from hikari.demonstrations.ingestion import ingest_collection
+from hikari.discovery.service import DiscoveryObjective
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import ProjectInitializationService
-from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.persistence.database import Database
-from hikari.projects.loader import load_project_package
+from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.projects.lifecycle import PackageLifecycleRegistry
+from hikari.projects.loader import load_project_package
 from hikari.workflow.store import WorkflowStore
 
 

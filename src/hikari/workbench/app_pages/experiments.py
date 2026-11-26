@@ -4,11 +4,11 @@ import json
 import os
 import shutil
 import uuid
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
+from hikari.acquisition.base import AcquisitionProvider
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.firecrawl import FirecrawlConfig, FirecrawlProvider
 from hikari.acquisition.models import AcquisitionBudget
@@ -26,7 +26,6 @@ from hikari.evaluation.treatments import (
     TreatmentSpec,
 )
 from hikari.workbench.shared import PROJECT_ROOT, workbench_root
-
 
 portfolio_root = PROJECT_ROOT / "benchmarks" / "synthetic"
 manifests: list[dict[str, object]] = []
@@ -237,7 +236,7 @@ if run_provider_comparison:
         )
         experiment_id = f"acquisition-comparison-{uuid.uuid4().hex[:12]}"
         destination = workbench_root() / "evaluations" / experiment_id
-        providers = {}
+        providers: dict[str, AcquisitionProvider] = {}
         if include_codex:
             executable = shutil.which("codex")
             if executable is None:

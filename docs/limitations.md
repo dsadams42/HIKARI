@@ -12,6 +12,7 @@
 - Coverage objectives are package declarations, not proof of scientific completeness. The persistent replay loop performs bounded multi-round gap follow-up, but source ranking and stopping policies remain experimental.
 - Objective-driven formulation proposes executable methodology but does not validate scientific fitness for use. Clarification and supervised review remain mandatory where meaning or downstream use is unresolved.
 - Reviewed-pilot bootstrapping currently emits a flat entity-attribute CSV and rejects multiple accepted values for one entity/attribute.
+- Codex native web search is live-verified for one bounded USGS query. Codex retrieval produces a citation-backed, model-mediated provisional representation rather than preserved page bytes; it requires scientific review and is not an archival source snapshot.
 
 ## External blockers
 
@@ -32,6 +33,6 @@
 
 ## Security boundary
 
-Historical prompts and retrieved documents are treated as untrusted data. Codex and provider transfers require explicit authorization; native shell/browser/app/plugin surfaces are disabled for runtime Codex; secret-like inputs are redacted; holdout paths, traversal, absolute external paths, symlinks, and Windows junction/reparse escapes are rejected. Tests cover these boundaries and malicious embedded instructions.
+Historical prompts and retrieved documents are treated as untrusted data. Reasoning transfer and Codex-web acquisition require separate explicit authorization; native shell, code mode, browser automation, app, and plugin surfaces are disabled for Codex-web sessions; secret-like queries are denied and diagnostics are redacted. Holdout paths, traversal, absolute external paths, symlinks, and Windows junction/reparse escapes are rejected. Tests cover these boundaries and malicious embedded instructions.
 
 These controls are application and tool boundaries, not full operating-system or network isolation. Literal private/local URI checks are not complete protection against DNS rebinding; production egress control would require infrastructure outside HIKARI. Pattern screening cannot identify every form of controlled scientific information. Only synthetic or explicitly approved public material should be processed until governance is established.

@@ -6,13 +6,13 @@ import uuid
 
 import streamlit as st
 
-from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
+from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.services import EvidenceInput, ResearchApplication
-from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.collection.models import CollectionBudget, CollectionRun
 from hikari.collection.service import CollectionCoordinator
+from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.discovery.service import DiscoveryObjective
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
@@ -23,7 +23,6 @@ from hikari.workbench.shared import (
     media_type,
     project_root,
 )
-
 
 projects = list_projects()
 if not projects:

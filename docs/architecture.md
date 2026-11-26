@@ -82,7 +82,8 @@ resumable workflow execution; transactional scientific records; restricted
 transformations and derivations; entity and controlled spatial resolution;
 layered validation and abstention; immutable review, export, and package lifecycle
 services; isolated treatment evaluation; bounded package refinement; local, replay,
-and credential-gated Firecrawl acquisition; deterministic project-guided discovery;
+explicitly authorized Codex native-web and credential-gated Firecrawl acquisition;
+deterministic project-guided discovery;
 and explicit coverage assessment with bounded follow-up collection.
 
 Coverage objectives are package data. The compiler serializes them into a typed
@@ -140,6 +141,15 @@ persists resulting evidence and observations, calculates aggregate coverage, cre
 follow-up objectives, and records budget or no-new-information stopping. Restart resumes from
 the stored round without duplicating previously persisted scientific records.
 
+`CodexWebSearchProvider` is a separate acquisition adapter, not an expansion of ordinary
+runtime reasoning permissions. It starts an ephemeral, read-only Codex CLI session with native
+web search enabled while shell, code mode, browser automation, apps, and plugins remain disabled.
+Search and retrieval enforce public HTTP(S) targets, optional domain allowlists, sensitive-query
+screening, cumulative budgets, caching, and redacted observable event metadata. Search candidates
+are live source discovery results. Retrieval is explicitly labelled
+`model_mediated_provisional`; it preserves citations and completeness statements but is not a
+byte-exact webpage snapshot. Firecrawl remains a distinct provider and experiment treatment.
+
 ## Dependency posture
 
-The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, pypdf, Pint, and the locally installed Codex CLI. The orchestration layer is custom. Firecrawl v2 is an optional credential-gated HTTP provider rather than a required runtime dependency. No external agent framework or graph database is required.
+The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, pypdf, Pint, and the locally installed Codex CLI. The orchestration layer is custom. Codex native search uses the existing authenticated CLI and does not require a Firecrawl key. Firecrawl v2 remains an optional credential-gated HTTP provider rather than a required runtime dependency. No external agent framework or graph database is required.

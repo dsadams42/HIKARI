@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.base import (
     AcquisitionBudgetExceeded,
     AcquisitionDenied,
     AcquisitionProviderError,
 )
+from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import (
     AcquisitionBudget,
     RetrievalRequest,
@@ -99,6 +99,8 @@ def test_codex_web_builds_bounded_search_command_and_parses_metadata(
     ]
     assert "--ephemeral" in args
     assert "shell_tool" in args and "browser_use" in args
+    assert "code_mode" in args
+    assert "code_mode_host" not in args
     assert observed["schema"]["additionalProperties"] is False  # type: ignore[index]
     assert response.provider == "codex-web"
     assert response.candidates[0].uri.startswith("https://www.usgs.gov/")
@@ -107,6 +109,12 @@ def test_codex_web_builds_bounded_search_command_and_parses_metadata(
     assert event.provider_metadata["web_search_events"][0]["query"].startswith(
         "site:usgs.gov"
     )
+    assert event.provider_metadata["event_type_counts"] == {
+        "item.completed": 1,
+        "thread.started": 1,
+        "turn.completed": 1,
+    }
+    assert event.provider_metadata["item_type_counts"] == {"web_search": 1}
     assert event.provider_metadata["stderr"]["content_redacted"] is True
     assert "provider diagnostic" not in event.model_dump_json()
 
@@ -318,3 +326,40 @@ def test_codex_web_maps_process_failure_without_raw_stderr(
     with pytest.raises(AcquisitionProviderError, match="exited") as failure:
         provider.search(SearchRequest(request_id="failed", query="public science"))
     assert "secret-value" not in str(failure.value)
+
+
+def test_codex_web_redacts_runtime_error_details_but_retains_code(tmp_path: Path) -> None:
+    def runner(
+        args: list[str], input_text: str, timeout_seconds: float
+    ) -> subprocess.CompletedProcess[str]:
+        output_path = Path(args[args.index("--output-last-message") + 1])
+        output_path.write_text('{"candidates":[]}', encoding="utf-8")
+        events = (
+            {
+                "type": "item.completed",
+                "item": {
+                    "type": "error",
+                    "code": "web_search_unavailable",
+                    "message": "provider diagnostic secret-value",
+                },
+            },
+            {"type": "turn.completed", "usage": {}},
+        )
+        return subprocess.CompletedProcess(
+            args, 0, "\n".join(json.dumps(item) for item in events), ""
+        )
+
+    provider = CodexWebSearchProvider(
+        CodexWebConfig(external_transfer_authorized=True),
+        cache_root=tmp_path / "cache",
+        budget=AcquisitionBudget(max_requests=1, max_results=1, max_bytes=1000),
+        runner=runner,
+    )
+    with pytest.raises(AcquisitionProviderError, match="runtime error"):
+        provider.search(SearchRequest(request_id="error-event", query="public science"))
+
+    metadata = provider.cache.events()[0].provider_metadata
+    assert provider.cache.events()[0].provider_status == "live_error"
+    assert metadata["runtime_errors"][0]["code"] == "web_search_unavailable"
+    assert metadata["runtime_errors"][0]["message"]["content_redacted"] is True
+    assert "secret-value" not in json.dumps(metadata)

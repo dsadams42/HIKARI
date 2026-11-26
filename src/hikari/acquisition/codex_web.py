@@ -15,7 +15,11 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from hikari.acquisition.base import AcquisitionDenied, AcquisitionProvider, AcquisitionProviderError
+from hikari.acquisition.base import (
+    AcquisitionDenied,
+    AcquisitionProvider,
+    AcquisitionProviderError,
+)
 from hikari.acquisition.firecrawl import _require_public_http_uri
 from hikari.acquisition.models import (
     AcquisitionBudget,
@@ -29,8 +33,13 @@ from hikari.acquisition.models import (
 )
 from hikari.backends.codex_cli import _strict_output_schema
 
-
 Runner = Callable[[list[str], str, float], subprocess.CompletedProcess[str]]
+
+
+class _CodexWebRuntimeError(AcquisitionProviderError):
+    def __init__(self, operation: str, metadata: dict[str, Any]) -> None:
+        super().__init__(f"Codex web {operation} reported a runtime error")
+        self.metadata = metadata
 
 
 class _WireModel(BaseModel):
@@ -67,7 +76,7 @@ class _RetrievalOutput(_WireModel):
 WireOutput = TypeVar("WireOutput", bound=_WireModel)
 _SENSITIVE = re.compile(
     r"(?:api[_-]?key|access[_-]?token|authorization|password|passwd|secret|credential)\s*[:=]",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -130,7 +139,16 @@ class CodexWebSearchProvider(AcquisitionProvider):
             self._record_search(request, response, cache_hit=True, metadata=response.provider_metadata)
             return response
 
-        output, metadata = self._run_search(request)
+        try:
+            output, metadata = self._run_search(request)
+        except _CodexWebRuntimeError as exc:
+            self._record_failure(
+                request_id=request.request_id,
+                operation="search",
+                parameters={"query": request.query, "limit": request.limit},
+                metadata=exc.metadata,
+            )
+            raise
         candidates: list[SearchCandidate] = []
         for row in output.candidates[: request.limit]:
             _require_public_http_uri(row.uri)
@@ -171,11 +189,20 @@ class CodexWebSearchProvider(AcquisitionProvider):
             self._record_retrieval(request, result, cache_hit=True)
             return result
 
-        output, observable = self._run_structured(
-            _RetrievalOutput,
-            self._retrieval_prompt(request),
-            operation="retrieval",
-        )
+        try:
+            output, observable = self._run_structured(
+                _RetrievalOutput,
+                self._retrieval_prompt(request),
+                operation="retrieval",
+            )
+        except _CodexWebRuntimeError as exc:
+            self._record_failure(
+                request_id=request.request_id,
+                operation="retrieve",
+                parameters={"uri": request.uri, "formats": list(request.formats)},
+                metadata=exc.metadata,
+            )
+            raise
         _require_public_http_uri(output.uri)
         self._require_allowed_domain(output.uri)
         if output.uri.rstrip("/") != request.uri.rstrip("/"):
@@ -248,6 +275,9 @@ class CodexWebSearchProvider(AcquisitionProvider):
                     )
                 if not metadata["turn_completed"]:
                     raise AcquisitionProviderError(f"Codex web {operation} did not complete")
+                if metadata["runtime_errors"]:
+                    metadata.pop("turn_completed", None)
+                    raise _CodexWebRuntimeError(operation, metadata)
                 if not output_path.exists():
                     raise AcquisitionProviderError(
                         f"Codex web {operation} returned no structured output"
@@ -286,7 +316,6 @@ class CodexWebSearchProvider(AcquisitionProvider):
             "shell_tool",
             "unified_exec",
             "code_mode",
-            "code_mode_host",
             "browser_use",
             "browser_use_external",
             "browser_use_full_cdp_access",
@@ -349,6 +378,9 @@ class CodexWebSearchProvider(AcquisitionProvider):
     ) -> dict[str, Any]:
         usage: dict[str, int] = {}
         search_events: list[dict[str, Any]] = []
+        event_type_counts: dict[str, int] = {}
+        item_type_counts: dict[str, int] = {}
+        runtime_errors: list[dict[str, Any]] = []
         turn_completed = False
         for line in completed.stdout.splitlines():
             try:
@@ -357,6 +389,9 @@ class CodexWebSearchProvider(AcquisitionProvider):
                 continue
             if not isinstance(event, dict):
                 continue
+            event_type = event.get("type")
+            if isinstance(event_type, str):
+                event_type_counts[event_type] = event_type_counts.get(event_type, 0) + 1
             if event.get("type") == "turn.completed":
                 turn_completed = True
                 raw_usage = event.get("usage", {})
@@ -367,6 +402,11 @@ class CodexWebSearchProvider(AcquisitionProvider):
                         if isinstance(value, int) and not isinstance(value, bool)
                     }
             item = event.get("item")
+            if isinstance(item, dict) and isinstance(item.get("type"), str):
+                item_type = str(item["type"])
+                item_type_counts[item_type] = item_type_counts.get(item_type, 0) + 1
+                if item_type == "error":
+                    runtime_errors.append(self._redacted_runtime_error(item))
             if (
                 event.get("type") == "item.completed"
                 and isinstance(item, dict)
@@ -384,6 +424,9 @@ class CodexWebSearchProvider(AcquisitionProvider):
             "model": self.config.model or "codex-cli-default-unpinned",
             "usage": usage,
             "web_search_events": search_events,
+            "event_type_counts": dict(sorted(event_type_counts.items())),
+            "item_type_counts": dict(sorted(item_type_counts.items())),
+            "runtime_errors": runtime_errors,
             "turn_completed": turn_completed,
             "snapshot_fidelity": "search_metadata_only",
         }
@@ -395,6 +438,34 @@ class CodexWebSearchProvider(AcquisitionProvider):
                 "content_redacted": True,
             }
         return metadata
+
+    @staticmethod
+    def _redacted_runtime_error(item: dict[str, Any]) -> dict[str, Any]:
+        error: dict[str, Any] = {}
+        code = item.get("code")
+        if isinstance(code, str):
+            error["code"] = code
+        message = item.get("message")
+        if isinstance(message, str):
+            encoded = message.encode("utf-8", errors="replace")
+            error["message"] = {
+                "sha256": hashlib.sha256(encoded).hexdigest(),
+                "character_count": len(message),
+                "content_redacted": True,
+            }
+            lowered = message.lower()
+            error["categories"] = sorted(
+                label
+                for label in (
+                    "disabled",
+                    "tool",
+                    "unavailable",
+                    "unsupported",
+                    "web search",
+                )
+                if label in lowered
+            )
+        return error
 
     def _record_search(
         self,
@@ -436,6 +507,27 @@ class CodexWebSearchProvider(AcquisitionProvider):
                 cache_hit=cache_hit,
                 content_hash=result.content_hash,
                 provider_metadata=result.provider_metadata,
+            )
+        )
+
+    def _record_failure(
+        self,
+        *,
+        request_id: str,
+        operation: str,
+        parameters: dict[str, Any],
+        metadata: dict[str, Any],
+    ) -> None:
+        self.cache.record(
+            AcquisitionEvent(
+                request_id=request_id,
+                operation=operation,
+                provider="codex-web",
+                mode=AcquisitionMode.LIVE,
+                request_parameters=parameters,
+                provider_status="live_error",
+                provider_metadata=metadata,
+                error="Codex web runtime error; details are redacted",
             )
         )
 

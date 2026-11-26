@@ -131,7 +131,7 @@ Phase III adds:
   persisted decisions and review escalation for unresolved identity or geography;
 - layered technical/scientific validation and explicit abstention;
 - immutable package lifecycle, human review, CSV/JSON export, and provenance manifests;
-- local, replay, and credential-gated Firecrawl acquisition providers;
+- local, replay, explicitly authorized Codex-web, and credential-gated Firecrawl acquisition providers;
 - deterministic discovery, coverage assessment, and bounded gap follow-up;
 - isolated treatment evaluation and bounded iterative package refinement;
 - six synthetic project portfolios and a thin localhost Streamlit workbench.
@@ -149,6 +149,7 @@ Phase IV adds:
 - CLI and workbench access to the three onboarding modes, repeated collection, and
   reviewed-pilot export;
 - bounded Firecrawl crawl-job polling with authorization and request-budget boundaries;
+- a separately authorized Codex native-web provider and a provider-neutral Codex-versus-Firecrawl comparison workbench;
 - objective-initialization and scientific-treatment experiment runners with persisted
   actual outputs; and
 - a frozen-framework independent transfer protocol and expanded OASIS onboarding contract.
@@ -190,6 +191,15 @@ The live Codex integration test is opt-in because it invokes an authenticated ex
 $env:HIKARI_RUN_LIVE_CODEX = "1"
 uv run pytest tests/integration/test_live_codex.py -q
 ```
+
+Codex native web search is a separate opt-in transfer path. This bounded check performs one public USGS search with at most two results:
+
+```powershell
+$env:HIKARI_RUN_LIVE_CODEX_WEB = "1"
+uv run pytest tests/integration/test_live_codex_web.py -q
+```
+
+The collection CLI selects it with `--provider codex-web` and requires both `--authorize-codex-web` for search/acquisition and `--authorize-external-transfer` for Codex scientific extraction. Use `--codex-web-allowed-domain` to constrain results.
 
 Validate a demonstration folder without any external transfer:
 
@@ -241,7 +251,7 @@ HIKARI/
 │   ├── evidence/           # Parsing, content store, and lineage
 │   ├── persistence/        # Transactional scientific records
 │   ├── adaptation/         # Single-pass and iterative project learning
-│   ├── acquisition/        # Local, replay, and Firecrawl providers
+│   ├── acquisition/        # Local, replay, Codex-web, and Firecrawl providers
 │   ├── evaluation/         # Isolation, matching, metrics, and reports
 │   └── workbench/          # Local Streamlit operator application
 ├── benchmarks/synthetic/   # Six explicitly synthetic project portfolios
@@ -270,5 +280,5 @@ For local HTTP previewing from the repository root, any simple static file serve
 
 The authoritative identity reference is [`docs/project_identity.md`](docs/project_identity.md), the governing research specification is [`docs/research_brief.md`](docs/research_brief.md), and implemented architecture is documented in [`docs/architecture.md`](docs/architecture.md).
 
-Live Firecrawl is implemented but not verified because no authorized credential or external request budget is available. Real PDT/OASIS adaptation, independently authored frozen-framework transfer, confirmatory treatment comparisons, local-model testing, enterprise authentication, and production deployment remain future work. The current synthetic results establish integrated functionality only; they do not establish scientific effectiveness, generalization, or noninferiority to OASIS. See [`docs/independent_transfer_protocol.md`](docs/independent_transfer_protocol.md).
+Codex native web search is live-verified for one bounded public USGS query. Its retrieval representation is citation-backed but model-mediated and is not a byte-exact source snapshot. Live Firecrawl is implemented but not verified because no authorized credential or external request budget is available. Real PDT/OASIS adaptation, independently authored frozen-framework transfer, confirmatory treatment comparisons, local-model testing, enterprise authentication, and production deployment remain future work. The current synthetic results establish integrated functionality only; they do not establish scientific effectiveness, generalization, or noninferiority to OASIS. See [`docs/independent_transfer_protocol.md`](docs/independent_transfer_protocol.md).
 

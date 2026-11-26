@@ -257,3 +257,19 @@ and four unresolved questions. No independent scientist evaluated their quality.
   implemented and Codex-integrated but needs a task with genuine development failures before
   its comparative value can be evaluated.
 
+## 2026-11-26 — Codex native web acquisition
+
+- Added a separately authorized `CodexWebSearchProvider` using `codex --search exec` with
+  strict structured outputs, public-URI and optional domain enforcement, sensitive-query
+  rejection, cumulative budgets, deterministic caching, and redacted observable event metadata.
+- Added provisional citation-backed retrieval. It is explicitly marked model-mediated and does
+  not claim byte-exact source preservation.
+- Exposed Codex web in the collection CLI and Streamlit workbench without changing ordinary
+  reasoning-session permissions. Added an acquisition-provider experiment surface that keeps
+  Codex and Firecrawl as distinct treatments.
+- Diagnosed a live CLI integration failure: explicitly disabling `code_mode_host` triggers a
+  fail-closed startup error even while code mode is disabled. Leaving that prerequisite setting
+  untouched while continuing to disable code mode restored native web-search invocation.
+- The authorized bounded live test passed one public USGS search with one request and at most two
+  results. Firecrawl remains unverified because no API key or request authorization is available.
+
