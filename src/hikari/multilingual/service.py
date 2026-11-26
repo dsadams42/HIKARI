@@ -123,17 +123,25 @@ class MultilingualEvidenceService:
     def identify_fragment(
         self, fragment: EvidenceFragment, policy: LanguagePolicy
     ) -> LanguageIdentification:
-        candidates = tuple(str(item) for item in policy.expected_source_languages)
-        detected = self.detector.identify(
-            fragment.content,
-            candidate_languages=candidates,
-        )
+        if policy.preferred_detector and policy.preferred_detector != self.detector.detector_id:
+            raise TranslationUnavailableError(
+                f"preferred detector {policy.preferred_detector!r} is not configured"
+            )
         identification_id = _stable_id(
             "language",
             fragment.fragment_id,
             hashlib.sha256(fragment.content.encode("utf-8")).hexdigest(),
             self.detector.detector_id,
             _policy_digest(policy),
+        )
+        try:
+            return self.repository.get_language_identification(identification_id)
+        except KeyError:
+            pass
+        candidates = tuple(str(item) for item in policy.expected_source_languages)
+        detected = self.detector.identify(
+            fragment.content,
+            candidate_languages=candidates,
         )
         return detected.model_copy(
             update={
@@ -168,6 +176,11 @@ class MultilingualEvidenceService:
             raise MultilingualBudgetError(
                 f"evidence fragment count exceeds language policy budget ({policy.max_fragments})"
             )
+        total_characters = sum(len(fragment.content) for fragment in fragments)
+        if total_characters > policy.max_characters:
+            raise MultilingualBudgetError(
+                f"evidence character count exceeds language policy budget ({policy.max_characters})"
+            )
         prepared = tuple(
             self._prepare_fragment(
                 fragment,
@@ -191,6 +204,15 @@ class MultilingualEvidenceService:
                 f"fragment exceeds multilingual character budget ({policy.max_characters})"
             )
         identification = identification or self.identify_fragment(fragment, policy)
+        if (
+            policy.preferred_translation_provider
+            and policy.preferred_translation_provider
+            != self.translation_provider.provider_id
+        ):
+            raise TranslationUnavailableError(
+                "preferred translation provider is not configured: "
+                + policy.preferred_translation_provider
+            )
         detected = identification.detected_language
         if detected is None:
             return _PreparedFragment(
@@ -259,51 +281,71 @@ class MultilingualEvidenceService:
             glossary=policy.glossary,
             max_output_characters=policy.max_characters,
         )
-        try:
-            translated = self.translation_provider.translate(request)
-        except (FileNotFoundError, RuntimeError, ValueError) as exc:
-            raise TranslationUnavailableError(_redacted_error(exc)) from exc
-        if len(translated.translated_text) > policy.max_characters:
-            raise MultilingualBudgetError("translated text exceeds multilingual character budget")
+        existing_translation = self.repository.translation_for_request(request.request_id)
+        if existing_translation is not None:
+            expected_hash = hashlib.sha256(fragment.content.encode("utf-8")).hexdigest()
+            if (
+                existing_translation.policy_digest != _policy_digest(policy)
+                or existing_translation.original_content_hash != expected_hash
+            ):
+                raise TranslationUnavailableError(
+                    "persisted translation request does not match current evidence and policy"
+                )
+            translation = existing_translation
+        else:
+            try:
+                translated = self.translation_provider.translate(request)
+            except (FileNotFoundError, RuntimeError, ValueError) as exc:
+                raise TranslationUnavailableError(_redacted_error(exc)) from exc
+            if len(translated.translated_text) > policy.max_characters:
+                raise MultilingualBudgetError("translated text exceeds multilingual character budget")
+            if tuple(translated.route) != (detected, target):
+                raise TranslationUnavailableError(
+                    "translation provider returned a route not approved by the project policy"
+                )
 
-        checks = validate_preservation(
-            fragment.content,
-            translated.translated_text,
-            protected_terms=policy.protected_terms,
-        )
-        preservation_failed = any(not check.passed for check in checks)
-        disposition = (
-            TranslationDisposition.INVARIANT_FAILURE
-            if preservation_failed
-            else TranslationDisposition.SUPPORTED
-        )
-        translation = TranslationRecord(
-            translation_id=_stable_id(
-                "translation",
-                fragment.fragment_id,
-                _policy_digest(policy),
-                translated.provider_id,
-                translated.model_digest,
-                target,
-            ),
-            fragment_id=fragment.fragment_id,
-            language_identification_id=identification.identification_id,
-            source_language=detected,
-            target_language=target,
-            original_content_hash=hashlib.sha256(
-                fragment.content.encode("utf-8")
-            ).hexdigest(),
-            literal_text=translated.translated_text,
-            provider_id=translated.provider_id,
-            provider_version=translated.provider_version,
-            model_id=translated.model_id,
-            model_digest=translated.model_digest,
-            route=translated.route,
-            preservation_checks=checks,
-            disposition=disposition,
-            warnings=translated.warnings,
-            review_required=preservation_failed or identification.review_required,
-        )
+            checks = validate_preservation(
+                fragment.content,
+                translated.translated_text,
+                protected_terms=policy.protected_terms,
+            )
+            preservation_failed = any(not check.passed for check in checks)
+            disposition = (
+                TranslationDisposition.INVARIANT_FAILURE
+                if preservation_failed
+                else TranslationDisposition.SUPPORTED
+            )
+            translation = TranslationRecord(
+                translation_id=_stable_id(
+                    "translation",
+                    fragment.fragment_id,
+                    _policy_digest(policy),
+                    translated.provider_id,
+                    translated.model_digest,
+                    target,
+                ),
+                fragment_id=fragment.fragment_id,
+                language_identification_id=identification.identification_id,
+                request_id=request.request_id,
+                policy_digest=_policy_digest(policy),
+                source_language=detected,
+                target_language=target,
+                original_content_hash=hashlib.sha256(
+                    fragment.content.encode("utf-8")
+                ).hexdigest(),
+                literal_text=translated.translated_text,
+                provider_id=translated.provider_id,
+                provider_version=translated.provider_version,
+                model_id=translated.model_id,
+                model_digest=translated.model_digest,
+                route=translated.route,
+                runtime_ms=translated.runtime_ms,
+                provider_metadata=translated.metadata,
+                preservation_checks=checks,
+                disposition=disposition,
+                warnings=translated.warnings,
+                review_required=preservation_failed or identification.review_required,
+            )
         interpretation, reasoning_calls = self._interpret_if_needed(
             fragment, translation, policy
         )
@@ -321,6 +363,8 @@ class MultilingualEvidenceService:
                 effective_text=(
                     interpretation.interpreted_text
                     if interpretation is not None
+                    and not interpretation.review_required
+                    and all(check.passed for check in interpretation.preservation_checks)
                     else translation.literal_text
                 ),
                 disposition=translation.disposition,
@@ -357,6 +401,11 @@ class MultilingualEvidenceService:
             or translation.review_required
         ):
             return None, 0
+        interpretation_id = _stable_id("interpretation", translation.translation_id)
+        try:
+            return self.repository.get_translation_interpretation(interpretation_id), 0
+        except KeyError:
+            pass
         request = ReasoningRequest(
             request_id=_stable_id("interpretation", translation.translation_id),
             task_instructions=(
@@ -384,10 +433,14 @@ class MultilingualEvidenceService:
         if result.status is not ReasoningStatus.SUCCEEDED or result.structured_output is None:
             return None, result.usage.reasoning_calls if result.usage else 1
         value = result.structured_output
+        interpretation_checks = validate_preservation(
+            translation.literal_text,
+            value["interpreted_text"],
+            protected_terms=policy.protected_terms,
+        )
+        interpretation_failed = any(not check.passed for check in interpretation_checks)
         interpretation = TranslationInterpretation(
-            interpretation_id=_stable_id(
-                "interpretation", translation.translation_id, result.backend_name
-            ),
+            interpretation_id=interpretation_id,
             translation_id=translation.translation_id,
             interpreted_text=value["interpreted_text"],
             backend_id=result.backend_name,
@@ -395,7 +448,8 @@ class MultilingualEvidenceService:
             glossary_refs=glossary_matches,
             alternatives=tuple(value["alternatives"]),
             warnings=tuple(value["warnings"]),
-            review_required=bool(value["review_required"]),
+            preservation_checks=interpretation_checks,
+            review_required=bool(value["review_required"]) or interpretation_failed,
         )
         return interpretation, result.usage.reasoning_calls if result.usage else 1
 

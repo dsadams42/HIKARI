@@ -107,6 +107,8 @@ class TranslationRecord(MultilingualModel):
     translation_id: str = Field(pattern=IDENTIFIER_PATTERN)
     fragment_id: str = Field(min_length=1)
     language_identification_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    request_id: str = Field(default="legacy-translation-request", pattern=IDENTIFIER_PATTERN)
+    policy_digest: str = Field(default="0" * 64, pattern=r"^[0-9a-f]{64}$")
     source_language: LanguageTag
     target_language: LanguageTag
     original_content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -116,6 +118,8 @@ class TranslationRecord(MultilingualModel):
     model_id: str = Field(min_length=1)
     model_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     route: tuple[LanguageTag, ...] = Field(min_length=2)
+    runtime_ms: float = Field(default=0, ge=0)
+    provider_metadata: dict[str, Any] = Field(default_factory=dict)
     glossary_id: str | None = None
     glossary_version: str | None = None
     preservation_checks: tuple[PreservationCheck, ...] = ()
@@ -136,6 +140,7 @@ class TranslationInterpretation(MultilingualModel):
     glossary_refs: tuple[str, ...] = ()
     alternatives: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
+    preservation_checks: tuple[PreservationCheck, ...] = ()
     review_required: bool = False
     supersedes_interpretation_id: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

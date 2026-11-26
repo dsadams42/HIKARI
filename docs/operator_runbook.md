@@ -247,6 +247,11 @@ arguments for execution and resume. The original source remains authoritative; l
 translations, interpretation records, preservation failures, provider/model digests, and
 review requirements remain distinct in provenance.
 
+At runtime HIKARI rechecks the active catalog metadata, managed path, required files, tokenizer
+paths, and installed-directory digest before loading a model. Abstained evidence never enters
+extraction. Any failed numeric, date, unit, coordinate, URL, identifier, or protected-term check
+keeps the derived text review-bound; it cannot silently become an accepted scientific value.
+
 Example bounded Codex-web collection arguments:
 
 ```powershell

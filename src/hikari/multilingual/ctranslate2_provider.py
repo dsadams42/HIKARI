@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from importlib.metadata import version
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -47,10 +48,15 @@ class CTranslate2TranslationProvider:
         cached = self._loaded.get(model.model_digest)
         if cached is None:
             entry = model.entry
+            root = model.path.resolve(strict=True)
+            source_tokenizer = (root / entry.source_tokenizer).resolve(strict=True)
+            target_tokenizer = (root / entry.target_tokenizer).resolve(strict=True)
+            if root not in source_tokenizer.parents or root not in target_tokenizer.parents:
+                raise ValueError("tokenizer path escapes the installed model directory")
             cached = (
-                self._translator_factory(model.path),
-                self._tokenizer_factory(model.path / entry.source_tokenizer),
-                self._tokenizer_factory(model.path / entry.target_tokenizer),
+                self._translator_factory(root),
+                self._tokenizer_factory(source_tokenizer),
+                self._tokenizer_factory(target_tokenizer),
             )
             self._loaded[model.model_digest] = cached
         return cached
@@ -74,7 +80,7 @@ class CTranslate2TranslationProvider:
         return TranslationResult(
             translated_text=translated,
             provider_id=self.provider_id,
-            provider_version="4",
+            provider_version=version("ctranslate2"),
             model_id=model.entry.model_id,
             model_digest=model.model_digest,
             route=route,

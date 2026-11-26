@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.multilingual.models import LanguageTag
@@ -40,6 +40,17 @@ class ModelCatalogEntry(CatalogModel):
     source_tokenizer: str = Field(min_length=1)
     target_tokenizer: str = Field(min_length=1)
     limitations: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def validate_model_files(self) -> ModelCatalogEntry:
+        required = set(self.required_files)
+        for name in (*self.required_files, self.source_tokenizer, self.target_tokenizer):
+            candidate = Path(name)
+            if candidate.is_absolute() or ".." in candidate.parts or candidate.as_posix() in {"", "."}:
+                raise ValueError("model file paths must be safe relative paths")
+        if self.source_tokenizer not in required or self.target_tokenizer not in required:
+            raise ValueError("tokenizer files must be declared in required_files")
+        return self
 
     @property
     def route(self) -> tuple[str, str]:
@@ -187,7 +198,22 @@ class ModelStore:
             return ()
         value = json.loads(self._manifest_path.read_text(encoding="utf-8"))
         models = tuple(InstalledModel.model_validate(item) for item in value.get("models", []))
-        return tuple(item for item in models if item.path.is_dir())
+        validated: list[InstalledModel] = []
+        for item in models:
+            active_entry = self.catalog.get(item.entry.entry_id)
+            if item.entry != active_entry:
+                raise ValueError(
+                    f"installed model metadata differs from active catalog: {item.entry.entry_id}"
+                )
+            expected_path = (self.root / active_entry.entry_id).resolve()
+            actual_path = item.path.resolve()
+            if actual_path != expected_path or not actual_path.is_dir():
+                raise ValueError(f"installed model path is invalid: {active_entry.entry_id}")
+            digest = self._validate_directory(active_entry, actual_path)
+            if digest != item.model_digest:
+                raise ValueError(f"installed model manifest digest mismatch: {active_entry.entry_id}")
+            validated.append(item.model_copy(update={"path": actual_path}))
+        return tuple(validated)
 
     def for_route(self, source_language: str, target_language: str) -> InstalledModel | None:
         return next(

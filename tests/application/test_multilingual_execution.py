@@ -125,6 +125,41 @@ def test_preservation_failure_requires_review(tmp_path: Path) -> None:
     assert result.review_required is True
 
 
+def test_interpretation_cannot_silently_change_preserved_scientific_values(tmp_path: Path) -> None:
+    repository, fragment = _repository(tmp_path, "Valor 12 mg/L en STATION-12.")
+    service = MultilingualEvidenceService(
+        repository,
+        detector=FakeLanguageDetector(default_language="es"),
+        translation_provider=FakeTranslationProvider(
+            {("es", "en"): "Value 12 mg/L at STATION-12."}
+        ),
+        interpretation_backend=MockReasoningBackend(
+            {
+                "interpreted_text": "Value 21 mg/L at STATION-12.",
+                "alternatives": [],
+                "warnings": [],
+                "review_required": False,
+            }
+        ),
+    )
+    result = service.process_fragment(
+        fragment,
+        LanguagePolicy(
+            working_language="en",
+            allowed_routes=(("es", "en"),),
+            glossary={"Valor": "Value"},
+            protected_terms=("STATION-12",),
+        ),
+    )
+
+    interpretation = repository.get_translation_interpretation(
+        result.interpretation_id or ""
+    )
+    assert interpretation.review_required is True
+    assert any(not check.passed for check in interpretation.preservation_checks)
+    assert result.effective_text == "Value 12 mg/L at STATION-12."
+
+
 def test_unsupported_language_can_abstain_without_fabricating_translation(tmp_path: Path) -> None:
     repository, fragment = _repository(tmp_path, "قيمة علمية")
     service = MultilingualEvidenceService(
@@ -199,6 +234,70 @@ def test_character_budget_is_enforced_before_provider_call(tmp_path: Path) -> No
         )
     assert provider.calls == []
     assert _count(repository, "language_identifications") == 0
+
+
+def test_batch_character_budget_is_aggregate_and_precedes_provider_calls(tmp_path: Path) -> None:
+    repository, first = _repository(tmp_path, "1234")
+    second = EvidenceFragment(
+        fragment_id="fragment-second",
+        artifact_id="artifact-source",
+        content="5678",
+        extraction_method="synthetic",
+    )
+    with repository.atomic() as transaction:
+        transaction.add_fragment(second)
+    provider = FakeTranslationProvider({("es", "en"): "value"})
+    service = MultilingualEvidenceService(
+        repository,
+        detector=FakeLanguageDetector(default_language="es"),
+        translation_provider=provider,
+    )
+
+    with pytest.raises(MultilingualBudgetError, match="character count"):
+        service.process_fragments(
+            (first, second),
+            LanguagePolicy(
+                working_language="en",
+                allowed_routes=(("es", "en"),),
+                max_characters=6,
+            ),
+        )
+    assert provider.calls == []
+
+
+def test_reprocessing_reuses_persisted_translation_without_provider_call(tmp_path: Path) -> None:
+    repository, fragment = _repository(tmp_path, "Valor 12 mg/L.")
+    provider = FakeTranslationProvider({("es", "en"): "Value 12 mg/L."})
+    service = MultilingualEvidenceService(
+        repository,
+        detector=FakeLanguageDetector(default_language="es"),
+        translation_provider=provider,
+    )
+    policy = LanguagePolicy(working_language="en", allowed_routes=(("es", "en"),))
+
+    first = service.process_fragment(fragment, policy)
+    second = service.process_fragment(fragment, policy)
+
+    assert second.translation_id == first.translation_id
+    assert len(provider.calls) == 1
+    assert _count(repository, "translations") == 1
+
+
+def test_provider_provenance_is_persisted(tmp_path: Path) -> None:
+    repository, fragment = _repository(tmp_path, "Valor 12 mg/L.")
+    service = MultilingualEvidenceService(
+        repository,
+        detector=FakeLanguageDetector(default_language="es"),
+        translation_provider=FakeTranslationProvider({("es", "en"): "Value 12 mg/L."}),
+    )
+    result = service.process_fragment(
+        fragment,
+        LanguagePolicy(working_language="en", allowed_routes=(("es", "en"),)),
+    )
+    record = repository.get_translation(result.translation_id or "")
+    assert record.request_id.startswith("translation-request-")
+    assert record.policy_digest != "0" * 64
+    assert record.runtime_ms >= 0
 
 
 def test_batch_failure_rolls_back_all_multilingual_records(tmp_path: Path) -> None:

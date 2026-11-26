@@ -19,7 +19,11 @@ from hikari.compiler.models import (
     ExecutionApproval,
     ScientificTask,
 )
-from hikari.core.capability_registry import default_capability_registry
+from hikari.core.capability_registry import (
+    CapabilityRegistry,
+    CapabilityStatus,
+    default_capability_registry,
+)
 from hikari.core.contracts import (
     IDENTIFIER_PATTERN,
     ExecutionBudget,
@@ -57,7 +61,7 @@ from hikari.persistence.models import (
 from hikari.persistence.repository import ScientificRepository
 from hikari.projects.loader import package_digest
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
-from hikari.projects.models import ProjectPackage
+from hikari.projects.models import ProjectPackage, UnsupportedLanguageAction
 from hikari.resolution.entities import EntityResolver
 from hikari.resolution.models import (
     Coordinate,
@@ -248,7 +252,7 @@ class ResearchApplication:
         if not evidence:
             raise ValueError("controlled local execution requires evidence")
         approval, authorized_digest = self._authorize_package(package, approval)
-        compilation = ProjectExecutionCompiler(default_capability_registry()).compile(
+        compilation = ProjectExecutionCompiler(self._capability_registry(package)).compile(
             package,
             task,
             approval=approval,
@@ -257,9 +261,13 @@ class ResearchApplication:
             package_digest_override=authorized_digest,
         )
         if compilation.workflow is None:
+            gap_details = tuple(
+                f"{gap.capability_id}: {gap.reason}"
+                for gap in compilation.report.capability_gaps
+            )
             raise ValueError(
                 "project package is not executable: "
-                + "; ".join(compilation.report.errors)
+                + "; ".join((*compilation.report.errors, *gap_details))
             )
         documents = tuple(self._ingest(item) for item in evidence)
         resources = _RunResources(package=package, documents=documents)
@@ -282,6 +290,58 @@ class ResearchApplication:
             workflow=workflow,
             artifact_ids=tuple(resources.artifact_by_id),
             fragment_ids=tuple(resources.fragment_by_id),
+        )
+
+    def _capability_registry(self, package: ProjectPackage) -> CapabilityRegistry:
+        registry = default_capability_registry()
+        definitions = list(registry.definitions())
+        policy = package.language_policy
+        if policy is None:
+            return registry
+        unavailable: set[str] = set()
+        if self.multilingual is None or self.language_detector is None:
+            unavailable.add("language_identification")
+        elif policy.preferred_detector and policy.preferred_detector != self.language_detector.detector_id:
+            unavailable.add("language_identification")
+        if self.multilingual is None or self.translation_provider is None:
+            unavailable.add("evidence_translation")
+        elif policy.preferred_translation_provider and (
+            policy.preferred_translation_provider != self.translation_provider.provider_id
+        ):
+            unavailable.add("evidence_translation")
+        elif any(
+            not self.translation_provider.supports(route[0], route[1])
+            for route in policy.allowed_routes
+        ):
+            unavailable.add("evidence_translation")
+        elif (
+            policy.unsupported_language_action
+            is UnsupportedLanguageAction.REQUIRE_REVIEW
+            and any(
+                language != policy.working_language
+                and not self.translation_provider.supports(
+                    language, policy.working_language
+                )
+                for language in policy.expected_source_languages
+            )
+        ):
+            unavailable.add("evidence_translation")
+        if not unavailable:
+            return registry
+        return CapabilityRegistry(
+            [
+                definition.model_copy(
+                    update={
+                        "status": CapabilityStatus.UNAVAILABLE,
+                        "limitations": (
+                            "Required multilingual runtime service or approved route is unavailable.",
+                        ),
+                    }
+                )
+                if definition.capability_id in unavailable
+                else definition
+                for definition in definitions
+            ]
         )
 
     def _authorize_package(
@@ -554,6 +614,8 @@ class ResearchApplication:
         results = {}
         translation_ids: dict[str, str] = {}
         interpretation_ids: dict[str, str] = {}
+        abstained_fragment_ids: list[str] = []
+        multilingual_review_fragment_ids: list[str] = []
         reasoning_calls = 0
         identifications: dict[str, LanguageIdentification] = {}
         for fragment in resources.fragments:
@@ -570,6 +632,10 @@ class ResearchApplication:
         for result in processed:
             results[result.fragment_id] = result.model_dump(mode="json")
             reasoning_calls += result.reasoning_calls
+            if result.abstained:
+                abstained_fragment_ids.append(result.fragment_id)
+            if result.review_required:
+                multilingual_review_fragment_ids.append(result.fragment_id)
             if result.translation_id is not None:
                 translation_ids[result.fragment_id] = result.translation_id
             if result.interpretation_id is not None:
@@ -577,6 +643,8 @@ class ResearchApplication:
         state["multilingual_fragments"] = results
         state["translation_record_ids"] = translation_ids
         state["translation_interpretation_ids"] = interpretation_ids
+        state["abstained_fragment_ids"] = abstained_fragment_ids
+        state["multilingual_review_fragment_ids"] = multilingual_review_fragment_ids
         return OperationResult.completed(state, reasoning_calls=reasoning_calls)
 
     def _extract_observations(
@@ -586,8 +654,11 @@ class ResearchApplication:
         resources = self._resources(context.run_id)
         translations = dict(state.get("translation_record_ids", {}))
         interpretations = dict(state.get("translation_interpretation_ids", {}))
+        abstained = set(state.get("abstained_fragment_ids", []))
         multilingual_context = []
         for fragment in resources.fragments:
+            if fragment.fragment_id in abstained:
+                continue
             translation_id = translations.get(fragment.fragment_id)
             interpretation_id = interpretations.get(fragment.fragment_id)
             multilingual_context.append(
@@ -600,12 +671,8 @@ class ResearchApplication:
                         if isinstance(translation_id, str)
                         else None
                     ),
-                    "translation_interpretation": (
-                        self.repository.get_translation_interpretation(
-                            interpretation_id
-                        ).model_dump(mode="json")
-                        if isinstance(interpretation_id, str)
-                        else None
+                    "translation_interpretation": self._safe_interpretation(
+                        interpretation_id
                     ),
                 }
             )
@@ -619,7 +686,9 @@ class ResearchApplication:
             context={
                 "task": context.workflow.task.model_dump(mode="json"),
                 "evidence_fragments": [
-                    item.model_dump(mode="json") for item in resources.fragments
+                    item.model_dump(mode="json")
+                    for item in resources.fragments
+                    if item.fragment_id not in abstained
                 ],
                 "multilingual_evidence": multilingual_context,
                 "translation_glossary": (
@@ -1078,9 +1147,16 @@ class ResearchApplication:
                 )
                 or bool(entity_decision.get("requires_human_review"))
             )
-            if resolution_requires_review:
+            multilingual_requires_review = bool(
+                set(observation.evidence_fragment_ids)
+                & set(state.get("multilingual_review_fragment_ids", []))
+            )
+            if resolution_requires_review or multilingual_requires_review:
                 scientific_outcome = ValidationDisposition.REQUIRES_HUMAN_REVIEW.value
-                details["resolution_requires_human_review"] = True
+                if resolution_requires_review:
+                    details["resolution_requires_human_review"] = True
+                if multilingual_requires_review:
+                    details["multilingual_requires_human_review"] = True
             validation_id = "validation-" + hashlib.sha256(
                 f"{context.run_id}:{identifier}".encode("utf-8")
             ).hexdigest()[:20]
@@ -1267,6 +1343,8 @@ class ResearchApplication:
             "multilingual_fragments": {},
             "translation_record_ids": {},
             "translation_interpretation_ids": {},
+            "abstained_fragment_ids": [],
+            "multilingual_review_fragment_ids": [],
         }
 
     @staticmethod
@@ -1303,7 +1381,21 @@ class ResearchApplication:
             "translation_interpretation_ids": dict(
                 value.get("translation_interpretation_ids", {})
             ),
+            "abstained_fragment_ids": list(value.get("abstained_fragment_ids", [])),
+            "multilingual_review_fragment_ids": list(
+                value.get("multilingual_review_fragment_ids", [])
+            ),
         }
+
+    def _safe_interpretation(self, interpretation_id: object) -> dict[str, object] | None:
+        if not isinstance(interpretation_id, str):
+            return None
+        interpretation = self.repository.get_translation_interpretation(interpretation_id)
+        if interpretation.review_required or any(
+            not check.passed for check in interpretation.preservation_checks
+        ):
+            return None
+        return interpretation.model_dump(mode="json")
 
     @classmethod
     def _input_state_or_empty(cls, inputs: dict[str, object]) -> dict[str, Any]:

@@ -32,6 +32,13 @@ def test_lingua_respects_candidate_languages() -> None:
     assert {item.language for item in result.candidates} <= {"es", "pt"}
 
 
+def test_lingua_accepts_one_expected_language_without_crashing() -> None:
+    result = LinguaLanguageDetector().identify(
+        "La estación informó una medición.", candidate_languages=("es",)
+    )
+    assert result.detected_language == "es"
+
+
 @pytest.mark.parametrize("text", ["12.5", "-73.2, 41.0", "x"])
 def test_lingua_marks_insufficient_text_indeterminate(text: str) -> None:
     result = LinguaLanguageDetector().identify(text)

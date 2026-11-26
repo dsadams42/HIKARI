@@ -331,4 +331,12 @@ and four unresolved questions. No independent scientist evaluated their quality.
   unauthorized downloads, traversal identifiers, and untranslated-evidence abstention.
 - Real local-model verification remains skipped because no approved assets or routes are
   configured. Fake-provider tests are integration evidence, not multilingual validation.
+- Review hardening now removes abstained fragments from extraction, forces review for failed
+  translation or interpretation invariants, and rejects policy controls that the current engine
+  cannot honestly execute. Direct routes and all-text-fragment scope are the supported v1 subset.
+- Stable request identifiers reuse persisted translations after interrupted execution. Provider
+  timing and model metadata are retained, model assets are checksum-revalidated at use time, and
+  runtime compilation reports unavailable multilingual services or routes as capability gaps.
+- The post-review deterministic suite passes 379 tests with seven authorization-gated live tests
+  skipped. No real translation route has yet been installed or scientifically evaluated.
 

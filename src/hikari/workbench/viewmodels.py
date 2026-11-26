@@ -97,11 +97,17 @@ def multilingual_observation(
                 "route": list(item.route),
                 "provider_id": item.provider_id,
                 "provider_version": item.provider_version,
+                "request_id": item.request_id,
+                "runtime_ms": item.runtime_ms,
                 "model_id": item.model_id,
                 "model_digest": item.model_digest,
-                "license": entry.license if entry is not None else None,
+                "license": (
+                    item.provider_metadata.get("license")
+                    or (entry.license if entry is not None else None)
+                ),
                 "upstream_revision": (
-                    entry.upstream_revision if entry is not None else None
+                    item.provider_metadata.get("upstream_revision")
+                    or (entry.upstream_revision if entry is not None else None)
                 ),
                 "disposition": item.disposition.value,
                 "failed_checks": list(failed),

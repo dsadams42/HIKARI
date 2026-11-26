@@ -90,3 +90,17 @@ def test_tentative_policy_remains_explicit() -> None:
     )
     assert policy.knowledge_status is KnowledgeStatus.TENTATIVELY_INFERRED
 
+
+@pytest.mark.parametrize(
+    "values, message",
+    [
+        ({"auto_detect": False}, "auto_detect"),
+        ({"translation_scope": TranslationScope.MANUAL}, "all_text_fragments"),
+        ({"preserve_original_names": False}, "preserve_original_names"),
+        ({"allowed_routes": (("ru", "de", "en"),)}, "direct routes"),
+    ],
+)
+def test_language_policy_rejects_controls_not_yet_executable(values, message: str) -> None:  # type: ignore[no-untyped-def]
+    with pytest.raises(ValidationError, match=message):
+        LanguagePolicy(working_language="en", **values)
+

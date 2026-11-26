@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable
 
 from hikari.multilingual.models import PreservationCheck
@@ -35,7 +36,7 @@ def _check(
     translated_values = extractor(translated)
     return PreservationCheck(
         check_type=check_type,
-        passed=all(value in translated_values for value in source_values),
+        passed=Counter(source_values) == Counter(translated_values),
         source_values=source_values,
         translated_values=translated_values,
     )

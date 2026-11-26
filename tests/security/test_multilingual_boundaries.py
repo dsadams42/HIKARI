@@ -50,7 +50,7 @@ def _entry() -> ModelCatalogEntry:
         archive_sha256="a" * 64,
         model_digest="b" * 64,
         size_bytes=1,
-        required_files=("model.bin",),
+        required_files=("model.bin", "source.model", "target.model"),
         source_tokenizer="source.model",
         target_tokenizer="target.model",
     )

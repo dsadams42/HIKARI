@@ -42,9 +42,11 @@ class LinguaLanguageDetector:
                     languages = tuple(_BY_TAG[item] for item in normalized)
                 except KeyError as exc:
                     raise ValueError(f"unsupported Lingua language tag: {exc.args[0]}") from exc
-                if len(languages) < 2:
-                    raise ValueError("Lingua candidate restriction requires at least two languages")
-                builder = LanguageDetectorBuilder.from_languages(*languages)
+                builder = (
+                    LanguageDetectorBuilder.from_languages(*languages)
+                    if len(languages) >= 2
+                    else LanguageDetectorBuilder.from_all_languages()
+                )
             else:
                 builder = LanguageDetectorBuilder.from_all_languages()
             self._detectors[normalized] = builder.build()

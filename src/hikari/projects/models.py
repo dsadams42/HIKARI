@@ -53,7 +53,7 @@ class LanguagePolicy(ProjectModel):
     preferred_detector: str | None = None
     preferred_translation_provider: str | None = None
     allowed_routes: tuple[tuple[LanguageTag, ...], ...] = ()
-    translation_scope: TranslationScope = TranslationScope.RELEVANT_FRAGMENTS
+    translation_scope: TranslationScope = TranslationScope.ALL_TEXT_FRAGMENTS
     max_fragments: int = Field(default=100, gt=0)
     max_characters: int = Field(default=1_000_000, gt=0)
     glossary: dict[str, str] = Field(default_factory=dict)
@@ -70,14 +70,22 @@ class LanguagePolicy(ProjectModel):
         output = self.output_language or self.working_language
         object.__setattr__(self, "output_language", output)
         for route in self.allowed_routes:
-            if len(route) < 2:
-                raise ValueError("translation routes require at least source and target")
+            if len(route) != 2:
+                raise ValueError("the current translation engine supports direct routes only")
             if route[-1] != self.working_language:
                 raise ValueError("translation routes must end in the working language")
         if len(set(self.expected_source_languages)) != len(
             self.expected_source_languages
         ):
             raise ValueError("expected source languages must be unique")
+        if not self.auto_detect:
+            raise ValueError("auto_detect=false is not yet supported by supervised execution")
+        if self.translation_scope is not TranslationScope.ALL_TEXT_FRAGMENTS:
+            raise ValueError(
+                "the current execution engine supports all_text_fragments scope only"
+            )
+        if not self.preserve_original_names:
+            raise ValueError("preserve_original_names=false is not yet supported")
         return self
 
 

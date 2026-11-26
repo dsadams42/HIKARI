@@ -663,6 +663,15 @@ class ScientificRepository:
             "translations", "translation_id", translation_id, TranslationRecord
         )
 
+    def translation_for_request(self, request_id: str) -> TranslationRecord | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT content_json FROM translations "
+                "WHERE json_extract(content_json, '$.request_id') = ?",
+                (request_id,),
+            ).fetchone()
+        return None if row is None else TranslationRecord.model_validate_json(row["content_json"])
+
     def get_translation_interpretation(
         self, interpretation_id: str
     ) -> TranslationInterpretation:

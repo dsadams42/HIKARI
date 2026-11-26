@@ -38,6 +38,11 @@ model paths, downloads, or tool permissions. Demonstration-supported policies re
 support status; objective-only model proposals remain tentative. Provider/model availability is
 validated independently at execution time.
 
+The current executable subset requires automatic detection, direct source-to-working-language
+routes, preservation of original names, and `all_text_fragments` scope. Other policy values are
+rejected during package validation instead of being accepted but ignored. A configured preferred
+detector/provider must match the runtime, and missing installed routes surface as capability gaps.
+
 ## Lifecycle and reproducibility
 
 Registered package content is immutable: changing scientific content requires a new version, and revisions retain a parent digest. The lifecycle distinguishes candidate, validated, executable, approved-for-supervised-experimentation, frozen-for-evaluation, superseded, and rejected states. Approval is a package-level execution decision; it does not erase tentative or unresolved assertion-level epistemic status.

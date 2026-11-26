@@ -3,13 +3,20 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+import pytest
+
 from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import AgentDefinition, ExecutionBudget, ReasoningRequest
 from hikari.multilingual.models import LanguageCandidate, LanguageIdentification
 from hikari.multilingual.testing import FakeTranslationProvider
-from hikari.projects.models import KnowledgeStatus, LanguagePolicy, ProjectPackage
+from hikari.projects.models import (
+    KnowledgeStatus,
+    LanguagePolicy,
+    ProjectPackage,
+    UnsupportedLanguageAction,
+)
 from hikari.workflow.models import WorkflowState
 
 
@@ -210,3 +217,63 @@ def test_multilingual_workflow_resumes_without_duplicate_translation(tmp_path: P
     with restarted.repository.database.connect() as connection:
         assert connection.execute("SELECT count(*) FROM language_identifications").fetchone()[0] == 2
         assert connection.execute("SELECT count(*) FROM translations").fetchone()[0] == 2
+
+
+def test_multilingual_package_reports_capability_gap_without_runtime_services(tmp_path: Path) -> None:
+    application = ResearchApplication(
+        tmp_path,
+        extraction_backend=_backend(),
+        allow_unregistered_experimental=True,
+    )
+    with pytest.raises(ValueError, match="evidence_translation.*unavailable"):
+        application.execute_local(
+            _package(),
+            ScientificTask(task_id="missing-language-runtime", objective="Extract.", parameters={}),
+            _evidence(),
+            run_id="missing-language-runtime",
+            approval=ExecutionApproval.EXPERIMENTAL,
+        )
+
+
+def test_abstained_foreign_fragment_is_not_sent_to_extraction(tmp_path: Path) -> None:
+    class ArabicDetector(ScriptDetector):
+        def identify(self, text: str, *, candidate_languages=()):  # type: ignore[no-untyped-def]
+            result = super().identify(text, candidate_languages=candidate_languages)
+            return result.model_copy(update={"detected_language": "ar"})
+
+    seen: list[ReasoningRequest] = []
+    package = _package().model_copy(
+        update={
+            "language_policy": LanguagePolicy(
+                working_language="en",
+                expected_source_languages=("ar",),
+                unsupported_language_action=UnsupportedLanguageAction.ABSTAIN,
+            )
+        }
+    )
+    evidence = (
+        EvidenceInput(
+            source_uri="synthetic://station/ar",
+            media_type="text/plain",
+            content="قيمة علمية".encode(),
+            fragment_id_overrides={0: "fragment-ar"},
+        ),
+    )
+    application = ResearchApplication(
+        tmp_path,
+        extraction_backend=_backend(seen),
+        language_detector=ArabicDetector(),
+        translation_provider=FakeTranslationProvider({}),
+        allow_unregistered_experimental=True,
+    )
+    execution = application.execute_local(
+        package,
+        ScientificTask(task_id="abstain-task", objective="Extract.", parameters={}),
+        evidence,
+        run_id="abstain-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        max_operations=4,
+    )
+    assert execution.workflow.state is WorkflowState.PARTIALLY_COMPLETED
+    assert seen[0].context["evidence_fragments"] == []
+    assert seen[0].context["multilingual_evidence"] == []

@@ -147,7 +147,7 @@ def test_multilingual_observation_keeps_original_and_derived_records_distinct(tm
                 archive_sha256="a" * 64,
                 model_digest="c" * 64,
                 size_bytes=1,
-                required_files=("model.bin",),
+                required_files=("model.bin", "source.model", "target.model"),
                 source_tokenizer="source.model",
                 target_tokenizer="target.model",
             ),

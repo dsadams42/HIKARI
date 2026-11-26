@@ -106,3 +106,25 @@ def test_catalog_loads_packaged_shape(tmp_path: Path) -> None:
     catalog = ModelCatalog.from_path(path)
     assert catalog.get("opus-es-en-ct2").route == ("es", "en")
 
+
+def test_catalog_rejects_unsafe_or_undeclared_tokenizer_paths() -> None:
+    data = _entry("a" * 64).model_dump(mode="json")
+    data["source_tokenizer"] = "../source.spm"
+    with pytest.raises(ValidationError, match="safe relative"):
+        ModelCatalogEntry.model_validate(data)
+    data = _entry("a" * 64).model_dump(mode="json")
+    data["required_files"].remove("source.spm")
+    with pytest.raises(ValidationError, match="required_files"):
+        ModelCatalogEntry.model_validate(data)
+
+
+def test_installed_model_is_revalidated_against_disk_and_active_catalog(tmp_path: Path) -> None:
+    source = tmp_path / "source-model"
+    digest = _model_directory(source)
+    store = ModelStore(tmp_path / "store", ModelCatalog((_entry(digest),)))
+    installed = store.register_local("opus-es-en-ct2", source)
+    (installed.path / "model.bin").write_bytes(b"tampered")
+
+    with pytest.raises(ValueError, match="digest mismatch"):
+        store.installed_models()
+

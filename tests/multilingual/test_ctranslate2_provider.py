@@ -31,6 +31,9 @@ class _Tokenizer:
 
 
 def _installed(tmp_path: Path) -> InstalledModel:
+    (tmp_path / "model.bin").write_bytes(b"model")
+    (tmp_path / "source.spm").write_bytes(b"source")
+    (tmp_path / "target.spm").write_bytes(b"target")
     entry = ModelCatalogEntry(
         entry_id="fixture-es-en",
         provider="ctranslate2",
