@@ -5,6 +5,8 @@ KNOWN_CAPABILITIES = frozenset(
         "task_planning",
         "information_discovery",
         "information_acquisition",
+        "language_identification",
+        "evidence_translation",
         "evidence_extraction",
         "deterministic_transformation",
         "evidence_synthesis",

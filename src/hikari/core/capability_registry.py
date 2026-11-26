@@ -93,6 +93,8 @@ _PURPOSES = {
     "task_planning": "Decompose bounded scientific objectives into explicit tasks.",
     "information_discovery": "Develop and refine project-guided source discovery strategies.",
     "information_acquisition": "Acquire and preserve source artifacts through approved providers.",
+    "language_identification": "Identify the language of scientific evidence without changing its content.",
+    "evidence_translation": "Translate evidence through explicit providers while retaining original provenance.",
     "evidence_extraction": "Produce structured candidate observations from supplied evidence.",
     "deterministic_transformation": "Apply trusted deterministic normalization and computation.",
     "evidence_synthesis": "Combine supported observations while retaining dependencies.",
@@ -106,6 +108,8 @@ _OPERATIONS = {
     "task_planning": ("compile_workflow", "bind_task_variables"),
     "information_discovery": ("plan_queries", "rank_sources"),
     "information_acquisition": ("local", "replay", "live"),
+    "language_identification": ("identify", "identify_spans"),
+    "evidence_translation": ("translate", "validate_preservation"),
     "evidence_extraction": ("bounded_structured_extraction",),
     "deterministic_transformation": ("transform", "derive"),
     "evidence_synthesis": ("multi_observation_derivation",),
@@ -136,7 +140,7 @@ def default_capability_registry() -> CapabilityRegistry:
             CapabilityDefinition(
                 capability_id=capability_id,
                 purpose=_PURPOSES[capability_id],
-                supported_operations=_OPERATIONS.get(capability_id, ()) if implemented else (),
+                supported_operations=_OPERATIONS.get(capability_id, ()),
                 status=(
                     CapabilityStatus.IMPLEMENTED
                     if implemented

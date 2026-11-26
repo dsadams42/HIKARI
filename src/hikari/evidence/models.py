@@ -82,6 +82,8 @@ class Claim(EvidenceModel):
     object_value: Any
     claim_type: ClaimType
     evidence_fragment_ids: tuple[str, ...] = Field(min_length=1)
+    translation_record_ids: tuple[str, ...] = ()
+    translation_interpretation_ids: tuple[str, ...] = ()
 
 
 class Observation(EvidenceModel):
@@ -93,6 +95,8 @@ class Observation(EvidenceModel):
     temporal_context: dict[str, Any] = Field(default_factory=dict)
     geographic_context: dict[str, Any] = Field(default_factory=dict)
     evidence_fragment_ids: tuple[str, ...] = ()
+    translation_record_ids: tuple[str, ...] = ()
+    translation_interpretation_ids: tuple[str, ...] = ()
     uncertainty: dict[str, Any] = Field(default_factory=dict)
     missing_reason: str | None = None
     conflict_group: str | None = None
