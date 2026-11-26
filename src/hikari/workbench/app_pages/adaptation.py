@@ -8,6 +8,9 @@ from hikari.adaptation.single_pass import AdaptationError, SinglePassAdapter
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
 from hikari.core.capability_registry import default_capability_registry
 from hikari.persistence.database import Database
+from hikari.initialization.formulation import FormulationError, ProjectFormulationService
+from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
+from hikari.initialization.service import ProjectInitializationService
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.loader import load_project_package, package_digest
 from hikari.workbench.shared import (
@@ -34,6 +37,19 @@ project_id = st.selectbox(
 )
 st.session_state.selected_project = project_id
 root = project_root(project_id)
+request_path = root / "initialization-request.json"
+initialization_request = (
+    ProjectInitializationRequest.model_validate_json(
+        request_path.read_text(encoding="utf-8")
+    )
+    if request_path.is_file()
+    else None
+)
+if initialization_request is not None:
+    st.info(
+        f"Initialization mode: {initialization_request.mode.value.replace('_', ' ')}",
+        icon=":material/route:",
+    )
 
 with st.form("adaptation_run", border=True):
     project_name = st.text_input(
@@ -51,7 +67,7 @@ with st.form("adaptation_run", border=True):
         key="adaptation_authorized",
     )
     adapt = st.form_submit_button(
-        "Begin bounded adaptation",
+        "Begin bounded project initialization",
         type="primary",
         icon=":material/psychology:",
         width="stretch",
@@ -59,21 +75,62 @@ with st.form("adaptation_run", border=True):
 
 if adapt:
     try:
-        collection = ingest_project(project_id)
         backend = codex_backend(
             root,
             authorized=authorized,
             model=model or None,
         )
+        capabilities = default_capability_registry()
         with st.spinner("Learning an inspectable candidate package…"):
-            outcome = SinglePassAdapter(
-                backend, default_capability_registry()
-            ).adapt(
-                collection,
-                project_name=project_name,
-                output_directory=root / "adaptation-current",
-            )
-    except (AdaptationError, OSError, ValueError) as exc:
+            if initialization_request is None:
+                collection = ingest_project(project_id)
+                outcome = SinglePassAdapter(backend, capabilities).adapt(
+                    collection,
+                    project_name=project_name,
+                    output_directory=root / "adaptation-current",
+                )
+                report_payload = outcome.report.model_dump(mode="json")
+            else:
+                collection = (
+                    ingest_project(project_id)
+                    if initialization_request.mode
+                    in {OnboardingMode.DEMONSTRATION_DRIVEN, OnboardingMode.HYBRID}
+                    else None
+                )
+                initialized = ProjectInitializationService(
+                    formulation_service=ProjectFormulationService(backend, capabilities),
+                    demonstration_adapter=SinglePassAdapter(backend, capabilities),
+                ).initialize(initialization_request, collection=collection)
+                destination = root / "initialization-current"
+                destination.mkdir(parents=True, exist_ok=True)
+                (destination / "project-package.json").write_text(
+                    json.dumps(
+                        initialized.package.model_dump(mode="json"),
+                        indent=2,
+                        sort_keys=True,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                (destination / "knowledge-ledger.json").write_text(
+                    json.dumps(
+                        initialized.ledger.model_dump(mode="json"),
+                        indent=2,
+                        sort_keys=True,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                report_payload = {
+                    "mode": initialized.mode.value,
+                    "formulation": initialized.formulation_report.model_dump(mode="json")
+                    if initialized.formulation_report is not None
+                    else None,
+                    "adaptation": initialized.adaptation_report.model_dump(mode="json")
+                    if initialized.adaptation_report is not None
+                    else None,
+                }
+    except (AdaptationError, FormulationError, OSError, ValueError) as exc:
         st.error(str(exc), title="Adaptation did not complete")
     else:
         st.success(
@@ -81,7 +138,7 @@ if adapt:
             title="Adaptation complete",
             icon=":material/check_circle:",
         )
-        st.json(outcome.report.model_dump(mode="json"), expanded=False)
+        st.json(report_payload, expanded=False)
 
 packages = package_paths(project_id)
 if packages:

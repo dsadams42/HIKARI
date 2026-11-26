@@ -75,6 +75,40 @@ def test_onboarding_page_contains_open_context_prompt(tmp_path: Path) -> None:
         == "Is there anything else you would like HIKARI to know about your project?"
         for element in app.text_area
     )
+    control = app.get("segmented_control")[0]
+    assert control.options == [
+        "Learn from examples",
+        "Start with an objective",
+        "Combine both",
+    ]
+
+
+def test_objective_onboarding_persists_initialization_request(tmp_path: Path) -> None:
+    page = APP.parent / "app_pages" / "onboarding.py"
+    with patch.dict("os.environ", {"HIKARI_WORKBENCH_ROOT": str(tmp_path)}):
+        app = AppTest.from_file(str(page), default_timeout=20).run()
+        app.get("segmented_control")[0].set_value("Start with an objective").run()
+        app.text_input(key="onboarding_project_id").set_value("greenfield-project")
+        app.text_input(key="onboarding_project_name").set_value("Greenfield project")
+        app.text_area(key="onboarding_objective").set_value(
+            "Characterize regional scientific sensor datasets for planning."
+        )
+        app.text_area(key="onboarding_context").set_value(
+            "Do not assume restricted datasets are publicly accessible."
+        )
+        app.form_submit_button[0].click().run()
+
+    assert not app.exception
+    request = json.loads(
+        (
+            tmp_path
+            / "projects"
+            / "greenfield-project"
+            / "initialization-request.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert request["mode"] == "objective_driven"
+    assert request["objective"].startswith("Characterize regional")
 
 
 def test_onboarding_ui_ingests_and_profiles_a_pair(tmp_path: Path) -> None:

@@ -9,6 +9,8 @@ from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.collection.models import CollectionBudget, CollectionRun
+from hikari.collection.service import CollectionCoordinator
 from hikari.discovery.service import DiscoveryObjective
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
@@ -120,6 +122,15 @@ with st.form("scientific_task", border=True):
         key="collection_categories",
         disabled=mode != "Replay",
     )
+    max_rounds = st.number_input(
+        "Maximum acquisition rounds",
+        min_value=1,
+        max_value=10,
+        value=3,
+        step=1,
+        key="collection_max_rounds",
+        disabled=mode != "Replay",
+    )
     model = st.text_input(
         "Codex model override",
         key="collection_model",
@@ -177,7 +188,8 @@ if run:
                         max_bytes=2_000_000,
                     ),
                 )
-                discovery_result = application.execute_discovery(
+                collection_id = f"collection-{uuid.uuid4().hex[:16]}"
+                collection_result = CollectionCoordinator(application).start(
                     active_package,
                     task,
                     provider=provider,
@@ -191,11 +203,28 @@ if run:
                             for item in preferred_categories.split(",")
                             if item.strip()
                         ),
+                        required_attributes=(
+                            active_package.coverage_objective.required_attributes
+                            if active_package.coverage_objective is not None
+                            else ()
+                        ),
                     ),
-                    run_id=run_id,
+                    collection_id=collection_id,
                     approval=ExecutionApproval.APPROVED,
+                    budget=CollectionBudget(
+                        max_rounds=int(max_rounds),
+                        max_follow_up_objectives=5,
+                        max_reasoning_calls=int(max_rounds) * 5,
+                        max_tool_calls=0,
+                        max_acquisition_requests=10,
+                        max_acquisition_results=20,
+                        max_acquisition_bytes=2_000_000,
+                    ),
                 )
-                result = discovery_result.execution
+                st.session_state.last_collection_id = collection_result.collection_id
+                if collection_result.rounds:
+                    st.session_state.last_run_id = collection_result.rounds[-1].workflow_run_id
+                result = collection_result
             else:
                 evidence = tuple(
                     EvidenceInput(
@@ -216,10 +245,18 @@ if run:
     except (OSError, TypeError, ValueError) as exc:
         st.error(str(exc), title="Scientific task failed")
     else:
-        st.session_state.last_run_id = result.workflow.run_id
-        st.success(
-            f"Run {result.workflow.run_id} reached {result.workflow.state.value}.",
-            title="Scientific workflow recorded",
-            icon=":material/check_circle:",
-        )
-        st.json(result.workflow.model_dump(mode="json"), expanded=False)
+        if isinstance(result, CollectionRun):
+            st.success(
+                f"Collection {result.collection_id} reached {result.state.value} after {len(result.rounds)} round(s).",
+                title="Repeated scientific collection recorded",
+                icon=":material/check_circle:",
+            )
+            st.json(result.model_dump(mode="json"), expanded=False)
+        else:
+            st.session_state.last_run_id = result.workflow.run_id
+            st.success(
+                f"Run {result.workflow.run_id} reached {result.workflow.state.value}.",
+                title="Scientific workflow recorded",
+                icon=":material/check_circle:",
+            )
+            st.json(result.workflow.model_dump(mode="json"), expanded=False)

@@ -14,6 +14,7 @@ from hikari.backends.codex_cli import CodexCliBackend, CodexCliConfig
 from hikari.backends.mock import MockReasoningBackend
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.demonstrations.models import DatasetPartition, DemonstrationCollection
+from hikari.initialization.models import ProjectInitializationRequest
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -84,6 +85,28 @@ def ingest_project(project_id: str) -> DemonstrationCollection:
     )
 
 
+def save_initialization_request(
+    request: ProjectInitializationRequest,
+    *,
+    supporting_materials: tuple[tuple[str, bytes], ...] = (),
+) -> Path:
+    root = project_root(request.project_id)
+    destination = root / "initialization-request.json"
+    destination.write_text(
+        json.dumps(request.model_dump(mode="json"), indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    if supporting_materials:
+        material_root = root / "supporting-materials"
+        material_root.mkdir(parents=True, exist_ok=True)
+        for filename, content in supporting_materials:
+            safe_name = Path(filename).name
+            if safe_name in {"", ".", ".."}:
+                raise ValueError("supporting material has no safe filename")
+            (material_root / safe_name).write_bytes(content)
+    return destination
+
+
 def codex_backend(
     workspace: Path,
     *,
@@ -113,7 +136,14 @@ def offline_backend() -> MockReasoningBackend:
 
 def package_paths(project_id: str) -> tuple[Path, ...]:
     root = project_root(project_id)
-    return tuple(sorted(root.glob("adaptation*/project-package.json")))
+    return tuple(
+        sorted(
+            (
+                *root.glob("adaptation*/project-package.json"),
+                *root.glob("initialization*/project-package.json"),
+            )
+        )
+    )
 
 
 def media_type(filename: str) -> str:
@@ -138,5 +168,6 @@ __all__ = [
     "project_root",
     "read_json",
     "save_demonstration_pair",
+    "save_initialization_request",
     "workbench_root",
 ]

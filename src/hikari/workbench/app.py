@@ -34,9 +34,9 @@ page = st.navigation(
             ),
             st.Page(
                 "app_pages/onboarding.py",
-                title="Demonstration onboarding",
+                title="Project onboarding",
                 icon=":material/upload_file:",
-                help="Add paired historical JSON inputs and CSV outputs plus optional scientific context.",
+                help="Learn from examples, start with an objective, or combine both sources of project knowledge.",
             ),
             st.Page(
                 "app_pages/adaptation.py",

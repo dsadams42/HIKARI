@@ -7,6 +7,8 @@ import pandas as pd
 import streamlit as st
 
 from hikari.application.services import ResearchApplication
+from hikari.collection.store import CollectionStore
+from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.workbench.shared import (
     list_projects,
     offline_backend,
@@ -163,3 +165,23 @@ if st.button(
     else:
         st.success(f"Exported to {destination}", title="Export complete")
         st.json(manifest.model_dump(mode="json"), expanded=False)
+
+if st.session_state.get("last_collection_id") and st.button(
+    "Convert reviewed pilot into a demonstration",
+    icon=":material/model_training:",
+    key="review_export_pilot",
+):
+    try:
+        pilot = PilotDemonstrationExporter(
+            application, CollectionStore(application.database)
+        ).export(
+            st.session_state.last_collection_id,
+            root / "demonstrations",
+        )
+    except (OSError, ValueError) as exc:
+        st.error(str(exc), title="Pilot demonstration export failed")
+    else:
+        st.success(
+            f"Reviewed pilot is available at {pilot.demonstration_directory}.",
+            title="Reviewed demonstration created",
+        )
