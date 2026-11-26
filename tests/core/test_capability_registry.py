@@ -6,12 +6,12 @@ from hikari.core.capability_registry import (
 )
 
 
-def test_registry_distinguishes_implemented_and_proposed_capabilities() -> None:
+def test_registry_reports_executable_multilingual_capabilities() -> None:
     registry = default_capability_registry()
 
     assert registry.get("evidence_extraction").status is CapabilityStatus.IMPLEMENTED
-    assert registry.get("language_identification").status is CapabilityStatus.PROPOSED
-    assert registry.get("evidence_translation").status is CapabilityStatus.PROPOSED
+    assert registry.get("language_identification").status is CapabilityStatus.IMPLEMENTED
+    assert registry.get("evidence_translation").status is CapabilityStatus.IMPLEMENTED
     assert "identify" in registry.get("language_identification").supported_operations
     assert "translate" in registry.get("evidence_translation").supported_operations
     assert registry.get("scientific_validation").status is CapabilityStatus.IMPLEMENTED

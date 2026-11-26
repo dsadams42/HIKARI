@@ -415,6 +415,13 @@ def _build_operations(
 def _expected_reasoning_calls(package: ProjectPackage, step: str) -> int:
     if step == "evidence_extraction":
         return 1
+    if step == "evidence_translation":
+        return (
+            1
+            if package.language_policy is not None
+            and bool(package.language_policy.glossary)
+            else 0
+        )
     if step != "scientific_validation":
         return 0
     if (

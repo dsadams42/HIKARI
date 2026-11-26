@@ -42,6 +42,9 @@ from hikari.evidence.models import (
     Observation,
 )
 from hikari.evidence.store import ArtifactStore
+from hikari.multilingual.base import LanguageDetector, TranslationProvider
+from hikari.multilingual.models import LanguageIdentification
+from hikari.multilingual.service import MultilingualEvidenceService
 from hikari.persistence.database import Database
 from hikari.persistence.models import (
     PackageRecord,
@@ -188,16 +191,31 @@ class ResearchApplication:
         workspace: Path,
         *,
         extraction_backend: ReasoningBackend,
+        language_detector: LanguageDetector | None = None,
+        translation_provider: TranslationProvider | None = None,
+        translation_interpretation_backend: ReasoningBackend | None = None,
         lifecycle_registry: PackageLifecycleRegistry | None = None,
         allow_unregistered_experimental: bool = False,
     ) -> None:
         self.workspace = workspace.resolve()
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.extraction_backend = extraction_backend
+        self.language_detector = language_detector
+        self.translation_provider = translation_provider
         self.lifecycle_registry = lifecycle_registry
         self.allow_unregistered_experimental = allow_unregistered_experimental
         self.database = Database(self.workspace / "hikari.sqlite3")
         self.repository = ScientificRepository(self.database)
+        self.multilingual = (
+            MultilingualEvidenceService(
+                self.repository,
+                detector=language_detector,
+                translation_provider=translation_provider,
+                interpretation_backend=translation_interpretation_backend,
+            )
+            if language_detector is not None and translation_provider is not None
+            else None
+        )
         self.artifacts = ArtifactStore(self.workspace / "artifacts")
         self.ingestor = DocumentIngestor(self.artifacts)
         self.workflow_store = WorkflowStore(self.database)
@@ -449,6 +467,12 @@ class ResearchApplication:
     def _register_handlers(self) -> None:
         self.operation_registry.register("task_planning", self._plan_task)
         self.operation_registry.register(
+            "language_identification", self._identify_languages
+        )
+        self.operation_registry.register(
+            "evidence_translation", self._translate_evidence
+        )
+        self.operation_registry.register(
             "evidence_extraction", self._extract_observations
         )
         self.operation_registry.register("entity_resolution", self._resolve_entities)
@@ -489,11 +513,102 @@ class ResearchApplication:
             },
         )
 
+    def _identify_languages(
+        self, context: OperationContext, inputs: dict[str, object]
+    ) -> OperationResult:
+        state = self._input_state_or_empty(inputs)
+        resources = self._resources(context.run_id)
+        policy = resources.package.language_policy
+        if policy is None:
+            return OperationResult.completed(state)
+        if self.multilingual is None:
+            return OperationResult.terminal_failure(
+                "multilingual execution requires configured language detector and translation provider"
+            )
+        if len(resources.fragments) > policy.max_fragments:
+            return OperationResult.terminal_failure(
+                f"evidence fragment count exceeds language policy budget ({policy.max_fragments})"
+            )
+        identifications = {
+            fragment.fragment_id: self.multilingual.identify_fragment(
+                fragment, policy
+            ).model_dump(mode="json")
+            for fragment in resources.fragments
+        }
+        state["language_identifications"] = identifications
+        return OperationResult.completed(state)
+
+    def _translate_evidence(
+        self, context: OperationContext, inputs: dict[str, object]
+    ) -> OperationResult:
+        state = self._input_state(inputs)
+        resources = self._resources(context.run_id)
+        policy = resources.package.language_policy
+        if policy is None:
+            return OperationResult.completed(state)
+        if self.multilingual is None:
+            return OperationResult.terminal_failure(
+                "multilingual execution requires configured language detector and translation provider"
+            )
+        raw_identifications = state.get("language_identifications", {})
+        results = {}
+        translation_ids: dict[str, str] = {}
+        interpretation_ids: dict[str, str] = {}
+        reasoning_calls = 0
+        identifications: dict[str, LanguageIdentification] = {}
+        for fragment in resources.fragments:
+            raw = raw_identifications.get(fragment.fragment_id)
+            if isinstance(raw, dict):
+                identifications[fragment.fragment_id] = (
+                    LanguageIdentification.model_validate(raw)
+                )
+        processed = self.multilingual.process_fragments(
+            resources.fragments,
+            policy,
+            identifications=identifications,
+        )
+        for result in processed:
+            results[result.fragment_id] = result.model_dump(mode="json")
+            reasoning_calls += result.reasoning_calls
+            if result.translation_id is not None:
+                translation_ids[result.fragment_id] = result.translation_id
+            if result.interpretation_id is not None:
+                interpretation_ids[result.fragment_id] = result.interpretation_id
+        state["multilingual_fragments"] = results
+        state["translation_record_ids"] = translation_ids
+        state["translation_interpretation_ids"] = interpretation_ids
+        return OperationResult.completed(state, reasoning_calls=reasoning_calls)
+
     def _extract_observations(
         self, context: OperationContext, inputs: dict[str, object]
     ) -> OperationResult:
-        del inputs
+        state = self._input_state_or_empty(inputs)
         resources = self._resources(context.run_id)
+        translations = dict(state.get("translation_record_ids", {}))
+        interpretations = dict(state.get("translation_interpretation_ids", {}))
+        multilingual_context = []
+        for fragment in resources.fragments:
+            translation_id = translations.get(fragment.fragment_id)
+            interpretation_id = interpretations.get(fragment.fragment_id)
+            multilingual_context.append(
+                {
+                    "original_fragment": fragment.model_dump(mode="json"),
+                    "literal_translation": (
+                        self.repository.get_translation(translation_id).model_dump(
+                            mode="json"
+                        )
+                        if isinstance(translation_id, str)
+                        else None
+                    ),
+                    "translation_interpretation": (
+                        self.repository.get_translation_interpretation(
+                            interpretation_id
+                        ).model_dump(mode="json")
+                        if isinstance(interpretation_id, str)
+                        else None
+                    ),
+                }
+            )
         request = ReasoningRequest(
             request_id=f"extract-{context.run_id}",
             task_instructions=(
@@ -506,6 +621,12 @@ class ResearchApplication:
                 "evidence_fragments": [
                     item.model_dump(mode="json") for item in resources.fragments
                 ],
+                "multilingual_evidence": multilingual_context,
+                "translation_glossary": (
+                    resources.package.language_policy.glossary
+                    if resources.package.language_policy is not None
+                    else {}
+                ),
             },
             project_knowledge=resources.package.model_dump(mode="json"),
             constraints=(
@@ -550,6 +671,16 @@ class ResearchApplication:
                             else None
                         ),
                         evidence_fragment_ids=tuple(proposal["evidence_fragment_ids"]),
+                        translation_record_ids=tuple(
+                            translations[identifier]
+                            for identifier in proposal["evidence_fragment_ids"]
+                            if identifier in translations
+                        ),
+                        translation_interpretation_ids=tuple(
+                            interpretations[identifier]
+                            for identifier in proposal["evidence_fragment_ids"]
+                            if identifier in interpretations
+                        ),
                         missing_reason=(
                             proposal["missing_reason"] or None
                             if field_value is None
@@ -575,6 +706,16 @@ class ResearchApplication:
                 value=parsed_value,
                 unit=proposal["unit"] or None,
                 evidence_fragment_ids=tuple(proposal["evidence_fragment_ids"]),
+                translation_record_ids=tuple(
+                    translations[identifier]
+                    for identifier in proposal["evidence_fragment_ids"]
+                    if identifier in translations
+                ),
+                translation_interpretation_ids=tuple(
+                    interpretations[identifier]
+                    for identifier in proposal["evidence_fragment_ids"]
+                    if identifier in interpretations
+                ),
                 missing_reason=proposal["missing_reason"] or None,
                 conflict_group=proposal["conflict_group"] or None,
                 geographic_context=self._geographic_context(proposal),
@@ -605,8 +746,13 @@ class ResearchApplication:
                         f"{context.idempotency_key}:{observation.observation_id}"
                     ),
                 )
+        state.update(self._state(observations=observations))
+        state["language_identifications"] = state.get("language_identifications", {})
+        state["multilingual_fragments"] = state.get("multilingual_fragments", {})
+        state["translation_record_ids"] = translations
+        state["translation_interpretation_ids"] = interpretations
         return OperationResult.completed(
-            self._state(observations=observations),
+            state,
             reasoning_calls=result.usage.reasoning_calls if result.usage else 1,
             metadata={"backend": result.backend_name},
         )
@@ -1117,6 +1263,10 @@ class ResearchApplication:
             "validation_ids": [],
             "validation_dispositions": {},
             "coverage_report": None,
+            "language_identifications": {},
+            "multilingual_fragments": {},
+            "translation_record_ids": {},
+            "translation_interpretation_ids": {},
         }
 
     @staticmethod
@@ -1141,6 +1291,18 @@ class ResearchApplication:
                 value.get("validation_dispositions", {})
             ),
             "coverage_report": value.get("coverage_report"),
+            "language_identifications": dict(
+                value.get("language_identifications", {})
+            ),
+            "multilingual_fragments": dict(
+                value.get("multilingual_fragments", {})
+            ),
+            "translation_record_ids": dict(
+                value.get("translation_record_ids", {})
+            ),
+            "translation_interpretation_ids": dict(
+                value.get("translation_interpretation_ids", {})
+            ),
         }
 
     @classmethod
