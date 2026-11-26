@@ -203,4 +203,8 @@ while omitting it from its configured workflow. The compiler now inserts every r
 runtime capability and requires explicit proof for discovery/acquisition performed before
 the workflow. Attribute-bound rules now group inputs by entity and emit independent,
 stable per-entity derivations. Three regressions brought the deterministic count to 232.
+A final sequencing regression showed that configured stages could reverse validation and
+extraction. Runtime scientific stages are now rebuilt in a canonical dependency order;
+package configuration selects stages but cannot place validation before extraction. The
+final deterministic count is 233.
 

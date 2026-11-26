@@ -250,6 +250,35 @@ def test_compiler_inserts_required_validation_when_package_workflow_omits_it() -
     ]
 
 
+def test_compiler_canonicalizes_reversed_extraction_and_validation_order() -> None:
+    package = _package().model_copy(
+        update={
+            "workflow": {
+                "steps": [
+                    "scientific_validation",
+                    "evidence_extraction",
+                    "human_review",
+                ]
+            }
+        }
+    )
+
+    result = ProjectExecutionCompiler(_registry()).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow is not None
+    assert [item.capability_id for item in result.workflow.operations] == [
+        "task_binding",
+        "evidence_extraction",
+        "scientific_validation",
+        "human_review",
+    ]
+    assert result.workflow.operations[2].dependencies == ("evidence-extraction",)
+
+
 def test_compiler_requires_external_discovery_precondition() -> None:
     package = _package().model_copy(
         update={

@@ -270,11 +270,18 @@ def _workflow_steps(
         return (), ["Project workflow steps must be a list of identifiers."]
     ordered: list[str] = ["task_binding"]
     errors: list[str] = []
+    requested_runtime_steps: set[str] = set()
+    human_review_requested = False
     for step in configured:
         normalized = "task_binding" if step == "bind_task_variables" else step
         if normalized in _PRE_WORKFLOW_STEPS:
             # These are performed by the application/provider boundary before the
             # scientific workflow begins. Do not create a false no-op operation.
+            continue
+        if normalized == "human_review":
+            human_review_requested = True
+            continue
+        if normalized == "task_binding":
             continue
         if normalized not in _SYSTEM_STEPS:
             try:
@@ -282,8 +289,7 @@ def _workflow_steps(
             except KeyError:
                 errors.append(f"Unknown workflow step: {step}")
                 continue
-        if normalized not in ordered:
-            ordered.append(normalized)
+            requested_runtime_steps.add(normalized)
     satisfied = set(externally_satisfied_capabilities)
     unsupported_satisfied = satisfied - _PRE_WORKFLOW_STEPS
     if unsupported_satisfied:
@@ -299,16 +305,22 @@ def _workflow_steps(
             "Required pre-workflow capabilities were not satisfied: "
             + ", ".join(sorted(missing_external))
         )
-    insertion_index = (
-        ordered.index("human_review") if "human_review" in ordered else len(ordered)
-    )
+    required_runtime_steps = set(package.required_capabilities) - _PRE_WORKFLOW_STEPS
+    selected_runtime_steps = requested_runtime_steps | required_runtime_steps
+    unknown_runtime_order = selected_runtime_steps - set(_RUNTIME_CAPABILITY_ORDER)
+    if unknown_runtime_order:
+        errors.append(
+            "Runtime capability has no safe dependency order: "
+            + ", ".join(sorted(unknown_runtime_order))
+        )
     for capability_id in _RUNTIME_CAPABILITY_ORDER:
-        if capability_id in package.required_capabilities and capability_id not in ordered:
-            ordered.insert(insertion_index, capability_id)
-            insertion_index += 1
-    if package.extensions.get("scientific_outputs_require_human_approval", True):
-        if "human_review" not in ordered:
-            ordered.append("human_review")
+        if capability_id in selected_runtime_steps:
+            ordered.append(capability_id)
+    if (
+        human_review_requested
+        or package.extensions.get("scientific_outputs_require_human_approval", True)
+    ):
+        ordered.append("human_review")
     return tuple(ordered), errors
 
 
