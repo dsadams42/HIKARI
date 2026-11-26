@@ -98,6 +98,7 @@ class CapabilityGap(ProjectModel):
 class ProjectPackage(ProjectModel):
     """Externalized scientific knowledge consumed by the generalized runtime."""
 
+    contract_version: str = Field(default="1.0.0", pattern=r"^\d+\.\d+\.\d+$")
     package_version: str = Field(pattern=r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
     project_id: str = Field(pattern=IDENTIFIER_PATTERN)
     name: str = Field(min_length=1)

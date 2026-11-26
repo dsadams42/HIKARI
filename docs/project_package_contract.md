@@ -25,9 +25,15 @@ Supported rule states additionally include `experimentally_supported` and `contr
 
 The single-pass adapter produces a strict intermediate proposal. Trusted HIKARI code, rather than the reasoning model, derives and validates the executable package. Known but unimplemented requirements can remain declared while agent execution is limited to implemented capabilities; both conditions are visible in the adaptation report. Unknown requirements become capability gaps and cannot be smuggled into the controlled capability vocabulary.
 
-Packages may only declare identifiers from HIKARI's controlled foundational-capability vocabulary, and agents may only reference capabilities declared by their package. At execution time, the engine separately rejects an agent capability that is known but not yet implemented by that runtime. Packages receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
+Packages may only declare identifiers from HIKARI's controlled foundational-capability vocabulary, and agents may only reference capabilities declared by their package. At execution time, the engine separately rejects an agent capability that is known but not yet implemented by that runtime. Packages declare a contract version and an independent project-package version. They receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
 
 Declarative rules cannot contain Python, shell commands, or arbitrary expressions. The trusted rule engine supports explicit type, unit, date, category, text, and identifier normalization; missing-value coalescing; allowlisted arithmetic; weighted combinations; and aggregations. It uses Pint for dimensional validation and retains package-declared output-unit labels, input values, units, assumptions, evidence fragments, rule version, and observation dependencies. Missing inputs do not produce a value. Dimensional mismatches and division by zero fail explicitly. Pint 0.26.x is used under its BSD-3-Clause license; see the [official package record](https://pypi.org/project/Pint/).
+
+## Lifecycle and reproducibility
+
+Registered package content is immutable: changing scientific content requires a new version, and revisions retain a parent digest. The lifecycle distinguishes candidate, validated, executable, approved-for-supervised-experimentation, frozen-for-evaluation, superseded, and rejected states. Approval is a package-level execution decision; it does not erase tentative or unresolved assertion-level epistemic status.
+
+An explicit active-package selection controls new supervised runs. Rollback changes that selection without rewriting history. Execution, adaptation, and evaluation run identifiers can be associated with the exact immutable package digest, allowing a later process to reproduce the configuration even after newer packages become active.
 
 ## Synthetic packages
 
@@ -35,4 +41,4 @@ Declarative rules cannot contain Python, shell commands, or arbitrary expression
 
 ## Deferred contract features
 
-Package directories split across ontology, discovery, extraction, derivation, validation, workflow, and ledger files are deferred until the adaptation loop demonstrates a need. Version rollback, signatures, human policy-approval promotion, scientific appropriateness adjudication of mathematically valid rules, and iterative adaptation-history selection are not yet implemented.
+Package directories split across ontology, discovery, extraction, derivation, validation, workflow, and ledger files are deferred until the adaptation loop demonstrates a need. Cryptographic signatures, enterprise identity-backed approval, scientific appropriateness adjudication of mathematically valid rules, and iterative adaptation-history selection are not yet implemented.
