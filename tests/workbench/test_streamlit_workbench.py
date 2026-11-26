@@ -188,3 +188,22 @@ def test_experimental_workbench_runs_controlled_comparison(tmp_path: Path) -> No
         "t5_explicit_rule_reference",
     }
 
+
+def test_experimental_workbench_exposes_separate_acquisition_treatments(
+    tmp_path: Path,
+) -> None:
+    page = APP.parent / "app_pages" / "experiments.py"
+    with patch.dict("os.environ", {"HIKARI_WORKBENCH_ROOT": str(tmp_path)}):
+        app = AppTest.from_file(str(page), default_timeout=20).run()
+
+    assert not app.exception
+    assert any(
+        item.value == "Acquisition provider comparison" for item in app.subheader
+    )
+    assert any(item.label == "Include Codex web" for item in app.checkbox)
+    assert any(item.label == "Include Firecrawl" for item in app.checkbox)
+    assert any(
+        item.label == "Authorize Codex live web requests for this comparison"
+        for item in app.checkbox
+    )
+

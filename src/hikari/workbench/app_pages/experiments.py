@@ -1,13 +1,23 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import uuid
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
+from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
+from hikari.acquisition.firecrawl import FirecrawlConfig, FirecrawlProvider
+from hikari.acquisition.models import AcquisitionBudget
 from hikari.application.experiments import ComparativeExperimentService
+from hikari.evaluation.acquisition_providers import (
+    AcquisitionComparisonCase,
+    compare_acquisition_providers,
+    write_acquisition_provider_report,
+)
 from hikari.evaluation.matching import MatchingConfig
 from hikari.evaluation.treatments import (
     ExperimentTreatment,
@@ -155,4 +165,113 @@ if st.button(
     st.success(f"Wrote inspectable reports to {destination}")
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     st.json(result.model_dump(mode="json"), expanded=False)
+
+
+st.subheader("Acquisition provider comparison", icon=":material/travel_explore:")
+st.caption(
+    "Run identical approved public search objectives through separately labelled providers. "
+    "These discovery metrics are not combined with scientific correctness metrics."
+)
+with st.form("acquisition_provider_comparison", border=True):
+    queries = st.text_area(
+        "Approved public search queries (one per line)",
+        placeholder="site:usgs.gov public land cover dataset",
+        key="acquisition_comparison_queries",
+    )
+    relevant_json = st.text_area(
+        "Relevant URLs by query (optional JSON object)",
+        value="{}",
+        key="acquisition_comparison_relevance",
+        help="Map each exact query to a list of evaluator-declared relevant public URLs.",
+    )
+    allowed_domains = st.text_input(
+        "Allowed domains",
+        placeholder="usgs.gov, data.gov",
+        key="acquisition_comparison_domains",
+    )
+    include_codex = st.checkbox("Include Codex web", value=True)
+    authorize_codex = st.checkbox(
+        "Authorize Codex live web requests for this comparison",
+        key="authorize_comparison_codex_web",
+    )
+    include_firecrawl = st.checkbox("Include Firecrawl")
+    authorize_firecrawl = st.checkbox(
+        "Authorize Firecrawl live requests for this comparison",
+        key="authorize_comparison_firecrawl",
+    )
+    result_limit = st.number_input(
+        "Results per query",
+        min_value=1,
+        max_value=10,
+        value=3,
+        key="acquisition_comparison_limit",
+    )
+    run_provider_comparison = st.form_submit_button(
+        "Run acquisition comparison",
+        key="run_acquisition_provider_comparison",
+        type="primary",
+    )
+
+if run_provider_comparison:
+    try:
+        query_values = tuple(line.strip() for line in queries.splitlines() if line.strip())
+        if not query_values:
+            raise ValueError("at least one approved public search query is required")
+        relevance = json.loads(relevant_json)
+        if not isinstance(relevance, dict):
+            raise ValueError("relevant URLs must be a JSON object")
+        domains = tuple(item.strip() for item in allowed_domains.split(",") if item.strip())
+        cases = tuple(
+            AcquisitionComparisonCase(
+                case_id=f"query-{index:03d}",
+                query=query,
+                relevant_uris=frozenset(str(uri) for uri in relevance.get(query, [])),
+                limit=int(result_limit),
+            )
+            for index, query in enumerate(query_values, start=1)
+        )
+        budget = AcquisitionBudget(
+            max_requests=len(cases),
+            max_results=len(cases) * int(result_limit),
+            max_bytes=1_000_000,
+        )
+        experiment_id = f"acquisition-comparison-{uuid.uuid4().hex[:12]}"
+        destination = workbench_root() / "evaluations" / experiment_id
+        providers = {}
+        if include_codex:
+            executable = shutil.which("codex")
+            if executable is None:
+                raise ValueError("Codex CLI is not on PATH")
+            providers["codex_web"] = CodexWebSearchProvider(
+                CodexWebConfig(
+                    executable=executable,
+                    scratch_root=destination / "codex-web-scratch",
+                    external_transfer_authorized=authorize_codex,
+                    allowed_domains=domains,
+                ),
+                cache_root=destination / "codex-web-cache",
+                budget=budget,
+            )
+        if include_firecrawl:
+            providers["firecrawl"] = FirecrawlProvider(
+                FirecrawlConfig(
+                    api_key=os.environ.get("FIRECRAWL_API_KEY"),
+                    external_transfer_authorized=authorize_firecrawl,
+                ),
+                cache_root=destination / "firecrawl-cache",
+                budget=budget,
+            )
+        if not providers:
+            raise ValueError("select at least one acquisition provider")
+        comparison = compare_acquisition_providers(
+            experiment_id=experiment_id,
+            cases=cases,
+            providers=providers,
+        )
+        paths = write_acquisition_provider_report(comparison, destination)
+    except (OSError, TypeError, ValueError) as exc:
+        st.error(str(exc), title="Acquisition comparison failed")
+    else:
+        st.success(f"Wrote acquisition comparison to {paths.json_path}")
+        st.json(comparison.model_dump(mode="json"), expanded=False)
 
