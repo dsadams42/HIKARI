@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -10,8 +11,8 @@ from jsonschema.exceptions import SchemaError
 from hikari.core.contracts import ValidationReport
 
 
-def _path(error_path: object) -> str:
-    parts = list(error_path)  # type: ignore[arg-type]
+def _path(error_path: Iterable[object]) -> str:
+    parts = list(error_path)
     return "$" + "".join(
         f"[{part}]" if isinstance(part, int) else f".{part}" for part in parts
     )

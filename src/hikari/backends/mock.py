@@ -28,8 +28,11 @@ class MockReasoningBackend(ReasoningBackend):
 
     def reason(self, request: ReasoningRequest) -> ReasoningResult:
         output_schema = deepcopy(request.output_schema)
-        raw = self._response(request) if callable(self._response) else self._response
-        output = deepcopy(dict(raw))
+        if isinstance(self._response, Mapping):
+            raw = self._response
+        else:
+            raw = self._response(request)
+        output = deepcopy({key: value for key, value in raw.items()})
         validation = validate_structured_output(output, output_schema)
         trace = (
             TraceEvent(

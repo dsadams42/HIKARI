@@ -205,7 +205,7 @@ class WorkflowRuntime:
             return OperationResult.completed(
                 {"parameters": run.workflow.task.parameters}
             )
-        inputs = {
+        inputs: dict[str, object] = {
             dependency: run.operations[dependency].output
             for dependency in operation.dependencies
         }

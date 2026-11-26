@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
@@ -296,7 +296,7 @@ class ScientificRepository:
         self.database.migrate("scientific_repository", 1, _SCHEMA)
 
     @contextmanager
-    def atomic(self) -> Iterator[ScientificTransaction]:
+    def atomic(self) -> Generator[ScientificTransaction]:
         with self.database.transaction() as connection:
             yield ScientificTransaction(connection)
 
