@@ -84,17 +84,22 @@ Governing specification: [`docs/phase_iii_specification.md`](docs/phase_iii_spec
 
 The verified Phase III baseline is commit `aa395de`: 86 tests passed, two live integration tests were skipped by design, and 103 project checks passed. Work proceeds gate-by-gate without treating interfaces or unit tests as experimental demonstration.
 
-- [ ] G01: compile approved learned packages and unseen tasks into typed workflows.
-- [ ] G02: execute, interrupt, checkpoint, and resume workflows safely.
-- [ ] G03: persist scientific state and reconstruct lineage after restart.
-- [ ] G04: ingest all required local document formats, including page-aware PDF.
-- [ ] G05: execute restricted transformations and derivations.
-- [ ] G06: resolve entities and controlled spatial associations.
-- [ ] G07: validate scientific evidence and abstain explicitly.
-- [ ] G08: review, correct, and export scientific records.
-- [ ] G09: manage immutable project-package lifecycles.
-- [ ] G10-G11: run isolated comparative evaluations with enforceable holdout boundaries.
-- [ ] G12: refine packages through bounded development-set evaluation.
-- [ ] G13-G15: acquire, discover, assess gaps, and conduct bounded follow-up collection.
+- [x] G01: compile approved learned packages and unseen tasks into typed workflows.
+- [x] G02: execute, interrupt, checkpoint, and resume workflows safely.
+- [x] G03: persist scientific state and reconstruct lineage after restart.
+- [x] G04: ingest all required local document formats, including page-aware PDF.
+- [x] G05: execute restricted transformations and derivations.
+- [x] G06: resolve entities and controlled spatial associations.
+- [x] G07: validate scientific evidence and abstain explicitly.
+- [x] G08: review, correct, and export scientific records.
+- [x] G09: manage immutable project-package lifecycles.
+- [x] G10-G11: run isolated comparative evaluations with enforceable holdout boundaries.
+- [x] G12: refine packages through bounded development-set evaluation.
+- [x] G13-G15: acquire, discover, assess gaps, and conduct bounded follow-up collection.
 - [ ] G16: operate the integrated system through a local browser workbench.
 - [ ] Verify all applicable integrated scenarios and publish the Phase III report.
+
+G01-G15 are integration-tested at their component boundaries. That status does not
+yet imply the complete scientist-facing sequence has run end to end. The next
+increment assembles these services into one application API and synthetic portfolio;
+G16 then exposes that API through the local workbench.

@@ -75,9 +75,28 @@ Retrieved content is untrusted data. `ArtifactStore` hashes bytes with SHA-256, 
 
 `ProjectPackage` contains project identity, ontology, output schema, knowledge rules with epistemic status, agent definitions, workflow metadata, unresolved questions, and demonstration references. Stable digests make package content identifiable and comparable.
 
-## Proposed systems
+## Implemented Phase III services
 
-The Phase III branch adds bounded iterative package refinement, local/replay/live acquisition interfaces, deterministic package-guided discovery, explicit treatment contexts, record matching and metrics, persistent workflow checkpoints, and immutable package lifecycle/rollback. These components remain project-independent and consume validated package knowledge rather than embedding synthetic-domain rules.
+The Phase III branch now includes a package-to-workflow compiler; persistent,
+resumable workflow execution; transactional scientific records; restricted
+transformations and derivations; entity and controlled spatial resolution;
+layered validation and abstention; immutable review, export, and package lifecycle
+services; isolated treatment evaluation; bounded package refinement; local, replay,
+and credential-gated Firecrawl acquisition; deterministic project-guided discovery;
+and explicit coverage assessment with bounded follow-up collection.
+
+Coverage objectives are package data. The compiler serializes them into a typed
+`coverage_assessment` operation, while the coverage service distinguishes draft
+from reviewed coverage and emits targeted gaps for missing entities, attributes,
+evidence, source diversity, geography, time, derivation inputs, conflicts, and
+minimum supported observations. The collection loop owns budgets and stopping;
+the application layer supplies the approved acquisition callback. Dynamic workflow
+graph mutation is deliberately avoided at this layer.
+
+These services have been tested individually and at their immediate integration
+boundaries. The unified application service, complete synthetic portfolio, and
+browser workbench remain the next integration increment; the architecture should
+not yet be described as a complete end-to-end research system.
 
 ## Dependency posture
 

@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import AgentDefinition, IDENTIFIER_PATTERN
 from hikari.core.capabilities import KNOWN_CAPABILITIES
+from hikari.coverage.models import CoverageObjective
 from hikari.transformations.models import DeclarativeRule
 from hikari.validation.models import ScientificValidationPolicy
 
@@ -118,6 +119,7 @@ class ProjectPackage(ProjectModel):
     capability_gaps: tuple[CapabilityGap, ...] = ()
     declarative_rules: tuple[DeclarativeRule, ...] = ()
     validation_policy: ScientificValidationPolicy | None = None
+    coverage_objective: CoverageObjective | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -151,4 +153,11 @@ class ProjectPackage(ProjectModel):
         executable_rule_ids = [rule.rule_id for rule in self.declarative_rules]
         if len(executable_rule_ids) != len(set(executable_rule_ids)):
             raise ValueError("declarative rule identifiers must be unique")
+        if (
+            self.coverage_objective is not None
+            and "coverage_assessment" not in self.required_capabilities
+        ):
+            raise ValueError(
+                "a coverage objective requires the coverage_assessment capability"
+            )
         return self

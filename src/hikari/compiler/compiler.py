@@ -300,7 +300,19 @@ def _build_operations(
                 kind=kind,
                 dependencies=(previous,) if previous else (),
                 agent_id=agent_id,
-                configuration={"package_workflow_step": step},
+                configuration={
+                    "package_workflow_step": step,
+                    **(
+                        {
+                            "coverage_objective": package.coverage_objective.model_dump(
+                                mode="json"
+                            )
+                        }
+                        if step == "coverage_assessment"
+                        and package.coverage_objective is not None
+                        else {}
+                    ),
+                },
                 budget=workflow_budget if kind is OperationKind.CAPABILITY else ExecutionBudget(),
                 retryable=kind is OperationKind.CAPABILITY,
                 requires_human_input=kind is OperationKind.HUMAN_GATE,

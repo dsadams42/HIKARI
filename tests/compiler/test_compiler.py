@@ -8,6 +8,7 @@ from hikari.compiler.models import (
     ExecutionApproval,
     ScientificTask,
 )
+from hikari.coverage.models import CoverageObjective
 from hikari.core.capability_registry import (
     CapabilityDefinition,
     CapabilityRegistry,
@@ -37,6 +38,12 @@ def _registry(*, validation_status: CapabilityStatus = CapabilityStatus.IMPLEMEN
                 purpose="Validate evidence support.",
                 supported_operations=("validate",) if validation_status is CapabilityStatus.IMPLEMENTED else (),
                 status=validation_status,
+            ),
+            CapabilityDefinition(
+                capability_id="coverage_assessment",
+                purpose="Assess collection coverage and identify gaps.",
+                supported_operations=("assess",),
+                status=CapabilityStatus.IMPLEMENTED,
             ),
         ]
     )
@@ -249,6 +256,48 @@ def test_tentative_conditional_policy_is_visible_but_not_enforced() -> None:
     assert result.workflow.enforced_requirement_ids == ()
     assert result.workflow.tentative_requirement_ids == ("temperature-review",)
     assert result.workflow.requires_human_review is True
+
+
+def test_compiler_carries_package_coverage_objective_into_workflow() -> None:
+    base = _package()
+    objective = CoverageObjective(
+        required_entities=("station-1",),
+        required_attributes=("temperature",),
+        minimum_evidence_fragments=2,
+    )
+    package = base.model_copy(
+        update={
+            "required_capabilities": (
+                *base.required_capabilities,
+                "coverage_assessment",
+            ),
+            "workflow": {
+                "steps": [
+                    "evidence_extraction",
+                    "scientific_validation",
+                    "coverage_assessment",
+                    "human_review",
+                ]
+            },
+            "coverage_objective": objective,
+        }
+    )
+
+    result = ProjectExecutionCompiler(_registry()).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow is not None
+    operation = next(
+        item
+        for item in result.workflow.operations
+        if item.capability_id == "coverage_assessment"
+    )
+    assert operation.configuration["coverage_objective"] == objective.model_dump(
+        mode="json"
+    )
 
 
 @pytest.mark.parametrize(

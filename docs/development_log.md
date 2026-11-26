@@ -9,6 +9,31 @@
 - Audited the existing runtime/persistence, validation/evaluation, and acquisition/workbench surfaces. The audits confirm that Phase II primitives are reusable but no Phase III gate is yet integrated end to end.
 - Ruling: establish the shared SQLite database boundary with the workflow runtime before extending it into the full scientific repository. This avoids a temporary workflow-only persistence mechanism while retaining Gate 1 as the first functional implementation target.
 
+## 2026-11-25 — Phase III coverage and gap-driven collection
+
+### Implemented
+
+- Added package-defined coverage objectives spanning entity, attribute, evidence,
+  source-family, geographic, temporal, derivation-component, and supported-record
+  requirements.
+- Added deterministic coverage reports that distinguish draft-supported from
+  reviewed-supported observations, identify conflicting evidence, and report
+  duplicate content acquired under distinct source identifiers.
+- Added a bounded follow-up loop with targeted scientific gap objectives and
+  explicit objective-satisfied, no-new-information, budget-exhausted,
+  maximum-iteration, and human-clarification stopping states.
+- Connected coverage objectives to the project-package contract and the compiled
+  `coverage_assessment` workflow operation.
+
+### Verification and boundary
+
+The focused coverage and compiler tests passed, and the complete deterministic
+suite reached 190 passing tests with four opt-in live integrations skipped. A
+controlled synthetic derivation scenario resolved a missing component after one
+targeted follow-up. This verifies the bounded collection-loop contract, not the
+complete replay-discovery-to-scientific-record path; that path remains an
+application-service integration task.
+
 ## 2026-11-25 — Project initialization
 
 ### Scope
