@@ -14,7 +14,7 @@ uv run pytest -q
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 ```
 
-The release verification recorded 217 passing deterministic tests, five skipped opt-in live integrations, and 103 project-identity checks.
+The release verification recorded 229 passing deterministic tests, five skipped opt-in live integrations, and 103 project-identity checks.
 
 ## 2. Start the workbench
 
@@ -85,7 +85,9 @@ Workflow results distinguish completion, human review, partial completion, block
 Open **Evidence and review**:
 
 1. Select an observation.
-2. Inspect its exact scientific record and reconstructed artifact/fragment/operation/package lineage.
+2. Inspect its exact scientific record, cited fragment content and location, source
+   metadata, derivation and rule details, validation reports, and reconstructed
+   artifact/fragment/operation/package lineage.
 3. Choose **Accept**, **Reject**, **Correct**, or **Defer**.
 4. Supply a reviewer identifier and scientific rationale.
 5. For a correction, enter a valid JSON value and unit. HIKARI creates a separate replacement observation and preserves the original.

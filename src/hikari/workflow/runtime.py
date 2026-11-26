@@ -149,6 +149,26 @@ class WorkflowRuntime:
                     run = self.store.get_run(run_id)
                     continue
 
+                remaining_reasoning = (
+                    run.workflow.budget.max_reasoning_calls - run.reasoning_calls
+                )
+                remaining_tools = run.workflow.budget.max_tool_calls - run.tool_calls
+                if (
+                    operation.expected_reasoning_calls > remaining_reasoning
+                    or operation.expected_tool_calls > remaining_tools
+                ):
+                    error = "Workflow execution budget is insufficient for this operation."
+                    self.store.set_operation_state(
+                        run_id,
+                        operation.operation_id,
+                        WorkflowState.BUDGET_EXHAUSTED,
+                        error=error,
+                    )
+                    self.store.set_run_state(
+                        run_id, WorkflowState.BUDGET_EXHAUSTED, error=error
+                    )
+                    return self.store.get_run(run_id)
+
                 result = self._invoke(run, operation)
                 next_reasoning = run.reasoning_calls + result.reasoning_calls
                 next_tools = run.tool_calls + result.tool_calls

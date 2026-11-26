@@ -25,8 +25,6 @@ IMPLEMENTED_CAPABILITIES = frozenset(
         "evidence_extraction",
         "deterministic_transformation",
         "evidence_synthesis",
-        "entity_resolution",
-        "spatial_resolution",
         "scientific_validation",
         "coverage_assessment",
     }

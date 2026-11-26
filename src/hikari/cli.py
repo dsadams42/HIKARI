@@ -16,6 +16,7 @@ from hikari.backends.mock import MockReasoningBackend
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.persistence.database import Database
 from hikari.projects.loader import load_project_package
+from hikari.projects.lifecycle import PackageLifecycleRegistry
 from hikari.workflow.store import WorkflowStore
 
 
@@ -56,8 +57,8 @@ def _parser() -> argparse.ArgumentParser:
 
     export = commands.add_parser("export", help="export status-separated scientific data")
     export.add_argument("--workspace", type=Path, required=True)
-    export.add_argument("--package", type=Path, required=True)
     export.add_argument("--destination", type=Path, required=True)
+    export.add_argument("--run-id", required=True)
     return parser
 
 
@@ -114,15 +115,20 @@ def main(
             payload = run.model_dump(mode="json")
         elif arguments.command == "run-local":
             backend = reasoning_backend or _codex_backend(arguments)
+            lifecycle = PackageLifecycleRegistry(
+                Database(arguments.workspace.resolve() / "lifecycle.sqlite3")
+            )
             application = ResearchApplication(
-                arguments.workspace, extraction_backend=backend
+                arguments.workspace,
+                extraction_backend=backend,
+                lifecycle_registry=lifecycle,
             )
             result = application.execute_local(
                 load_project_package(arguments.package),
                 _task(arguments.task),
                 tuple(_evidence(path) for path in arguments.evidence),
                 run_id=arguments.run_id,
-                approval=ExecutionApproval.EXPERIMENTAL,
+                approval=ExecutionApproval.APPROVED,
                 max_operations=arguments.max_operations,
             )
             payload = result.model_dump(mode="json")
@@ -155,10 +161,9 @@ def main(
             application = ResearchApplication(
                 arguments.workspace, extraction_backend=_offline_backend()
             )
-            package = load_project_package(arguments.package)
             payload = application.export(
                 arguments.destination,
-                output_schema=package.output_schema,
+                workflow_run_id=arguments.run_id,
             ).model_dump(mode="json")
     except (OSError, KeyError, TypeError, ValueError) as exc:
         print(str(exc), file=sys.stderr)

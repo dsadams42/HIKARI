@@ -42,6 +42,8 @@ class WorkflowOperation(CompilerModel):
     agent_id: str | None = None
     configuration: dict[str, Any] = Field(default_factory=dict)
     budget: ExecutionBudget = Field(default_factory=ExecutionBudget)
+    expected_reasoning_calls: int = Field(default=0, ge=0)
+    expected_tool_calls: int = Field(default=0, ge=0)
     retryable: bool = False
     requires_human_input: bool = False
 

@@ -37,7 +37,8 @@ class DeclarativeRule(TransformationModel):
     rule_id: str = Field(pattern=IDENTIFIER_PATTERN)
     version: str = Field(pattern=r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
     operator: RuleOperator
-    input_observation_ids: tuple[str, ...] = Field(min_length=1)
+    input_observation_ids: tuple[str, ...] = ()
+    input_attribute_ids: tuple[str, ...] = ()
     output_attribute_id: str = Field(min_length=1)
     output_unit: str | None = None
     parameters: dict[str, Any] = Field(default_factory=dict)
@@ -46,8 +47,12 @@ class DeclarativeRule(TransformationModel):
 
     @model_validator(mode="after")
     def unique_inputs(self) -> DeclarativeRule:
+        if not self.input_observation_ids and not self.input_attribute_ids:
+            raise ValueError("a declarative rule requires observation or attribute inputs")
         if len(self.input_observation_ids) != len(set(self.input_observation_ids)):
             raise ValueError("declarative rule inputs must be unique")
+        if len(self.input_attribute_ids) != len(set(self.input_attribute_ids)):
+            raise ValueError("declarative rule attribute inputs must be unique")
         return self
 
 

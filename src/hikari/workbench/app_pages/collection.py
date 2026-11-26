@@ -10,13 +10,13 @@ from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.discovery.service import DiscoveryObjective
-from hikari.projects.loader import load_project_package
+from hikari.persistence.database import Database
+from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.workbench.shared import (
     PROJECT_ROOT,
     codex_backend,
     list_projects,
     media_type,
-    package_paths,
     project_root,
 )
 
@@ -36,19 +36,29 @@ project_id = st.selectbox(
 )
 st.session_state.selected_project = project_id
 root = project_root(project_id)
-packages = package_paths(project_id)
-if not packages:
+try:
+    lifecycle = PackageLifecycleRegistry(Database(root / "lifecycle.sqlite3"))
+    active_descriptor = lifecycle.active(project_id)
+    active_package = lifecycle.load(active_descriptor.package_digest)
+except KeyError:
     st.warning(
-        "No learned package is available. Run adaptation before collection.",
-        title="Package required",
+        "No approved package is selected. Approve and select a package before collection.",
+        title="Approved package required",
+    )
+    st.stop()
+if active_descriptor.state not in {
+    PackageState.APPROVED_SUPERVISED,
+    PackageState.FROZEN_EVALUATION,
+}:
+    st.error(
+        f"The selected package is {active_descriptor.state.value}, not approved for execution.",
+        title="Package approval invalid",
     )
     st.stop()
 
-package_path = st.selectbox(
-    "Project package",
-    packages,
-    format_func=lambda path: str(path.relative_to(root)),
-    key="collection_package",
+st.caption(
+    f"Active package: {active_package.package_version} · "
+    f"{active_descriptor.package_digest[:12]} · {active_descriptor.state.value}"
 )
 mode = st.segmented_control(
     "Acquisition mode",
@@ -144,7 +154,9 @@ if run:
             model=model or None,
         )
         application = ResearchApplication(
-            root / "execution", extraction_backend=backend
+            root / "execution",
+            extraction_backend=backend,
+            lifecycle_registry=lifecycle,
         )
         task = ScientificTask(
             task_id=task_id,
@@ -166,7 +178,7 @@ if run:
                     ),
                 )
                 discovery_result = application.execute_discovery(
-                    load_project_package(package_path),
+                    active_package,
                     task,
                     provider=provider,
                     objective=DiscoveryObjective(
@@ -181,7 +193,7 @@ if run:
                         ),
                     ),
                     run_id=run_id,
-                    approval=ExecutionApproval.EXPERIMENTAL,
+                    approval=ExecutionApproval.APPROVED,
                 )
                 result = discovery_result.execution
             else:
@@ -195,11 +207,11 @@ if run:
                     for item in evidence_files
                 )
                 result = application.execute_local(
-                    load_project_package(package_path),
+                    active_package,
                     task,
                     evidence,
                     run_id=run_id,
-                    approval=ExecutionApproval.EXPERIMENTAL,
+                    approval=ExecutionApproval.APPROVED,
                 )
     except (OSError, TypeError, ValueError) as exc:
         st.error(str(exc), title="Scientific task failed")

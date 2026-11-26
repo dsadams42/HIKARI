@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,12 @@ from hikari.compiler.models import (
     ScientificTask,
 )
 from hikari.core.capability_registry import default_capability_registry
-from hikari.core.contracts import ExecutionBudget, ReasoningRequest, ReasoningStatus
+from hikari.core.contracts import (
+    IDENTIFIER_PATTERN,
+    ExecutionBudget,
+    ReasoningRequest,
+    ReasoningStatus,
+)
 from hikari.coverage.models import CoverageRecord
 from hikari.coverage.service import CoverageService
 from hikari.discovery.service import (
@@ -40,6 +46,7 @@ from hikari.persistence.models import (
 )
 from hikari.persistence.repository import ScientificRepository
 from hikari.projects.loader import package_digest
+from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.models import ProjectPackage
 from hikari.review.export import ScientificExporter
 from hikari.review.models import ExportManifest
@@ -156,10 +163,19 @@ _EXTRACTION_SCHEMA: dict[str, Any] = {
 class ResearchApplication:
     """Assemble compiler, runtime, evidence, validation, review, and export services."""
 
-    def __init__(self, workspace: Path, *, extraction_backend: ReasoningBackend) -> None:
+    def __init__(
+        self,
+        workspace: Path,
+        *,
+        extraction_backend: ReasoningBackend,
+        lifecycle_registry: PackageLifecycleRegistry | None = None,
+        allow_unregistered_experimental: bool = False,
+    ) -> None:
         self.workspace = workspace.resolve()
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.extraction_backend = extraction_backend
+        self.lifecycle_registry = lifecycle_registry
+        self.allow_unregistered_experimental = allow_unregistered_experimental
         self.database = Database(self.workspace / "hikari.sqlite3")
         self.repository = ScientificRepository(self.database)
         self.artifacts = ArtifactStore(self.workspace / "artifacts")
@@ -186,8 +202,11 @@ class ResearchApplication:
         budget: ExecutionBudget | None = None,
         max_operations: int | None = None,
     ) -> ApplicationExecution:
+        if re.fullmatch(IDENTIFIER_PATTERN, run_id) is None:
+            raise ValueError("run_id must be a portable HIKARI identifier")
         if not evidence:
             raise ValueError("controlled local execution requires evidence")
+        approval = self._authorize_package(package, approval)
         compilation = ProjectExecutionCompiler(default_capability_registry()).compile(
             package,
             task,
@@ -215,6 +234,40 @@ class ResearchApplication:
             artifact_ids=tuple(resources.artifact_by_id),
             fragment_ids=tuple(resources.fragment_by_id),
         )
+
+    def _authorize_package(
+        self, package: ProjectPackage, requested: ExecutionApproval
+    ) -> ExecutionApproval:
+        """Enforce lifecycle approval at operator-facing application boundaries.
+
+        A registry-less application is an explicit low-level experimental harness used
+        by deterministic tests. Operator surfaces always provide a registry and cannot
+        manufacture approval with an enum value.
+        """
+        if self.lifecycle_registry is None:
+            if (
+                requested is not ExecutionApproval.EXPERIMENTAL
+                or not self.allow_unregistered_experimental
+            ):
+                raise ValueError(
+                    "package execution requires lifecycle approval; unregistered "
+                    "experimental execution is disabled"
+                )
+            return requested
+        descriptor = self.lifecycle_registry.active(package.project_id)
+        digest = package_digest(package)
+        if descriptor.package_digest != digest:
+            raise ValueError("project package is not the lifecycle-selected active version")
+        if descriptor.state not in {
+            PackageState.APPROVED_SUPERVISED,
+            PackageState.FROZEN_EVALUATION,
+        }:
+            raise ValueError(
+                f"active project package is not approved for execution: {descriptor.state.value}"
+            )
+        if requested is not ExecutionApproval.APPROVED:
+            raise ValueError("lifecycle-governed execution requires approved authorization")
+        return ExecutionApproval.APPROVED
 
     def resume(
         self,
@@ -279,9 +332,17 @@ class ResearchApplication:
         return self.repository.list_observations()
 
     def export(
-        self, destination: Path, *, output_schema: dict[str, Any]
+        self,
+        destination: Path,
+        *,
+        workflow_run_id: str,
     ) -> ExportManifest:
-        return self.exporter.export(destination, output_schema=output_schema)
+        package = self._resources(workflow_run_id).package
+        return self.exporter.export(
+            destination,
+            output_schema=package.output_schema,
+            workflow_run_id=workflow_run_id,
+        )
 
     def _ingest(self, source: EvidenceInput) -> IngestedDocument:
         artifact_type = (
@@ -346,12 +407,6 @@ class ResearchApplication:
     def _register_handlers(self) -> None:
         self.operation_registry.register("task_planning", self._plan_task)
         self.operation_registry.register(
-            "information_discovery", self._inspect_evidence_operation
-        )
-        self.operation_registry.register(
-            "information_acquisition", self._inspect_evidence_operation
-        )
-        self.operation_registry.register(
             "evidence_extraction", self._extract_observations
         )
         self.operation_registry.register(
@@ -359,12 +414,6 @@ class ResearchApplication:
         )
         self.operation_registry.register(
             "evidence_synthesis", self._transform_observations
-        )
-        self.operation_registry.register(
-            "entity_resolution", self._inspect_resolution_operation
-        )
-        self.operation_registry.register(
-            "spatial_resolution", self._inspect_resolution_operation
         )
         self.operation_registry.register(
             "scientific_validation", self._validate_observations
@@ -393,39 +442,6 @@ class ResearchApplication:
             metadata={
                 "planning_method": "compiled_workflow",
                 "remaining_capabilities": remaining,
-            },
-        )
-
-    def _inspect_evidence_operation(
-        self, context: OperationContext, inputs: dict[str, object]
-    ) -> OperationResult:
-        state = self._input_state_or_empty(inputs)
-        resources = self._resources(context.run_id)
-        return OperationResult.completed(
-            state,
-            metadata={
-                "operation_mode": "preacquired_or_supplied_evidence",
-                "artifact_count": len(resources.documents),
-                "fragment_count": len(resources.fragments),
-            },
-        )
-
-    def _inspect_resolution_operation(
-        self, context: OperationContext, inputs: dict[str, object]
-    ) -> OperationResult:
-        state = self._input_state_or_empty(inputs)
-        observations = [
-            self.repository.get_observation(identifier)
-            for identifier in state["observation_ids"]
-        ]
-        return OperationResult.completed(
-            state,
-            metadata={
-                "resolution_policy": "preserve_identifiers_and_abstain_on_missing_context",
-                "entity_count": len({item.entity_id for item in observations}),
-                "unresolved_spatial_observations": sum(
-                    not item.geographic_context for item in observations
-                ),
             },
         )
 
@@ -554,18 +570,17 @@ class ResearchApplication:
             output_id = f"{context.run_id}-{rule.rule_id}-output"
             if output_id in observations:
                 continue
-            rule_inputs = [
-                observations[identifier]
-                for identifier in rule.input_observation_ids
-                if identifier in observations
-            ]
+            runtime_rule = self._bind_rule_inputs(rule, observations)
+            if runtime_rule is None:
+                continue
+            rule_inputs = [observations[identifier] for identifier in runtime_rule.input_observation_ids]
             if any(
                 item.conflict_group is not None or item.value is None
                 for item in rule_inputs
             ):
                 continue
             outcome = engine.execute(
-                rule,
+                runtime_rule,
                 observations,
                 output_observation_id=output_id,
                 context=context.workflow.task.parameters,
@@ -606,12 +621,22 @@ class ResearchApplication:
         policy = resources.package.validation_policy or ScientificValidationPolicy(
             policy_id="default-supervised-policy",
             version="1.0.0",
-            semantic_validation_required=False,
+            semantic_validation_required=True,
         )
-        service = ScientificValidationService()
+        semantic_service = ScientificValidationService(
+            semantic_backend=self.extraction_backend
+        )
+        fallback_service = ScientificValidationService()
         dispositions: dict[str, str] = {}
+        semantic_calls = 0
         for identifier in state["observation_ids"]:
             observation = self.repository.get_observation(identifier)
+            service = (
+                fallback_service
+                if policy.semantic_validation_required
+                and semantic_calls >= context.operation.budget.max_reasoning_calls
+                else semantic_service
+            )
             result = service.validate(observation, policy, resources.fragments)
             validation_id = "validation-" + hashlib.sha256(
                 f"{context.run_id}:{identifier}".encode("utf-8")
@@ -627,8 +652,31 @@ class ResearchApplication:
             )
             state["validation_ids"].append(validation_id)
             dispositions[identifier] = result.scientific.disposition.value
+            semantic_calls += int(result.scientific.semantic_backend_used)
         state["validation_dispositions"] = dispositions
-        return OperationResult.completed(state)
+        return OperationResult.completed(state, reasoning_calls=semantic_calls)
+
+    @staticmethod
+    def _bind_rule_inputs(rule, observations: dict[str, Observation]):  # type: ignore[no-untyped-def]
+        if rule.input_observation_ids and all(
+            identifier in observations for identifier in rule.input_observation_ids
+        ):
+            return rule
+        if not rule.input_attribute_ids:
+            return None
+        selected: list[str] = []
+        selected_entities: set[str] = set()
+        for attribute_id in rule.input_attribute_ids:
+            matches = [
+                item for item in observations.values() if item.attribute_id == attribute_id
+            ]
+            if len(matches) != 1:
+                return None
+            selected.append(matches[0].observation_id)
+            selected_entities.add(matches[0].entity_id)
+        if len(selected_entities) != 1:
+            return None
+        return rule.model_copy(update={"input_observation_ids": tuple(selected)})
 
     def _assess_coverage(
         self, context: OperationContext, inputs: dict[str, object]
@@ -641,11 +689,12 @@ class ResearchApplication:
         derivation_inputs: dict[str, tuple[str, ...]] = {}
         for rule in resources.package.declarative_rules:
             output_id = f"{context.run_id}-{rule.rule_id}-output"
-            derivation_inputs[output_id] = tuple(
-                self.repository.get_observation(identifier).attribute_id
-                for identifier in rule.input_observation_ids
-                if identifier in state["observation_ids"]
-            )
+            derivation = self.repository.derivation_for_output(output_id)
+            if derivation is not None:
+                derivation_inputs[output_id] = tuple(
+                    self.repository.get_observation(identifier).attribute_id
+                    for identifier in derivation.input_observation_ids
+                )
         records = []
         for identifier in state["observation_ids"]:
             observation = self.repository.get_observation(identifier)
@@ -732,7 +781,13 @@ class ResearchApplication:
         )
 
     def _resource_path(self, run_id: str) -> Path:
-        return self.workspace / "runs" / run_id / "resources.json"
+        if re.fullmatch(IDENTIFIER_PATTERN, run_id) is None:
+            raise ValueError("run_id must be a portable HIKARI identifier")
+        root = (self.workspace / "runs").resolve()
+        path = (root / run_id / "resources.json").resolve()
+        if root not in path.parents:
+            raise ValueError("run resource path escapes the execution workspace")
+        return path
 
     def _write_run_resources(
         self, run_id: str, resources: _RunResources

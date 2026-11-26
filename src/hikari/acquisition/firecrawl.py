@@ -91,10 +91,10 @@ class FirecrawlProvider(AcquisitionProvider):
             )
             return response
         payload = {
+            **request.parameters,
             "query": request.query,
             "limit": request.limit,
             "sources": [{"type": source} for source in request.source_types],
-            **request.parameters,
         }
         raw = self._post("/search", request.request_id, payload)
         data = raw.get("data", {})
@@ -165,9 +165,9 @@ class FirecrawlProvider(AcquisitionProvider):
             )
             return result
         payload = {
+            **request.parameters,
             "url": request.uri,
             "formats": list(request.formats),
-            **request.parameters,
         }
         raw = self._post("/scrape", request.request_id, payload)
         data = raw.get("data", {})

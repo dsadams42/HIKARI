@@ -183,3 +183,19 @@ Re-review found two partial closures: explicit-context provenance still depended
 
 A continuous workbench run onboarded four environmental demonstrations, executed actual Codex adaptation, approved the learned package, executed an unseen task, reached the human-review state, accepted six evidence-backed output fields, and exported one accepted record with complete provenance. The run exposed four cross-layer defects that narrower tests had not found: Windows inherited a non-UTF-8 subprocess encoding, compiler-inserted capabilities could lack application handlers, repeated synthesis could reproduce an existing derivation output, and `entity_id` observations collided with the export record key. A stochastic composite record also exposed the need for trusted schema-aware field splitting. Each defect was fixed in generalized code and received deterministic regression coverage. The full suite then passed 217 tests with five opt-in integrations skipped.
 
+### Final independent review remediation
+
+The final pre-merge review identified release-blocking governance and scientific-fidelity
+defects despite a green suite. Firecrawl extension parameters can no longer override
+validated request fields. Operator execution now requires the lifecycle-selected,
+approved package; registry-free experimental execution is an explicit test-harness
+opt-in. Entity/spatial services are no longer advertised as executable until their
+decisions are integrated and persisted, and discovery/acquisition no longer appear as
+successful no-op workflow operations. Semantic validation uses the bounded backend when
+policy requires it. Declarative rules can bind unseen observations by semantic attribute,
+workflow budgets reserve calls before invocation, exports are run-scoped, the review UI
+shows supporting scientific material, and run identifiers are validated before any path
+is created. Regression coverage raised the deterministic suite to 228 passing tests with
+five opt-in live integrations skipped. A lifecycle regression covering a package that
+becomes superseded after selection brought the final deterministic count to 229.
+

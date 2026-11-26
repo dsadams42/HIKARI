@@ -30,6 +30,7 @@ from hikari.projects.models import KnowledgeStatus, ProjectPackage, TaskVariable
 
 _MISSING = object()
 _SYSTEM_STEPS = {"bind_task_variables", "task_binding", "human_review"}
+_PRE_WORKFLOW_STEPS = {"information_discovery", "information_acquisition"}
 _AUTHORITATIVE_STATUSES = {
     KnowledgeStatus.EXPLICITLY_PROVIDED,
     KnowledgeStatus.HUMAN_CONFIRMED,
@@ -142,8 +143,11 @@ class ProjectExecutionCompiler:
                 active_requirement_ids=tuple(active),
             )
 
+        expected_reasoning_calls = sum(
+            _expected_reasoning_calls(package, step) for step in steps
+        )
         actual_budget = budget or ExecutionBudget(
-            max_reasoning_calls=max(1, len(package.agents)),
+            max_reasoning_calls=max(1, expected_reasoning_calls),
             max_tool_calls=0,
             max_retries=0,
         )
@@ -250,6 +254,10 @@ def _workflow_steps(
     errors: list[str] = []
     for step in configured:
         normalized = "task_binding" if step == "bind_task_variables" else step
+        if normalized in _PRE_WORKFLOW_STEPS:
+            # These are performed by the application/provider boundary before the
+            # scientific workflow begins. Do not create a false no-op operation.
+            continue
         if normalized not in _SYSTEM_STEPS:
             try:
                 capabilities.get(normalized)
@@ -258,11 +266,6 @@ def _workflow_steps(
                 continue
         if normalized not in ordered:
             ordered.append(normalized)
-    insertion_index = ordered.index("human_review") if "human_review" in ordered else len(ordered)
-    for capability_id in package.required_capabilities:
-        if capability_id not in ordered:
-            ordered.insert(insertion_index, capability_id)
-            insertion_index += 1
     if package.extensions.get("scientific_outputs_require_human_approval", True):
         if "human_review" not in ordered:
             ordered.append("human_review")
@@ -313,13 +316,41 @@ def _build_operations(
                         else {}
                     ),
                 },
-                budget=workflow_budget if kind is OperationKind.CAPABILITY else ExecutionBudget(),
+                budget=(
+                    ExecutionBudget(
+                        max_reasoning_calls=max(
+                            1, _expected_reasoning_calls(package, step)
+                        ),
+                        max_tool_calls=0,
+                        max_retries=workflow_budget.max_retries,
+                        timeout_seconds=workflow_budget.timeout_seconds,
+                    )
+                    if kind is OperationKind.CAPABILITY
+                    else ExecutionBudget()
+                ),
+                expected_reasoning_calls=_expected_reasoning_calls(package, step),
+                expected_tool_calls=0,
                 retryable=kind is OperationKind.CAPABILITY,
                 requires_human_input=kind is OperationKind.HUMAN_GATE,
             )
         )
         previous = operation_id
     return tuple(operations)
+
+
+def _expected_reasoning_calls(package: ProjectPackage, step: str) -> int:
+    if step == "evidence_extraction":
+        return 1
+    if step != "scientific_validation":
+        return 0
+    if (
+        package.validation_policy is not None
+        and not package.validation_policy.semantic_validation_required
+    ):
+        return 0
+    properties = package.output_schema.get("properties", {})
+    candidate_fields = len(properties) if isinstance(properties, dict) else 1
+    return max(1, candidate_fields + len(package.declarative_rules))
 
 
 def _portable_identifier(prefix: str, material: str) -> str:

@@ -127,7 +127,8 @@ Phase III adds:
 - transactional evidence, observation, derivation, validation, review, correction, and lineage records;
 - text, HTML, CSV, JSON, and page-aware text-PDF ingestion;
 - restricted declarative transformation and derivation rules;
-- conservative entity and controlled WGS84 spatial resolution;
+- conservative entity and controlled WGS84 spatial resolution services (not yet
+  integrated into application workflows and therefore reported as capability gaps);
 - layered technical/scientific validation and explicit abstention;
 - immutable package lifecycle, human review, CSV/JSON export, and provenance manifests;
 - local, replay, and credential-gated Firecrawl acquisition providers;

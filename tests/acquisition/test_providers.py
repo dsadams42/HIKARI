@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from hikari.acquisition.firecrawl import FirecrawlConfig, FirecrawlProvider
 from hikari.acquisition.local import LocalAcquisitionProvider
@@ -251,3 +252,26 @@ def test_firecrawl_rejects_sensitive_search_material_before_transfer(tmp_path: P
                 limit=1,
             )
         )
+
+
+@pytest.mark.parametrize(
+    ("request_type", "parameters", "reserved"),
+    [
+        (SearchRequest, {"query": "api_key=stolen"}, "query"),
+        (SearchRequest, {"limit": 100}, "limit"),
+        (SearchRequest, {"sources": [{"type": "images"}]}, "sources"),
+        (RetrievalRequest, {"url": "http://127.0.0.1/private"}, "url"),
+        (RetrievalRequest, {"formats": ["rawHtml"]}, "formats"),
+    ],
+)
+def test_acquisition_requests_reject_reserved_provider_parameter_overrides(
+    request_type, parameters: dict[str, object], reserved: str
+) -> None:  # type: ignore[no-untyped-def]
+    values = {"request_id": "reserved-override", "parameters": parameters}
+    if request_type is SearchRequest:
+        values["query"] = "approved public science"
+    else:
+        values["uri"] = "https://public.example/report"
+
+    with pytest.raises(ValidationError, match=reserved):
+        request_type(**values)

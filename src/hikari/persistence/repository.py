@@ -414,6 +414,32 @@ class ScientificRepository:
     def get_claim(self, claim_id: str) -> Claim:
         return self._get_model("claims", "claim_id", claim_id, Claim)
 
+    def get_fragment(self, fragment_id: str) -> EvidenceFragment:
+        return self._get_model(
+            "evidence_fragments", "fragment_id", fragment_id, EvidenceFragment
+        )
+
+    def get_artifact(self, artifact_id: str) -> SourceArtifact:
+        return self._get_model(
+            "source_artifacts", "artifact_id", artifact_id, SourceArtifact
+        )
+
+    def derivation_for_output(self, observation_id: str) -> Derivation | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT content_json FROM derivations WHERE output_observation_id = ?",
+                (observation_id,),
+            ).fetchone()
+        return None if row is None else Derivation.model_validate_json(row["content_json"])
+
+    def validations_for(self, observation_id: str) -> tuple[ValidationRecord, ...]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT content_json FROM validation_records WHERE target_id = ? ORDER BY rowid",
+                (observation_id,),
+            ).fetchall()
+        return tuple(ValidationRecord.model_validate_json(row["content_json"]) for row in rows)
+
     def get_observation(self, observation_id: str) -> Observation:
         return self._get_model(
             "scientific_observations", "observation_id", observation_id, Observation
@@ -429,10 +455,32 @@ class ScientificRepository:
             raise KeyError(observation_id)
         return ScientificRecordContext.model_validate_json(row["context_json"])
 
-    def list_observations(self) -> tuple[Observation, ...]:
+    def list_observations(
+        self,
+        *,
+        workflow_run_id: str | None = None,
+        project_id: str | None = None,
+        package_digest: str | None = None,
+        task_id: str | None = None,
+    ) -> tuple[Observation, ...]:
+        clauses: list[str] = []
+        parameters: list[str] = []
+        for column, value in (
+            ("workflow_run_id", workflow_run_id),
+            ("project_id", project_id),
+            ("package_digest", package_digest),
+            ("task_id", task_id),
+        ):
+            if value is not None:
+                clauses.append(f"json_extract(context_json, '$.{column}') = ?")
+                parameters.append(value)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
         with self.database.connect() as connection:
             rows = connection.execute(
-                "SELECT content_json FROM scientific_observations ORDER BY observation_id"
+                "SELECT content_json FROM scientific_observations"
+                + where
+                + " ORDER BY observation_id",
+                parameters,
             ).fetchall()
         return tuple(Observation.model_validate_json(row["content_json"]) for row in rows)
 
@@ -458,6 +506,8 @@ class ScientificRepository:
             ("entities", "entity_id"),
             ("claims", "claim_id"),
             ("scientific_observations", "observation_id"),
+            ("evidence_fragments", "fragment_id"),
+            ("source_artifacts", "artifact_id"),
         }
         if (table, key) not in allowed:
             raise ValueError("unsupported repository lookup")

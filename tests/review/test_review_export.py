@@ -235,7 +235,7 @@ def test_export_separates_review_states_and_preserves_provenance(tmp_path: Path)
     }
 
     manifest = ScientificExporter(repository, service).export(
-        tmp_path / "export", output_schema=output_schema
+        tmp_path / "export", output_schema=output_schema, workflow_run_id="run-review"
     )
 
     accepted = json.loads((tmp_path / "export" / "accepted.json").read_text())
@@ -277,6 +277,7 @@ def test_export_rejects_records_that_violate_the_project_output_schema(
                 "required": ["entity_id", "missing_required_attribute"],
                 "additionalProperties": False,
             },
+            workflow_run_id="run-review",
         )
 
 
@@ -313,6 +314,7 @@ def test_export_accepts_entity_id_as_an_explicit_matching_output_attribute(
             "required": ["entity_id"],
             "additionalProperties": False,
         },
+        workflow_run_id="run-review",
     )
 
     draft = json.loads(
@@ -320,3 +322,38 @@ def test_export_accepts_entity_id_as_an_explicit_matching_output_attribute(
     )
     assert manifest.counts["draft"] == 1
     assert draft == [{"entity_id": "station-s-1", "concentration": 8.0}]
+
+
+def test_export_is_scoped_to_one_workflow_run(tmp_path: Path) -> None:
+    repository, observation = _repository(tmp_path)
+    other = observation.model_copy(
+        update={"observation_id": "observation-other-run", "value": 99.0}
+    )
+    repository.add_observation(
+        other,
+        repository.get_observation_context(observation.observation_id).model_copy(
+            update={"workflow_run_id": "run-other"}
+        ),
+        idempotency_key="other-run-effect",
+    )
+    ScientificExporter(repository, ReviewService(repository)).export(
+        tmp_path / "scoped-export",
+        output_schema={
+            "type": "object",
+            "properties": {
+                "entity_id": {"type": "string"},
+                "concentration": {"type": "number"},
+            },
+            "required": ["entity_id"],
+            "additionalProperties": False,
+        },
+        workflow_run_id="run-review",
+    )
+    exported = json.loads(
+        (tmp_path / "scoped-export" / "draft.json").read_text(encoding="utf-8")
+    )
+    provenance = json.loads(
+        (tmp_path / "scoped-export" / "provenance.json").read_text(encoding="utf-8")
+    )
+    assert exported == [{"entity_id": "station-s-1", "concentration": 8.0}]
+    assert "observation-other-run" not in provenance["observations"]

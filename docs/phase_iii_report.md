@@ -23,7 +23,8 @@ Implemented and integration-tested:
 - scientific evidence, observation, derivation, validation, review, correction, and lineage persistence;
 - text, HTML, CSV, JSON, and text-PDF ingestion;
 - restricted transformations and derivations;
-- conservative entity and controlled spatial resolution;
+- conservative entity and controlled spatial resolution components, currently
+  withheld from the executable registry pending application persistence integration;
 - layered validation, abstention, human review, and status-separated export;
 - immutable package lifecycle;
 - local/replay acquisition, Firecrawl provider implementation, deterministic discovery, coverage, and follow-up control;
@@ -54,7 +55,9 @@ unseen ScientificTask ───────────────────�
                                              ▼
  acquisition → parsing → extraction → transformation/synthesis
                                              │
-                    entity/spatial resolution → validation → coverage
+               [entity/spatial resolution: explicit capability gap]
+                                             │
+                                   validation → coverage
                                              │
                                              ▼
              SQLite workflow/scientific state + content-addressed artifacts
@@ -91,7 +94,13 @@ tests/                       unit, integration, security, and UI tests
 
 ## 5. Generalized capabilities
 
-The registry exposes task planning, information discovery, information acquisition, evidence extraction, deterministic transformation, evidence synthesis, entity resolution, spatial resolution, scientific validation, and coverage assessment. Executability checks fail when required capabilities are unavailable. An integrated regression executes every compiler-inserted registered capability so a registry claim cannot silently lack a runtime handler.
+The registry exposes the full capability vocabulary while distinguishing executable
+capabilities from proposed ones. Entity and spatial resolution have tested service
+components but are deliberately marked proposed because their decisions are not yet
+persisted by the integrated application workflow. Packages requiring either capability
+fail compilation with an explicit capability-gap report. Discovery and acquisition run
+at the provider boundary before the scientific workflow; the compiler no longer emits
+false-success placeholder operations for those activities.
 
 ## 6. Project-package execution model
 
@@ -111,7 +120,12 @@ Validated rules support typed conversion, normalization, dates, categories, unit
 
 ## 10. Entity and spatial resolution
 
-Entity services support stable identifiers, normalized aliases, similarity candidates, conflicts, ambiguous abstention, and non-merging when evidence is insufficient. Spatial services validate WGS84 coordinates, calculate controlled distances, and perform point-in-polygon association. External geocoding and general CRS transformation are not implemented.
+Entity services support stable identifiers, normalized aliases, similarity candidates,
+conflicts, ambiguous abstention, and non-merging when evidence is insufficient. Spatial
+services validate WGS84 coordinates, calculate controlled distances, and perform
+point-in-polygon association. These services are component-tested but not yet wired
+into application persistence, so they are not advertised as executable capabilities.
+External geocoding and general CRS transformation are not implemented.
 
 ## 11. Scientific validation
 
@@ -119,7 +133,7 @@ Technical validation covers schema, types, evidence identifiers, units, ranges, 
 
 ## 12. Review and export
 
-Accept, reject, correct, and defer are immutable human events. Corrections create separate draft observations and preserve originals. Export writes status-separated CSV/JSON plus provenance and manifest files. Accepted records must satisfy the active output schema. A schema-aware splitter converts a model-returned composite record into field observations when the learned output schema makes that safe.
+Accept, reject, correct, and defer are immutable human events. Corrections create separate draft observations and preserve originals. The workbench displays cited fragment content, source metadata, derivations, rules, and validation reports before review. Export is scoped to one workflow run and writes status-separated CSV/JSON plus scoped provenance and manifest files. Accepted records must satisfy the exact output schema preserved with that run's package version. A schema-aware splitter converts a model-returned composite record into field observations when the learned output schema makes that safe.
 
 ## 13. Acquisition-provider infrastructure
 
@@ -127,7 +141,7 @@ Local mode confines file access to an approved root. Replay mode deterministical
 
 ## 14. Firecrawl status
 
-The Firecrawl v2 adapter implements bounded search, scrape, map, and crawl-start requests through the common provider interface. Injected-transport tests verify contracts, caching, credential non-disclosure, authorization denial, sensitive-query rejection, and literal local/private target rejection. Live verification is blocked; no external request was attempted.
+The Firecrawl v2 adapter implements bounded search, scrape, map, and crawl-start requests through the common provider interface. Injected-transport tests verify contracts, caching, credential non-disclosure, authorization denial, sensitive-query rejection, literal local/private target rejection, and rejection of provider parameters that attempt to replace validated query, URL, limit, source, or format fields. Live verification is blocked; no external request was attempted.
 
 ## 15. Autonomous discovery
 

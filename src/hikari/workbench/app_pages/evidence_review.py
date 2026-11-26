@@ -7,11 +7,9 @@ import pandas as pd
 import streamlit as st
 
 from hikari.application.services import ResearchApplication
-from hikari.projects.loader import load_project_package
 from hikari.workbench.shared import (
     list_projects,
     offline_backend,
-    package_paths,
     project_root,
 )
 from hikari.workbench.viewmodels import observation_rows
@@ -58,6 +56,24 @@ with left.container(border=True):
 with right.container(border=True):
     st.subheader("Evidence lineage", icon=":material/account_tree:")
     st.json({key: list(value) for key, value in vars(lineage).items()}, expanded=True)
+
+st.subheader("Supporting evidence and validation", icon=":material/source:")
+for fragment_id in observation.evidence_fragment_ids:
+    fragment = application.repository.get_fragment(fragment_id)
+    artifact = application.repository.get_artifact(fragment.artifact_id)
+    with st.expander(f"{fragment_id} · {artifact.source_uri}", expanded=True):
+        st.json(artifact.model_dump(mode="json"), expanded=False)
+        st.json(fragment.location.model_dump(mode="json"), expanded=False)
+        st.code(fragment.content, language=None)
+derivation = application.repository.derivation_for_output(observation_id)
+if derivation is not None:
+    st.subheader("Derivation and applied rule", icon=":material/function:")
+    st.json(derivation.model_dump(mode="json"), expanded=True)
+validations = application.repository.validations_for(observation_id)
+if validations:
+    st.subheader("Validation results", icon=":material/verified:")
+    for validation in validations:
+        st.json(validation.model_dump(mode="json"), expanded=False)
 
 with st.form("review_decision", border=True):
     action = st.segmented_control(
@@ -116,16 +132,19 @@ if decide:
             title="Review saved",
         )
 
-packages = package_paths(project_id)
-if packages and st.button(
+if st.button(
     "Export status-separated records and provenance",
     icon=":material/download:",
     key="review_export",
 ):
-    package = load_project_package(packages[-1])
     destination = root / "exports" / "latest"
     try:
-        manifest = application.export(destination, output_schema=package.output_schema)
+        if not st.session_state.get("last_run_id"):
+            raise ValueError("select or execute a workflow run before exporting")
+        manifest = application.export(
+            destination,
+            workflow_run_id=st.session_state.last_run_id,
+        )
     except (OSError, ValueError) as exc:
         st.error(str(exc), title="Export failed")
     else:

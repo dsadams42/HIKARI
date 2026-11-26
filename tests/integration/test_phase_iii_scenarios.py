@@ -7,7 +7,9 @@ from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
+from hikari.compiler.compiler import ProjectExecutionCompiler
 from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.core.capability_registry import default_capability_registry
 from hikari.core.contracts import AgentDefinition, ExecutionBudget
 from hikari.core.capabilities import KNOWN_CAPABILITIES
 from hikari.coverage.models import CoverageObjective
@@ -75,7 +77,7 @@ def _package(project_id: str = "synthetic-energy") -> ProjectPackage:
                 rule_id="generation-product",
                 version="1.0.0",
                 operator=RuleOperator.MULTIPLY,
-                input_observation_ids=("obs-capacity", "obs-duration"),
+                input_attribute_ids=("capacity", "duration"),
                 output_attribute_id="generation",
                 output_unit="kilowatt_hour",
                 assumptions=("Synthetic duration is applicable to the installation.",),
@@ -157,7 +159,11 @@ def _evidence() -> tuple[EvidenceInput, ...]:
 def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
     tmp_path: Path,
 ) -> None:
-    app = ResearchApplication(tmp_path, extraction_backend=_backend())
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=_backend(),
+        allow_unregistered_experimental=True,
+    )
     task = ScientificTask(
         task_id="unseen-energy-task",
         objective="Estimate generation for installation 1.",
@@ -175,7 +181,11 @@ def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
     )
     assert started.workflow.state is WorkflowState.PARTIALLY_COMPLETED
 
-    restarted = ResearchApplication(tmp_path, extraction_backend=_backend())
+    restarted = ResearchApplication(
+        tmp_path,
+        extraction_backend=_backend(),
+        allow_unregistered_experimental=True,
+    )
     awaiting_review = restarted.resume("integrated-energy-run")
     assert awaiting_review.state is WorkflowState.REQUIRES_HUMAN_INPUT
     completed = restarted.resume(
@@ -217,7 +227,10 @@ def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
     )
     assert app.review.status("obs-capacity") is ReviewStatus.ACCEPTED
 
-    manifest = app.export(tmp_path / "export", output_schema=_package().output_schema)
+    manifest = app.export(
+        tmp_path / "export",
+        workflow_run_id="integrated-energy-run",
+    )
     assert manifest.counts["accepted"] == 1
     assert (tmp_path / "export" / "provenance.json").exists()
 
@@ -225,7 +238,11 @@ def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
 def test_same_application_executes_materially_different_package_without_new_code(
     tmp_path: Path,
 ) -> None:
-    app = ResearchApplication(tmp_path, extraction_backend=_backend())
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=_backend(),
+        allow_unregistered_experimental=True,
+    )
     alternate = _package("synthetic-infrastructure").model_copy(
         update={
             "name": "Synthetic Infrastructure Inventory",
@@ -249,7 +266,7 @@ def test_same_application_executes_materially_different_package_without_new_code
     assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
 
 
-def test_application_executes_all_compiler_inserted_generalized_capabilities(
+def test_application_reports_unintegrated_resolution_capabilities_as_gaps(
     tmp_path: Path,
 ) -> None:
     base = _package()
@@ -262,32 +279,21 @@ def test_application_executes_all_compiler_inserted_generalized_capabilities(
             "agents": (agent,),
         }
     )
-    app = ResearchApplication(tmp_path, extraction_backend=_backend())
-
-    result = app.execute_local(
+    result = ProjectExecutionCompiler(default_capability_registry()).compile(
         package,
         ScientificTask(
             task_id="unseen-planned-task",
             objective="Execute a deterministic scientific plan.",
             parameters={},
         ),
-        _evidence(),
-        run_id="task-planning-run",
         approval=ExecutionApproval.EXPERIMENTAL,
     )
 
-    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
-    planning = result.workflow.operations["task-planning"]
-    assert planning.state is WorkflowState.COMPLETED
-    assert planning.output is not None
-    assert {"obs-capacity", "obs-duration"}.issubset(
-        planning.output["observation_ids"]
-    )
-    for capability in KNOWN_CAPABILITIES:
-        operation_id = capability.replace("_", "-")
-        assert result.workflow.operations[operation_id].state is WorkflowState.COMPLETED
-
-
+    assert result.workflow is None
+    assert {gap.capability_id for gap in result.report.capability_gaps} == {
+        "entity_resolution",
+        "spatial_resolution",
+    }
 def test_composite_model_record_is_split_into_schema_aware_observations(
     tmp_path: Path,
 ) -> None:
@@ -320,7 +326,9 @@ def test_composite_model_record_is_split_into_schema_aware_observations(
         ]
     }
     app = ResearchApplication(
-        tmp_path, extraction_backend=MockReasoningBackend(response)
+        tmp_path,
+        extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
     )
 
     result = app.execute_local(
@@ -353,6 +361,7 @@ def test_conflicting_evidence_abstains_and_blocks_dependent_derivation(
     app = ResearchApplication(
         tmp_path,
         extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
     )
 
     result = app.execute_local(
@@ -377,6 +386,90 @@ def test_conflicting_evidence_abstains_and_blocks_dependent_derivation(
     coverage = result.workflow.operations["coverage-assessment"].output
     assert coverage is not None
     assert coverage["coverage_report"]["satisfied"] is False
+
+
+def test_attribute_bound_rule_executes_with_unseen_runtime_observation_ids(
+    tmp_path: Path,
+) -> None:
+    response = _backend()._response.copy()  # type: ignore[attr-defined]
+    response["observations"] = [dict(item) for item in response["observations"]]
+    response["observations"][0]["observation_id"] = "runtime-capacity-77"
+    response["observations"][1]["observation_id"] = "runtime-duration-88"
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
+    )
+    app.execute_local(
+        _package(),
+        ScientificTask(
+            task_id="attribute-bound-task",
+            objective="Derive using semantic attribute selectors.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="attribute-bound-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    derived = app.repository.get_observation(
+        "attribute-bound-run-generation-product-output"
+    )
+    derivation = app.repository.derivation_for_output(derived.observation_id)
+    assert derived.value == 6.0
+    assert derivation is not None
+    assert derivation.input_observation_ids == (
+        "runtime-capacity-77",
+        "runtime-duration-88",
+    )
+
+
+def test_application_uses_bounded_semantic_validation_backend(
+    tmp_path: Path,
+) -> None:
+    calls: list[str] = []
+
+    def response(request):  # type: ignore[no-untyped-def]
+        calls.append(request.request_id)
+        if request.request_id.startswith("extract-"):
+            return _backend()._response  # type: ignore[attr-defined]
+        return {
+            "supported": True,
+            "outcome": "supported",
+            "reasons": ["The cited fragment directly reports the synthetic value."],
+            "qualifiers_preserved": True,
+            "misleading": False,
+        }
+
+    base = _package()
+    assert base.validation_policy is not None
+    package = base.model_copy(
+        update={
+            "validation_policy": base.validation_policy.model_copy(
+                update={"semantic_validation_required": True}
+            )
+        }
+    )
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
+    )
+    result = app.execute_local(
+        package,
+        ScientificTask(
+            task_id="semantic-validation-task",
+            objective="Validate cited synthetic observations.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="semantic-validation-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    validations = app.repository.validations_for("obs-capacity")
+    assert validations[0].scientific_outcome == "supported_draft"
+    assert validations[0].details["scientific"]["semantic_backend_used"] is True
+    assert any(item.startswith("semantic-validation-") for item in calls)
 
 
 def test_replay_discovery_acquires_evidence_before_controlled_execution(
@@ -481,6 +574,7 @@ def test_replay_discovery_acquires_evidence_before_controlled_execution(
     app = ResearchApplication(
         tmp_path / "application",
         extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
     )
     outcome = app.execute_discovery(
         monitoring,

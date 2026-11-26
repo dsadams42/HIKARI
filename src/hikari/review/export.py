@@ -32,12 +32,19 @@ class ScientificExporter:
         self.review_service = review_service
 
     def export(
-        self, destination: Path, *, output_schema: dict[str, Any]
+        self,
+        destination: Path,
+        *,
+        output_schema: dict[str, Any],
+        workflow_run_id: str,
     ) -> ExportManifest:
         Draft202012Validator.check_schema(output_schema)
         destination.mkdir(parents=True, exist_ok=True)
         grouped: dict[str, list[Any]] = {name: [] for name in _EXPORT_GROUPS.values()}
-        for observation in self.repository.list_observations():
+        scoped_observations = self.repository.list_observations(
+            workflow_run_id=workflow_run_id
+        )
+        for observation in scoped_observations:
             status = self.review_service.status(observation.observation_id)
             grouped[_EXPORT_GROUPS[status]].append(observation)
 
@@ -65,7 +72,7 @@ class ScientificExporter:
             files[f"{group}_json"] = json_path.name
             files[f"{group}_csv"] = csv_path.name
 
-        provenance = self._provenance()
+        provenance = self._provenance(scoped_observations)
         provenance_path = destination / "provenance.json"
         provenance_path.write_text(
             json.dumps(provenance, indent=2, ensure_ascii=False) + "\n",
@@ -116,10 +123,11 @@ class ScientificExporter:
             writer.writeheader()
             writer.writerows(records)
 
-    def _provenance(self) -> dict[str, Any]:
+    def _provenance(self, scoped_observations: tuple[Any, ...]) -> dict[str, Any]:
         observations: dict[str, Any] = {}
         review_history: dict[str, Any] = {}
-        for observation in self.repository.list_observations():
+        scoped_ids = {item.observation_id for item in scoped_observations}
+        for observation in scoped_observations:
             lineage = self.repository.reconstruct_lineage(observation.observation_id)
             observations[observation.observation_id] = {
                 key: list(value)
@@ -136,6 +144,8 @@ class ScientificExporter:
             "corrections": [
                 correction.model_dump(mode="json")
                 for correction in self.repository.list_corrections()
+                if correction.original_observation_id in scoped_ids
+                or correction.corrected_observation_id in scoped_ids
             ],
         }
 

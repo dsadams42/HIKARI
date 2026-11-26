@@ -24,6 +24,7 @@ def _operation(
     kind: OperationKind = OperationKind.CAPABILITY,
     max_retries: int = 0,
     configuration: dict[str, object] | None = None,
+    expected_reasoning_calls: int = 0,
 ) -> WorkflowOperation:
     return WorkflowOperation(
         operation_id=operation_id,
@@ -32,6 +33,7 @@ def _operation(
         dependencies=dependencies,
         configuration=configuration or {},
         budget=ExecutionBudget(max_retries=max_retries),
+        expected_reasoning_calls=expected_reasoning_calls,
         retryable=kind is OperationKind.CAPABILITY,
         requires_human_input=kind is OperationKind.HUMAN_GATE,
     )
@@ -188,6 +190,31 @@ def test_workflow_budget_exhaustion_rejects_over_budget_result(tmp_path: Path) -
     assert run.state is WorkflowState.BUDGET_EXHAUSTED
     assert run.operations["extract"].state is WorkflowState.BUDGET_EXHAUSTED
     assert run.operations["extract"].output is None
+
+
+def test_workflow_budget_preflight_prevents_over_budget_side_effect(tmp_path: Path) -> None:
+    registry = OperationRegistry()
+    calls = 0
+
+    def expensive(context, inputs):  # type: ignore[no-untyped-def]
+        nonlocal calls
+        calls += 1
+        return OperationResult.completed({"value": 1}, reasoning_calls=2)
+
+    registry.register("evidence_extraction", expensive)
+    workflow = _workflow(
+        _operation(
+            "extract",
+            "evidence_extraction",
+            expected_reasoning_calls=2,
+        ),
+        budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=1),
+    )
+
+    run = _runtime(tmp_path, registry).start(workflow, run_id="run-budget-preflight")
+
+    assert calls == 0
+    assert run.state is WorkflowState.BUDGET_EXHAUSTED
 
 
 def test_human_gate_stops_and_resumes_with_an_explicit_decision(tmp_path: Path) -> None:

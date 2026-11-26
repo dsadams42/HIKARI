@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class AcquisitionModel(BaseModel):
@@ -32,12 +32,34 @@ class SearchRequest(AcquisitionModel):
     source_types: tuple[str, ...] = ("web",)
     parameters: dict[str, Any] = Field(default_factory=dict)
 
+    @field_validator("parameters")
+    @classmethod
+    def protect_canonical_fields(cls, value: dict[str, Any]) -> dict[str, Any]:
+        reserved = sorted(set(value) & {"query", "limit", "sources"})
+        if reserved:
+            raise ValueError(
+                "provider parameters may not override reserved search fields: "
+                + ", ".join(reserved)
+            )
+        return value
+
 
 class RetrievalRequest(AcquisitionModel):
     request_id: str = Field(min_length=1, max_length=128)
     uri: str = Field(min_length=1)
     formats: tuple[str, ...] = ("markdown",)
     parameters: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("parameters")
+    @classmethod
+    def protect_canonical_fields(cls, value: dict[str, Any]) -> dict[str, Any]:
+        reserved = sorted(set(value) & {"url", "formats"})
+        if reserved:
+            raise ValueError(
+                "provider parameters may not override reserved retrieval fields: "
+                + ", ".join(reserved)
+            )
+        return value
 
 
 class SearchCandidate(AcquisitionModel):

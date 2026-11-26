@@ -96,7 +96,7 @@ def test_live_codex_extracts_supported_synthetic_observation(
             external_transfer_authorized=True,
         )
     )
-    app = ResearchApplication(tmp_path / "workspace", extraction_backend=backend)
+    app = ResearchApplication(tmp_path / "workspace", extraction_backend=backend, allow_unregistered_experimental=True)
 
     execution = app.execute_local(
         package,
