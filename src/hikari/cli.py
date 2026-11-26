@@ -10,10 +10,23 @@ import sys
 from pathlib import Path
 
 from hikari.application.services import EvidenceInput, ResearchApplication
+from hikari.acquisition.models import AcquisitionBudget
+from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.codex_cli import CodexCliBackend, CodexCliConfig
 from hikari.backends.mock import MockReasoningBackend
+from hikari.adaptation.single_pass import SinglePassAdapter
 from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.collection.models import CollectionBudget
+from hikari.collection.service import CollectionCoordinator
+from hikari.collection.store import CollectionStore
+from hikari.discovery.service import DiscoveryObjective
+from hikari.core.capability_registry import default_capability_registry
+from hikari.demonstrations.ingestion import ingest_collection
+from hikari.initialization.formulation import ProjectFormulationService
+from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
+from hikari.initialization.service import ProjectInitializationService
+from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.persistence.database import Database
 from hikari.projects.loader import load_project_package
 from hikari.projects.lifecycle import PackageLifecycleRegistry
@@ -59,7 +72,67 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument("--workspace", type=Path, required=True)
     export.add_argument("--destination", type=Path, required=True)
     export.add_argument("--run-id", required=True)
+
+    collection = commands.add_parser(
+        "run-collection", help="execute bounded repeated discovery from a replay corpus"
+    )
+    _collection_arguments(collection, include_package=True)
+
+    resume_collection = commands.add_parser(
+        "resume-collection", help="resume a persisted repeated collection"
+    )
+    _collection_arguments(resume_collection, include_package=False)
+
+    collection_status = commands.add_parser(
+        "collection-status", help="inspect a persisted repeated collection"
+    )
+    collection_status.add_argument("--workspace", type=Path, required=True)
+    collection_status.add_argument("--collection-id", required=True)
+
+    initialize = commands.add_parser(
+        "initialize-project", help="initialize a project from an objective, demonstrations, or both"
+    )
+    initialize.add_argument("--workspace", type=Path, required=True)
+    initialize.add_argument("--request", type=Path, required=True)
+    initialize.add_argument("--output", type=Path, required=True)
+    initialize.add_argument("--demonstrations", type=Path)
+    initialize.add_argument("--model")
+    initialize.add_argument("--timeout-seconds", type=float, default=180.0)
+    initialize.add_argument("--authorize-external-transfer", action="store_true")
+
+    pilot_export = commands.add_parser(
+        "export-pilot-demonstration",
+        help="export reviewed pilot results through the demonstration contract",
+    )
+    pilot_export.add_argument("--workspace", type=Path, required=True)
+    pilot_export.add_argument("--collection-id", required=True)
+    pilot_export.add_argument("--destination", type=Path, required=True)
     return parser
+
+
+def _collection_arguments(
+    parser: argparse.ArgumentParser, *, include_package: bool
+) -> None:
+    parser.add_argument("--workspace", type=Path, required=True)
+    if include_package:
+        parser.add_argument("--package", type=Path, required=True)
+        parser.add_argument("--task", type=Path, required=True)
+        parser.add_argument("--terminology", action="append", required=True)
+        parser.add_argument("--preferred-category", action="append", default=[])
+        parser.add_argument("--preferred-domain", action="append", default=[])
+    parser.add_argument("--replay-corpus", type=Path, required=True)
+    parser.add_argument("--collection-id", required=True)
+    parser.add_argument("--max-rounds", type=int, default=3)
+    parser.add_argument("--max-rounds-per-call", type=int)
+    parser.add_argument("--max-follow-up-objectives", type=int, default=5)
+    parser.add_argument("--max-reasoning-calls", type=int, default=10)
+    parser.add_argument("--max-tool-calls", type=int, default=0)
+    parser.add_argument("--max-acquisition-requests", type=int, default=30)
+    parser.add_argument("--max-acquisition-results", type=int, default=100)
+    parser.add_argument("--max-acquisition-bytes", type=int, default=10_000_000)
+    parser.add_argument("--model")
+    parser.add_argument("--timeout-seconds", type=float, default=180.0)
+    parser.add_argument("--authorize-external-transfer", action="store_true")
 
 
 def _codex_backend(arguments: argparse.Namespace) -> ReasoningBackend:
@@ -108,7 +181,85 @@ def main(
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
-        if arguments.command == "status":
+        if arguments.command == "initialize-project":
+            backend = reasoning_backend or _codex_backend(arguments)
+            request = ProjectInitializationRequest.model_validate_json(
+                arguments.request.read_text(encoding="utf-8")
+            )
+            capabilities = default_capability_registry()
+            service = ProjectInitializationService(
+                formulation_service=ProjectFormulationService(backend, capabilities),
+                demonstration_adapter=SinglePassAdapter(backend, capabilities),
+            )
+            collection = None
+            if request.mode in {
+                OnboardingMode.DEMONSTRATION_DRIVEN,
+                OnboardingMode.HYBRID,
+            }:
+                if arguments.demonstrations is None:
+                    raise ValueError(
+                        "demonstration-driven and hybrid initialization require --demonstrations"
+                    )
+                collection = ingest_collection(
+                    arguments.demonstrations,
+                    arguments.workspace.resolve() / "demonstrations",
+                    project_id=request.project_id,
+                )
+            outcome = service.initialize(request, collection=collection)
+            destination = arguments.output.resolve()
+            destination.mkdir(parents=True, exist_ok=True)
+            package_path = destination / "project-package.json"
+            ledger_path = destination / "knowledge-ledger.json"
+            package_path.write_text(
+                json.dumps(outcome.package.model_dump(mode="json"), indent=2, sort_keys=True)
+                + "\n",
+                encoding="utf-8",
+            )
+            ledger_path.write_text(
+                json.dumps(outcome.ledger.model_dump(mode="json"), indent=2, sort_keys=True)
+                + "\n",
+                encoding="utf-8",
+            )
+            if outcome.formulation_report is not None:
+                (destination / "formulation-report.json").write_text(
+                    json.dumps(
+                        outcome.formulation_report.model_dump(mode="json"),
+                        indent=2,
+                        sort_keys=True,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+            if outcome.adaptation_report is not None:
+                (destination / "adaptation-report.json").write_text(
+                    json.dumps(
+                        outcome.adaptation_report.model_dump(mode="json"),
+                        indent=2,
+                        sort_keys=True,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+            payload = {
+                "mode": outcome.mode.value,
+                "package_path": str(package_path),
+                "knowledge_ledger_path": str(ledger_path),
+                "unresolved_count": len(outcome.package.unresolved),
+                "capability_gap_count": len(outcome.package.capability_gaps),
+            }
+        elif arguments.command == "export-pilot-demonstration":
+            application = ResearchApplication(
+                arguments.workspace.resolve(), extraction_backend=_offline_backend()
+            )
+            export_result = PilotDemonstrationExporter(
+                application, CollectionStore(application.database)
+            ).export(arguments.collection_id, arguments.destination)
+            payload = export_result.model_dump(mode="json")
+        elif arguments.command == "collection-status":
+            payload = CollectionStore(
+                Database(arguments.workspace.resolve() / "hikari.sqlite3")
+            ).get(arguments.collection_id).model_dump(mode="json")
+        elif arguments.command == "status":
             run = WorkflowStore(
                 Database(arguments.workspace.resolve() / "hikari.sqlite3")
             ).get_run(arguments.run_id)
@@ -157,6 +308,65 @@ def main(
                 rationale=arguments.rationale,
             )
             payload = event.model_dump(mode="json")
+        elif arguments.command in {"run-collection", "resume-collection"}:
+            backend = reasoning_backend or _codex_backend(arguments)
+            workspace = arguments.workspace.resolve()
+            application = ResearchApplication(
+                workspace,
+                extraction_backend=backend,
+                lifecycle_registry=PackageLifecycleRegistry(
+                    Database(workspace / "lifecycle.sqlite3")
+                ),
+            )
+            provider = ReplayAcquisitionProvider(
+                arguments.replay_corpus,
+                cache_root=workspace / "acquisition-cache",
+                budget=AcquisitionBudget(
+                    max_requests=arguments.max_acquisition_requests,
+                    max_results=arguments.max_acquisition_results,
+                    max_bytes=arguments.max_acquisition_bytes,
+                ),
+            )
+            coordinator = CollectionCoordinator(application)
+            if arguments.command == "resume-collection":
+                collection_result = coordinator.resume(
+                    arguments.collection_id,
+                    provider=provider,
+                    max_rounds_per_call=arguments.max_rounds_per_call,
+                )
+            else:
+                package = load_project_package(arguments.package)
+                coverage = package.coverage_objective
+                required_attributes = (
+                    coverage.required_attributes if coverage is not None else ()
+                )
+                collection_result = coordinator.start(
+                    package,
+                    _task(arguments.task),
+                    provider=provider,
+                    objective=DiscoveryObjective(
+                        scientific_need=_task(arguments.task).objective,
+                        terminology=tuple(arguments.terminology),
+                        preferred_source_categories=tuple(
+                            arguments.preferred_category
+                        ),
+                        preferred_domains=tuple(arguments.preferred_domain),
+                        required_attributes=required_attributes,
+                    ),
+                    collection_id=arguments.collection_id,
+                    approval=ExecutionApproval.APPROVED,
+                    budget=CollectionBudget(
+                        max_rounds=arguments.max_rounds,
+                        max_follow_up_objectives=arguments.max_follow_up_objectives,
+                        max_reasoning_calls=arguments.max_reasoning_calls,
+                        max_tool_calls=arguments.max_tool_calls,
+                        max_acquisition_requests=arguments.max_acquisition_requests,
+                        max_acquisition_results=arguments.max_acquisition_results,
+                        max_acquisition_bytes=arguments.max_acquisition_bytes,
+                    ),
+                    max_rounds_per_call=arguments.max_rounds_per_call,
+                )
+            payload = collection_result.model_dump(mode="json")
         else:
             application = ResearchApplication(
                 arguments.workspace, extraction_backend=_offline_backend()
@@ -165,7 +375,7 @@ def main(
                 arguments.destination,
                 workflow_run_id=arguments.run_id,
             ).model_dump(mode="json")
-    except (OSError, KeyError, TypeError, ValueError) as exc:
+    except (OSError, KeyError, RuntimeError, TypeError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
     print(json.dumps(payload, indent=2, sort_keys=True))

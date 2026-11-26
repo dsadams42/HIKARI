@@ -249,3 +249,188 @@ def test_cli_refuses_package_that_became_superseded_after_selection(
 
     assert exit_code == 1
     assert "not approved for execution" in capsys.readouterr().err
+
+
+def test_cli_runs_and_inspects_replay_collection_loop(
+    tmp_path: Path, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    package_path = tmp_path / "package.json"
+    task_path = tmp_path / "task.json"
+    corpus_path = tmp_path / "corpus.json"
+    workspace = tmp_path / "workspace"
+    _package(package_path)
+    _approve_package(workspace, package_path)
+    task_path.write_text(
+        json.dumps(
+            {
+                "task_id": "cli-replay-task",
+                "objective": "Collect synthetic temperature.",
+                "parameters": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    corpus_path.write_text(
+        json.dumps(
+            {
+                "searches": {
+                    "temperature official report": [
+                        {
+                            "uri": "https://synthetic.example/temperature",
+                            "title": "Temperature report",
+                            "snippet": "Station 1 temperature 12 degrees Celsius.",
+                            "source_category": "institutional_report",
+                        }
+                    ]
+                },
+                "documents": {
+                    "https://synthetic.example/temperature": {
+                        "media_type": "text/plain",
+                        "content": "Station 1 temperature 12 degrees Celsius.",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    def response(request):  # type: ignore[no-untyped-def]
+        fragment_id = request.context["evidence_fragments"][0]["fragment_id"]
+        return {
+            "observations": [
+                {
+                    "observation_id": "cli-replay-observation",
+                    "entity_id": "station-1",
+                    "entity_type": "station",
+                    "entity_label": "Station 1",
+                    "attribute_id": "temperature",
+                    "value_json": "12.0",
+                    "unit": "degree_Celsius",
+                    "evidence_fragment_ids": [fragment_id],
+                    "missing_reason": "",
+                    "conflict_group": "",
+                    "geographic_context_json": "",
+                }
+            ]
+        }
+
+    assert main(
+        [
+            "run-collection",
+            "--workspace",
+            str(workspace),
+            "--package",
+            str(package_path),
+            "--task",
+            str(task_path),
+            "--replay-corpus",
+            str(corpus_path),
+            "--collection-id",
+            "cli-replay-collection",
+            "--terminology",
+            "temperature",
+            "--preferred-category",
+            "institutional_report",
+            "--max-rounds",
+            "2",
+        ],
+        reasoning_backend=MockReasoningBackend(response),
+    ) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["state"] == "completed"
+    assert output["rounds"][0]["queries"] == ["temperature official report"]
+
+    assert main(
+        [
+            "collection-status",
+            "--workspace",
+            str(workspace),
+            "--collection-id",
+            "cli-replay-collection",
+        ]
+    ) == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["stop_reason"] == "objective_satisfied"
+
+
+def test_cli_objective_initialization_writes_shared_package_artifacts(
+    tmp_path: Path, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    request_path = tmp_path / "request.json"
+    output = tmp_path / "initialization"
+    request_path.write_text(
+        json.dumps(
+            {
+                "project_id": "greenfield-sensors",
+                "project_name": "Greenfield sensors",
+                "mode": "objective_driven",
+                "objective": "Inventory regional scientific sensor datasets.",
+                "intended_downstream_use": "Plan a metadata harmonization study.",
+            }
+        ),
+        encoding="utf-8",
+    )
+    formulation = {
+        "project_summary": "Inventory regional scientific sensor datasets.",
+        "scientific_objectives": ["Inventory documented sensor datasets."],
+        "target_entities": [
+            {"entity_type": "sensor-dataset", "description": "A dataset."}
+        ],
+        "attributes": [
+            {
+                "attribute_id": "dataset-name",
+                "description": "Dataset name.",
+                "json_type": "string",
+                "unit": "",
+                "required": True,
+            }
+        ],
+        "task_variables": [],
+        "conditional_requirements": [],
+        "source_categories": ["institutional catalog"],
+        "search_terminology": ["sensor dataset"],
+        "evidence_requirements": ["Cite a catalog entry."],
+        "transformation_proposals": [],
+        "derivation_proposals": [],
+        "validation_requirements": ["Verify documentation."],
+        "methodology_alternatives": [
+            {
+                "alternative_id": "catalog-only",
+                "description": "Use formal catalogs only.",
+                "tradeoffs": ["Higher authority but lower coverage."],
+            },
+            {
+                "alternative_id": "all-documentation",
+                "description": "Use all institutional documentation.",
+                "tradeoffs": ["Higher coverage but more validation burden."],
+            },
+        ],
+        "clarification_questions": [],
+        "required_capabilities": [
+            "information_discovery",
+            "information_acquisition",
+            "evidence_extraction",
+            "scientific_validation",
+            "coverage_assessment",
+        ],
+        "additional_capability_requirements": [],
+    }
+
+    assert main(
+        [
+            "initialize-project",
+            "--workspace",
+            str(tmp_path / "workspace"),
+            "--request",
+            str(request_path),
+            "--output",
+            str(output),
+        ],
+        reasoning_backend=MockReasoningBackend(formulation),
+    ) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["mode"] == "objective_driven"
+    assert Path(payload["package_path"]).exists()
+    assert json.loads((output / "knowledge-ledger.json").read_text(encoding="utf-8"))[
+        "project_id"
+    ] == "greenfield-sensors"
