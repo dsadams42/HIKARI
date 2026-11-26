@@ -210,6 +210,11 @@ def ingest_collection(
             for path in sorted((folder / "evidence").rglob("*"))
             if path.is_file()
         ) if (folder / "evidence").is_dir() else ()
+        review_ids = tuple(
+            _put_file(store, path, ArtifactType.DOCUMENT).artifact_id
+            for path in sorted((folder / "reviews").rglob("*"))
+            if path.is_file()
+        ) if (folder / "reviews").is_dir() else ()
         demonstration_id = _identifier(
             "demo", f"{project_id}:{input_hash}:{output_hash}"
         )
@@ -234,6 +239,7 @@ def ingest_collection(
                     profile=profile_csv(output_bytes).model_dump(mode="json"),
                 ),
                 evidence_artifact_ids=evidence_ids,
+                review_artifact_ids=review_ids,
                 metadata={"source_folder": folder.name},
                 partition=partition,
             )
