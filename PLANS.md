@@ -97,12 +97,13 @@ The verified Phase III baseline is commit `aa395de`: 86 tests passed, two live i
 - [x] G12: refine packages through bounded development-set evaluation.
 - [x] G13-G15: acquire, discover, assess gaps, and conduct bounded follow-up collection.
 - [x] G16 implementation: operate onboarding, adaptation, package approval, local/replay collection, evidence review/correction/export, controlled evaluation, and diagnostics through a localhost workbench.
-- [ ] Verify all applicable integrated scenarios and publish the Phase III report.
+- [x] Verify all applicable integrated scenarios and publish the Phase III report; retain authorized live Firecrawl as an explicit external blocker.
 
 G01-G16 now have operational implementations and integration evidence. The local
 workbench is a thin Streamlit layer over application services; its actual localhost
 runtime and controlled comparison page were exercised through Streamlit's agent API.
-The deterministic suite currently passes 213 tests with five opt-in live integrations
-skipped. The complete UI-driven onboarding-to-export sequence still needs one final
-release scenario, and live Firecrawl remains externally blocked. Those limitations
-must remain explicit in the Phase III report.
+The deterministic suite currently passes 217 tests with five opt-in live integrations
+skipped. A continuous workbench run used actual Codex for adaptation and unseen-task
+extraction, reached human review, accepted six fields, and exported one record with
+provenance. Live Firecrawl remains externally blocked, actual scientific treatment
+comparisons remain unexecuted, and independent frozen transfer remains future work.

@@ -179,3 +179,7 @@ Re-review found two partial closures: explicit-context provenance still depended
 - The complete operator sequence has not yet been driven end to end through a single browser session; backend integration and individual workbench operations are verified separately.
 - Synthetic results do not establish real-project generalization, scientific equivalence to OASIS, or independent transfer performance.
 
+### Complete operator verification and remediation
+
+A continuous workbench run onboarded four environmental demonstrations, executed actual Codex adaptation, approved the learned package, executed an unseen task, reached the human-review state, accepted six evidence-backed output fields, and exported one accepted record with complete provenance. The run exposed four cross-layer defects that narrower tests had not found: Windows inherited a non-UTF-8 subprocess encoding, compiler-inserted capabilities could lack application handlers, repeated synthesis could reproduce an existing derivation output, and `entity_id` observations collided with the export record key. A stochastic composite record also exposed the need for trusted schema-aware field splitting. Each defect was fixed in generalized code and received deterministic regression coverage. The full suite then passed 217 tests with five opt-in integrations skipped.
+

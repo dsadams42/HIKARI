@@ -4,7 +4,7 @@
 
 ### Generalized by design. Specialized through learning.
 
-**Status:** Research and development · Phase II single-pass adaptation prototype
+**Status:** HIKARI v0.1 · Integrated experimental research system
 
 </div>
 
@@ -20,7 +20,7 @@ The following official description defines the intended research capability rath
 
 The project investigates whether scientific intelligence can be **generalized at the architectural level** and **specialized at the knowledge level**.
 
-> HIKARI is in research and development. The repository now contains a tested single-pass project-adaptation prototype and controlled evidence foundations. It does not yet contain iterative adaptation, autonomous discovery, or scientific performance results.
+> HIKARI is in research and development. The repository contains an integrated experimental system spanning demonstration onboarding, Codex-backed adaptation, learned-package execution, evidence lineage, review, export, replay discovery, bounded refinement, comparative evaluation infrastructure, and a local operator workbench. Synthetic integration success is not proof of real-project generalization or OASIS equivalence.
 
 ## Project at a glance
 
@@ -82,7 +82,7 @@ Generalized execution architecture
 Reconfigurable scientific intelligence
 ```
 
-This sequence remains the research model. The current implementation reaches a bounded first version of inductive project learning: paired JSON/CSV demonstrations are profiled, interpreted by runtime Codex, and converted by trusted local code into a validated candidate package and origin-aware knowledge ledger.
+This sequence remains the research model. The current implementation executes the complete sequence on controlled synthetic material: paired JSON/CSV demonstrations are profiled, interpreted by runtime Codex, converted by trusted local code into an inspectable package, applied to an unseen task, and carried through evidence-backed draft output, human review, and provenance export.
 
 ## Initial application and long-term scope
 
@@ -105,7 +105,7 @@ Preliminary working title:
 
 This is a prospective publication title. It does not indicate that the proposed architecture has been implemented or experimentally validated.
 
-## Implemented foundation
+## Implemented v0.1 research system
 
 The first technical increment provides:
 
@@ -118,7 +118,24 @@ The first technical increment provides:
 - validated, digestible JSON/YAML project packages with visible epistemic status and unresolved knowledge;
 - two distinct synthetic project packages and one offline end-to-end evidence-extraction demonstration.
 
-Phase II additionally implements paired-folder ingestion, deterministic JSON/CSV profiling and representative sampling, a strict Codex-backed adaptation proposal, externalized knowledge ledgers, learned package generation, explicit capability gaps, controlled local evidence parsers, and grouped experimental-partition checks. One synthetic live adaptation integration test passes. This establishes technical feasibility of the adaptation pathway, not scientific correctness or generalization.
+Phase II added paired-folder ingestion, deterministic profiling, bounded Codex-backed adaptation, knowledge ledgers, package generation, capability gaps, controlled parsing, and experimental partitions.
+
+Phase III adds:
+
+- a learned-package execution compiler with task-variable binding and conditional requirements;
+- persistent resumable workflows with explicit failure, budget, checkpoint, and human-gate states;
+- transactional evidence, observation, derivation, validation, review, correction, and lineage records;
+- text, HTML, CSV, JSON, and page-aware text-PDF ingestion;
+- restricted declarative transformation and derivation rules;
+- conservative entity and controlled WGS84 spatial resolution;
+- layered technical/scientific validation and explicit abstention;
+- immutable package lifecycle, human review, CSV/JSON export, and provenance manifests;
+- local, replay, and credential-gated Firecrawl acquisition providers;
+- deterministic discovery, coverage assessment, and bounded gap follow-up;
+- isolated treatment evaluation and bounded iterative package refinement;
+- six synthetic project portfolios and a thin localhost Streamlit workbench.
+
+An actual Codex-backed operator verification onboarded four synthetic demonstrations, generated and approved a learned package, executed an unseen task, reviewed six evidence-backed fields, and exported one accepted record with provenance. This is integration evidence, not a scientific performance claim.
 
 ## Setup and validation
 
@@ -130,6 +147,16 @@ uv run pytest
 uv run python -m hikari.demo --output-root runs --run-id synthetic-environmental
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 ```
+
+Launch the local operator workbench:
+
+```powershell
+uv run streamlit run src/hikari/workbench/app.py `
+  --server.address=127.0.0.1 `
+  --server.port=8501
+```
+
+Then open `http://127.0.0.1:8501`. See [`docs/operator_runbook.md`](docs/operator_runbook.md) for the tested onboarding, adaptation, execution, review, export, recovery, and diagnostics workflow.
 
 The live Codex integration test is opt-in because it invokes an authenticated external reasoning session:
 
@@ -158,7 +185,7 @@ uv run python -m hikari.phase_ii adapt .\examples\phase_ii\environmental_monitor
 
 See [`docs/oasis_demonstration_onboarding.md`](docs/oasis_demonstration_onboarding.md) before preparing real OASIS material.
 
-The deterministic demo writes an inspectable run directory containing a manifest, JSONL events, request, validated result, artifact, fragment, observation, SQLite metadata, and content-addressed source bytes.
+The CLI also supports supervised local execution and recovery. Run `uv run hikari --help` for the exact commands. Scientific execution that uses Codex requires the explicit `--authorize-external-transfer` flag.
 
 ## Repository contents
 
@@ -175,10 +202,15 @@ HIKARI/
 │   └── synthetic/          # Approved synthetic source evidence
 ├── src/hikari/
 │   ├── backends/           # Mock and bounded Codex CLI reasoning
-│   ├── core/               # Contracts, execution, and recording
-│   ├── evidence/           # Models, content store, and lineage
-│   ├── projects/           # Package contract, loading, and comparison
-│   └── tools/              # Explicit tool registry
+│   ├── compiler/           # Learned package and unseen-task compiler
+│   ├── workflow/           # Persistent resumable runtime
+│   ├── evidence/           # Parsing, content store, and lineage
+│   ├── persistence/        # Transactional scientific records
+│   ├── adaptation/         # Single-pass and iterative project learning
+│   ├── acquisition/        # Local, replay, and Firecrawl providers
+│   ├── evaluation/         # Isolation, matching, metrics, and reports
+│   └── workbench/          # Local Streamlit operator application
+├── benchmarks/synthetic/   # Six explicitly synthetic project portfolios
 ├── docs/
 │   ├── index.html          # Standalone project landing page
 │   ├── architecture.md
@@ -204,5 +236,5 @@ For local HTTP previewing from the repository root, any simple static file serve
 
 The authoritative identity reference is [`docs/project_identity.md`](docs/project_identity.md), the governing research specification is [`docs/research_brief.md`](docs/research_brief.md), and implemented architecture is documented in [`docs/architecture.md`](docs/architecture.md).
 
-Iterative refinement, Firecrawl and other live acquisition providers, multi-step scientific execution, evaluation scoring, PDT adaptation, OASIS comparison, and local-model inference remain unimplemented. The current live synthetic adaptation proves a bounded model-backed learning pathway and contract enforcement, not scientific effectiveness.
+Live Firecrawl is implemented but not verified because no authorized credential or external request budget is available. Real PDT/OASIS adaptation, independent frozen-framework transfer, confirmatory treatment comparisons, local-model testing, enterprise authentication, and production deployment remain future work. The current synthetic results establish integrated functionality only; they do not establish scientific effectiveness, generalization, or noninferiority to OASIS.
 

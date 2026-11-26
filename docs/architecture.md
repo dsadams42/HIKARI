@@ -93,10 +93,24 @@ minimum supported observations. The collection loop owns budgets and stopping;
 the application layer supplies the approved acquisition callback. Dynamic workflow
 graph mutation is deliberately avoided at this layer.
 
-These services have been tested individually and at their immediate integration
-boundaries. The unified application service, complete synthetic portfolio, and
-browser workbench remain the next integration increment; the architecture should
-not yet be described as a complete end-to-end research system.
+`ResearchApplication` now joins these services into local and replay execution
+paths, persists immutable run resources for restart, and exposes review and export.
+The localhost Streamlit workbench is a thin layer over those services. A complete
+synthetic operator run used actual Codex adaptation and extraction, reached a human
+review gate, accepted six fields, and exported one schema-valid record with
+provenance. This verifies end-to-end integration, not real scientific performance.
+
+The compiler verifies every required capability against the registry and inserts
+missing required operations into the workflow. Integration tests execute all
+registered generalized capabilities, preventing a capability from being labeled
+implemented while lacking a runtime handler. Discovery and acquisition may occur
+before controlled execution; their workflow handlers preserve and audit supplied or
+preacquired evidence without falsely relabeling it as live retrieval.
+
+Model-returned composite records are split into field observations only when fields
+match the validated package output schema. This keeps downstream review and export
+project-configurable while preserving the original fragment citation on every split
+observation.
 
 ## Dependency posture
 
