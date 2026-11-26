@@ -17,9 +17,11 @@ The models support draft, requires-review, accepted, rejected, corrected, and un
 
 ## Controlled evidence parsing
 
-Phase II deterministic parsers produce fragments for plain text, visible HTML text, CSV cells, and JSON scalar values. Text fragments retain character offsets, HTML fragments identify the visible-document section, CSV fragments retain table/row/column, and JSON fragments retain JSON Pointer sections. Every fragment identifier is derived from the artifact, location, and content. UTF-8 decoding and structural parse failures are explicit.
+`DocumentIngestor` provides one preservation-and-parsing interface for plain text, visible HTML text, CSV cells, JSON scalar values, and text-based PDFs. Text fragments retain character offsets, HTML fragments identify the visible-document section, CSV fragments retain table/row/column, JSON fragments retain JSON Pointer sections, and PDF fragments retain page numbers plus page-local character offsets. Every fragment identifier is derived from the artifact, location, and content. UTF-8 decoding and structural parse failures are explicit.
 
-PDF parsing is not implemented. A PDF remains a preserved `SourceArtifact`, but HIKARI raises an incomplete-parser error rather than claiming that its evidence was inspected.
+PDF parsing uses `pypdf` 7.x. HIKARI records document metadata, per-page extraction reports, image presence, warnings, and a conservative classification of text-based, mixed-content, image-only, or empty/unextractable. A page without extractable text makes the parse incomplete and explicitly identifies that OCR may be required. Text extraction does not claim visual reading order, comprehensive table reconstruction, or layout fidelity; these limitations follow the upstream project's documented extraction constraints. Malformed and unauthorized encrypted PDFs fail explicitly after the original artifact is preserved.
+
+The dependency is a pure-Python, BSD-3-Clause maintained library. The current contract is documented by the [pypdf text-extraction guide](https://pypdf.readthedocs.io/en/latest/user/extract-text.html) and [pypdf package record](https://pypi.org/project/pypdf/).
 
 ## Artifact persistence
 

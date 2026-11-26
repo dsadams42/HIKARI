@@ -7,15 +7,35 @@ import hashlib
 import io
 import json
 from html.parser import HTMLParser
+from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 from hikari.evidence.models import EvidenceFragment, EvidenceLocation, SourceArtifact
 
 
 class EvidenceParseError(ValueError):
     """The source could not be parsed without misrepresenting completeness."""
+
+
+class DocumentClassification(str, Enum):
+    TEXT_BASED = "text_based"
+    STRUCTURED = "structured"
+    IMAGE_ONLY = "image_only"
+    MIXED_CONTENT = "mixed_content"
+    EMPTY_OR_UNEXTRACTABLE = "empty_or_unextractable"
+
+
+class PageParseReport(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    page: int = Field(ge=1)
+    extracted_characters: int = Field(ge=0)
+    complete: bool
+    contains_images: bool = False
+    warnings: tuple[str, ...] = ()
 
 
 class ParseResult(BaseModel):
@@ -25,6 +45,9 @@ class ParseResult(BaseModel):
     complete: bool
     fragments: tuple[EvidenceFragment, ...]
     warnings: tuple[str, ...] = ()
+    classification: DocumentClassification = DocumentClassification.TEXT_BASED
+    document_metadata: dict[str, Any] = Field(default_factory=dict)
+    page_reports: tuple[PageParseReport, ...] = ()
 
 
 def _fragment_id(artifact_id: str, location: str, content: str) -> str:
@@ -127,12 +150,128 @@ def _json_fragments(artifact: SourceArtifact, text: str) -> tuple[EvidenceFragme
     ) for pointer, content in _flatten_json(value))
 
 
+def _pdf_fragments(
+    artifact: SourceArtifact, content: bytes, *, max_page_stream_bytes: int = 20_000_000
+) -> ParseResult:
+    try:
+        reader = PdfReader(io.BytesIO(content), strict=False)
+        if reader.is_encrypted and reader.decrypt("") == 0:
+            raise EvidenceParseError(
+                "PDF evidence is encrypted and no authorized password was supplied"
+            )
+    except EvidenceParseError:
+        raise
+    except (PdfReadError, ValueError, OSError, TypeError) as exc:
+        raise EvidenceParseError(f"PDF evidence cannot be parsed: {exc}") from exc
+
+    fragments: list[EvidenceFragment] = []
+    reports: list[PageParseReport] = []
+    warnings: list[str] = [
+        "PDF text extraction does not guarantee visual reading order or table structure."
+    ]
+    for page_number, page in enumerate(reader.pages, start=1):
+        page_warnings: list[str] = []
+        contains_images = _page_contains_images(page)
+        try:
+            contents = page.get_contents()
+            if contents is not None:
+                stream_size = len(contents.get_data())
+                if stream_size > max_page_stream_bytes:
+                    page_warnings.append(
+                        f"Page {page_number} content stream exceeds the safe extraction limit."
+                    )
+                    text = ""
+                else:
+                    text = page.extract_text() or ""
+            else:
+                text = page.extract_text() or ""
+        except Exception as exc:
+            page_warnings.append(
+                f"Page {page_number} extraction failed: {type(exc).__name__}."
+            )
+            text = ""
+        normalized_lines = [line.strip() for line in text.splitlines() if line.strip()]
+        normalized = "\n".join(normalized_lines)
+        cursor = 0
+        for line in normalized_lines:
+            start = normalized.find(line, cursor)
+            end = start + len(line)
+            location_key = f"page:{page_number}:chars:{start}:{end}"
+            fragments.append(
+                EvidenceFragment(
+                    fragment_id=_fragment_id(
+                        artifact.artifact_id, location_key, line
+                    ),
+                    artifact_id=artifact.artifact_id,
+                    content=line,
+                    location=EvidenceLocation(
+                        page=page_number,
+                        character_start=start,
+                        character_end=end,
+                    ),
+                    extraction_method="pypdf-text-v1",
+                )
+            )
+            cursor = end
+        complete = bool(normalized) and not page_warnings
+        if not normalized:
+            page_warnings.append(
+                f"Page {page_number} has no extractable text; OCR may be required."
+            )
+        reports.append(
+            PageParseReport(
+                page=page_number,
+                extracted_characters=len(normalized),
+                complete=complete,
+                contains_images=contains_images,
+                warnings=tuple(page_warnings),
+            )
+        )
+        warnings.extend(page_warnings)
+
+    text_pages = sum(report.extracted_characters > 0 for report in reports)
+    if reports and text_pages == len(reports):
+        classification = DocumentClassification.TEXT_BASED
+    elif text_pages:
+        classification = DocumentClassification.MIXED_CONTENT
+    elif any(report.contains_images for report in reports):
+        classification = DocumentClassification.IMAGE_ONLY
+    else:
+        classification = DocumentClassification.EMPTY_OR_UNEXTRACTABLE
+    metadata = {
+        "page_count": len(reader.pages),
+        "encrypted": bool(reader.is_encrypted),
+        "document_information": {
+            str(key): str(value)
+            for key, value in (reader.metadata or {}).items()
+            if value is not None
+        },
+    }
+    return ParseResult(
+        artifact_id=artifact.artifact_id,
+        parser="pypdf-text-v1",
+        complete=bool(reports) and all(report.complete for report in reports),
+        fragments=tuple(fragments),
+        warnings=tuple(warnings),
+        classification=classification,
+        document_metadata=metadata,
+        page_reports=tuple(reports),
+    )
+
+
+def _page_contains_images(page: Any) -> bool:
+    try:
+        return any(True for _ in page.images)
+    except Exception:
+        return False
+
+
 def parse_evidence(artifact: SourceArtifact, content: bytes) -> ParseResult:
     """Parse supported evidence and fail explicitly for unsupported formats."""
 
     media_type = (artifact.media_type or "").split(";", 1)[0].strip().lower()
     if media_type == "application/pdf":
-        raise EvidenceParseError("PDF parsing is not implemented; the artifact remains preserved but incomplete")
+        return _pdf_fragments(artifact, content)
     text = _decode(content)
     if media_type in {"text/plain", "text/markdown", ""}:
         fragments = _text_fragments(artifact, text)
@@ -149,9 +288,29 @@ def parse_evidence(artifact: SourceArtifact, content: bytes) -> ParseResult:
     elif media_type == "text/csv":
         fragments = _csv_fragments(artifact, text)
         parser = "csv-cells-v1"
+        classification = DocumentClassification.STRUCTURED
     elif media_type in {"application/json", "text/json"}:
         fragments = _json_fragments(artifact, text)
         parser = "json-pointer-v1"
+        classification = DocumentClassification.STRUCTURED
     else:
         raise EvidenceParseError(f"unsupported evidence media type: {media_type or 'unknown'}")
-    return ParseResult(artifact_id=artifact.artifact_id, parser=parser, complete=True, fragments=fragments)
+    if media_type not in {"text/csv", "application/json", "text/json"}:
+        classification = DocumentClassification.TEXT_BASED
+    return ParseResult(
+        artifact_id=artifact.artifact_id,
+        parser=parser,
+        complete=bool(fragments),
+        fragments=fragments,
+        warnings=() if fragments else ("Document contains no extractable content.",),
+        classification=classification,
+    )
+
+
+__all__ = [
+    "DocumentClassification",
+    "EvidenceParseError",
+    "PageParseReport",
+    "ParseResult",
+    "parse_evidence",
+]
