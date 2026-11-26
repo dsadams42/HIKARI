@@ -23,8 +23,12 @@ PDF parsing is not implemented. A PDF remains a preserved `SourceArtifact`, but 
 
 ## Artifact persistence
 
-`ArtifactStore` calculates a SHA-256 digest of source bytes, writes content under `objects/<prefix>/<digest>.bin`, and stores metadata in SQLite. Identical content bytes share one immutable object, while every retrieval receives a distinct artifact identifier and retains its own URI, time, publisher, and metadata. This is an initial local implementation, not a complete acquisition archive or W3C PROV implementation.
+`ArtifactStore` calculates a SHA-256 digest of source bytes, writes content under `objects/<prefix>/<digest>.bin`, and stores metadata in SQLite. Identical content bytes share one immutable object, while every retrieval receives a distinct artifact identifier and retains its own URI, time, publisher, and metadata. Reads verify the stored bytes against the recorded digest and fail explicitly after tampering.
+
+`ScientificRepository` provides the Phase III transactional metadata boundary. It persists package and task associations, artifacts, fragments, entities, claims, observations, derivations, validations, reviews, corrections, adaptation runs, and evaluation runs. SQLite foreign keys protect evidence and derivation references. Observation writes accept stable idempotency keys: replaying identical content is harmless, while reusing a key for different scientific content fails. Corrections create new observations and append history rather than overwriting the original.
 
 ## Lineage guarantees and limits
 
-The current `LineageGraph` deterministically reconstructs observation, derivation, evidence-fragment, and source-artifact dependencies. It rejects cycles and missing observation/fragment mappings during traversal. It does not yet persist every evidence object in SQLite, bind learned-package execution outputs to fragments transactionally, enforce database-level referential integrity across all identifiers, model probabilistic uncertainty, or serialize a formal provenance standard.
+The in-memory `LineageGraph` and repository-backed lineage traversal deterministically reconstruct observation, derivation, evidence-fragment, and source-artifact dependencies. Persisted lineage additionally retains the project-package digest, workflow run, and scientific rule identifiers. It rejects cycles and missing observation/fragment mappings during traversal and remains reconstructable after application restart.
+
+The scientific repository does not yet make filesystem payload creation and SQLite metadata insertion one indivisible transaction; an interrupted artifact write may leave an unreferenced content object, which is safe but requires later garbage collection. Formal W3C PROV serialization and probabilistic uncertainty propagation remain deferred.

@@ -25,6 +25,33 @@ class Database:
             for statement in statements:
                 connection.execute(statement)
 
+    def migrate(self, component: str, version: int, statements: Sequence[str]) -> None:
+        """Apply one idempotent component migration inside a single transaction."""
+
+        with self.transaction() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    component TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (component, version)
+                )
+                """
+            )
+            applied = connection.execute(
+                "SELECT 1 FROM schema_migrations WHERE component = ? AND version = ?",
+                (component, version),
+            ).fetchone()
+            if applied is not None:
+                return
+            for statement in statements:
+                connection.execute(statement)
+            connection.execute(
+                "INSERT INTO schema_migrations (component, version) VALUES (?, ?)",
+                (component, version),
+            )
+
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
         connection = self.connect()

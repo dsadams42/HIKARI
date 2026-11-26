@@ -130,4 +130,11 @@ class ArtifactStore:
 
     def read_bytes(self, artifact_id: str) -> bytes:
         artifact = self.get(artifact_id)
-        return (self.root / artifact.local_path).read_bytes()
+        content = (self.root / artifact.local_path).read_bytes()
+        actual = hashlib.sha256(content).hexdigest()
+        if actual != artifact.content_hash:
+            raise IOError(
+                f"artifact content hash mismatch for {artifact_id}: "
+                f"expected {artifact.content_hash}, found {actual}"
+            )
+        return content

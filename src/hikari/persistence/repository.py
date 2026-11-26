@@ -1,0 +1,434 @@
+"""Transactional repository for scientific evidence, history, and lineage."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime
+from typing import Any
+
+from hikari.evidence.models import (
+    Claim,
+    Derivation,
+    Entity,
+    EvidenceFragment,
+    Observation,
+    ReviewDecision,
+    SourceArtifact,
+)
+from hikari.persistence.database import Database
+from hikari.persistence.lineage import PersistedLineage, reconstruct_lineage
+from hikari.persistence.models import (
+    AdaptationRunRecord,
+    CorrectionRecord,
+    EvaluationRunRecord,
+    PackageRecord,
+    ScientificRecordContext,
+    ScientificTaskRecord,
+    ValidationRecord,
+)
+
+
+class IdempotencyConflictError(RuntimeError):
+    pass
+
+
+_SCHEMA = (
+    """CREATE TABLE project_packages (
+        package_digest TEXT PRIMARY KEY, project_id TEXT NOT NULL,
+        package_version TEXT NOT NULL, content_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE(project_id, package_version)
+    )""",
+    """CREATE TABLE scientific_tasks (
+        task_id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
+        package_digest TEXT NOT NULL, configuration_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(package_digest) REFERENCES project_packages(package_digest)
+    )""",
+    """CREATE TABLE source_artifacts (
+        artifact_id TEXT PRIMARY KEY, content_json TEXT NOT NULL,
+        content_hash TEXT NOT NULL, source_uri TEXT NOT NULL
+    )""",
+    """CREATE TABLE evidence_fragments (
+        fragment_id TEXT PRIMARY KEY, artifact_id TEXT NOT NULL,
+        content_json TEXT NOT NULL,
+        FOREIGN KEY(artifact_id) REFERENCES source_artifacts(artifact_id)
+    )""",
+    """CREATE TABLE entities (
+        entity_id TEXT PRIMARY KEY, content_json TEXT NOT NULL
+    )""",
+    """CREATE TABLE claims (
+        claim_id TEXT PRIMARY KEY, entity_id TEXT NOT NULL,
+        content_json TEXT NOT NULL, context_json TEXT NOT NULL,
+        package_digest TEXT NOT NULL, workflow_run_id TEXT NOT NULL,
+        FOREIGN KEY(entity_id) REFERENCES entities(entity_id),
+        FOREIGN KEY(package_digest) REFERENCES project_packages(package_digest)
+    )""",
+    """CREATE TABLE claim_fragments (
+        claim_id TEXT NOT NULL, fragment_id TEXT NOT NULL,
+        PRIMARY KEY(claim_id, fragment_id),
+        FOREIGN KEY(claim_id) REFERENCES claims(claim_id),
+        FOREIGN KEY(fragment_id) REFERENCES evidence_fragments(fragment_id)
+    )""",
+    """CREATE TABLE scientific_observations (
+        observation_id TEXT PRIMARY KEY, entity_id TEXT NOT NULL,
+        content_json TEXT NOT NULL, context_json TEXT NOT NULL,
+        task_id TEXT NOT NULL, package_digest TEXT NOT NULL,
+        workflow_run_id TEXT NOT NULL, operation_id TEXT NOT NULL,
+        origin TEXT NOT NULL, scientific_rule_id TEXT,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        FOREIGN KEY(entity_id) REFERENCES entities(entity_id),
+        FOREIGN KEY(task_id) REFERENCES scientific_tasks(task_id),
+        FOREIGN KEY(package_digest) REFERENCES project_packages(package_digest)
+    )""",
+    """CREATE TABLE observation_fragments (
+        observation_id TEXT NOT NULL, fragment_id TEXT NOT NULL,
+        PRIMARY KEY(observation_id, fragment_id),
+        FOREIGN KEY(observation_id) REFERENCES scientific_observations(observation_id),
+        FOREIGN KEY(fragment_id) REFERENCES evidence_fragments(fragment_id)
+    )""",
+    """CREATE TABLE derivations (
+        derivation_id TEXT PRIMARY KEY, output_observation_id TEXT NOT NULL UNIQUE,
+        content_json TEXT NOT NULL, context_json TEXT NOT NULL,
+        rule_id TEXT NOT NULL, package_digest TEXT NOT NULL,
+        workflow_run_id TEXT NOT NULL,
+        FOREIGN KEY(output_observation_id) REFERENCES scientific_observations(observation_id),
+        FOREIGN KEY(package_digest) REFERENCES project_packages(package_digest)
+    )""",
+    """CREATE TABLE derivation_inputs (
+        derivation_id TEXT NOT NULL, input_observation_id TEXT NOT NULL,
+        PRIMARY KEY(derivation_id, input_observation_id),
+        FOREIGN KEY(derivation_id) REFERENCES derivations(derivation_id),
+        FOREIGN KEY(input_observation_id) REFERENCES scientific_observations(observation_id)
+    )""",
+    """CREATE TABLE derivation_fragments (
+        derivation_id TEXT NOT NULL, fragment_id TEXT NOT NULL,
+        PRIMARY KEY(derivation_id, fragment_id),
+        FOREIGN KEY(derivation_id) REFERENCES derivations(derivation_id),
+        FOREIGN KEY(fragment_id) REFERENCES evidence_fragments(fragment_id)
+    )""",
+    """CREATE TABLE validation_records (
+        validation_id TEXT PRIMARY KEY, target_id TEXT NOT NULL,
+        content_json TEXT NOT NULL
+    )""",
+    """CREATE TABLE review_decisions (
+        decision_id TEXT PRIMARY KEY, target_id TEXT NOT NULL,
+        content_json TEXT NOT NULL
+    )""",
+    """CREATE TABLE corrections (
+        correction_id TEXT PRIMARY KEY,
+        original_observation_id TEXT NOT NULL,
+        corrected_observation_id TEXT NOT NULL,
+        review_decision_id TEXT NOT NULL,
+        content_json TEXT NOT NULL,
+        FOREIGN KEY(original_observation_id) REFERENCES scientific_observations(observation_id),
+        FOREIGN KEY(corrected_observation_id) REFERENCES scientific_observations(observation_id),
+        FOREIGN KEY(review_decision_id) REFERENCES review_decisions(decision_id)
+    )""",
+    """CREATE TABLE adaptation_runs (
+        adaptation_id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
+        package_digest TEXT NOT NULL, content_json TEXT NOT NULL,
+        FOREIGN KEY(package_digest) REFERENCES project_packages(package_digest)
+    )""",
+    """CREATE TABLE evaluation_runs (
+        evaluation_id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
+        package_digest TEXT NOT NULL, content_json TEXT NOT NULL,
+        FOREIGN KEY(package_digest) REFERENCES project_packages(package_digest)
+    )""",
+)
+
+
+class ScientificTransaction:
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self.connection = connection
+
+    def add_artifact(self, artifact: SourceArtifact) -> str:
+        self.connection.execute(
+            "INSERT INTO source_artifacts VALUES (?, ?, ?, ?)",
+            (
+                artifact.artifact_id,
+                _dump(artifact),
+                artifact.content_hash,
+                artifact.source_uri,
+            ),
+        )
+        return artifact.artifact_id
+
+    def add_fragment(self, fragment: EvidenceFragment) -> str:
+        self.connection.execute(
+            "INSERT INTO evidence_fragments VALUES (?, ?, ?)",
+            (fragment.fragment_id, fragment.artifact_id, _dump(fragment)),
+        )
+        return fragment.fragment_id
+
+    def add_entity(self, entity: Entity) -> str:
+        self.connection.execute(
+            "INSERT INTO entities VALUES (?, ?)",
+            (entity.entity_id, _dump(entity)),
+        )
+        return entity.entity_id
+
+    def add_claim(self, claim: Claim, context: ScientificRecordContext) -> str:
+        self.connection.execute(
+            "INSERT INTO claims VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                claim.claim_id,
+                claim.subject_entity_id,
+                _dump(claim),
+                _dump(context),
+                context.package_digest,
+                context.workflow_run_id,
+            ),
+        )
+        for fragment_id in claim.evidence_fragment_ids:
+            self.connection.execute(
+                "INSERT INTO claim_fragments VALUES (?, ?)",
+                (claim.claim_id, fragment_id),
+            )
+        return claim.claim_id
+
+    def add_observation(
+        self,
+        observation: Observation,
+        context: ScientificRecordContext,
+        *,
+        idempotency_key: str,
+    ) -> str:
+        existing = self.connection.execute(
+            """
+            SELECT observation_id, content_json, context_json
+            FROM scientific_observations WHERE idempotency_key = ?
+            """,
+            (idempotency_key,),
+        ).fetchone()
+        content_json = _dump(observation)
+        context_json = _dump(context)
+        if existing is not None:
+            if (
+                existing["observation_id"] == observation.observation_id
+                and existing["content_json"] == content_json
+                and existing["context_json"] == context_json
+            ):
+                return existing["observation_id"]
+            raise IdempotencyConflictError(
+                f"idempotency key already represents observation {existing['observation_id']}"
+            )
+        self.connection.execute(
+            """
+            INSERT INTO scientific_observations VALUES
+                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                observation.observation_id,
+                observation.entity_id,
+                content_json,
+                context_json,
+                context.task_id,
+                context.package_digest,
+                context.workflow_run_id,
+                context.operation_id,
+                context.origin.value,
+                context.scientific_rule_id,
+                idempotency_key,
+            ),
+        )
+        for fragment_id in observation.evidence_fragment_ids:
+            self.connection.execute(
+                "INSERT INTO observation_fragments VALUES (?, ?)",
+                (observation.observation_id, fragment_id),
+            )
+        return observation.observation_id
+
+    def add_derivation(
+        self, derivation: Derivation, context: ScientificRecordContext
+    ) -> str:
+        self.connection.execute(
+            "INSERT INTO derivations VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                derivation.derivation_id,
+                derivation.output_observation_id,
+                _dump(derivation),
+                _dump(context),
+                derivation.rule_id,
+                context.package_digest,
+                context.workflow_run_id,
+            ),
+        )
+        for observation_id in derivation.input_observation_ids:
+            self.connection.execute(
+                "INSERT INTO derivation_inputs VALUES (?, ?)",
+                (derivation.derivation_id, observation_id),
+            )
+        for fragment_id in derivation.evidence_fragment_ids:
+            self.connection.execute(
+                "INSERT INTO derivation_fragments VALUES (?, ?)",
+                (derivation.derivation_id, fragment_id),
+            )
+        return derivation.derivation_id
+
+
+class ScientificRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+        self.database.migrate("scientific_repository", 1, _SCHEMA)
+
+    @contextmanager
+    def atomic(self) -> Iterator[ScientificTransaction]:
+        with self.database.transaction() as connection:
+            yield ScientificTransaction(connection)
+
+    def register_package(self, package: PackageRecord) -> str:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO project_packages VALUES (?, ?, ?, ?, ?)",
+                (
+                    package.package_digest,
+                    package.project_id,
+                    package.package_version,
+                    _dump_value(package.content),
+                    package.created_at.isoformat(),
+                ),
+            )
+        return package.package_digest
+
+    def register_task(self, task: ScientificTaskRecord) -> str:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO scientific_tasks VALUES (?, ?, ?, ?, ?)",
+                (
+                    task.task_id,
+                    task.project_id,
+                    task.package_digest,
+                    _dump_value(task.configuration),
+                    task.created_at.isoformat(),
+                ),
+            )
+        return task.task_id
+
+    def add_entity(self, entity: Entity) -> str:
+        with self.atomic() as transaction:
+            return transaction.add_entity(entity)
+
+    def add_observation(
+        self,
+        observation: Observation,
+        context: ScientificRecordContext,
+        *,
+        idempotency_key: str,
+    ) -> str:
+        with self.atomic() as transaction:
+            return transaction.add_observation(
+                observation, context, idempotency_key=idempotency_key
+            )
+
+    def add_review(self, decision: ReviewDecision) -> str:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO review_decisions VALUES (?, ?, ?)",
+                (decision.decision_id, decision.target_id, _dump(decision)),
+            )
+        return decision.decision_id
+
+    def add_correction(self, correction: CorrectionRecord) -> str:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO corrections VALUES (?, ?, ?, ?, ?)",
+                (
+                    correction.correction_id,
+                    correction.original_observation_id,
+                    correction.corrected_observation_id,
+                    correction.review_decision_id,
+                    _dump(correction),
+                ),
+            )
+        return correction.correction_id
+
+    def add_validation(self, validation: ValidationRecord) -> str:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO validation_records VALUES (?, ?, ?)",
+                (validation.validation_id, validation.target_id, _dump(validation)),
+            )
+        return validation.validation_id
+
+    def record_adaptation(self, record: AdaptationRunRecord) -> str:
+        return self._record_run("adaptation_runs", "adaptation_id", record.adaptation_id, record.project_id, record.package_digest, _dump(record))
+
+    def record_evaluation(self, record: EvaluationRunRecord) -> str:
+        return self._record_run("evaluation_runs", "evaluation_id", record.evaluation_id, record.project_id, record.package_digest, _dump(record))
+
+    def _record_run(self, table: str, id_column: str, identifier: str, project_id: str, package_digest: str, content: str) -> str:
+        if table not in {"adaptation_runs", "evaluation_runs"}:
+            raise ValueError("unsupported run table")
+        with self.database.transaction() as connection:
+            connection.execute(
+                f"INSERT INTO {table} ({id_column}, project_id, package_digest, content_json) VALUES (?, ?, ?, ?)",
+                (identifier, project_id, package_digest, content),
+            )
+        return identifier
+
+    def get_entity(self, entity_id: str) -> Entity:
+        return self._get_model("entities", "entity_id", entity_id, Entity)
+
+    def get_claim(self, claim_id: str) -> Claim:
+        return self._get_model("claims", "claim_id", claim_id, Claim)
+
+    def get_observation(self, observation_id: str) -> Observation:
+        return self._get_model(
+            "scientific_observations", "observation_id", observation_id, Observation
+        )
+
+    def _get_model(self, table: str, key: str, value: str, model: Any) -> Any:
+        allowed = {
+            ("entities", "entity_id"),
+            ("claims", "claim_id"),
+            ("scientific_observations", "observation_id"),
+        }
+        if (table, key) not in allowed:
+            raise ValueError("unsupported repository lookup")
+        with self.database.connect() as connection:
+            row = connection.execute(
+                f"SELECT content_json FROM {table} WHERE {key} = ?", (value,)
+            ).fetchone()
+        if row is None:
+            raise KeyError(value)
+        return model.model_validate_json(row["content_json"])
+
+    def observation_count(self) -> int:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS count FROM scientific_observations"
+            ).fetchone()
+        return int(row["count"])
+
+    def corrections_for(self, observation_id: str) -> tuple[CorrectionRecord, ...]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT content_json FROM corrections
+                WHERE original_observation_id = ? ORDER BY rowid
+                """,
+                (observation_id,),
+            ).fetchall()
+        return tuple(CorrectionRecord.model_validate_json(row["content_json"]) for row in rows)
+
+    def reconstruct_lineage(self, observation_id: str) -> PersistedLineage:
+        return reconstruct_lineage(self.database, observation_id)
+
+
+def _dump(value: Any) -> str:
+    return value.model_dump_json()
+
+
+def _dump_value(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+__all__ = [
+    "IdempotencyConflictError",
+    "ScientificRepository",
+    "ScientificTransaction",
+]
