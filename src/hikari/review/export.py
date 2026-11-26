@@ -1,0 +1,138 @@
+"""Status-separated scientific exports with portable provenance."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
+
+from hikari.persistence.repository import ScientificRepository
+from hikari.review.models import ExportManifest, ReviewStatus
+from hikari.review.service import ReviewService
+
+
+_EXPORT_GROUPS = {
+    ReviewStatus.DRAFT: "draft",
+    ReviewStatus.ACCEPTED: "accepted",
+    ReviewStatus.REJECTED: "rejected",
+    ReviewStatus.CORRECTED: "corrected",
+    ReviewStatus.DEFERRED: "unresolved",
+}
+
+
+class ScientificExporter:
+    def __init__(
+        self, repository: ScientificRepository, review_service: ReviewService
+    ) -> None:
+        self.repository = repository
+        self.review_service = review_service
+
+    def export(
+        self, destination: Path, *, output_schema: dict[str, Any]
+    ) -> ExportManifest:
+        Draft202012Validator.check_schema(output_schema)
+        destination.mkdir(parents=True, exist_ok=True)
+        grouped: dict[str, list[Any]] = {name: [] for name in _EXPORT_GROUPS.values()}
+        for observation in self.repository.list_observations():
+            status = self.review_service.status(observation.observation_id)
+            grouped[_EXPORT_GROUPS[status]].append(observation)
+
+        records = {
+            name: self._records_for(observations) for name, observations in grouped.items()
+        }
+        validator = Draft202012Validator(output_schema)
+        for index, record in enumerate(records["accepted"]):
+            errors = sorted(validator.iter_errors(record), key=lambda error: list(error.path))
+            if errors:
+                raise ValueError(
+                    f"accepted record {index} violates output schema: {errors[0].message}"
+                )
+
+        files: dict[str, str] = {}
+        properties = list(output_schema.get("properties", {}))
+        for group, group_records in records.items():
+            json_path = destination / f"{group}.json"
+            csv_path = destination / f"{group}.csv"
+            json_path.write_text(
+                json.dumps(group_records, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            self._write_csv(csv_path, group_records, properties)
+            files[f"{group}_json"] = json_path.name
+            files[f"{group}_csv"] = csv_path.name
+
+        provenance = self._provenance()
+        provenance_path = destination / "provenance.json"
+        provenance_path.write_text(
+            json.dumps(provenance, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        files["provenance"] = provenance_path.name
+        schema_digest = hashlib.sha256(
+            json.dumps(output_schema, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        manifest = ExportManifest(
+            counts={name: len(group_records) for name, group_records in records.items()},
+            files=files,
+            output_schema_digest=schema_digest,
+        )
+        manifest_path = destination / "manifest.json"
+        manifest_path.write_text(
+            manifest.model_dump_json(indent=2) + "\n", encoding="utf-8"
+        )
+        return manifest
+
+    @staticmethod
+    def _records_for(observations: list[Any]) -> list[dict[str, Any]]:
+        by_entity: dict[str, dict[str, Any]] = {}
+        for observation in observations:
+            record = by_entity.setdefault(
+                observation.entity_id, {"entity_id": observation.entity_id}
+            )
+            if observation.attribute_id in record:
+                raise ValueError(
+                    "multiple observations for one entity and attribute require an "
+                    "explicit project record key"
+                )
+            record[observation.attribute_id] = observation.value
+        return [by_entity[key] for key in sorted(by_entity)]
+
+    @staticmethod
+    def _write_csv(
+        path: Path, records: list[dict[str, Any]], properties: list[str]
+    ) -> None:
+        fieldnames = properties or sorted({key for record in records for key in record})
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="raise")
+            writer.writeheader()
+            writer.writerows(records)
+
+    def _provenance(self) -> dict[str, Any]:
+        observations: dict[str, Any] = {}
+        review_history: dict[str, Any] = {}
+        for observation in self.repository.list_observations():
+            lineage = self.repository.reconstruct_lineage(observation.observation_id)
+            observations[observation.observation_id] = {
+                key: list(value)
+                for key, value in vars(lineage).items()
+            }
+            history = self.review_service.history(observation.observation_id)
+            if history:
+                review_history[observation.observation_id] = [
+                    event.model_dump(mode="json") for event in history
+                ]
+        return {
+            "observations": observations,
+            "review_history": review_history,
+            "corrections": [
+                correction.model_dump(mode="json")
+                for correction in self.repository.list_corrections()
+            ],
+        }
+
+
+__all__ = ["ScientificExporter"]

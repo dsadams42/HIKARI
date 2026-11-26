@@ -269,6 +269,26 @@ class ScientificTransaction:
             )
         return derivation.derivation_id
 
+    def add_review_event(self, event: Any) -> str:
+        self.connection.execute(
+            "INSERT INTO review_decisions VALUES (?, ?, ?)",
+            (event.event_id, event.observation_id, _dump(event)),
+        )
+        return event.event_id
+
+    def add_correction(self, correction: CorrectionRecord) -> str:
+        self.connection.execute(
+            "INSERT INTO corrections VALUES (?, ?, ?, ?, ?)",
+            (
+                correction.correction_id,
+                correction.original_observation_id,
+                correction.corrected_observation_id,
+                correction.review_decision_id,
+                _dump(correction),
+            ),
+        )
+        return correction.correction_id
+
 
 class ScientificRepository:
     def __init__(self, database: Database) -> None:
@@ -333,18 +353,12 @@ class ScientificRepository:
         return decision.decision_id
 
     def add_correction(self, correction: CorrectionRecord) -> str:
-        with self.database.transaction() as connection:
-            connection.execute(
-                "INSERT INTO corrections VALUES (?, ?, ?, ?, ?)",
-                (
-                    correction.correction_id,
-                    correction.original_observation_id,
-                    correction.corrected_observation_id,
-                    correction.review_decision_id,
-                    _dump(correction),
-                ),
-            )
-        return correction.correction_id
+        with self.atomic() as transaction:
+            return transaction.add_correction(correction)
+
+    def add_review_event(self, event: Any) -> str:
+        with self.atomic() as transaction:
+            return transaction.add_review_event(event)
 
     def add_validation(self, validation: ValidationRecord) -> str:
         with self.database.transaction() as connection:
@@ -379,6 +393,40 @@ class ScientificRepository:
     def get_observation(self, observation_id: str) -> Observation:
         return self._get_model(
             "scientific_observations", "observation_id", observation_id, Observation
+        )
+
+    def get_observation_context(self, observation_id: str) -> ScientificRecordContext:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT context_json FROM scientific_observations WHERE observation_id = ?",
+                (observation_id,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(observation_id)
+        return ScientificRecordContext.model_validate_json(row["context_json"])
+
+    def list_observations(self) -> tuple[Observation, ...]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT content_json FROM scientific_observations ORDER BY observation_id"
+            ).fetchall()
+        return tuple(Observation.model_validate_json(row["content_json"]) for row in rows)
+
+    def review_event_payloads(self, observation_id: str) -> tuple[str, ...]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT content_json FROM review_decisions WHERE target_id = ? ORDER BY rowid",
+                (observation_id,),
+            ).fetchall()
+        return tuple(row["content_json"] for row in rows if '"event_id"' in row["content_json"])
+
+    def list_corrections(self) -> tuple[CorrectionRecord, ...]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT content_json FROM corrections ORDER BY rowid"
+            ).fetchall()
+        return tuple(
+            CorrectionRecord.model_validate_json(row["content_json"]) for row in rows
         )
 
     def _get_model(self, table: str, key: str, value: str, model: Any) -> Any:

@@ -21,6 +21,12 @@ Technical and scientific validity are represented separately. Deterministic vali
 
 Scientific validation has explicit dispositions for supported draft, unsupported, conflicting, insufficient evidence, additional acquisition, human review, unresolved interpretation, and technical rejection. Optional semantic support assessment uses one bounded, schema-validated reasoning request with no tools and treats cited content as untrusted data. Model support never makes a record authoritative: even a supported result remains a draft requiring human review. Backend failure also requires review rather than default acceptance.
 
+## Human review and export
+
+Human decisions are immutable events containing the reviewer identifier, rationale, timestamp, prior state, and resulting state. Acceptance and rejection are terminal. Deferral can be resolved later. Correction creates a new draft observation in the same transaction as the correction event while retaining the original observation and its complete lineage; the corrected observation requires its own explicit acceptance.
+
+Scientific export separates draft, accepted, rejected, corrected-history, and unresolved records. Accepted records are checked against the project output schema before export. CSV and JSON data are accompanied by a portable provenance manifest containing lineage, package and workflow identifiers, review history, and corrections. Reviewed and unreviewed observations are therefore never silently mixed.
+
 ## Controlled evidence parsing
 
 `DocumentIngestor` provides one preservation-and-parsing interface for plain text, visible HTML text, CSV cells, JSON scalar values, and text-based PDFs. Text fragments retain character offsets, HTML fragments identify the visible-document section, CSV fragments retain table/row/column, JSON fragments retain JSON Pointer sections, and PDF fragments retain page numbers plus page-local character offsets. Every fragment identifier is derived from the artifact, location, and content. UTF-8 decoding and structural parse failures are explicit.
