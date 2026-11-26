@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "phase": "IV",
+  "release_target": "0.2.0-experimental",
+  "updated_at": "2026-11-25T00:00:00Z",
+  "baseline": {
+    "commit": "d4417b6",
+    "branch": "feat/phase-iv-objective-readiness",
+    "tests": {"passed": 243, "skipped_opt_in": 5, "failed": 0}
+  },
+  "allowed_states": [
+    "planned",
+    "in_progress",
+    "implemented",
+    "unit_tested",
+    "integration_tested",
+    "experimentally_demonstrated",
+    "blocked",
+    "deferred"
+  ],
+  "gates": [
+    {"id":"IV01","description":"Phase IV contracts and epistemic origins","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 1"]},
+    {"id":"IV02","description":"Persistent multi-round acquisition","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 2"]},
+    {"id":"IV03","description":"Objective-driven project formulation","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 3"]},
+    {"id":"IV04","description":"Hybrid initialization and clarification revision","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 4"]},
+    {"id":"IV05","description":"Supervised pilots and reviewed demonstrations","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 5"]},
+    {"id":"IV06","description":"CLI integration","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 6"]},
+    {"id":"IV07","description":"Workbench integration","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 7"]},
+    {"id":"IV08","description":"Onboarding evaluation and greenfield fixtures","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 8"]},
+    {"id":"IV09","description":"Firecrawl compatibility and live verification","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":["Live verification requires authorized credentials, transfer approval, and request budget"],"remaining":["Implement deterministic compatibility tests","Run live test only when authorized"]},
+    {"id":"IV10","description":"Comparative experiments and transfer readiness","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":["Independent scientific adjudication and independent benchmark materials require external participants"],"remaining":["Implement Task 10"]}
+  ]
+}
