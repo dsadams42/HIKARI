@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "phase": "IV",
   "release_target": "0.2.0-experimental",
-  "updated_at": "2026-11-25T00:00:00Z",
+  "updated_at": "2026-11-25T23:30:00-05:00",
   "baseline": {
     "commit": "d4417b6",
     "branch": "feat/phase-iv-objective-readiness",
@@ -19,7 +19,7 @@
     "deferred"
   ],
   "gates": [
-    {"id":"IV01","description":"Phase IV contracts and epistemic origins","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 1"]},
+    {"id":"IV01","description":"Phase IV contracts and epistemic origins","status":"unit_tested","modules":["src/hikari/initialization/models.py","src/hikari/adaptation/ledger.py","src/hikari/evaluation/treatments.py"],"tests":["tests/initialization/test_models.py","tests/adaptation/test_knowledge_ledger.py","tests/evaluation/test_workbench.py"],"results":["11 focused tests passed","Full deterministic suite: 247 passed, 5 opt-in live tests skipped"],"limitations":["Contracts do not themselves formulate a project or execute collection"],"external_blockers":[],"remaining":["Consume contracts in formulation, collection, pilot, and evaluation services"]},
     {"id":"IV02","description":"Persistent multi-round acquisition","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 2"]},
     {"id":"IV03","description":"Objective-driven project formulation","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 3"]},
     {"id":"IV04","description":"Hybrid initialization and clarification revision","status":"planned","modules":[],"tests":[],"results":[],"limitations":[],"external_blockers":[],"remaining":["Implement Task 4"]},

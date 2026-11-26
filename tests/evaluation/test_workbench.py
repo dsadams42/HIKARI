@@ -10,11 +10,24 @@ from hikari.evaluation.metrics import EvaluationMetrics, calculate_metrics
 from hikari.evaluation.reports import write_evaluation_report
 from hikari.evaluation.treatments import (
     ExperimentTreatment,
+    InitializationTreatment,
     TreatmentBudget,
     TreatmentOutput,
     TreatmentRunner,
     TreatmentSpec,
 )
+
+
+def test_initialization_treatments_are_orthogonal_to_execution_treatments() -> None:
+    assert {item.value for item in InitializationTreatment} == {
+        "o1_objective_only",
+        "o2_objective_context",
+        "o3_objective_context_exploration",
+        "o4_objective_reviewed_pilots",
+        "d1_demonstration_driven",
+        "h1_hybrid",
+    }
+    assert not ({item.value for item in InitializationTreatment} & {item.value for item in ExperimentTreatment})
 
 
 def test_record_matching_ignores_order_and_generated_ids_and_honors_tolerance() -> None:

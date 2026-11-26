@@ -21,6 +21,15 @@ class ExperimentTreatment(str, Enum):
     T5_EXPLICIT_RULE_REFERENCE = "t5_explicit_rule_reference"
 
 
+class InitializationTreatment(str, Enum):
+    O1_OBJECTIVE_ONLY = "o1_objective_only"
+    O2_OBJECTIVE_CONTEXT = "o2_objective_context"
+    O3_OBJECTIVE_CONTEXT_EXPLORATION = "o3_objective_context_exploration"
+    O4_OBJECTIVE_REVIEWED_PILOTS = "o4_objective_reviewed_pilots"
+    D1_DEMONSTRATION_DRIVEN = "d1_demonstration_driven"
+    H1_HYBRID = "h1_hybrid"
+
+
 class TreatmentBudget(TreatmentModel):
     max_reasoning_calls: int = Field(ge=0)
     max_tool_calls: int = Field(ge=0)
@@ -104,6 +113,7 @@ class TreatmentRunner:
 
 __all__ = [
     "ExperimentTreatment",
+    "InitializationTreatment",
     "TreatmentBudget",
     "TreatmentOutput",
     "TreatmentRun",

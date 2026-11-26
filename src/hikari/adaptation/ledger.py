@@ -15,14 +15,24 @@ class LedgerModel(BaseModel):
 
 
 class KnowledgeOrigin(str, Enum):
+    EXPLICIT_SCIENTIFIC_OBJECTIVE = "explicit_scientific_objective"
+    EXPLICIT_USER_REQUIREMENT = "explicit_user_requirement"
+    SUPPLIED_SCIENTIFIC_DOCUMENTATION = "supplied_scientific_documentation"
     EXPLICIT_TASK_INSTRUCTION = "explicit_task_instruction"
     EXPLICIT_SUPPLEMENTARY_CONTEXT = "explicit_supplementary_context"
+    HISTORICAL_DEMONSTRATION = "historical_demonstration"
     DETERMINISTIC_DATA_PROFILING = "deterministic_data_profiling"
     CROSS_DEMONSTRATION_ABSTRACTION = "cross_demonstration_abstraction"
     EVIDENCE_OUTPUT_INDUCTION = "evidence_output_induction"
     MODEL_GENERATED_HYPOTHESIS = "model_generated_hypothesis"
+    MODEL_PRIOR_HYPOTHESIS = "model_prior_hypothesis"
+    EXPLORATORY_EVIDENCE_INFORMED_PROPOSAL = "exploratory_evidence_informed_proposal"
+    UNREVIEWED_PILOT_OBSERVATION = "unreviewed_pilot_observation"
+    HUMAN_REVIEWED_PILOT_DEMONSTRATION = "human_reviewed_pilot_demonstration"
     HUMAN_CORRECTION = "human_correction"
     EXPERIMENTAL_REFINEMENT = "experimental_refinement"
+    DEVELOPMENT_SET_EXPERIMENTAL_SUPPORT = "development_set_experimental_support"
+    INDEPENDENT_SCIENTIFIC_EVALUATION = "independent_scientific_evaluation"
 
 
 class KnowledgeRevision(LedgerModel):
@@ -65,6 +75,20 @@ class KnowledgeAssertion(LedgerModel):
             raise ValueError(f"{self.status.value} requires demonstration support")
         if self.authoritative and self.status is KnowledgeStatus.TENTATIVELY_INFERRED:
             raise ValueError("tentative knowledge cannot be authoritative")
+        provisional_origins = {
+            KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS,
+            KnowledgeOrigin.MODEL_PRIOR_HYPOTHESIS,
+            KnowledgeOrigin.EXPLORATORY_EVIDENCE_INFORMED_PROPOSAL,
+            KnowledgeOrigin.UNREVIEWED_PILOT_OBSERVATION,
+        }
+        if (
+            self.authoritative
+            and self.origin in provisional_origins
+            and self.status is not KnowledgeStatus.HUMAN_CONFIRMED
+        ):
+            raise ValueError(
+                "model or pilot-origin knowledge requires human confirmation before authority"
+            )
         return self
 
 

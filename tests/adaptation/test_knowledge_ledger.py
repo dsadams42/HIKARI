@@ -62,3 +62,25 @@ def test_demonstration_supported_assertion_requires_demonstration_reference() ->
             status=KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS,
         )
 
+
+def test_phase_iv_origins_remain_distinguishable_and_model_prior_needs_confirmation() -> None:
+    assertion = KnowledgeAssertion(
+        assertion_id="objective-regional-prevalence",
+        description="Estimate regional construction material prevalence.",
+        category="objective",
+        origin=KnowledgeOrigin.EXPLICIT_SCIENTIFIC_OBJECTIVE,
+        status=KnowledgeStatus.EXPLICITLY_PROVIDED,
+        authoritative=True,
+    )
+    assert assertion.origin is KnowledgeOrigin.EXPLICIT_SCIENTIFIC_OBJECTIVE
+
+    with pytest.raises(ValidationError, match="human confirmation"):
+        KnowledgeAssertion(
+            assertion_id="method-building-count",
+            description="Use building count as the prevalence denominator.",
+            category="methodology",
+            origin=KnowledgeOrigin.MODEL_PRIOR_HYPOTHESIS,
+            status=KnowledgeStatus.EXPERIMENTALLY_SUPPORTED,
+            authoritative=True,
+        )
+
