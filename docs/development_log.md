@@ -241,9 +241,11 @@ The first objective-only attempt exposed an incompatible structured-output schem
 formulation results are now persisted before raising, and the Codex backend converts valid
 local schemas to the provider's strict required-property form without changing local
 validation. The formulation condition language was also replaced with the compiler's closed
-allowlisted clause model. A subsequent actual O1/O2 run succeeded: both produced valid,
-currently executable provisional packages and four unresolved scientific questions. O1
-recorded 23 assertions and O2 recorded 21. No independent scientist evaluated their quality.
+allowlisted clause model. A subsequent run exposed another fail-closed contract issue when a
+model returned three interpretations but only two consequences. The response contract now
+pairs every interpretation with its consequence structurally. The latest actual O1/O2 run
+succeeded: O1 produced 21 assertions and three unresolved questions; O2 produced 24 assertions
+and four unresolved questions. No independent scientist evaluated their quality.
 
 ### Remaining boundaries
 

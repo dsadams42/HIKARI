@@ -45,8 +45,16 @@ def _formulation() -> dict[str, object]:
             "unresolved_requirement": "Dataset access scope is undefined.",
             "question": "Should restricted but documented datasets be included?",
             "why_it_matters": "The choice changes inventory completeness and interpretation.",
-            "candidate_interpretations": ["public only", "all documented"],
-            "downstream_consequences": ["measures accessible inventory", "measures documented inventory"],
+            "interpretations": [
+                {
+                    "scientific_interpretation": "public only",
+                    "downstream_consequence": "measures accessible inventory",
+                },
+                {
+                    "scientific_interpretation": "all documented",
+                    "downstream_consequence": "measures documented inventory",
+                },
+            ],
             "required_before_safe_execution": True,
             "conservative_provisional_policy": "Collect public datasets only.",
             "priority": 90,

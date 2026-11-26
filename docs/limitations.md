@@ -24,7 +24,7 @@
 - Whether HIKARI recovers scientifically correct, identifiable project policies from real positive demonstrations is unknown.
 - The demonstration quantity, diversity, evidence enrichment, and clarification burden required for useful specialization remain empirical questions.
 - One actual bounded Codex T1/T2/T3/T5 comparison was completed on a small synthetic temperature task. All treatments produced the same correct supported record and the same appropriate abstention, so it established no measurable adaptation advantage. This is a negative/inconclusive development result, not evidence of equivalence.
-- Actual Codex O1 and O2 formulation each produced a valid provisional package and four targeted unresolved questions. This demonstrates runtime formulation, not scientific correctness or fitness for use.
+- Actual Codex O1 and O2 formulation produced valid provisional packages and targeted unresolved questions, but assertion and question counts varied across runs. This demonstrates runtime formulation and fail-closed validation, not scientific correctness or fitness for use.
 - T4 has executable refinement infrastructure and actual Codex integration coverage, but it has not yet been compared on a discriminating scientific task in the Phase IV treatment report.
 - Synthetic integration success does not establish cross-project generalization, real-world source discovery quality, or noninferiority to OASIS.
 - Historical outputs may contain errors and are not automatically ground truth. Independent scientific adjudication remains necessary.

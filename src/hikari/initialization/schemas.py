@@ -7,7 +7,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
-from hikari.initialization.models import ClarificationQuestion
 
 
 class FormulationModel(BaseModel):
@@ -69,6 +68,28 @@ class MethodologyAlternative(FormulationModel):
     tradeoffs: tuple[str, ...] = Field(min_length=1)
 
 
+class ClarificationInterpretationProposal(FormulationModel):
+    scientific_interpretation: str = Field(min_length=1)
+    downstream_consequence: str = Field(min_length=1)
+
+
+class ClarificationQuestionProposal(FormulationModel):
+    question_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    unresolved_requirement: str = Field(min_length=1)
+    question: str = Field(min_length=1)
+    why_it_matters: str = Field(min_length=1)
+    interpretations: tuple[ClarificationInterpretationProposal, ...] = Field(
+        min_length=2
+    )
+    required_before_safe_execution: bool
+    conservative_provisional_policy: str | None = None
+    priority: int = Field(
+        ge=1,
+        le=100,
+        description="Scientific impact priority from 1 (low) to 100 (highest).",
+    )
+
+
 class AdditionalCapabilityRequirement(FormulationModel):
     capability_id: str = Field(pattern=IDENTIFIER_PATTERN)
     requirement: str = Field(min_length=1)
@@ -89,7 +110,7 @@ class FormulationProposal(FormulationModel):
     derivation_proposals: tuple[str, ...] = ()
     validation_requirements: tuple[str, ...] = Field(min_length=1)
     methodology_alternatives: tuple[MethodologyAlternative, ...] = Field(min_length=2)
-    clarification_questions: tuple[ClarificationQuestion, ...] = ()
+    clarification_questions: tuple[ClarificationQuestionProposal, ...] = ()
     required_capabilities: tuple[str, ...] = Field(min_length=1)
     additional_capability_requirements: tuple[AdditionalCapabilityRequirement, ...] = ()
 
@@ -97,6 +118,8 @@ class FormulationProposal(FormulationModel):
 __all__ = [
     "AdditionalCapabilityRequirement",
     "AttributeProposal",
+    "ClarificationInterpretationProposal",
+    "ClarificationQuestionProposal",
     "ConditionClauseProposal",
     "ConditionalRequirementProposal",
     "EntityTypeProposal",

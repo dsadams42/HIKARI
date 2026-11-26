@@ -78,16 +78,19 @@ formulation results and converts local schemas to the provider's strict form whi
 local validation. The formulation condition model was also restricted to the compiler's
 allowlisted operators.
 
-The repeated actual run succeeded:
+One repeated run then exposed a second strict contract weakness: parallel arrays allowed three
+scientific interpretations but only two consequences. Trusted local validation rejected the
+result. HIKARI now represents every interpretation and consequence as one paired object. The
+latest retained run succeeded:
 
 | Treatment | Valid package | Executable now | Assertions | Unresolved questions | Runtime |
 |---|---:|---:|---:|---:|---:|
-| O1 objective only | yes | yes | 23 | 4 | 61.4 s |
-| O2 objective + context | yes | yes | 21 | 4 | 56.2 s |
+| O1 objective only | yes | yes | 21 | 3 | 56.8 s |
+| O2 objective + context | yes | yes | 24 | 4 | 64.9 s |
 
 Both packages proposed conservative policies and explicitly withheld claims of scientific
-fitness. No independent scientist adjudicated either methodology; counts are descriptive,
-not quality metrics.
+fitness. No independent scientist adjudicated either methodology; counts vary across runs and
+are descriptive, not quality metrics.
 
 ## Verification
 

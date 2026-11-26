@@ -158,9 +158,10 @@ An actual Codex-backed operator verification onboarded four synthetic demonstrat
 An actual Phase IV Codex comparison found no difference among T1 schema-only, T2 raw
 demonstrations, T3 learned package, and T5 explicit-rule execution on a small synthetic
 temperature task: all produced the same correct cited record and appropriate abstention.
-Actual O1 objective-only and O2 objective-plus-context runs both produced provisional,
-executable packages with four unresolved scientific questions. These are bounded development
-results, not independent validation of methodology quality or generalized scientific value.
+The latest actual O1 objective-only and O2 objective-plus-context run produced provisional,
+executable packages with three and four unresolved scientific questions respectively. These
+are bounded, variable development results, not independent validation of methodology quality
+or generalized scientific value.
 
 ## Setup and validation
 

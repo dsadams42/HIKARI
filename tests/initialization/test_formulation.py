@@ -82,8 +82,16 @@ def _proposal() -> dict[str, object]:
                 "unresolved_requirement": "The prevalence denominator is undefined.",
                 "question": "Should prevalence use building count or floor area?",
                 "why_it_matters": "The alternatives describe different scientific quantities.",
-                "candidate_interpretations": ["share of buildings", "share of floor area"],
-                "downstream_consequences": ["weights each building equally", "weights larger buildings more"],
+                "interpretations": [
+                    {
+                        "scientific_interpretation": "share of buildings",
+                        "downstream_consequence": "weights each building equally",
+                    },
+                    {
+                        "scientific_interpretation": "share of floor area",
+                        "downstream_consequence": "weights larger buildings more",
+                    },
+                ],
                 "required_before_safe_execution": True,
                 "conservative_provisional_policy": "Extract reported categories but abstain from prevalence.",
                 "priority": 100,

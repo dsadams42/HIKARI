@@ -55,9 +55,11 @@ appearing in a simpler mode and enforces per-treatment reasoning budgets.
 
 An actual bounded Codex O1/O2 run on the development-agent-authored sensor-dataset scenario
 produced structurally valid, currently executable provisional packages for both treatments.
-Each retained four unresolved scientific questions and conservative pilot policies. O1 had
-23 ledger assertions and O2 had 21. These counts are descriptive, not quality scores; no
-independent scientist adjudicated the proposed methodology.
+In the latest retained run, O1 had 21 assertions and three unresolved questions; O2 had 24
+assertions and four unresolved questions. An intervening run exposed and rejected mismatched
+parallel interpretation/consequence arrays; the wire contract now represents each alternative
+and consequence as one inseparable object. These counts are variable and descriptive, not
+quality scores; no independent scientist adjudicated the proposed methodology.
 
 An actual bounded Codex T1/T2/T3/T5 run on a deliberately small environmental measurement
 task produced one correct supported temperature and one appropriate abstention in every

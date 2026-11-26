@@ -161,6 +161,26 @@ class ProjectFormulationService:
         proposal: FormulationProposal,
         result: ReasoningResult,
     ) -> FormulationOutcome:
+        clarification_questions = tuple(
+            ClarificationQuestion(
+                question_id=item.question_id,
+                unresolved_requirement=item.unresolved_requirement,
+                question=item.question,
+                why_it_matters=item.why_it_matters,
+                candidate_interpretations=tuple(
+                    interpretation.scientific_interpretation
+                    for interpretation in item.interpretations
+                ),
+                downstream_consequences=tuple(
+                    interpretation.downstream_consequence
+                    for interpretation in item.interpretations
+                ),
+                required_before_safe_execution=item.required_before_safe_execution,
+                conservative_provisional_policy=item.conservative_provisional_policy,
+                priority=item.priority,
+            )
+            for item in proposal.clarification_questions
+        )
         requested = tuple(dict.fromkeys(proposal.required_capabilities))
         known_requested = tuple(item for item in requested if item in KNOWN_CAPABILITIES)
         required = tuple(
@@ -222,11 +242,11 @@ class ProjectFormulationService:
                     else "Clarification would improve scientific interpretation."
                 ),
             )
-            for question in proposal.clarification_questions
+            for question in clarification_questions
         )
         blocking = tuple(
             question.question_id
-            for question in proposal.clarification_questions
+            for question in clarification_questions
             if question.required_before_safe_execution
             and not question.conservative_provisional_policy
         )
@@ -374,7 +394,7 @@ class ProjectFormulationService:
         )
         required_questions = tuple(
             item
-            for item in proposal.clarification_questions
+            for item in clarification_questions
             if item.required_before_safe_execution
         )
         safe_for_pilot = not gaps and all(
@@ -387,7 +407,7 @@ class ProjectFormulationService:
             methodology_alternatives=proposal.methodology_alternatives,
             clarification_questions=tuple(
                 sorted(
-                    proposal.clarification_questions,
+                    clarification_questions,
                     key=lambda item: (-item.priority, item.question_id),
                 )
             ),
@@ -398,7 +418,7 @@ class ProjectFormulationService:
             executable_with_current_capabilities=not gaps,
             safe_for_supervised_pilot=safe_for_pilot,
             clarification_required_before_authoritative_use=bool(
-                proposal.clarification_questions
+                clarification_questions
             ),
             limitations=(
                 "The methodology was proposed from objective and context, not learned from validated historical work.",
