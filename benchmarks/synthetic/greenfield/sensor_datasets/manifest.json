@@ -1,0 +1,17 @@
+{
+  "scenario_id": "greenfield-sensor-datasets",
+  "synthetic": true,
+  "objective": "Create an inventory of fictional regional scientific sensor datasets to plan a data-integration feasibility study.",
+  "supplementary_context": "All catalogs and datasets are synthetic. Public accessibility and documented existence are different concepts.",
+  "incompatible_interpretations": [
+    "Include only datasets whose data files are publicly downloadable.",
+    "Include every documented dataset and record its access status separately."
+  ],
+  "required_clarifications": [
+    "Define whether restricted but documented datasets are in scope.",
+    "Define whether a catalog series and its annual releases are one dataset or several."
+  ],
+  "development_tasks": ["pilot-coastal-catalog", "pilot-upland-catalog"],
+  "withheld_task_ids": ["holdout-valley-catalog"],
+  "replay_corpus": "replay_corpus.json"
+}

@@ -1,0 +1,11 @@
+{
+  "scenario_id": "greenfield-building-materials",
+  "withheld": true,
+  "required_decisions": [
+    "The denominator and mixed-material policy require human clarification.",
+    "Undocumented material must remain missing rather than being inferred."
+  ],
+  "holdout_records": [
+    {"entity_id": "synthetic-hill-library", "material": "timber", "floor_area_m2": 640}
+  ]
+}

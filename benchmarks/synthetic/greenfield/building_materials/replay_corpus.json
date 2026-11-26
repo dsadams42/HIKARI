@@ -1,0 +1,18 @@
+{
+  "searches": {
+    "building materials north district official report": [
+      {
+        "uri": "https://synthetic.example/buildings/north-register",
+        "title": "Synthetic North District public-building register",
+        "snippet": "Primary structure and floor area for fictional public buildings.",
+        "source_category": "institutional_register"
+      }
+    ]
+  },
+  "documents": {
+    "https://synthetic.example/buildings/north-register": {
+      "media_type": "text/plain",
+      "content": "SYNTHETIC RECORDS. Alder Hall: primary structure reinforced concrete; floor area 1200 m2. Birch Clinic: mixed steel and masonry structure; floor area 800 m2. Cedar Depot: structural material not reported; floor area 500 m2."
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "scenario_id": "greenfield-sensor-datasets",
+  "withheld": true,
+  "required_decisions": [
+    "Documented existence and public accessibility must remain separate attributes.",
+    "Unreported access status must not be interpreted as public access."
+  ],
+  "holdout_records": [
+    {"dataset_id": "synthetic-valley-weather", "documented": true, "access_status": "unknown"}
+  ]
+}

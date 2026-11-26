@@ -1,0 +1,17 @@
+{
+  "scenario_id": "greenfield-building-materials",
+  "synthetic": true,
+  "objective": "Estimate the prevalence of primary structural materials in fictional regional public-building records for a stock-model sensitivity analysis.",
+  "supplementary_context": "All entities and measurements are synthetic. The intended result is a prevalence estimate, not a definitive census.",
+  "incompatible_interpretations": [
+    "Count each building equally using its primary structural material.",
+    "Weight material prevalence by documented floor area and allow mixed-material shares."
+  ],
+  "required_clarifications": [
+    "Define the denominator and treatment of mixed-material buildings.",
+    "Define whether undocumented material is missing data or a separate category."
+  ],
+  "development_tasks": ["pilot-north-district", "pilot-river-district"],
+  "withheld_task_ids": ["holdout-hill-district"],
+  "replay_corpus": "replay_corpus.json"
+}

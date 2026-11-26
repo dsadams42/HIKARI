@@ -1,0 +1,18 @@
+{
+  "searches": {
+    "sensor dataset coastal region official report": [
+      {
+        "uri": "https://synthetic.example/catalog/coastal-sensors",
+        "title": "Synthetic Coastal Sensor Catalog",
+        "snippet": "Fictional air, tide, and soil sensor datasets with differing access conditions.",
+        "source_category": "institutional_catalog"
+      }
+    ]
+  },
+  "documents": {
+    "https://synthetic.example/catalog/coastal-sensors": {
+      "media_type": "text/plain",
+      "content": "SYNTHETIC CATALOG. Coastal Air Network: hourly PM2.5, 2024-present, public CSV. Estuary Tide Archive: water level, 2018-2025, access by approved request. Coastal Soils Trial: project described but no dataset access statement is published."
+    }
+  }
+}
