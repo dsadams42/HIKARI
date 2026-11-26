@@ -1,5 +1,14 @@
 # HIKARI Development Log
 
+## 2026-11-25 — Phase III initiation
+
+- Recorded the governing Phase III specification and integrated-system design.
+- Created a 16-task dependency-ordered implementation plan and machine-readable completion ledger covering all development gates and integrated scenarios.
+- Created and attached isolated worktree `feat/phase-iii-integrated-system` at baseline commit `aa395de` after the native worktree creator did not complete; the main checkout remains unchanged.
+- Verified the Phase III baseline: 86 tests passed, two opt-in live Codex tests skipped, and 103 repository checks passed.
+- Audited the existing runtime/persistence, validation/evaluation, and acquisition/workbench surfaces. The audits confirm that Phase II primitives are reusable but no Phase III gate is yet integrated end to end.
+- Ruling: establish the shared SQLite database boundary with the workflow runtime before extending it into the full scientific repository. This avoids a temporary workflow-only persistence mechanism while retaining Gate 1 as the first functional implementation target.
+
 ## 2026-11-25 — Project initialization
 
 ### Scope

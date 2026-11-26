@@ -77,3 +77,24 @@ Governing specification: [`docs/phase_ii_specification.md`](docs/phase_ii_specif
 4. Add deterministic transformations and declarative derivation execution.
 5. Add PDF parsing with page-aware completeness reporting.
 6. Implement bounded development-set refinement only after isolation and scoring are exercised.
+
+## Phase III: integrated experimental research system
+
+Governing specification: [`docs/phase_iii_specification.md`](docs/phase_iii_specification.md). Detailed execution plan: [`docs/superpowers/plans/2026-11-25-phase-iii-integrated-system.md`](docs/superpowers/plans/2026-11-25-phase-iii-integrated-system.md). Machine-readable status: [`docs/phase_iii_completion_ledger.json`](docs/phase_iii_completion_ledger.json).
+
+The verified Phase III baseline is commit `aa395de`: 86 tests passed, two live integration tests were skipped by design, and 103 project checks passed. Work proceeds gate-by-gate without treating interfaces or unit tests as experimental demonstration.
+
+- [ ] G01: compile approved learned packages and unseen tasks into typed workflows.
+- [ ] G02: execute, interrupt, checkpoint, and resume workflows safely.
+- [ ] G03: persist scientific state and reconstruct lineage after restart.
+- [ ] G04: ingest all required local document formats, including page-aware PDF.
+- [ ] G05: execute restricted transformations and derivations.
+- [ ] G06: resolve entities and controlled spatial associations.
+- [ ] G07: validate scientific evidence and abstain explicitly.
+- [ ] G08: review, correct, and export scientific records.
+- [ ] G09: manage immutable project-package lifecycles.
+- [ ] G10-G11: run isolated comparative evaluations with enforceable holdout boundaries.
+- [ ] G12: refine packages through bounded development-set evaluation.
+- [ ] G13-G15: acquire, discover, assess gaps, and conduct bounded follow-up collection.
+- [ ] G16: operate the integrated system through a local browser workbench.
+- [ ] Verify all applicable integrated scenarios and publish the Phase III report.
