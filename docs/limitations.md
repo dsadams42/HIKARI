@@ -12,7 +12,7 @@
 - Coverage objectives are package declarations, not proof of scientific completeness. The persistent replay loop performs bounded multi-round gap follow-up, but source ranking and stopping policies remain experimental.
 - Objective-driven formulation proposes executable methodology but does not validate scientific fitness for use. Clarification and supervised review remain mandatory where meaning or downstream use is unresolved.
 - Reviewed-pilot bootstrapping currently emits a flat entity-attribute CSV and rejects multiple accepted values for one entity/attribute.
-- Codex native web search is live-verified for one bounded USGS query. Codex retrieval produces a citation-backed, model-mediated provisional representation rather than preserved page bytes; it requires scientific review and is not an archival source snapshot.
+- Codex native web search and provisional retrieval are live-verified on bounded public USGS and EPA cases. One USGS retrieval completed package-governed extraction, entity resolution, semantic validation, human review, lineage reconstruction, and schema-driven export. Retrieval remains a citation-backed, model-mediated representation rather than preserved page bytes; it requires scientific review and is not an archival source snapshot.
 
 ## External blockers
 
@@ -30,6 +30,7 @@
 - Synthetic integration success does not establish cross-project generalization, real-world source discovery quality, or noninferiority to OASIS.
 - Historical outputs may contain errors and are not automatically ground truth. Independent scientific adjudication remains necessary.
 - Source relevance, publisher preference, and search rank do not establish scientific authority or correctness.
+- The public-data rehearsal was reviewed by the development agent, not an independent domain scientist. It demonstrates integration and abstention behavior, not independent scientific validity.
 
 ## Security boundary
 

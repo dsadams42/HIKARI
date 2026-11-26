@@ -58,8 +58,14 @@ class ScientificExporter:
             status = self.review_service.status(observation.observation_id)
             grouped[_EXPORT_GROUPS[status]].append(observation)
 
+        properties = list(output_schema.get("properties", {}))
         records = {
-            name: self._records_for(observations) for name, observations in grouped.items()
+            name: self._records_for(
+                observations,
+                include_entity_id="entity_id" in properties,
+                include_evidence_fragment_ids="evidence_fragment_ids" in properties,
+            )
+            for name, observations in grouped.items()
         }
         validator = Draft202012Validator(output_schema)
         for index, record in enumerate(records["accepted"]):
@@ -70,7 +76,6 @@ class ScientificExporter:
                 )
 
         files: dict[str, str] = {}
-        properties = list(output_schema.get("properties", {}))
         for group, group_records in records.items():
             json_path = destination / f"{group}.json"
             csv_path = destination / f"{group}.csv"
@@ -104,11 +109,19 @@ class ScientificExporter:
         return manifest
 
     @staticmethod
-    def _records_for(observations: list[Any]) -> list[dict[str, Any]]:
+    def _records_for(
+        observations: list[Any],
+        *,
+        include_entity_id: bool,
+        include_evidence_fragment_ids: bool,
+    ) -> list[dict[str, Any]]:
         by_entity: dict[str, dict[str, Any]] = {}
+        evidence_by_entity: dict[str, set[str]] = {}
         for observation in observations:
-            record = by_entity.setdefault(
-                observation.entity_id, {"entity_id": observation.entity_id}
+            initial = {"entity_id": observation.entity_id} if include_entity_id else {}
+            record = by_entity.setdefault(observation.entity_id, initial)
+            evidence_by_entity.setdefault(observation.entity_id, set()).update(
+                observation.evidence_fragment_ids
             )
             if observation.attribute_id in record:
                 if (
@@ -121,6 +134,9 @@ class ScientificExporter:
                     "explicit project record key"
                 )
             record[observation.attribute_id] = observation.value
+        if include_evidence_fragment_ids:
+            for entity_id, record in by_entity.items():
+                record["evidence_fragment_ids"] = sorted(evidence_by_entity[entity_id])
         return [by_entity[key] for key in sorted(by_entity)]
 
     @staticmethod

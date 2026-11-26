@@ -257,6 +257,47 @@ def test_export_separates_review_states_and_preserves_provenance(tmp_path: Path)
     assert provenance["corrections"][0]["original_observation_id"] == "observation-review"
 
 
+def test_export_follows_project_schema_for_identifiers_and_evidence(
+    tmp_path: Path,
+) -> None:
+    repository, observation = _repository(tmp_path)
+    service = ReviewService(repository)
+    service.accept(
+        observation.observation_id,
+        reviewer_id="scientist-01",
+        rationale="Accepted for schema-driven export.",
+    )
+    output_schema = {
+        "type": "object",
+        "properties": {
+            "concentration": {"type": "number"},
+            "evidence_fragment_ids": {
+                "type": "array",
+                "items": {"type": "string"},
+                "minItems": 1,
+            },
+        },
+        "required": ["concentration", "evidence_fragment_ids"],
+        "additionalProperties": False,
+    }
+
+    ScientificExporter(repository, service).export(
+        tmp_path / "schema-driven-export",
+        output_schema=output_schema,
+        workflow_run_id="run-review",
+    )
+
+    accepted = json.loads(
+        (tmp_path / "schema-driven-export" / "accepted.json").read_text()
+    )
+    assert accepted == [
+        {
+            "concentration": 8.0,
+            "evidence_fragment_ids": ["fragment-review"],
+        }
+    ]
+
+
 def test_export_rejects_records_that_violate_the_project_output_schema(
     tmp_path: Path,
 ) -> None:

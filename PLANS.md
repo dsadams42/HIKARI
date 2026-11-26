@@ -78,6 +78,11 @@ Machine-readable status: [`docs/phase_iv_completion_ledger.json`](docs/phase_iv_
   comparison runs; report the observed absence of a treatment difference on the small task.
 - [x] Re-verify current Firecrawl v2 contracts and implement bounded crawl-job polling.
 - [x] Publish a frozen-framework independent transfer protocol and updated OASIS input contract.
+- [x] Rehearse bounded live Codex search and retrieval against public USGS and EPA sources;
+  execute one USGS source through learned-package execution, validation, review, lineage,
+  and schema-driven export.
+- [x] Dry-run the exact OASIS paired JSON/CSV onboarding shape through ingestion and actual
+  Codex-backed adaptation; persist a valid package, knowledge ledger, and adaptation report.
 
 ### Phase IV external blockers and next research work
 
@@ -90,6 +95,9 @@ Machine-readable status: [`docs/phase_iv_completion_ledger.json`](docs/phase_iv_
    every treatment achieved the same development-task result.
 4. Conduct the authorized OASIS/PDT experiment using grouped adaptation, development,
    and external holdout bundles and predefined scientific comparison criteria.
+5. Before treating the OASIS run as confirmatory, freeze matching rules, scientific
+   adjudication procedures, provider budgets, and practical comparability/noninferiority
+   margins. Keep holdout references outside the runtime-accessible workspace.
 
 ## Phase II: demonstration-driven adaptation
 

@@ -273,3 +273,29 @@ and four unresolved questions. No independent scientist evaluated their quality.
 - The authorized bounded live test passed one public USGS search with one request and at most two
   results. Firecrawl remains unverified because no API key or request authorization is available.
 
+## 2026-11-26 — OASIS experiment readiness rehearsal
+
+- Ran bounded live Codex acquisition for two benign real-world counterparts to the synthetic
+  portfolio: USGS Annual NLCD for scientific dataset inventory and EPA AirData for environmental
+  monitoring. Both searches returned public-domain-restricted candidates, and the selected
+  sources were retained as citation-backed provisional retrieval artifacts with hashes and
+  acquisition events.
+- Executed the USGS source through an approved dataset-inventory package. The workflow bound an
+  unseen task, extracted dataset title and publisher, abstained on an unstated license, retained
+  evidence fragments, declined to invent an entity match, performed semantic validation, stopped
+  for human review, resumed, and exported an accepted record with provenance.
+- The rehearsal exposed a generalized export defect: internal entity identifiers were injected
+  into project schemas that did not request them, while requested evidence-fragment identifiers
+  were absent. A regression test now verifies schema-governed identity and evidence fields, and
+  the exporter aggregates run-scoped fragment identifiers without leaking internal identifiers.
+- Dry-ran the exact OASIS-facing paired-folder contract using synthetic JSON task inputs and CSV
+  outputs. Ingestion created two stable demonstrations without issues. Actual Codex-backed
+  adaptation produced a valid package executable with current capabilities, nine invariant
+  references, explicit task-variable paths, conditional requirements, no capability gaps, and
+  six unresolved scientific questions.
+- These results establish software-path readiness for authorized OASIS intake and supervised
+  experimental rehearsal. They do not establish scientific validity, independent transfer,
+  adaptation advantage, or noninferiority to OASIS. A formal experiment still requires approved
+  real materials, grouped data partitions, inaccessible holdout references, independent
+  adjudication, predefined record matching and tolerances, and prespecified practical margins.
+
