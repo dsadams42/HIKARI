@@ -165,6 +165,17 @@ def _safe_table_profile(table: TableProfile) -> dict[str, Any]:
             key: ("[REDACTED]" if _SENSITIVE_KEY.search(key) else value)
             for key, value in record["values"].items()
         }
+        record["selection_reasons"] = [
+            (
+                f"rare:{reason.split(':', 1)[1].split('=', 1)[0]}=[REDACTED]"
+                if reason.startswith("rare:")
+                and _SENSITIVE_KEY.search(
+                    reason.split(":", 1)[1].split("=", 1)[0]
+                )
+                else reason
+            )
+            for reason in record["selection_reasons"]
+        ]
     return payload
 
 
@@ -287,12 +298,28 @@ class SinglePassAdapter:
 
     def _assemble(self, collection: DemonstrationCollection, project_name: str, proposal: AdaptationProposal, result: ReasoningResult) -> AdaptationOutcome:
         demo_ids = {item.demonstration_id for item in collection.demonstrations}
+        input_profiles = [
+            _safe_input_profile(item.task_input.parsed)
+            for item in collection.demonstrations
+        ]
+        comparison = compare_json_profiles(input_profiles)
+        known_input_paths = {
+            field.path for profile in input_profiles for field in profile.fields
+        }
         assertions: list[KnowledgeAssertion] = []
         supported_statuses = {KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS, KnowledgeStatus.TENTATIVELY_INFERRED, KnowledgeStatus.CONFLICTING_EVIDENCE}
         for item in proposal.knowledge_assertions:
             support = tuple(identifier for identifier in item.supporting_demonstration_ids if identifier in demo_ids)
             status = item.status
-            if item.origin is KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS:
+            origin = item.origin
+            if origin is KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT and collection.supplementary_context is None:
+                origin = KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS
+            elif origin is KnowledgeOrigin.EXPLICIT_TASK_INSTRUCTION and not (
+                item.supporting_input_paths
+                and all(path in known_input_paths for path in item.supporting_input_paths)
+            ):
+                origin = KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS
+            if origin is KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS:
                 status = (
                     KnowledgeStatus.TENTATIVELY_INFERRED
                     if support
@@ -307,7 +334,7 @@ class SinglePassAdapter:
                     if support
                     else KnowledgeStatus.UNRESOLVED
                 )
-            elif status is KnowledgeStatus.EXPLICITLY_PROVIDED and item.origin not in {
+            elif status is KnowledgeStatus.EXPLICITLY_PROVIDED and origin not in {
                 KnowledgeOrigin.EXPLICIT_TASK_INSTRUCTION,
                 KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT,
             }:
@@ -324,22 +351,24 @@ class SinglePassAdapter:
                 category=_identifier("category", item.category),
                 supporting_demonstration_ids=support,
                 supporting_input_paths=item.supporting_input_paths,
-                supporting_context_artifact_ids=((collection.supplementary_context.artifact_id,) if item.origin is KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT and collection.supplementary_context else ()),
+                    supporting_context_artifact_ids=((collection.supplementary_context.artifact_id,) if origin is KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT and collection.supplementary_context else ()),
                 alternative_interpretations=item.alternative_interpretations,
-                origin=item.origin,
+                    origin=origin,
                 status=status,
                 confirmation_required=True,
                 authoritative=False,
                 project_package_versions=("0.1.0",),
             ))
         ledger = KnowledgeLedger(project_id=collection.project_id, assertions=tuple(assertions))
-        comparison = compare_json_profiles([_safe_input_profile(item.task_input.parsed) for item in collection.demonstrations])
+        variable_paths = set(comparison.variable_values) | set(
+            comparison.intermittently_present
+        )
         variables = tuple(TaskVariable(
             variable_id=_identifier("variable", item.input_path), input_path=item.input_path,
             description=item.description, data_type=item.data_type,
             observed_values=tuple(comparison.variable_values.get(item.input_path, ())),
             required=item.input_path not in comparison.intermittently_present,
-        ) for item in proposal.task_variables)
+        ) for item in proposal.task_variables if item.input_path in variable_paths)
         conditionals = tuple(ConditionalRequirement(
             requirement_id=_identifier("conditional", item.requirement),
             condition={"all": [clause.model_dump(mode="json") for clause in item.condition]},

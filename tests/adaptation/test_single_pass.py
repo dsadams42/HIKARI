@@ -35,7 +35,8 @@ def _write_collection(root: Path) -> None:
         )
         (folder / "output.csv").write_text(
             "station,region,temperature_c,source_url,secret_token\n"
-            f"station-{region},{region},12.5,https://example.test/{region},csv-secret-{region}\n",
+            f"station-{region}-1,{region},12.5,https://example.test/{region}/1,csv-secret-{region}-one\n"
+            f"station-{region}-2,{region},13.5,https://example.test/{region}/2,csv-secret-{region}-two\n",
             encoding="utf-8",
         )
     (root / "project_context.md").write_text(
@@ -95,6 +96,11 @@ def _proposal(demonstration_ids: list[str]) -> dict[str, object]:
                 "description": "Humidity is requested only for some tasks.",
                 "data_type": "boolean",
             },
+            {
+                "input_path": "unit",
+                "description": "The model incorrectly calls this stable field variable.",
+                "data_type": "string",
+            },
         ],
         "conditional_requirements": [],
         "unresolved_requirements": [
@@ -150,6 +156,10 @@ def test_single_pass_adaptation_builds_package_ledger_report_and_artifacts(
     assert outcome.package.project_id == collection.project_id
     assert outcome.package.task_variables[0].input_path == "region"
     assert outcome.package.task_variables[1].required is False
+    assert [item.input_path for item in outcome.package.task_variables] == [
+        "region",
+        "include_humidity",
+    ]
     assert outcome.package.output_schema["properties"]["temperature_c"]["type"] == "number"
     assert outcome.ledger.assertions[0].origin.value == "explicit_supplementary_context"
     model_claim = next(
@@ -244,6 +254,32 @@ def test_backend_failure_does_not_emit_candidate_package(tmp_path: Path) -> None
         )
 
     assert not (output / "project-package.json").exists()
+
+
+def test_missing_supplementary_context_cannot_be_claimed_as_explicit_source(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "demonstrations"
+    _write_collection(source)
+    collection = ingest_collection(source, tmp_path / "ingested").model_copy(
+        update={"supplementary_context": None}
+    )
+    backend = MockReasoningBackend(
+        _proposal([item.demonstration_id for item in collection.demonstrations])
+    )
+
+    outcome = SinglePassAdapter(
+        backend, default_capability_registry()
+    ).adapt(collection, project_name="No Context")
+
+    context_claim = next(
+        item
+        for item in outcome.ledger.assertions
+        if item.description == "Temperature uses degrees Celsius."
+    )
+    assert context_claim.status.value != "explicitly_provided"
+    assert context_claim.origin.value == "model_generated_hypothesis"
+    assert context_claim.supporting_context_artifact_ids == ()
 
 
 def test_adaptation_output_schema_contains_no_open_object_contracts() -> None:
