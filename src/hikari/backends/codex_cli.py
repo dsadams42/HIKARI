@@ -51,6 +51,7 @@ def _default_runner(
         args,
         input=input_text,
         text=True,
+        encoding="utf-8",
         capture_output=True,
         timeout=timeout_seconds,
         check=False,

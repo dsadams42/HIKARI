@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 from pathlib import Path
@@ -35,7 +36,7 @@ def observation_rows(repository: ScientificRepository) -> list[dict[str, Any]]:
             "observation_id": item.observation_id,
             "entity_id": item.entity_id,
             "attribute": item.attribute_id,
-            "value": item.value,
+            "value": json.dumps(item.value, ensure_ascii=False, sort_keys=True),
             "unit": item.unit,
             "evidence_count": len(item.evidence_fragment_ids),
             "review_status": review.status(item.observation_id).value,

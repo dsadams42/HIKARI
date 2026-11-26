@@ -4,6 +4,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import hikari.backends.codex_cli as codex_cli
+
 from hikari.backends.codex_cli import CodexCliBackend, CodexCliConfig
 from hikari.backends.mock import MockReasoningBackend
 from hikari.backends.validation import validate_structured_output
@@ -16,6 +18,20 @@ OUTPUT_SCHEMA = {
     "required": ["value"],
     "additionalProperties": False,
 }
+
+
+def test_default_codex_runner_encodes_unicode_prompt_as_utf8(monkeypatch) -> None:
+    observed: dict[str, object] = {}
+
+    def fake_run(args, **kwargs):  # type: ignore[no-untyped-def]
+        observed.update(kwargs)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(codex_cli.subprocess, "run", fake_run)
+
+    codex_cli._default_runner(["codex", "exec"], "ratio = 2 × sequence", 10.0)
+
+    assert observed["encoding"] == "utf-8"
 
 
 def request() -> ReasoningRequest:

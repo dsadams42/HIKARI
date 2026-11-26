@@ -91,14 +91,23 @@ if packages:
     )
     package = load_project_package(selected_path)
     st.table(
-        {
-            "Project": package.name,
-            "Version": package.package_version,
-            "Digest": package_digest(package),
-            "Required capabilities": ", ".join(package.required_capabilities),
-            "Unresolved requirements": len(package.unresolved),
-            "Capability gaps": len(package.capability_gaps),
-        },
+        [
+            {"Attribute": "Project", "Information": package.name},
+            {"Attribute": "Version", "Information": package.package_version},
+            {"Attribute": "Digest", "Information": package_digest(package)},
+            {
+                "Attribute": "Required capabilities",
+                "Information": ", ".join(package.required_capabilities),
+            },
+            {
+                "Attribute": "Unresolved requirements",
+                "Information": str(len(package.unresolved)),
+            },
+            {
+                "Attribute": "Capability gaps",
+                "Information": str(len(package.capability_gaps)),
+            },
+        ],
         border="horizontal",
         width="content",
         alt="Selected project package summary",

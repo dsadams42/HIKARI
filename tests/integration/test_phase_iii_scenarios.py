@@ -9,6 +9,7 @@ from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import AgentDefinition, ExecutionBudget
+from hikari.core.capabilities import KNOWN_CAPABILITIES
 from hikari.coverage.models import CoverageObjective
 from hikari.discovery.service import DiscoveryObjective
 from hikari.projects.models import ProjectPackage
@@ -246,6 +247,102 @@ def test_same_application_executes_materially_different_package_without_new_code
 
     assert result.workflow.workflow.project_id == "synthetic-infrastructure"
     assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+
+
+def test_application_executes_all_compiler_inserted_generalized_capabilities(
+    tmp_path: Path,
+) -> None:
+    base = _package()
+    agent = base.agents[0].model_copy(
+        update={"capabilities": tuple(sorted(KNOWN_CAPABILITIES))}
+    )
+    package = base.model_copy(
+        update={
+            "required_capabilities": tuple(sorted(KNOWN_CAPABILITIES)),
+            "agents": (agent,),
+        }
+    )
+    app = ResearchApplication(tmp_path, extraction_backend=_backend())
+
+    result = app.execute_local(
+        package,
+        ScientificTask(
+            task_id="unseen-planned-task",
+            objective="Execute a deterministic scientific plan.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="task-planning-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    planning = result.workflow.operations["task-planning"]
+    assert planning.state is WorkflowState.COMPLETED
+    assert planning.output is not None
+    assert {"obs-capacity", "obs-duration"}.issubset(
+        planning.output["observation_ids"]
+    )
+    for capability in KNOWN_CAPABILITIES:
+        operation_id = capability.replace("_", "-")
+        assert result.workflow.operations[operation_id].state is WorkflowState.COMPLETED
+
+
+def test_composite_model_record_is_split_into_schema_aware_observations(
+    tmp_path: Path,
+) -> None:
+    package = _package().model_copy(
+        update={
+            "declarative_rules": (),
+            "coverage_objective": None,
+        }
+    )
+    response = {
+        "observations": [
+            {
+                "observation_id": "composite-record",
+                "entity_id": "installation-1",
+                "entity_type": "installation",
+                "attribute_id": "generation_record",
+                "value_json": json.dumps(
+                    {
+                        "entity_id": "installation-1",
+                        "capacity": 2.0,
+                        "duration": 3.0,
+                        "generation": 6.0,
+                    }
+                ),
+                "unit": "",
+                "evidence_fragment_ids": ["fragment-capacity", "fragment-duration"],
+                "missing_reason": "",
+                "conflict_group": "",
+            }
+        ]
+    }
+    app = ResearchApplication(
+        tmp_path, extraction_backend=MockReasoningBackend(response)
+    )
+
+    result = app.execute_local(
+        package,
+        ScientificTask(
+            task_id="composite-record-task",
+            objective="Extract a synthetic composite output record.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="composite-record-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    observations = {item.attribute_id: item for item in app.observations()}
+    assert set(observations) == {"entity_id", "capacity", "duration", "generation"}
+    assert observations["generation"].value == 6.0
+    assert set(observations["generation"].evidence_fragment_ids) == {
+        "fragment-capacity",
+        "fragment-duration",
+    }
 
 
 def test_conflicting_evidence_abstains_and_blocks_dependent_derivation(

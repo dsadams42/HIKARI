@@ -94,6 +94,11 @@ class ScientificExporter:
                 observation.entity_id, {"entity_id": observation.entity_id}
             )
             if observation.attribute_id in record:
+                if (
+                    observation.attribute_id == "entity_id"
+                    and observation.value == observation.entity_id
+                ):
+                    continue
                 raise ValueError(
                     "multiple observations for one entity and attribute require an "
                     "explicit project record key"

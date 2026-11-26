@@ -278,3 +278,45 @@ def test_export_rejects_records_that_violate_the_project_output_schema(
                 "additionalProperties": False,
             },
         )
+
+
+def test_export_accepts_entity_id_as_an_explicit_matching_output_attribute(
+    tmp_path: Path,
+) -> None:
+    repository, observation = _repository(tmp_path)
+    identifier_observation = observation.model_copy(
+        update={
+            "observation_id": "observation-entity-identifier",
+            "attribute_id": "entity_id",
+            "value": observation.entity_id,
+            "unit": None,
+        }
+    )
+    repository.add_observation(
+        identifier_observation,
+        repository.get_observation_context(observation.observation_id).model_copy(
+            update={"operation_id": "extract-entity-identifier"}
+        ),
+        idempotency_key="entity-identifier-observation-effect",
+    )
+
+    manifest = ScientificExporter(
+        repository, ReviewService(repository)
+    ).export(
+        tmp_path / "identifier-export",
+        output_schema={
+            "type": "object",
+            "properties": {
+                "entity_id": {"type": "string"},
+                "concentration": {"type": "number"},
+            },
+            "required": ["entity_id"],
+            "additionalProperties": False,
+        },
+    )
+
+    draft = json.loads(
+        (tmp_path / "identifier-export" / "draft.json").read_text(encoding="utf-8")
+    )
+    assert manifest.counts["draft"] == 1
+    assert draft == [{"entity_id": "station-s-1", "concentration": 8.0}]
