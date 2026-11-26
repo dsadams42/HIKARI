@@ -77,8 +77,8 @@ Retrieved content is untrusted data. `ArtifactStore` hashes bytes with SHA-256, 
 
 ## Proposed systems
 
-Iterative adaptation, discovery/acquisition providers, learned multi-step execution, metric scoring, checkpoint/resume behavior, and project-package rollback remain proposed. They must build on the contracts above rather than introduce project logic into generalized modules.
+The Phase III branch adds bounded iterative package refinement, local/replay/live acquisition interfaces, deterministic package-guided discovery, explicit treatment contexts, record matching and metrics, persistent workflow checkpoints, and immutable package lifecycle/rollback. These components remain project-independent and consume validated package knowledge rather than embedding synthetic-domain rules.
 
 ## Dependency posture
 
-The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, and the locally installed Codex CLI. The orchestration layer is custom. No external agent framework, crawler, hosted acquisition service, or graph database is a runtime dependency.
+The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, pypdf, Pint, and the locally installed Codex CLI. The orchestration layer is custom. Firecrawl v2 is an optional credential-gated HTTP provider rather than a required runtime dependency. No external agent framework or graph database is required.

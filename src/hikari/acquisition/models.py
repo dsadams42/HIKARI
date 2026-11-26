@@ -1,0 +1,97 @@
+"""Typed acquisition requests, results, budgets, and audit events."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class AcquisitionModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class AcquisitionMode(str, Enum):
+    LOCAL = "local"
+    REPLAY = "replay"
+    LIVE = "live"
+
+
+class AcquisitionBudget(AcquisitionModel):
+    max_requests: int = Field(gt=0)
+    max_results: int = Field(gt=0)
+    max_bytes: int = Field(gt=0)
+
+
+class SearchRequest(AcquisitionModel):
+    request_id: str = Field(min_length=1, max_length=128)
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=10, ge=1, le=100)
+    source_types: tuple[str, ...] = ("web",)
+    parameters: dict[str, Any] = Field(default_factory=dict)
+
+
+class RetrievalRequest(AcquisitionModel):
+    request_id: str = Field(min_length=1, max_length=128)
+    uri: str = Field(min_length=1)
+    formats: tuple[str, ...] = ("markdown",)
+    parameters: dict[str, Any] = Field(default_factory=dict)
+
+
+class SearchCandidate(AcquisitionModel):
+    uri: str = Field(min_length=1)
+    title: str = ""
+    snippet: str = ""
+    source_category: str = "unknown"
+    provider_metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class SearchResponse(AcquisitionModel):
+    request_id: str
+    query: str
+    mode: AcquisitionMode
+    provider: str
+    candidates: tuple[SearchCandidate, ...]
+    provider_metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class RetrievedArtifact(AcquisitionModel):
+    request_id: str
+    uri: str
+    mode: AcquisitionMode
+    provider: str
+    media_type: str
+    content: bytes
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    retrieved_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    provider_metadata: dict[str, Any] = Field(default_factory=dict)
+    duplicate_of_uri: str | None = None
+
+
+class AcquisitionEvent(AcquisitionModel):
+    request_id: str
+    operation: str
+    provider: str
+    mode: AcquisitionMode
+    request_parameters: dict[str, Any]
+    provider_status: str
+    cache_hit: bool = False
+    result_count: int = Field(default=0, ge=0)
+    content_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    provider_metadata: dict[str, Any] = Field(default_factory=dict)
+    error: str | None = None
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+__all__ = [
+    "AcquisitionBudget",
+    "AcquisitionEvent",
+    "AcquisitionMode",
+    "RetrievalRequest",
+    "RetrievedArtifact",
+    "SearchCandidate",
+    "SearchRequest",
+    "SearchResponse",
+]

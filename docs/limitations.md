@@ -6,7 +6,7 @@
 - The mock backend is deterministic but not a scientific model. The Codex adapter is tested live against CLI 0.147.0, whose behavior and implicit harness capabilities are experimental dependencies.
 - JSON Schema validation proves structural conformity, not scientific truth.
 - `scientific_validation` remains a known but unimplemented capability and is blocked by the current engine rather than inferred from schema conformance.
-- Artifact bytes and acquisition metadata are persisted, but all evidence objects are not yet stored transactionally in a relational schema.
+- Artifact bytes and scientific evidence metadata are persisted transactionally in SQLite plus content-addressed storage, but filesystem object creation and SQLite metadata are not one atomic transaction; interruption can leave an unreferenced immutable object.
 - Single-pass adaptation is implemented, but it has been exercised live only on a small synthetic environmental domain. This is not evidence of scientific correctness or cross-project generalization.
 - Learned packages are generated and validated but are not yet bound to a complete multi-step observation/derivation/review execution pathway.
 - CSV profiling currently reads a complete table into process memory before representative sampling; LLM context is bounded, but very large-file streaming remains unimplemented.
@@ -14,7 +14,8 @@
 
 ## Deferred integrations
 
-- Firecrawl is not integrated. No credential is present, and no live acquisition call was attempted.
+- The Firecrawl v2 adapter is implemented and deterministic injected-transport tests pass. No credential or explicit live-authorization flag is present, so no live request was attempted and live acquisition remains blocked rather than verified.
+- Direct live-URI checks reject literal private/local targets but are not a substitute for network-layer egress policy against DNS rebinding.
 - No web search, crawler, PDF parser, local inference server, DSPy optimizer, LangGraph runtime, or graph database is included.
 - No PDT data or OASIS source code was inspected, imported, or required.
 
