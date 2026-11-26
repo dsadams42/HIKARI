@@ -26,6 +26,11 @@ dev = [
   "pytest-cov>=6,<7",
   "reportlab>=4.4,<5",
 ]
+multilingual = [
+  "ctranslate2>=4,<5",
+  "lingua-language-detector>=2,<3",
+  "sentencepiece>=0.2,<1",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hikari"]
