@@ -25,4 +25,3 @@ def test_registry_reports_known_and_unknown_capability_gaps() -> None:
     ]
     assert gaps[0].known_capability is True
     assert gaps[1].known_capability is False
-

@@ -1,8 +1,8 @@
 # HIKARI Phase II Development Specification
 
-**Subtitle:** Demonstration-Driven Project Adaptation and Experimental Execution  
-**Status:** Governing specification for Phase II, supplied 2026-11-25  
-**Identity:** HIKARI — Harness for Inductive Knowledge Adaptation and Reconfigurable Intelligence  
+**Subtitle:** Demonstration-Driven Project Adaptation and Experimental Execution
+**Status:** Governing specification for Phase II, supplied 2026-11-25
+**Identity:** HIKARI — Harness for Inductive Knowledge Adaptation and Reconfigurable Intelligence
 **Tagline:** Generalized by design. Specialized through learning.
 
 This specification supplements, rather than replaces, [`research_brief.md`](research_brief.md). The original brief remains authoritative for long-term scientific objectives and architectural boundaries. Phase II makes demonstration-driven project adaptation the immediate priority.

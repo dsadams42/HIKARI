@@ -1,6 +1,6 @@
 # ADR 0003: Strict intermediate contract for project adaptation
 
-**Status:** Accepted for Phase II single-pass adaptation  
+**Status:** Accepted for Phase II single-pass adaptation
 **Date:** 2026-11-25
 
 ## Decision

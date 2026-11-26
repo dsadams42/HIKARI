@@ -131,4 +131,3 @@ def default_capability_registry() -> CapabilityRegistry:
             )
         )
     return CapabilityRegistry(definitions)
-

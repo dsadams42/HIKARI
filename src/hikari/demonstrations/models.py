@@ -101,4 +101,3 @@ class DemonstrationCollection(DemonstrationModel):
                 + ", ".join(mismatched)
             )
         return self
-

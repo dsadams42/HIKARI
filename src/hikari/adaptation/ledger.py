@@ -67,7 +67,6 @@ class KnowledgeAssertion(LedgerModel):
             raise ValueError("tentative knowledge cannot be authoritative")
         return self
 
-
 class KnowledgeLedger(LedgerModel):
     ledger_version: str = "0.1.0"
     project_id: str = Field(pattern=IDENTIFIER_PATTERN)
