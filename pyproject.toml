@@ -14,6 +14,7 @@ dependencies = [
   "pydantic>=2.10,<3",
   "pypdf>=7.1.1,<8",
   "PyYAML>=6,<7",
+  "streamlit>=1.57,<2",
 ]
 
 [project.scripts]

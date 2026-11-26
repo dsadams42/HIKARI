@@ -96,10 +96,13 @@ The verified Phase III baseline is commit `aa395de`: 86 tests passed, two live i
 - [x] G10-G11: run isolated comparative evaluations with enforceable holdout boundaries.
 - [x] G12: refine packages through bounded development-set evaluation.
 - [x] G13-G15: acquire, discover, assess gaps, and conduct bounded follow-up collection.
-- [ ] G16: operate the integrated system through a local browser workbench.
+- [x] G16 implementation: operate onboarding, adaptation, package approval, local/replay collection, evidence review/correction/export, controlled evaluation, and diagnostics through a localhost workbench.
 - [ ] Verify all applicable integrated scenarios and publish the Phase III report.
 
-G01-G15 are integration-tested at their component boundaries. That status does not
-yet imply the complete scientist-facing sequence has run end to end. The next
-increment assembles these services into one application API and synthetic portfolio;
-G16 then exposes that API through the local workbench.
+G01-G16 now have operational implementations and integration evidence. The local
+workbench is a thin Streamlit layer over application services; its actual localhost
+runtime and controlled comparison page were exercised through Streamlit's agent API.
+The deterministic suite currently passes 213 tests with five opt-in live integrations
+skipped. The complete UI-driven onboarding-to-export sequence still needs one final
+release scenario, and live Firecrawl remains externally blocked. Those limitations
+must remain explicit in the Phase III report.

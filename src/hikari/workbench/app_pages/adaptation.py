@@ -1,0 +1,149 @@
+from __future__ import annotations
+
+import json
+
+import streamlit as st
+
+from hikari.adaptation.single_pass import AdaptationError, SinglePassAdapter
+from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
+from hikari.core.capability_registry import default_capability_registry
+from hikari.persistence.database import Database
+from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
+from hikari.projects.loader import load_project_package, package_digest
+from hikari.workbench.shared import (
+    codex_backend,
+    ingest_project,
+    list_projects,
+    package_paths,
+    project_root,
+)
+
+
+projects = list_projects()
+if not projects:
+    st.info("Add demonstrations before starting adaptation.", icon=":material/info:")
+    st.stop()
+
+project_id = st.selectbox(
+    "Project",
+    projects,
+    index=projects.index(st.session_state.selected_project)
+    if st.session_state.selected_project in projects
+    else 0,
+    key="adaptation_project",
+)
+st.session_state.selected_project = project_id
+root = project_root(project_id)
+
+with st.form("adaptation_run", border=True):
+    project_name = st.text_input(
+        "Scientific project name",
+        value=project_id.replace("-", " ").title(),
+        key="adaptation_project_name",
+    )
+    model = st.text_input(
+        "Codex model override",
+        help="Leave blank to use the locally configured Codex default.",
+        key="adaptation_model",
+    )
+    authorized = st.checkbox(
+        "I authorize transfer of these synthetic or approved demonstration summaries to Codex.",
+        key="adaptation_authorized",
+    )
+    adapt = st.form_submit_button(
+        "Begin bounded adaptation",
+        type="primary",
+        icon=":material/psychology:",
+        width="stretch",
+    )
+
+if adapt:
+    try:
+        collection = ingest_project(project_id)
+        backend = codex_backend(
+            root,
+            authorized=authorized,
+            model=model or None,
+        )
+        with st.spinner("Learning an inspectable candidate package…"):
+            outcome = SinglePassAdapter(
+                backend, default_capability_registry()
+            ).adapt(
+                collection,
+                project_name=project_name,
+                output_directory=root / "adaptation-current",
+            )
+    except (AdaptationError, OSError, ValueError) as exc:
+        st.error(str(exc), title="Adaptation did not complete")
+    else:
+        st.success(
+            "Candidate package and knowledge ledger were generated.",
+            title="Adaptation complete",
+            icon=":material/check_circle:",
+        )
+        st.json(outcome.report.model_dump(mode="json"), expanded=False)
+
+packages = package_paths(project_id)
+if packages:
+    st.subheader("Project-package library", icon=":material/library_books:")
+    selected_path = st.selectbox(
+        "Package file", packages, format_func=lambda path: str(path.relative_to(root))
+    )
+    package = load_project_package(selected_path)
+    st.table(
+        {
+            "Project": package.name,
+            "Version": package.package_version,
+            "Digest": package_digest(package),
+            "Required capabilities": ", ".join(package.required_capabilities),
+            "Unresolved requirements": len(package.unresolved),
+            "Capability gaps": len(package.capability_gaps),
+        },
+        border="horizontal",
+        width="content",
+        alt="Selected project package summary",
+    )
+    with st.expander("Inspect package knowledge", icon=":material/visibility:"):
+        st.json(package.model_dump(mode="json"), expanded=False)
+
+    actor = st.text_input("Local reviewer identifier", key="package_reviewer")
+    rationale = st.text_input(
+        "Approval rationale",
+        key="package_rationale",
+        placeholder="Approved for supervised synthetic experimentation.",
+    )
+    if st.button(
+        "Approve and select for supervised experimentation",
+        icon=":material/verified:",
+        type="primary",
+        key="approve_package",
+        disabled=not actor or not rationale,
+    ):
+        try:
+            lifecycle = PackageLifecycleRegistry(Database(root / "lifecycle.sqlite3"))
+            descriptor = lifecycle.register(package)
+            if descriptor.state is PackageState.CANDIDATE:
+                descriptor = lifecycle.validate(
+                    descriptor.package_digest, actor=actor, rationale=rationale
+                )
+            if descriptor.state is PackageState.VALIDATED:
+                descriptor = lifecycle.mark_executable(
+                    descriptor.package_digest,
+                    available_capabilities=set(IMPLEMENTED_CAPABILITIES),
+                    actor=actor,
+                    rationale=rationale,
+                )
+            if descriptor.state is PackageState.EXECUTABLE:
+                descriptor = lifecycle.approve(
+                    descriptor.package_digest, actor=actor, rationale=rationale
+                )
+            lifecycle.select_for_execution(
+                descriptor.package_digest, actor=actor, rationale=rationale
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            st.error(str(exc), title="Package approval failed")
+        else:
+            st.success(
+                f"Package {package.package_version} is active for supervised experiments.",
+                title="Package selected",
+            )

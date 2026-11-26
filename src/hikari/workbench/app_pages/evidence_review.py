@@ -1,0 +1,133 @@
+from __future__ import annotations
+
+import json
+import uuid
+
+import pandas as pd
+import streamlit as st
+
+from hikari.application.services import ResearchApplication
+from hikari.projects.loader import load_project_package
+from hikari.workbench.shared import (
+    list_projects,
+    offline_backend,
+    package_paths,
+    project_root,
+)
+from hikari.workbench.viewmodels import observation_rows
+
+
+projects = list_projects()
+if not projects:
+    st.info("No projects are available.")
+    st.stop()
+project_id = st.selectbox(
+    "Project",
+    projects,
+    index=projects.index(st.session_state.selected_project)
+    if st.session_state.selected_project in projects
+    else 0,
+    key="review_project",
+)
+st.session_state.selected_project = project_id
+root = project_root(project_id)
+application = ResearchApplication(
+    root / "execution", extraction_backend=offline_backend()
+)
+rows = observation_rows(application.repository)
+if not rows:
+    st.info("No scientific observations have been generated for this project.")
+    st.stop()
+
+st.dataframe(
+    pd.DataFrame(rows),
+    hide_index=True,
+    alt="Scientific observations and review states",
+)
+observation_id = st.selectbox(
+    "Observation",
+    [item["observation_id"] for item in rows],
+    key="review_observation",
+)
+observation = application.repository.get_observation(observation_id)
+lineage = application.repository.reconstruct_lineage(observation_id)
+left, right = st.columns(2)
+with left.container(border=True):
+    st.subheader("Scientific record", icon=":material/science:")
+    st.json(observation.model_dump(mode="json"), expanded=True)
+with right.container(border=True):
+    st.subheader("Evidence lineage", icon=":material/account_tree:")
+    st.json({key: list(value) for key, value in vars(lineage).items()}, expanded=True)
+
+with st.form("review_decision", border=True):
+    action = st.segmented_control(
+        "Decision", ["Accept", "Reject", "Correct", "Defer"], default="Defer"
+    )
+    reviewer = st.text_input("Local reviewer identifier", key="reviewer_id")
+    rationale = st.text_area("Scientific rationale", key="review_rationale")
+    corrected_value = st.text_input(
+        "Corrected value (JSON)",
+        value=json.dumps(observation.value),
+        key="review_corrected_value",
+        disabled=action != "Correct",
+        help="For a correction, enter a valid JSON scalar, object, or array.",
+    )
+    corrected_unit = st.text_input(
+        "Corrected unit",
+        value=observation.unit or "",
+        key="review_corrected_unit",
+        disabled=action != "Correct",
+    )
+    decide = st.form_submit_button(
+        "Record immutable review decision",
+        type="primary",
+        icon=":material/fact_check:",
+        width="stretch",
+    )
+if decide:
+    try:
+        if action is None:
+            raise ValueError("select a scientific review decision")
+        if action == "Correct":
+            replacement = observation.model_copy(
+                update={
+                    "observation_id": f"{observation_id}-correction-{uuid.uuid4().hex[:10]}",
+                    "value": json.loads(corrected_value),
+                    "unit": corrected_unit or None,
+                }
+            )
+            event = application.review.correct(
+                observation_id,
+                corrected_observation=replacement,
+                reviewer_id=reviewer,
+                rationale=rationale,
+            )
+        else:
+            event = getattr(application.review, action.lower())(
+                observation_id,
+                reviewer_id=reviewer,
+                rationale=rationale,
+            )
+    except (OSError, ValueError, RuntimeError) as exc:
+        st.error(str(exc), title="Review decision rejected")
+    else:
+        st.success(
+            f"Recorded {event.action.value} for {observation_id}.",
+            title="Review saved",
+        )
+
+packages = package_paths(project_id)
+if packages and st.button(
+    "Export status-separated records and provenance",
+    icon=":material/download:",
+    key="review_export",
+):
+    package = load_project_package(packages[-1])
+    destination = root / "exports" / "latest"
+    try:
+        manifest = application.export(destination, output_schema=package.output_schema)
+    except (OSError, ValueError) as exc:
+        st.error(str(exc), title="Export failed")
+    else:
+        st.success(f"Exported to {destination}", title="Export complete")
+        st.json(manifest.model_dump(mode="json"), expanded=False)

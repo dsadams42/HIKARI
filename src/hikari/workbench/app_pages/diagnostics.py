@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+import json
+
+import pandas as pd
+import streamlit as st
+
+from hikari.core.capability_registry import default_capability_registry
+from hikari.workbench.shared import PROJECT_ROOT, workbench_root
+from hikari.workbench.viewmodels import diagnostics
+
+
+status = diagnostics(workbench_root())
+st.subheader("Local runtime status", icon=":material/monitor_heart:")
+left, middle, right = st.columns(3)
+left.metric("Codex CLI", "Available" if status["codex_available"] else "Unavailable")
+middle.metric(
+    "Implemented capabilities",
+    f"{status['implemented_capabilities']} / {status['registered_capabilities']}",
+)
+right.metric(
+    "Firecrawl live access",
+    "Authorized"
+    if status["firecrawl_credential_present"] and status["firecrawl_authorized"]
+    else "Blocked",
+)
+st.caption(f"Project-scoped workbench storage: {status['workspace']}")
+
+if status["firecrawl_credential_present"] and not status["firecrawl_authorized"]:
+    st.info(
+        "A Firecrawl credential is present, but HIKARI live transfer authorization is "
+        "not enabled. The credential value is never displayed.",
+        icon=":material/lock:",
+    )
+elif not status["firecrawl_credential_present"]:
+    st.warning(
+        "No Firecrawl credential is configured. Local and replay acquisition remain available.",
+        title="Live provider blocked",
+    )
+
+st.subheader("Generalized capability registry", icon=":material/account_tree:")
+capabilities = default_capability_registry().definitions()
+st.dataframe(
+    pd.DataFrame(
+        [
+            {
+                "capability": item.capability_id,
+                "status": item.status.value,
+                "operations": ", ".join(item.supported_operations),
+                "limitations": " ".join(item.limitations),
+            }
+            for item in capabilities
+        ]
+    ),
+    hide_index=True,
+    width="stretch",
+)
+
+ledger_path = PROJECT_ROOT / "docs" / "phase_iii_completion_ledger.json"
+if not ledger_path.is_file():
+    ledger_path = PROJECT_ROOT / "docs" / "phase_iii_completion_ledger.yaml"
+st.subheader("Phase III completion ledger", icon=":material/checklist:")
+if ledger_path.is_file():
+    if ledger_path.suffix == ".json":
+        st.json(json.loads(ledger_path.read_text(encoding="utf-8")), expanded=False)
+    else:
+        st.code(ledger_path.read_text(encoding="utf-8"), language="yaml")
+else:
+    st.warning("The machine-readable Phase III completion ledger was not found.")
+
+st.subheader("Security boundaries", icon=":material/security:")
+st.markdown(
+    """
+- The workbench binds to localhost by default.
+- Uploads are stored only beneath the configured workbench root.
+- Project identifiers are validated before constructing filesystem paths.
+- Codex transfer requires an explicit operator checkbox for each adaptation or collection action.
+- Live acquisition requires both a provider credential and separate HIKARI authorization.
+- Holdout references are not browsable from this interface.
+"""
+)
+

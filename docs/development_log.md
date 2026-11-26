@@ -154,3 +154,28 @@ Pre-merge review found no critical defects and identified six important trust/fi
 
 Re-review found two partial closures: explicit-context provenance still depended on a model-selected origin, and rare-value selection metadata could retain a sensitive CSV value. Assembly now verifies that an explicit source artifact/path exists and otherwise reclassifies the assertion as a model hypothesis; redaction now covers representative-selection rationale. Deterministic profiles also filter model-proposed task variables to paths that actually vary or appear intermittently.
 
+## 2026-11-25 — Phase III integrated application and local workbench
+
+### Implemented
+
+- Added a project-independent application facade joining package compilation, local and replay evidence acquisition, document ingestion, bounded extraction, deterministic transformation and derivation, scientific validation, coverage assessment, persistence, review, export, and restart recovery.
+- Added a six-domain synthetic portfolio with separate adaptation, development, holdout-input, and evaluator-reference material. These fixtures are explicitly agent-authored integration evidence, not independent generalization evidence.
+- Added a controlled four-treatment comparison service and reports. Its controlled executor outputs verify evaluation infrastructure only.
+- Added a localhost Streamlit workbench for project onboarding, actual Codex-backed adaptation, package inspection and approval, local or replay collection, evidence/lineage review, immutable correction, status-separated export, controlled experiment execution, and diagnostics.
+- Added a restrained HIKARI light/dark theme with no custom CSS and no frontend-only scientific logic.
+
+### Verification evidence
+
+- The deterministic suite passed 213 tests; five explicitly opt-in live-provider tests were skipped.
+- `ty` reported no type errors in the workbench package.
+- Streamlit AppTest covered every page, path traversal rejection, secret non-disclosure, actual paired-file onboarding, and execution of the controlled comparison report.
+- A real localhost Streamlit server returned a ready agent-API snapshot, navigated to the experimental workbench, executed the comparison action, and produced its report without console warnings.
+- An actual Codex CLI Phase III extraction test previously produced a cited synthetic nitrogen observation through the integrated application service.
+- The repository identity verification passed all 103 checks.
+
+### Boundaries
+
+- Live Firecrawl is implemented but remains unverified because no credential, transfer authorization, or external request budget is available.
+- The complete operator sequence has not yet been driven end to end through a single browser session; backend integration and individual workbench operations are verified separately.
+- Synthetic results do not establish real-project generalization, scientific equivalence to OASIS, or independent transfer performance.
+
