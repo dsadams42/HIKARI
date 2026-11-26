@@ -12,6 +12,10 @@ from hikari.initialization.formulation import (
     FormulationReport,
     ProjectFormulationService,
 )
+from hikari.initialization.service import (
+    InitializationOutcome,
+    ProjectInitializationService,
+)
 
 __all__ = [
     "ClarificationQuestion",
@@ -19,7 +23,9 @@ __all__ = [
     "FormulationError",
     "FormulationOutcome",
     "FormulationReport",
+    "InitializationOutcome",
     "OnboardingMode",
     "ProjectInitializationRequest",
     "ProjectFormulationService",
+    "ProjectInitializationService",
 ]

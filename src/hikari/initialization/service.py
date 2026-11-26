@@ -1,0 +1,335 @@
+"""Converge demonstration, objective, and hybrid onboarding on one package model."""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+
+from hikari.adaptation.ledger import (
+    KnowledgeAssertion,
+    KnowledgeLedger,
+    KnowledgeOrigin,
+)
+from hikari.adaptation.single_pass import (
+    AdaptationReport,
+    SinglePassAdapter,
+)
+from hikari.coverage.models import CoverageObjective
+from hikari.demonstrations.models import DemonstrationCollection
+from hikari.initialization.formulation import (
+    FormulationReport,
+    ProjectFormulationService,
+)
+from hikari.initialization.models import (
+    ClarificationResponse,
+    OnboardingMode,
+    ProjectInitializationRequest,
+)
+from hikari.projects.loader import package_digest
+from hikari.projects.models import (
+    KnowledgeRule,
+    KnowledgeStatus,
+    ProjectPackage,
+)
+
+
+class InitializationOutcome(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mode: OnboardingMode
+    package: ProjectPackage
+    ledger: KnowledgeLedger
+    formulation_report: FormulationReport | None = None
+    adaptation_report: AdaptationReport | None = None
+    parent_package_digest: str | None = None
+
+
+class ProjectInitializationService:
+    def __init__(
+        self,
+        *,
+        formulation_service: ProjectFormulationService | None = None,
+        demonstration_adapter: SinglePassAdapter | None = None,
+    ) -> None:
+        self.formulation_service = formulation_service
+        self.demonstration_adapter = demonstration_adapter
+
+    def initialize(
+        self,
+        request: ProjectInitializationRequest,
+        *,
+        collection: DemonstrationCollection | None = None,
+        supporting_materials: tuple[dict[str, Any], ...] = (),
+    ) -> InitializationOutcome:
+        if request.mode is OnboardingMode.DEMONSTRATION_DRIVEN:
+            adaptation = self._adapt(request, collection)
+            return InitializationOutcome(
+                mode=request.mode,
+                package=adaptation.package,
+                ledger=adaptation.ledger,
+                adaptation_report=adaptation.report,
+            )
+        if self.formulation_service is None:
+            raise ValueError("objective-driven initialization requires a formulation service")
+        formulation = self.formulation_service.formulate(
+            request, supporting_materials=supporting_materials
+        )
+        if request.mode is OnboardingMode.OBJECTIVE_DRIVEN:
+            return InitializationOutcome(
+                mode=request.mode,
+                package=formulation.package,
+                ledger=formulation.ledger,
+                formulation_report=formulation.report,
+            )
+        adaptation = self._adapt(request, collection)
+        package, ledger = _hybrid_package(
+            formulation.package,
+            formulation.ledger,
+            adaptation.package,
+            adaptation.ledger,
+        )
+        return InitializationOutcome(
+            mode=request.mode,
+            package=package,
+            ledger=ledger,
+            formulation_report=formulation.report,
+            adaptation_report=adaptation.report,
+        )
+
+    def revise_with_clarifications(
+        self,
+        outcome: InitializationOutcome,
+        responses: tuple[ClarificationResponse, ...],
+    ) -> InitializationOutcome:
+        if outcome.formulation_report is None:
+            raise ValueError("clarification revision requires a formulation report")
+        if not responses:
+            raise ValueError("at least one clarification response is required")
+        questions = {
+            item.question_id: item
+            for item in outcome.formulation_report.clarification_questions
+        }
+        unknown = sorted(
+            {item.question_id for item in responses} - set(questions)
+        )
+        if unknown:
+            raise ValueError("unknown clarification question: " + ", ".join(unknown))
+        if len({item.question_id for item in responses}) != len(responses):
+            raise ValueError("clarification question responses must be unique")
+        parent_digest = package_digest(outcome.package)
+        response_ids = {item.question_id for item in responses}
+        assertions = list(outcome.ledger.assertions)
+        rules = list(outcome.package.knowledge_rules)
+        for response in responses:
+            question = questions[response.question_id]
+            assertion_id = _clarification_assertion_id(response.question_id)
+            assertion = KnowledgeAssertion(
+                assertion_id=assertion_id,
+                description=response.response,
+                category="scientific-clarification",
+                scope={"question_id": response.question_id},
+                alternative_interpretations=question.candidate_interpretations,
+                origin=KnowledgeOrigin.EXPLICIT_USER_REQUIREMENT,
+                status=KnowledgeStatus.HUMAN_CONFIRMED,
+                confirmation_required=False,
+                authoritative=True,
+                project_package_versions=(_next_version(outcome.package.package_version),),
+            )
+            assertions.append(assertion)
+            rules.append(
+                KnowledgeRule(
+                    rule_id=assertion_id,
+                    category=assertion.category,
+                    statement=assertion.description,
+                    status=KnowledgeStatus.HUMAN_CONFIRMED,
+                    notes=(f"Clarifies {response.question_id}.",),
+                )
+            )
+        remaining_questions = tuple(
+            item
+            for item in outcome.formulation_report.clarification_questions
+            if item.question_id not in response_ids
+        )
+        remaining_unresolved = tuple(
+            item
+            for item in outcome.package.unresolved
+            if item.issue_id not in response_ids
+        )
+        extensions = dict(outcome.package.extensions)
+        initialization = dict(extensions.get("initialization", {}))
+        previous_responses = list(initialization.get("clarification_responses", []))
+        previous_responses.extend(
+            item.model_dump(mode="json") for item in responses
+        )
+        initialization["clarification_responses"] = previous_responses
+        extensions["initialization"] = initialization
+        extensions["blocking_unresolved_issue_ids"] = [
+            item
+            for item in extensions.get("blocking_unresolved_issue_ids", [])
+            if item not in response_ids
+        ]
+        extensions["parent_package_digest"] = parent_digest
+        revised_package = outcome.package.model_copy(
+            update={
+                "package_version": _next_version(outcome.package.package_version),
+                "knowledge_rules": tuple(rules),
+                "unresolved": remaining_unresolved,
+                "project_invariants": tuple(
+                    dict.fromkeys(
+                        (*outcome.package.project_invariants, *(item.assertion_id for item in assertions if item.authoritative))
+                    )
+                ),
+                "knowledge_ledger_refs": tuple(item.assertion_id for item in assertions),
+                "extensions": extensions,
+            }
+        )
+        revised_ledger = KnowledgeLedger(
+            ledger_version="0.2.0",
+            project_id=outcome.ledger.project_id,
+            assertions=tuple(assertions),
+        )
+        required_questions = tuple(
+            item for item in remaining_questions if item.required_before_safe_execution
+        )
+        revised_report = outcome.formulation_report.model_copy(
+            update={
+                "clarification_questions": remaining_questions,
+                "unresolved_requirements": tuple(
+                    item.question for item in remaining_unresolved
+                ),
+                "safe_for_supervised_pilot": (
+                    not outcome.formulation_report.capability_gaps
+                    and all(
+                        item.conservative_provisional_policy
+                        for item in required_questions
+                    )
+                ),
+                "clarification_required_before_authoritative_use": bool(
+                    remaining_questions
+                ),
+            }
+        )
+        return outcome.model_copy(
+            update={
+                "package": revised_package,
+                "ledger": revised_ledger,
+                "formulation_report": revised_report,
+                "parent_package_digest": parent_digest,
+            }
+        )
+
+    def _adapt(
+        self,
+        request: ProjectInitializationRequest,
+        collection: DemonstrationCollection | None,
+    ):  # type: ignore[no-untyped-def]
+        if self.demonstration_adapter is None:
+            raise ValueError("demonstration-driven initialization requires an adapter")
+        if collection is None:
+            raise ValueError("demonstration-driven initialization requires a collection")
+        if request.demonstration_collection_id != collection.collection_id:
+            raise ValueError("initialization request does not reference the supplied collection")
+        return self.demonstration_adapter.adapt(
+            collection, project_name=request.project_name
+        )
+
+
+def _hybrid_package(
+    formulation: ProjectPackage,
+    formulation_ledger: KnowledgeLedger,
+    adaptation: ProjectPackage,
+    adaptation_ledger: KnowledgeLedger,
+) -> tuple[ProjectPackage, KnowledgeLedger]:
+    assertions = _unique_by(
+        (*formulation_ledger.assertions, *adaptation_ledger.assertions),
+        "assertion_id",
+    )
+    rules = _unique_by(
+        (*formulation.knowledge_rules, *adaptation.knowledge_rules), "rule_id"
+    )
+    variables = _unique_by(
+        (*adaptation.task_variables, *formulation.task_variables), "input_path"
+    )
+    conditionals = _unique_by(
+        (*adaptation.conditional_requirements, *formulation.conditional_requirements),
+        "requirement_id",
+    )
+    unresolved = _unique_by(
+        (*formulation.unresolved, *adaptation.unresolved), "issue_id"
+    )
+    gaps = _unique_by(
+        (*formulation.capability_gaps, *adaptation.capability_gaps), "capability_id"
+    )
+    required = tuple(
+        dict.fromkeys(
+            (*formulation.required_capabilities, *adaptation.required_capabilities)
+        )
+    )
+    extensions = dict(formulation.extensions)
+    initialization = dict(extensions.get("initialization", {}))
+    initialization.update(
+        {
+            "mode": OnboardingMode.HYBRID.value,
+            "formulation_package_digest": package_digest(formulation),
+            "adaptation_package_digest": package_digest(adaptation),
+        }
+    )
+    extensions["initialization"] = initialization
+    required_fields = tuple(adaptation.output_schema.get("required", ()))
+    package = formulation.model_copy(
+        update={
+            "package_version": "0.1.0-hybrid",
+            "required_capabilities": required,
+            "ontology": {
+                **adaptation.ontology,
+                "objective_formulation": formulation.ontology,
+            },
+            "output_schema": adaptation.output_schema,
+            "knowledge_rules": rules,
+            "unresolved": unresolved,
+            "demonstration_ids": adaptation.demonstration_ids,
+            "project_invariants": tuple(
+                dict.fromkeys(
+                    (*formulation.project_invariants, *adaptation.project_invariants)
+                )
+            ),
+            "task_variables": variables,
+            "conditional_requirements": conditionals,
+            "knowledge_ledger_refs": tuple(item.assertion_id for item in assertions),
+            "capability_gaps": gaps,
+            "coverage_objective": CoverageObjective(
+                required_attributes=required_fields,
+                minimum_supported_observations=len(required_fields),
+            ),
+            "extensions": extensions,
+        }
+    )
+    ledger = KnowledgeLedger(
+        ledger_version="0.2.0",
+        project_id=package.project_id,
+        assertions=assertions,
+    )
+    return package, ledger
+
+
+def _unique_by(items: tuple[Any, ...], attribute: str) -> tuple[Any, ...]:
+    unique: dict[str, Any] = {}
+    for item in items:
+        unique.setdefault(str(getattr(item, attribute)), item)
+    return tuple(unique.values())
+
+
+def _clarification_assertion_id(question_id: str) -> str:
+    digest = hashlib.sha256(question_id.encode("utf-8")).hexdigest()[:10]
+    return f"clarification-{question_id[:28].rstrip('-')}-{digest}"
+
+
+def _next_version(version: str) -> str:
+    base, separator, suffix = version.partition("-")
+    major, minor, patch = (int(item) for item in base.split("."))
+    return f"{major}.{minor}.{patch + 1}" + (f"-{suffix}" if separator else "")
+
+
+__all__ = ["InitializationOutcome", "ProjectInitializationService"]
