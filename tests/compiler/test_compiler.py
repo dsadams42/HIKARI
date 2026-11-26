@@ -1,0 +1,283 @@
+from __future__ import annotations
+
+import pytest
+
+from hikari.compiler.compiler import ProjectExecutionCompiler
+from hikari.compiler.conditions import ConditionEvaluationError, evaluate_condition
+from hikari.compiler.models import (
+    ExecutionApproval,
+    ScientificTask,
+)
+from hikari.core.capability_registry import (
+    CapabilityDefinition,
+    CapabilityRegistry,
+    CapabilityStatus,
+)
+from hikari.core.contracts import AgentDefinition, ExecutionBudget
+from hikari.projects.models import (
+    ConditionalRequirement,
+    KnowledgeStatus,
+    ProjectPackage,
+    TaskVariable,
+    UnresolvedKnowledge,
+)
+
+
+def _registry(*, validation_status: CapabilityStatus = CapabilityStatus.IMPLEMENTED) -> CapabilityRegistry:
+    return CapabilityRegistry(
+        [
+            CapabilityDefinition(
+                capability_id="evidence_extraction",
+                purpose="Extract supported values.",
+                supported_operations=("extract",),
+                status=CapabilityStatus.IMPLEMENTED,
+            ),
+            CapabilityDefinition(
+                capability_id="scientific_validation",
+                purpose="Validate evidence support.",
+                supported_operations=("validate",) if validation_status is CapabilityStatus.IMPLEMENTED else (),
+                status=validation_status,
+            ),
+        ]
+    )
+
+
+def _package(
+    *,
+    conditional_status: KnowledgeStatus = KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS,
+    unresolved: tuple[UnresolvedKnowledge, ...] = (),
+    extensions: dict[str, object] | None = None,
+) -> ProjectPackage:
+    return ProjectPackage(
+        package_version="0.2.0",
+        project_id="synthetic-monitoring",
+        name="Synthetic Monitoring",
+        objective="Collect evidence-backed synthetic measurements.",
+        required_capabilities=("evidence_extraction", "scientific_validation"),
+        ontology={"entity_types": ["station"], "attributes": ["temperature"]},
+        output_schema={
+            "type": "object",
+            "properties": {"temperature": {"type": "number"}},
+            "required": ["temperature"],
+            "additionalProperties": False,
+        },
+        agents=(
+            AgentDefinition(
+                agent_id="extractor",
+                purpose="Extract measurements.",
+                instructions="Use supplied evidence only.",
+                capabilities=("evidence_extraction",),
+                completion_criteria=("Return a draft observation.",),
+            ),
+        ),
+        workflow={"steps": ["evidence_extraction", "scientific_validation", "human_review"]},
+        project_invariants=("measurements-require-evidence",),
+        task_variables=(
+            TaskVariable(
+                variable_id="region",
+                input_path="region",
+                description="Target region.",
+                data_type="string",
+            ),
+            TaskVariable(
+                variable_id="indicator",
+                input_path="request.indicator",
+                description="Requested indicator.",
+                data_type="string",
+            ),
+            TaskVariable(
+                variable_id="threshold",
+                input_path="request.threshold",
+                description="Optional threshold.",
+                data_type="number",
+                required=False,
+            ),
+        ),
+        conditional_requirements=(
+            ConditionalRequirement(
+                requirement_id="temperature-review",
+                condition={
+                    "all": [
+                        {
+                            "input_path": "request.indicator",
+                            "operator": "equals",
+                            "value": "temperature",
+                        }
+                    ]
+                },
+                requirement="Temperature observations require scientific review.",
+                status=conditional_status,
+                supporting_demonstration_ids=("demo-001",),
+            ),
+        ),
+        unresolved=unresolved,
+        demonstration_ids=("demo-001",),
+        extensions={
+            "scientific_outputs_require_human_approval": True,
+            **(extensions or {}),
+        },
+    )
+
+
+def _task(**parameters: object) -> ScientificTask:
+    return ScientificTask(
+        task_id="unseen-task-001",
+        objective="Collect temperature measurements in the target region.",
+        parameters=parameters
+        or {"region": "north", "request": {"indicator": "temperature"}},
+    )
+
+
+def test_compiler_binds_nested_required_and_optional_task_variables() -> None:
+    result = ProjectExecutionCompiler(_registry()).compile(
+        _package(),
+        _task(
+            region="north",
+            request={"indicator": "temperature", "threshold": 12.5},
+        ),
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=ExecutionBudget(max_reasoning_calls=3, max_tool_calls=4),
+    )
+
+    assert result.report.executable is True
+    assert result.bound_variables == {
+        "region": "north",
+        "request.indicator": "temperature",
+        "request.threshold": 12.5,
+    }
+    assert result.workflow is not None
+    assert result.workflow.package_version == "0.2.0"
+    assert len(result.workflow.package_digest) == 64
+    assert [operation.capability_id for operation in result.workflow.operations] == [
+        "task_binding",
+        "evidence_extraction",
+        "scientific_validation",
+        "human_review",
+    ]
+    assert result.workflow.operations[-1].dependencies == ("scientific-validation",)
+    assert result.workflow.enforced_requirement_ids == ("temperature-review",)
+    assert result.workflow.requires_human_review is True
+    assert result.workflow.budget.max_reasoning_calls == 3
+
+
+@pytest.mark.parametrize(
+    ("parameters", "expected_error"),
+    [
+        ({"request": {"indicator": "temperature"}}, "Missing required task variable: region"),
+        (
+            {"region": "north", "request": {"indicator": 4}},
+            "Task variable request.indicator must be string",
+        ),
+        (
+            {"region": "north", "request": {"indicator": "temperature"}, "rogue": True},
+            "Unknown task parameter: rogue",
+        ),
+    ],
+)
+def test_compiler_rejects_missing_mistyped_and_unknown_task_parameters(
+    parameters: dict[str, object], expected_error: str
+) -> None:
+    result = ProjectExecutionCompiler(_registry()).compile(
+        _package(),
+        _task(**parameters),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow is None
+    assert expected_error in result.report.errors
+    assert result.report.executable is False
+
+
+def test_compiler_reports_unavailable_capabilities_instead_of_dropping_them() -> None:
+    result = ProjectExecutionCompiler(
+        _registry(validation_status=CapabilityStatus.PROPOSED)
+    ).compile(
+        _package(),
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow is None
+    assert result.report.capabilities_available is False
+    assert [gap.capability_id for gap in result.report.capability_gaps] == [
+        "scientific_validation"
+    ]
+
+
+def test_compiler_requires_explicit_supervised_execution_approval() -> None:
+    result = ProjectExecutionCompiler(_registry()).compile(
+        _package(),
+        _task(),
+        approval=ExecutionApproval.UNAPPROVED,
+    )
+
+    assert result.workflow is None
+    assert result.report.approved_for_supervised_execution is False
+    assert "Project package is not approved for supervised execution." in result.report.errors
+
+
+def test_blocking_unresolved_requirement_prevents_compilation() -> None:
+    issue = UnresolvedKnowledge(
+        issue_id="source-priority",
+        question="Which source controls when values conflict?",
+        competing_hypotheses=("newest source", "human review"),
+    )
+    package = _package(
+        unresolved=(issue,),
+        extensions={"blocking_unresolved_issue_ids": ["source-priority"]},
+    )
+
+    result = ProjectExecutionCompiler(_registry()).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow is None
+    assert result.report.semantically_interpretable is False
+    assert result.report.blocking_unresolved_issue_ids == ("source-priority",)
+
+
+def test_tentative_conditional_policy_is_visible_but_not_enforced() -> None:
+    result = ProjectExecutionCompiler(_registry()).compile(
+        _package(conditional_status=KnowledgeStatus.TENTATIVELY_INFERRED),
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow is not None
+    assert result.workflow.enforced_requirement_ids == ()
+    assert result.workflow.tentative_requirement_ids == ("temperature-review",)
+    assert result.workflow.requires_human_review is True
+
+
+@pytest.mark.parametrize(
+    ("condition", "parameters", "expected"),
+    [
+        ({"input_path": "count", "operator": "greater_than", "value": 2}, {"count": 3}, True),
+        ({"input_path": "name", "operator": "in", "value": ["a", "b"]}, {"name": "b"}, True),
+        ({"input_path": "missing", "operator": "exists", "value": False}, {}, True),
+        (
+            {
+                "any": [
+                    {"input_path": "kind", "operator": "equals", "value": "air"},
+                    {"input_path": "kind", "operator": "equals", "value": "water"},
+                ]
+            },
+            {"kind": "water"},
+            True,
+        ),
+    ],
+)
+def test_condition_evaluator_uses_closed_supported_operators(
+    condition: dict[str, object], parameters: dict[str, object], expected: bool
+) -> None:
+    assert evaluate_condition(condition, parameters) is expected
+
+
+def test_condition_evaluator_rejects_unknown_operator() -> None:
+    with pytest.raises(ConditionEvaluationError, match="Unsupported condition operator"):
+        evaluate_condition(
+            {"input_path": "region", "operator": "run_python", "value": "north"},
+            {"region": "north"},
+        )
