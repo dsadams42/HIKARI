@@ -472,6 +472,57 @@ def test_application_uses_bounded_semantic_validation_backend(
     assert any(item.startswith("semantic-validation-") for item in calls)
 
 
+def test_attribute_bound_rule_derives_independently_for_multiple_entities(
+    tmp_path: Path,
+) -> None:
+    observations = []
+    for entity_id, capacity, duration in (
+        ("installation-a", 2.0, 3.0),
+        ("installation-b", 5.0, 4.0),
+    ):
+        for attribute_id, value, unit, fragment_id in (
+            ("capacity", capacity, "kilowatt", "fragment-capacity"),
+            ("duration", duration, "hour", "fragment-duration"),
+        ):
+            observations.append(
+                {
+                    "observation_id": f"{entity_id}-{attribute_id}",
+                    "entity_id": entity_id,
+                    "entity_type": "installation",
+                    "attribute_id": attribute_id,
+                    "value_json": json.dumps(value),
+                    "unit": unit,
+                    "evidence_fragment_ids": [fragment_id],
+                    "missing_reason": "",
+                    "conflict_group": "",
+                }
+            )
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=MockReasoningBackend({"observations": observations}),
+        allow_unregistered_experimental=True,
+    )
+
+    app.execute_local(
+        _package(),
+        ScientificTask(
+            task_id="multi-entity-derivation-task",
+            objective="Derive generation independently for two installations.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="multi-entity-derivation-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    derived = sorted(
+        (item.entity_id, item.value)
+        for item in app.observations()
+        if item.attribute_id == "generation"
+    )
+    assert derived == [("installation-a", 6.0), ("installation-b", 20.0)]
+
+
 def test_replay_discovery_acquires_evidence_before_controlled_execution(
     tmp_path: Path,
 ) -> None:

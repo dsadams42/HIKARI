@@ -198,4 +198,9 @@ shows supporting scientific material, and run identifiers are validated before a
 is created. Regression coverage raised the deterministic suite to 228 passing tests with
 five opt-in live integrations skipped. A lifecycle regression covering a package that
 becomes superseded after selection brought the final deterministic count to 229.
+The follow-up review then found that a package could declare validation as required
+while omitting it from its configured workflow. The compiler now inserts every required
+runtime capability and requires explicit proof for discovery/acquisition performed before
+the workflow. Attribute-bound rules now group inputs by entity and emit independent,
+stable per-entity derivations. Three regressions brought the deterministic count to 232.
 

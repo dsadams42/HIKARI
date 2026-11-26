@@ -105,7 +105,7 @@ The Phase III gates have implementation evidence at different maturity levels. G
 remains a tested component rather than an application-integrated capability. The local
 workbench is a thin Streamlit layer over application services; its actual localhost
 runtime and controlled comparison page were exercised through Streamlit's agent API.
-The deterministic suite currently passes 229 tests with five opt-in live integrations
+The deterministic suite currently passes 232 tests with five opt-in live integrations
 skipped. A continuous workbench run used actual Codex for adaptation and unseen-task
 extraction, reached human review, accepted six fields, and exported one record with
 provenance. Live Firecrawl remains externally blocked, actual scientific treatment

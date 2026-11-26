@@ -45,6 +45,12 @@ def _registry(*, validation_status: CapabilityStatus = CapabilityStatus.IMPLEMEN
                 supported_operations=("assess",),
                 status=CapabilityStatus.IMPLEMENTED,
             ),
+            CapabilityDefinition(
+                capability_id="information_discovery",
+                purpose="Discover relevant evidence.",
+                supported_operations=("search",),
+                status=CapabilityStatus.IMPLEMENTED,
+            ),
         ]
     )
 
@@ -221,6 +227,54 @@ def test_compiler_requires_explicit_supervised_execution_approval() -> None:
     assert result.workflow is None
     assert result.report.approved_for_supervised_execution is False
     assert "Project package is not approved for supervised execution." in result.report.errors
+
+
+def test_compiler_inserts_required_validation_when_package_workflow_omits_it() -> None:
+    package = _package().model_copy(
+        update={"workflow": {"steps": ["evidence_extraction", "human_review"]}}
+    )
+
+    result = ProjectExecutionCompiler(_registry()).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow is not None
+    capabilities = [item.capability_id for item in result.workflow.operations]
+    assert capabilities == [
+        "task_binding",
+        "evidence_extraction",
+        "scientific_validation",
+        "human_review",
+    ]
+
+
+def test_compiler_requires_external_discovery_precondition() -> None:
+    package = _package().model_copy(
+        update={
+            "required_capabilities": (
+                *_package().required_capabilities,
+                "information_discovery",
+            )
+        }
+    )
+
+    blocked = ProjectExecutionCompiler(_registry()).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    permitted = ProjectExecutionCompiler(_registry()).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+        externally_satisfied_capabilities=("information_discovery",),
+    )
+
+    assert blocked.workflow is None
+    assert "Required pre-workflow capabilities" in "; ".join(blocked.report.errors)
+    assert permitted.workflow is not None
 
 
 def test_blocking_unresolved_requirement_prevents_compilation() -> None:

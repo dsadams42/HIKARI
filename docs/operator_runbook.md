@@ -14,7 +14,7 @@ uv run pytest -q
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 ```
 
-The release verification recorded 229 passing deterministic tests, five skipped opt-in live integrations, and 103 project-identity checks.
+The release verification recorded 232 passing deterministic tests, five skipped opt-in live integrations, and 103 project-identity checks.
 
 ## 2. Start the workbench
 

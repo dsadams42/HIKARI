@@ -31,6 +31,16 @@ from hikari.projects.models import KnowledgeStatus, ProjectPackage, TaskVariable
 _MISSING = object()
 _SYSTEM_STEPS = {"bind_task_variables", "task_binding", "human_review"}
 _PRE_WORKFLOW_STEPS = {"information_discovery", "information_acquisition"}
+_RUNTIME_CAPABILITY_ORDER = (
+    "task_planning",
+    "evidence_extraction",
+    "entity_resolution",
+    "spatial_resolution",
+    "deterministic_transformation",
+    "evidence_synthesis",
+    "scientific_validation",
+    "coverage_assessment",
+)
 _AUTHORITATIVE_STATUSES = {
     KnowledgeStatus.EXPLICITLY_PROVIDED,
     KnowledgeStatus.HUMAN_CONFIRMED,
@@ -52,6 +62,7 @@ class ProjectExecutionCompiler:
         *,
         approval: ExecutionApproval = ExecutionApproval.UNAPPROVED,
         budget: ExecutionBudget | None = None,
+        externally_satisfied_capabilities: tuple[str, ...] = (),
     ) -> CompilationResult:
         errors: list[str] = []
         warnings: list[str] = []
@@ -120,7 +131,11 @@ class ProjectExecutionCompiler:
         if not approved:
             errors.append("Project package is not approved for supervised execution.")
 
-        steps, step_errors = _workflow_steps(package, self.capabilities)
+        steps, step_errors = _workflow_steps(
+            package,
+            self.capabilities,
+            externally_satisfied_capabilities=externally_satisfied_capabilities,
+        )
         errors.extend(step_errors)
         structural_valid = not (missing or type_errors or unknown or step_errors)
         semantically_interpretable = not blocking and not condition_error and not unknown_blocking
@@ -243,7 +258,10 @@ def _leaf_paths(value: Mapping[str, Any], prefix: str = "") -> set[str]:
 
 
 def _workflow_steps(
-    package: ProjectPackage, capabilities: CapabilityRegistry
+    package: ProjectPackage,
+    capabilities: CapabilityRegistry,
+    *,
+    externally_satisfied_capabilities: tuple[str, ...],
 ) -> tuple[tuple[str, ...], list[str]]:
     configured = package.workflow.get("steps", [])
     if not isinstance(configured, list) or not all(
@@ -266,6 +284,28 @@ def _workflow_steps(
                 continue
         if normalized not in ordered:
             ordered.append(normalized)
+    satisfied = set(externally_satisfied_capabilities)
+    unsupported_satisfied = satisfied - _PRE_WORKFLOW_STEPS
+    if unsupported_satisfied:
+        errors.append(
+            "Only discovery and acquisition may be externally satisfied: "
+            + ", ".join(sorted(unsupported_satisfied))
+        )
+    missing_external = (
+        set(package.required_capabilities) & _PRE_WORKFLOW_STEPS
+    ) - satisfied
+    if missing_external:
+        errors.append(
+            "Required pre-workflow capabilities were not satisfied: "
+            + ", ".join(sorted(missing_external))
+        )
+    insertion_index = (
+        ordered.index("human_review") if "human_review" in ordered else len(ordered)
+    )
+    for capability_id in _RUNTIME_CAPABILITY_ORDER:
+        if capability_id in package.required_capabilities and capability_id not in ordered:
+            ordered.insert(insertion_index, capability_id)
+            insertion_index += 1
     if package.extensions.get("scientific_outputs_require_human_approval", True):
         if "human_review" not in ordered:
             ordered.append("human_review")

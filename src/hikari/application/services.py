@@ -52,6 +52,7 @@ from hikari.review.export import ScientificExporter
 from hikari.review.models import ExportManifest
 from hikari.review.service import ReviewService
 from hikari.transformations.engine import ScientificRuleEngine
+from hikari.transformations.models import DeclarativeRule
 from hikari.validation.models import ScientificValidationPolicy, ValidationDisposition
 from hikari.validation.service import ScientificValidationService
 from hikari.workflow.models import OperationContext, OperationResult, WorkflowRun
@@ -201,6 +202,9 @@ class ResearchApplication:
         approval: ExecutionApproval,
         budget: ExecutionBudget | None = None,
         max_operations: int | None = None,
+        externally_satisfied_capabilities: tuple[str, ...] = (
+            "information_acquisition",
+        ),
     ) -> ApplicationExecution:
         if re.fullmatch(IDENTIFIER_PATTERN, run_id) is None:
             raise ValueError("run_id must be a portable HIKARI identifier")
@@ -212,6 +216,7 @@ class ResearchApplication:
             task,
             approval=approval,
             budget=budget,
+            externally_satisfied_capabilities=externally_satisfied_capabilities,
         )
         if compilation.workflow is None:
             raise ValueError(
@@ -325,6 +330,10 @@ class ResearchApplication:
             approval=approval,
             budget=budget,
             max_operations=max_operations,
+            externally_satisfied_capabilities=(
+                "information_discovery",
+                "information_acquisition",
+            ),
         )
         return DiscoveryExecution(discovery=discovery, execution=execution)
 
@@ -567,33 +576,39 @@ class ResearchApplication:
         derivations = []
         engine = ScientificRuleEngine()
         for rule in resources.package.declarative_rules:
-            output_id = f"{context.run_id}-{rule.rule_id}-output"
-            if output_id in observations:
-                continue
-            runtime_rule = self._bind_rule_inputs(rule, observations)
-            if runtime_rule is None:
-                continue
-            rule_inputs = [observations[identifier] for identifier in runtime_rule.input_observation_ids]
-            if any(
-                item.conflict_group is not None or item.value is None
-                for item in rule_inputs
-            ):
-                continue
-            outcome = engine.execute(
-                runtime_rule,
-                observations,
-                output_observation_id=output_id,
-                context=context.workflow.task.parameters,
-            )
-            if not outcome.applied:
-                continue
-            assert outcome.output_observation is not None
-            assert outcome.derivation is not None
-            produced.append(outcome.output_observation)
-            derivations.append(outcome.derivation)
-            observations[outcome.output_observation.observation_id] = (
-                outcome.output_observation
-            )
+            bindings = self._bind_rule_inputs(rule, observations)
+            for runtime_rule in bindings:
+                rule_inputs = [
+                    observations[identifier]
+                    for identifier in runtime_rule.input_observation_ids
+                ]
+                entity_id = rule_inputs[0].entity_id
+                output_id = self._rule_output_id(
+                    context.run_id,
+                    rule.rule_id,
+                    entity_id=entity_id,
+                    multiple=len(bindings) > 1,
+                )
+                if output_id in observations or any(
+                    item.conflict_group is not None or item.value is None
+                    for item in rule_inputs
+                ):
+                    continue
+                outcome = engine.execute(
+                    runtime_rule,
+                    observations,
+                    output_observation_id=output_id,
+                    context=context.workflow.task.parameters,
+                )
+                if not outcome.applied:
+                    continue
+                assert outcome.output_observation is not None
+                assert outcome.derivation is not None
+                produced.append(outcome.output_observation)
+                derivations.append(outcome.derivation)
+                observations[outcome.output_observation.observation_id] = (
+                    outcome.output_observation
+                )
         if produced:
             record_context = self._record_context(
                 context, origin=RecordOrigin.COMPUTED
@@ -657,26 +672,45 @@ class ResearchApplication:
         return OperationResult.completed(state, reasoning_calls=semantic_calls)
 
     @staticmethod
-    def _bind_rule_inputs(rule, observations: dict[str, Observation]):  # type: ignore[no-untyped-def]
+    def _bind_rule_inputs(
+        rule: DeclarativeRule, observations: dict[str, Observation]
+    ) -> tuple[DeclarativeRule, ...]:
         if rule.input_observation_ids and all(
             identifier in observations for identifier in rule.input_observation_ids
         ):
-            return rule
+            return (rule,)
         if not rule.input_attribute_ids:
-            return None
-        selected: list[str] = []
-        selected_entities: set[str] = set()
-        for attribute_id in rule.input_attribute_ids:
-            matches = [
-                item for item in observations.values() if item.attribute_id == attribute_id
-            ]
-            if len(matches) != 1:
-                return None
-            selected.append(matches[0].observation_id)
-            selected_entities.add(matches[0].entity_id)
-        if len(selected_entities) != 1:
-            return None
-        return rule.model_copy(update={"input_observation_ids": tuple(selected)})
+            return ()
+        by_entity: dict[str, dict[str, list[Observation]]] = {}
+        for observation in observations.values():
+            if observation.attribute_id not in rule.input_attribute_ids:
+                continue
+            by_entity.setdefault(observation.entity_id, {}).setdefault(
+                observation.attribute_id, []
+            ).append(observation)
+        bindings: list[DeclarativeRule] = []
+        for entity_id in sorted(by_entity):
+            attributes = by_entity[entity_id]
+            if any(
+                len(attributes.get(attribute_id, [])) != 1
+                for attribute_id in rule.input_attribute_ids
+            ):
+                continue
+            selected = tuple(
+                attributes[attribute_id][0].observation_id
+                for attribute_id in rule.input_attribute_ids
+            )
+            bindings.append(rule.model_copy(update={"input_observation_ids": selected}))
+        return tuple(bindings)
+
+    @staticmethod
+    def _rule_output_id(
+        run_id: str, rule_id: str, *, entity_id: str, multiple: bool
+    ) -> str:
+        if not multiple:
+            return f"{run_id}-{rule_id}-output"
+        entity_digest = hashlib.sha256(entity_id.encode("utf-8")).hexdigest()[:10]
+        return f"{run_id}-{rule_id}-{entity_digest}-output"
 
     def _assess_coverage(
         self, context: OperationContext, inputs: dict[str, object]
@@ -687,8 +721,7 @@ class ResearchApplication:
         if objective is None:
             return OperationResult.completed(state)
         derivation_inputs: dict[str, tuple[str, ...]] = {}
-        for rule in resources.package.declarative_rules:
-            output_id = f"{context.run_id}-{rule.rule_id}-output"
+        for output_id in state["observation_ids"]:
             derivation = self.repository.derivation_for_output(output_id)
             if derivation is not None:
                 derivation_inputs[output_id] = tuple(
