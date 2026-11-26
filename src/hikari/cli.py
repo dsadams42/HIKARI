@@ -9,6 +9,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from hikari.acquisition.base import AcquisitionProvider
+from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
@@ -74,7 +76,7 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument("--run-id", required=True)
 
     collection = commands.add_parser(
-        "run-collection", help="execute bounded repeated discovery from a replay corpus"
+        "run-collection", help="execute bounded repeated discovery and acquisition"
     )
     _collection_arguments(collection, include_package=True)
 
@@ -120,7 +122,12 @@ def _collection_arguments(
         parser.add_argument("--terminology", action="append", required=True)
         parser.add_argument("--preferred-category", action="append", default=[])
         parser.add_argument("--preferred-domain", action="append", default=[])
-    parser.add_argument("--replay-corpus", type=Path, required=True)
+    parser.add_argument(
+        "--provider", choices=("replay", "codex-web"), default="replay"
+    )
+    parser.add_argument("--replay-corpus", type=Path)
+    parser.add_argument("--authorize-codex-web", action="store_true")
+    parser.add_argument("--codex-web-allowed-domain", action="append", default=[])
     parser.add_argument("--collection-id", required=True)
     parser.add_argument("--max-rounds", type=int, default=3)
     parser.add_argument("--max-rounds-per-call", type=int)
@@ -156,6 +163,39 @@ def _codex_backend(arguments: argparse.Namespace) -> ReasoningBackend:
 
 def _offline_backend() -> ReasoningBackend:
     return MockReasoningBackend({"observations": []})
+
+
+def _collection_provider(
+    arguments: argparse.Namespace, workspace: Path
+) -> AcquisitionProvider:
+    budget = AcquisitionBudget(
+        max_requests=arguments.max_acquisition_requests,
+        max_results=arguments.max_acquisition_results,
+        max_bytes=arguments.max_acquisition_bytes,
+    )
+    if arguments.provider == "replay":
+        if arguments.replay_corpus is None:
+            raise ValueError("replay acquisition requires --replay-corpus")
+        return ReplayAcquisitionProvider(
+            arguments.replay_corpus,
+            cache_root=workspace / "acquisition-cache",
+            budget=budget,
+        )
+    executable = shutil.which("codex")
+    if executable is None:
+        raise ValueError("Codex CLI is not on PATH")
+    return CodexWebSearchProvider(
+        CodexWebConfig(
+            executable=executable,
+            scratch_root=workspace / "codex-web-scratch",
+            timeout_seconds=arguments.timeout_seconds,
+            external_transfer_authorized=arguments.authorize_codex_web,
+            model=arguments.model,
+            allowed_domains=tuple(arguments.codex_web_allowed_domain),
+        ),
+        cache_root=workspace / "acquisition-cache" / "codex-web",
+        budget=budget,
+    )
 
 
 def _task(path: Path) -> ScientificTask:
@@ -318,15 +358,7 @@ def main(
                     Database(workspace / "lifecycle.sqlite3")
                 ),
             )
-            provider = ReplayAcquisitionProvider(
-                arguments.replay_corpus,
-                cache_root=workspace / "acquisition-cache",
-                budget=AcquisitionBudget(
-                    max_requests=arguments.max_acquisition_requests,
-                    max_results=arguments.max_acquisition_results,
-                    max_bytes=arguments.max_acquisition_bytes,
-                ),
-            )
+            provider = _collection_provider(arguments, workspace)
             coordinator = CollectionCoordinator(application)
             if arguments.command == "resume-collection":
                 collection_result = coordinator.resume(

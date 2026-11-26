@@ -51,6 +51,8 @@ def diagnostics(workspace: Path) -> dict[str, Any]:
     return {
         "workspace": str(workspace.resolve()),
         "codex_available": shutil.which("codex") is not None,
+        "codex_web_available": shutil.which("codex") is not None,
+        "codex_web_authorized": os.environ.get("HIKARI_AUTHORIZE_CODEX_WEB") == "1",
         "firecrawl_credential_present": bool(os.environ.get("FIRECRAWL_API_KEY")),
         "firecrawl_authorized": os.environ.get("HIKARI_AUTHORIZE_FIRECRAWL") == "1",
         "implemented_capabilities": sum(

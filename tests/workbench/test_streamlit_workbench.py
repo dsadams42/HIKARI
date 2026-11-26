@@ -46,13 +46,24 @@ def test_diagnostics_never_exposes_provider_secret(tmp_path: Path) -> None:
         {
             "FIRECRAWL_API_KEY": "top-secret-value",
             "HIKARI_AUTHORIZE_FIRECRAWL": "1",
+            "HIKARI_AUTHORIZE_CODEX_WEB": "1",
         },
     ):
         payload = diagnostics(tmp_path)
 
     assert payload["firecrawl_credential_present"] is True
     assert payload["firecrawl_authorized"] is True
+    assert payload["codex_web_authorized"] is True
+    assert "codex_web_available" in payload
     assert "top-secret-value" not in json.dumps(payload)
+
+
+def test_collection_page_offers_codex_web_as_distinct_live_provider() -> None:
+    page = APP.parent / "app_pages" / "collection.py"
+    source = page.read_text(encoding="utf-8")
+
+    assert '"Codex web"' in source
+    assert "collection_authorize_codex_web" in source
 
 
 def test_streamlit_shell_and_pages_render_without_exceptions(tmp_path: Path) -> None:

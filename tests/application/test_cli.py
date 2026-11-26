@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from hikari.backends.mock import MockReasoningBackend
-from hikari.cli import main
+from hikari.cli import _parser, main
 from hikari.core.contracts import AgentDefinition
 from hikari.coverage.models import CoverageObjective
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
@@ -351,6 +351,34 @@ def test_cli_runs_and_inspects_replay_collection_loop(
     ) == 0
     status = json.loads(capsys.readouterr().out)
     assert status["stop_reason"] == "objective_satisfied"
+
+
+def test_collection_cli_exposes_explicit_codex_web_provider_controls() -> None:
+    arguments = _parser().parse_args(
+        [
+            "run-collection",
+            "--workspace",
+            "workspace",
+            "--package",
+            "package.json",
+            "--task",
+            "task.json",
+            "--collection-id",
+            "live-collection",
+            "--terminology",
+            "public dataset",
+            "--provider",
+            "codex-web",
+            "--authorize-codex-web",
+            "--codex-web-allowed-domain",
+            "usgs.gov",
+        ]
+    )
+
+    assert arguments.provider == "codex-web"
+    assert arguments.replay_corpus is None
+    assert arguments.authorize_codex_web is True
+    assert arguments.codex_web_allowed_domain == ["usgs.gov"]
 
 
 def test_cli_objective_initialization_writes_shared_package_artifacts(

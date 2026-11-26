@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+import shutil
 import uuid
 
 import streamlit as st
 
 from hikari.acquisition.models import AcquisitionBudget
+from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.compiler.models import ExecutionApproval, ScientificTask
@@ -64,7 +66,7 @@ st.caption(
 )
 mode = st.segmented_control(
     "Acquisition mode",
-    ["Local", "Replay", "Live"],
+    ["Local", "Replay", "Codex web"],
     default="Local",
     key="collection_mode",
 )
@@ -77,11 +79,11 @@ if mode == "Replay":
         format_func=lambda path: path.parent.name.replace("_", " ").title(),
         key="collection_replay_corpus",
     )
-elif mode == "Live":
-    st.warning(
-        "Live acquisition is not enabled in the workbench without an explicitly authorized "
-        "provider. Use Local or Replay mode; no external request will be made.",
-        title="Live mode blocked",
+elif mode == "Codex web":
+    st.info(
+        "Codex web uses the locally authenticated Codex CLI for bounded live search. "
+        "Results are provisional model-mediated evidence and require review.",
+        title="Live Codex acquisition",
     )
 
 with st.form("scientific_task", border=True):
@@ -113,14 +115,21 @@ with st.form("scientific_task", border=True):
         "Discovery terminology",
         placeholder="environmental synthetic",
         key="collection_terminology",
-        disabled=mode != "Replay",
-        help="Comma-separated project terms used by deterministic replay discovery.",
+        disabled=mode not in {"Replay", "Codex web"},
+        help="Comma-separated project terms used to construct discovery queries.",
     )
     preferred_categories = st.text_input(
         "Preferred source categories",
         placeholder="institutional_report",
         key="collection_categories",
-        disabled=mode != "Replay",
+        disabled=mode not in {"Replay", "Codex web"},
+    )
+    allowed_domains = st.text_input(
+        "Allowed web domains",
+        placeholder="usgs.gov, data.gov",
+        key="collection_codex_web_domains",
+        disabled=mode != "Codex web",
+        help="Optional comma-separated allowlist for Codex web results and retrievals.",
     )
     max_rounds = st.number_input(
         "Maximum acquisition rounds",
@@ -129,7 +138,7 @@ with st.form("scientific_task", border=True):
         value=3,
         step=1,
         key="collection_max_rounds",
-        disabled=mode != "Replay",
+        disabled=mode not in {"Replay", "Codex web"},
     )
     model = st.text_input(
         "Codex model override",
@@ -140,12 +149,16 @@ with st.form("scientific_task", border=True):
         "I authorize transfer of this synthetic or approved evidence to Codex.",
         key="collection_authorized",
     )
+    authorize_codex_web = st.checkbox(
+        "I authorize these search objectives and public URLs for Codex live web access.",
+        key="collection_authorize_codex_web",
+        disabled=mode != "Codex web",
+    )
     run = st.form_submit_button(
         "Launch supervised task",
         type="primary",
         icon=":material/play_arrow:",
         width="stretch",
-        disabled=mode == "Live",
     )
 
 if run:
@@ -159,6 +172,8 @@ if run:
             raise ValueError("local execution requires at least one evidence file")
         if mode == "Replay" and (replay_corpus is None or not terminology.strip()):
             raise ValueError("replay execution requires a corpus and discovery terminology")
+        if mode == "Codex web" and not terminology.strip():
+            raise ValueError("Codex web execution requires discovery terminology")
         backend = codex_backend(
             root / "execution",
             authorized=authorized,
@@ -176,18 +191,42 @@ if run:
         )
         run_id = f"run-{uuid.uuid4().hex[:16]}"
         with st.spinner("Executing bounded scientific workflow…"):
-            if mode == "Replay":
-                if replay_corpus is None:
-                    raise ValueError("replay corpus selection is unavailable")
-                provider = ReplayAcquisitionProvider(
-                    replay_corpus,
-                    cache_root=root / "execution" / "acquisition-cache",
-                    budget=AcquisitionBudget(
-                        max_requests=10,
-                        max_results=20,
-                        max_bytes=2_000_000,
-                    ),
+            if mode in {"Replay", "Codex web"}:
+                acquisition_budget = AcquisitionBudget(
+                    max_requests=10,
+                    max_results=20,
+                    max_bytes=2_000_000,
                 )
+                if mode == "Replay":
+                    if replay_corpus is None:
+                        raise ValueError("replay corpus selection is unavailable")
+                    provider = ReplayAcquisitionProvider(
+                        replay_corpus,
+                        cache_root=root / "execution" / "acquisition-cache",
+                        budget=acquisition_budget,
+                    )
+                else:
+                    executable = shutil.which("codex")
+                    if executable is None:
+                        raise ValueError("Codex CLI is not on PATH")
+                    provider = CodexWebSearchProvider(
+                        CodexWebConfig(
+                            executable=executable,
+                            scratch_root=root / "execution" / "codex-web-scratch",
+                            external_transfer_authorized=authorize_codex_web,
+                            model=model or None,
+                            allowed_domains=tuple(
+                                item.strip()
+                                for item in allowed_domains.split(",")
+                                if item.strip()
+                            ),
+                        ),
+                        cache_root=root
+                        / "execution"
+                        / "acquisition-cache"
+                        / "codex-web",
+                        budget=acquisition_budget,
+                    )
                 collection_id = f"collection-{uuid.uuid4().hex[:16]}"
                 collection_result = CollectionCoordinator(application).start(
                     active_package,

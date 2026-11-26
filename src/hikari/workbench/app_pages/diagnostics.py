@@ -12,7 +12,7 @@ from hikari.workbench.viewmodels import diagnostics
 
 status = diagnostics(workbench_root())
 st.subheader("Local runtime status", icon=":material/monitor_heart:")
-left, middle, right = st.columns(3)
+left, middle, right, web = st.columns(4)
 left.metric("Codex CLI", "Available" if status["codex_available"] else "Unavailable")
 middle.metric(
     "Implemented capabilities",
@@ -23,6 +23,10 @@ right.metric(
     "Authorized"
     if status["firecrawl_credential_present"] and status["firecrawl_authorized"]
     else "Blocked",
+)
+web.metric(
+    "Codex web search",
+    "Available" if status["codex_web_available"] else "Unavailable",
 )
 st.caption(f"Project-scoped workbench storage: {status['workspace']}")
 
@@ -36,6 +40,14 @@ elif not status["firecrawl_credential_present"]:
     st.warning(
         "No Firecrawl credential is configured. Local and replay acquisition remain available.",
         title="Live provider blocked",
+    )
+
+if status["codex_web_available"]:
+    st.info(
+        "Codex live web search is available through the local Codex CLI. Every collection "
+        "still requires explicit per-run authorization; retrieved text is provisional and "
+        "model-mediated rather than a byte-exact page snapshot.",
+        icon=":material/travel_explore:",
     )
 
 st.subheader("Generalized capability registry", icon=":material/account_tree:")
