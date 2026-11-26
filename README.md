@@ -154,6 +154,15 @@ Phase IV adds:
   actual outputs; and
 - a frozen-framework independent transfer protocol and expanded OASIS onboarding contract.
 
+Multilingual evidence processing is an explicit optional capability. HIKARI identifies
+source language locally, preserves the original fragment as the citation authority, creates
+a separately traceable literal translation, checks scientific tokens such as numbers, dates,
+units, coordinates, URLs, and identifiers, and can attach a separately reviewed terminology
+interpretation. Translation providers are replaceable; the initial implementation uses
+Lingua and checksum-pinned CTranslate2 model assets. No translation models are silently
+downloaded, and the bundled approved-model catalog is intentionally empty until licensed,
+checksum-verified routes are registered by an operator.
+
 An actual Codex-backed operator verification onboarded four synthetic demonstrations, generated and approved a learned package, executed an unseen task, reviewed six evidence-backed fields, and exported one accepted record with provenance. This is integration evidence, not a scientific performance claim.
 
 An actual Phase IV Codex comparison found no difference among T1 schema-only, T2 raw
@@ -189,6 +198,18 @@ uv run pytest
 uv run python -m hikari.demo --output-root runs --run-id synthetic-environmental
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 ```
+
+Enable local multilingual evidence processing and inspect approved routes:
+
+```powershell
+uv sync --python 3.12 --extra dev --extra multilingual
+uv run hikari models list --workspace .\runs\workbench
+```
+
+Use `hikari models register` for an approved local model directory, or `hikari models
+install --authorize-download` only for a catalog entry with reviewed license and checksum
+metadata. `hikari translate-test` is a non-scientific diagnostic: it writes no observation
+and is not a scientific validation of the route.
 
 Launch the local operator workbench:
 

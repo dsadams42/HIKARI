@@ -28,6 +28,10 @@ from hikari.discovery.service import DiscoveryObjective
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import ProjectInitializationService
+from hikari.multilingual.base import TranslationProvider
+from hikari.multilingual.catalog import ModelCatalog, ModelStore
+from hikari.multilingual.models import TranslationRequest
+from hikari.multilingual.preservation import validate_preservation
 from hikari.persistence.database import Database
 from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.projects.lifecycle import PackageLifecycleRegistry
@@ -49,6 +53,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--timeout-seconds", type=float, default=180.0)
     run.add_argument("--authorize-external-transfer", action="store_true")
     run.add_argument("--max-operations", type=int)
+    _translation_arguments(run)
 
     resume = commands.add_parser("resume", help="resume a persisted scientific workflow")
     resume.add_argument("--workspace", type=Path, required=True)
@@ -58,6 +63,7 @@ def _parser() -> argparse.ArgumentParser:
     resume.add_argument("--timeout-seconds", type=float, default=180.0)
     resume.add_argument("--authorize-external-transfer", action="store_true")
     resume.add_argument("--max-operations", type=int)
+    _translation_arguments(resume)
 
     status = commands.add_parser("status", help="inspect a persisted workflow")
     status.add_argument("--workspace", type=Path, required=True)
@@ -109,7 +115,46 @@ def _parser() -> argparse.ArgumentParser:
     pilot_export.add_argument("--workspace", type=Path, required=True)
     pilot_export.add_argument("--collection-id", required=True)
     pilot_export.add_argument("--destination", type=Path, required=True)
+
+    models = commands.add_parser(
+        "models", help="inspect and manage approved local translation models"
+    )
+    model_commands = models.add_subparsers(dest="models_command", required=True)
+    for name in ("list", "register", "install"):
+        model_command = model_commands.add_parser(name)
+        model_command.add_argument("--workspace", type=Path, required=True)
+        model_command.add_argument("--catalog", type=Path, default=_default_catalog())
+        model_command.add_argument("--model-store", type=Path)
+        if name in {"register", "install"}:
+            model_command.add_argument("--entry-id", required=True)
+        if name == "register":
+            model_command.add_argument("--path", type=Path, required=True)
+        if name == "install":
+            model_command.add_argument("--authorize-download", action="store_true")
+
+    translate_test = commands.add_parser(
+        "translate-test", help="run a non-scientific local translation diagnostic"
+    )
+    translate_test.add_argument("--workspace", type=Path, required=True)
+    translate_test.add_argument("--source-language", required=True)
+    translate_test.add_argument("--target-language", required=True)
+    translate_test.add_argument("--text", required=True)
+    _translation_arguments(translate_test)
     return parser
+
+
+def _default_catalog() -> Path:
+    return Path(__file__).resolve().parent / "multilingual" / "catalog.json"
+
+
+def _translation_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--catalog", type=Path, default=_default_catalog())
+    parser.add_argument("--model-store", type=Path)
+    parser.add_argument(
+        "--enable-multilingual",
+        action="store_true",
+        help="configure local language detection and installed translation routes",
+    )
 
 
 def _collection_arguments(
@@ -140,6 +185,46 @@ def _collection_arguments(
     parser.add_argument("--model")
     parser.add_argument("--timeout-seconds", type=float, default=180.0)
     parser.add_argument("--authorize-external-transfer", action="store_true")
+    _translation_arguments(parser)
+
+
+def _model_store(arguments: argparse.Namespace) -> ModelStore:
+    catalog = ModelCatalog.from_path(arguments.catalog.resolve(strict=True))
+    root = (
+        arguments.model_store.resolve()
+        if arguments.model_store is not None
+        else arguments.workspace.resolve() / "translation-models"
+    )
+    return ModelStore(root, catalog)
+
+
+def _runtime_multilingual(
+    arguments: argparse.Namespace,
+    *,
+    provider_override: TranslationProvider | None = None,
+) -> tuple[object, TranslationProvider]:
+    try:
+        from hikari.multilingual.ctranslate2_provider import (
+            CTranslate2TranslationProvider,
+        )
+        from hikari.multilingual.lingua_detector import LinguaLanguageDetector
+    except ImportError as exc:
+        raise ValueError(
+            "multilingual runtime dependencies are unavailable; install HIKARI with "
+            "the 'multilingual' extra"
+        ) from exc
+    provider = provider_override or CTranslate2TranslationProvider(
+        _model_store(arguments).installed_models()
+    )
+    return LinguaLanguageDetector(), provider
+
+
+def _run_uses_multilingual(workspace: Path, run_id: str) -> bool:
+    path = workspace.resolve() / "runs" / run_id / "resources.json"
+    if not path.is_file():
+        return False
+    value = json.loads(path.read_text(encoding="utf-8"))
+    return bool(value.get("package", {}).get("language_policy"))
 
 
 def _codex_backend(arguments: argparse.Namespace) -> ReasoningBackend:
@@ -218,10 +303,91 @@ def main(
     argv: list[str] | None = None,
     *,
     reasoning_backend: ReasoningBackend | None = None,
+    translation_provider: TranslationProvider | None = None,
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
-        if arguments.command == "initialize-project":
+        if arguments.command == "models":
+            store = _model_store(arguments)
+            if arguments.models_command == "register":
+                installed = store.register_local(arguments.entry_id, arguments.path)
+                payload = {
+                    "entry_id": installed.entry.entry_id,
+                    "route": list(installed.entry.route),
+                    "license": installed.entry.license,
+                    "model_digest": installed.model_digest,
+                    "installed": True,
+                }
+            elif arguments.models_command == "install":
+                installed = store.install(
+                    arguments.entry_id,
+                    authorize_download=arguments.authorize_download,
+                )
+                payload = {
+                    "entry_id": installed.entry.entry_id,
+                    "route": list(installed.entry.route),
+                    "license": installed.entry.license,
+                    "model_digest": installed.model_digest,
+                    "installed": True,
+                }
+            else:
+                installed_ids = {
+                    item.entry.entry_id for item in store.installed_models()
+                }
+                payload = {
+                    "models": [
+                        {
+                            "entry_id": item.entry_id,
+                            "provider": item.provider,
+                            "model_id": item.model_id,
+                            "route": list(item.route),
+                            "license": item.license,
+                            "upstream_revision": item.upstream_revision,
+                            "installed": item.entry_id in installed_ids,
+                            "limitations": list(item.limitations),
+                        }
+                        for item in store.catalog.entries
+                    ]
+                }
+        elif arguments.command == "translate-test":
+            _, provider = _runtime_multilingual(
+                arguments, provider_override=translation_provider
+            )
+            if not provider.supports(
+                arguments.source_language, arguments.target_language
+            ):
+                raise ValueError(
+                    "no installed approved translation route from "
+                    f"{arguments.source_language} to {arguments.target_language}"
+                )
+            result = provider.translate(
+                TranslationRequest(
+                    request_id="translation-test",
+                    fragment_id="translation-test-fragment",
+                    source_text=arguments.text,
+                    source_language=arguments.source_language,
+                    target_language=arguments.target_language,
+                    metadata={"diagnostic_only": True},
+                )
+            )
+            payload = {
+                "non_scientific_diagnostic": True,
+                "source_language": arguments.source_language,
+                "target_language": arguments.target_language,
+                "translated_text": result.translated_text,
+                "provider": result.provider_id,
+                "provider_version": result.provider_version,
+                "model_id": result.model_id,
+                "model_digest": result.model_digest,
+                "route": list(result.route),
+                "preservation_checks": [
+                    item.model_dump(mode="json")
+                    for item in validate_preservation(
+                        arguments.text, result.translated_text
+                    )
+                ],
+            }
+        elif arguments.command == "initialize-project":
             backend = reasoning_backend or _codex_backend(arguments)
             request = ProjectInitializationRequest.model_validate_json(
                 arguments.request.read_text(encoding="utf-8")
@@ -306,6 +472,15 @@ def main(
             payload = run.model_dump(mode="json")
         elif arguments.command == "run-local":
             backend = reasoning_backend or _codex_backend(arguments)
+            package = load_project_package(arguments.package)
+            multilingual = (
+                _runtime_multilingual(
+                    arguments, provider_override=translation_provider
+                )
+                if package.language_policy is not None
+                or arguments.enable_multilingual
+                else None
+            )
             lifecycle = PackageLifecycleRegistry(
                 Database(arguments.workspace.resolve() / "lifecycle.sqlite3")
             )
@@ -313,9 +488,11 @@ def main(
                 arguments.workspace,
                 extraction_backend=backend,
                 lifecycle_registry=lifecycle,
+                language_detector=multilingual[0] if multilingual else None,
+                translation_provider=multilingual[1] if multilingual else None,
             )
             result = application.execute_local(
-                load_project_package(arguments.package),
+                package,
                 _task(arguments.task),
                 tuple(_evidence(path) for path in arguments.evidence),
                 run_id=arguments.run_id,
@@ -325,8 +502,19 @@ def main(
             payload = result.model_dump(mode="json")
         elif arguments.command == "resume":
             backend = reasoning_backend or _codex_backend(arguments)
+            multilingual = (
+                _runtime_multilingual(
+                    arguments, provider_override=translation_provider
+                )
+                if arguments.enable_multilingual
+                or _run_uses_multilingual(arguments.workspace, arguments.run_id)
+                else None
+            )
             application = ResearchApplication(
-                arguments.workspace, extraction_backend=backend
+                arguments.workspace,
+                extraction_backend=backend,
+                language_detector=multilingual[0] if multilingual else None,
+                translation_provider=multilingual[1] if multilingual else None,
             )
             human_input = (
                 {"human-review": {"approved_for_review": True}}
@@ -351,12 +539,30 @@ def main(
         elif arguments.command in {"run-collection", "resume-collection"}:
             backend = reasoning_backend or _codex_backend(arguments)
             workspace = arguments.workspace.resolve()
+            collection_package = (
+                load_project_package(arguments.package)
+                if arguments.command == "run-collection"
+                else None
+            )
+            multilingual = (
+                _runtime_multilingual(
+                    arguments, provider_override=translation_provider
+                )
+                if arguments.enable_multilingual
+                or (
+                    collection_package is not None
+                    and collection_package.language_policy is not None
+                )
+                else None
+            )
             application = ResearchApplication(
                 workspace,
                 extraction_backend=backend,
                 lifecycle_registry=PackageLifecycleRegistry(
                     Database(workspace / "lifecycle.sqlite3")
                 ),
+                language_detector=multilingual[0] if multilingual else None,
+                translation_provider=multilingual[1] if multilingual else None,
             )
             provider = _collection_provider(arguments, workspace)
             coordinator = CollectionCoordinator(application)
@@ -367,7 +573,9 @@ def main(
                     max_rounds_per_call=arguments.max_rounds_per_call,
                 )
             else:
-                package = load_project_package(arguments.package)
+                package = collection_package
+                if package is None:
+                    raise ValueError("collection package is unavailable")
                 coverage = package.coverage_objective
                 required_attributes = (
                     coverage.required_attributes if coverage is not None else ()

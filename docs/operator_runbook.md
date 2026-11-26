@@ -190,11 +190,62 @@ uv run hikari run-collection --help
 uv run hikari resume-collection --help
 uv run hikari collection-status --help
 uv run hikari export-pilot-demonstration --help
+uv run hikari models --help
+uv run hikari translate-test --help
 ```
 
 `initialize-project` accepts the three onboarding modes. `run-collection` owns persistent
 multi-round replay or Codex-web execution; `resume-collection` continues an interrupted or
 incomplete run without duplicating prior observations. Pilot export succeeds only after review.
+
+### Local multilingual evidence
+
+Install the optional local dependencies without downloading any translation model:
+
+```powershell
+uv sync --python 3.12 --extra dev --extra multilingual
+uv run hikari models list --workspace .\runs\workbench
+```
+
+The bundled catalog is empty by default. Before a route is usable, add a reviewed catalog
+entry containing the language route, upstream revision, license, artifact URL, archive
+SHA-256, installed-directory SHA-256, required files, and tokenizer paths. Then use one of
+these explicit operator actions:
+
+```powershell
+uv run hikari models register `
+  --workspace .\runs\workbench `
+  --catalog .\approved-model-catalog.json `
+  --entry-id approved-es-en `
+  --path C:\approved-models\es-en
+
+uv run hikari models install `
+  --workspace .\runs\workbench `
+  --catalog .\approved-model-catalog.json `
+  --entry-id approved-es-en `
+  --authorize-download
+```
+
+`register` copies and validates an existing model into HIKARI's managed store. `install`
+performs a network download only with the explicit flag and rejects checksum or archive-path
+violations. Scientific execution never downloads models.
+
+Test a registered route without creating observations:
+
+```powershell
+uv run hikari translate-test `
+  --workspace .\runs\workbench `
+  --catalog .\approved-model-catalog.json `
+  --source-language es `
+  --target-language en `
+  --text "La estación informó 12 mg/L."
+```
+
+Learned packages containing a language policy automatically enable the local detector and
+installed provider for `run-local`. Use the same `--catalog` and optional `--model-store`
+arguments for execution and resume. The original source remains authoritative; literal
+translations, interpretation records, preservation failures, provider/model digests, and
+review requirements remain distinct in provenance.
 
 Example bounded Codex-web collection arguments:
 
