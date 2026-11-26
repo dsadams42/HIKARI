@@ -13,6 +13,7 @@
 - Objective-driven formulation proposes executable methodology but does not validate scientific fitness for use. Clarification and supervised review remain mandatory where meaning or downstream use is unresolved.
 - Reviewed-pilot bootstrapping currently emits a flat entity-attribute CSV and rejects multiple accepted values for one entity/attribute.
 - Codex native web search and provisional retrieval are live-verified on bounded public USGS and EPA cases. One USGS retrieval completed package-governed extraction, entity resolution, semantic validation, human review, lineage reconstruction, and schema-driven export. Retrieval remains a citation-backed, model-mediated representation rather than preserved page bytes; it requires scientific review and is not an archival source snapshot.
+- The Windows guided launcher is execution-tested. The macOS launcher shares the tested Python coordinator and has static contract coverage, but it has not yet been executed on macOS; official Mac compatibility remains unverified.
 
 ## External blockers
 

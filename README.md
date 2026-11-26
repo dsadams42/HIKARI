@@ -168,6 +168,21 @@ or generalized scientific value.
 
 Python 3.12 and [`uv`](https://docs.astral.sh/uv/) are used for the reproducible development environment.
 
+For ordinary local use, start HIKARI by double-clicking the platform launcher in the
+repository root:
+
+- **Windows:** `Launch HIKARI.bat`
+- **macOS:** `Launch HIKARI.command`
+
+The guided launcher installs `uv` or Codex CLI from their official installers when missing,
+checks Codex authentication, asks before updating an existing Codex CLI, synchronizes the
+Python environment, and opens the localhost workbench. It never stores credentials or grants
+scientific-data transfer authorization. Windows execution is tested; the macOS launcher is
+implemented and statically verified but still requires execution on a real Mac before official
+platform support is claimed.
+
+The manual setup and validation path remains available:
+
 ```powershell
 uv sync --python 3.12 --extra dev
 uv run pytest
@@ -184,6 +199,14 @@ uv run streamlit run src/hikari/workbench/app.py `
 ```
 
 Then open `http://127.0.0.1:8501`. See [`docs/operator_runbook.md`](docs/operator_runbook.md) for the tested onboarding, adaptation, execution, review, export, recovery, and diagnostics workflow.
+
+Launcher behavior can be adjusted before startup with:
+
+- `HIKARI_SKIP_CODEX_UPDATE=1` — skip the update question.
+- `HIKARI_SKIP_BROWSER=1` — start without opening a browser.
+- `HIKARI_WORKBENCH_PORT=<1024-65535>` — select another localhost port.
+- `HIKARI_LAUNCHER_DRY_RUN=1` — print the planned startup without installation,
+  authentication, updates, synchronization, browser launch, or server startup.
 
 The live Codex integration test is opt-in because it invokes an authenticated external reasoning session:
 

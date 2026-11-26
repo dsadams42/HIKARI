@@ -83,6 +83,9 @@ Machine-readable status: [`docs/phase_iv_completion_ledger.json`](docs/phase_iv_
   and schema-driven export.
 - [x] Dry-run the exact OASIS paired JSON/CSV onboarding shape through ingestion and actual
   Codex-backed adaptation; persist a valid package, knowledge ledger, and adaptation report.
+- [x] Add guided double-click Windows and macOS launchers with official prerequisite
+  bootstrapping, Codex authentication verification, user-confirmed updates, localhost startup,
+  and a side-effect-free dry-run mode.
 
 ### Phase IV external blockers and next research work
 

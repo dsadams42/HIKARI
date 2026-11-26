@@ -299,3 +299,17 @@ and four unresolved questions. No independent scientist evaluated their quality.
   real materials, grouped data partitions, inaccessible holdout references, independent
   adjudication, predefined record matching and tolerances, and prespecified practical margins.
 
+## 2026-11-26 — Guided local launchers
+
+- Added double-click `Launch HIKARI.bat` and `Launch HIKARI.command` entry points backed by
+  platform bootstrap scripts and one shared standard-library Python startup coordinator.
+- Missing `uv` and Codex installations use fixed official HTTPS installer endpoints. Codex
+  authentication is verified through the CLI, and an existing installation updates only after an
+  affirmative operator response. The launcher never reads credentials or grants scientific-data
+  transfer authorization.
+- Added explicit dry-run, skip-update, skip-browser, and workbench-port controls. Invalid ports,
+  failed installation, failed authentication, and dependency synchronization stop safely. A
+  failed update can continue only if the prior Codex executable still passes a version check.
+- Windows bootstrap execution and the shared coordinator are covered by deterministic tests.
+  macOS bootstrap and file-mode contracts are present but remain unverified on real Mac hardware.
+

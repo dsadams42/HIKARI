@@ -6,6 +6,31 @@ This runbook operates the experimental research system on one workstation. It do
 
 ## 1. Install and verify
 
+### Guided startup
+
+For normal local operation, open the repository folder and double-click:
+
+- `Launch HIKARI.bat` on Windows.
+- `Launch HIKARI.command` on macOS.
+
+The launcher displays every prerequisite action. If `uv` is missing, it downloads and runs
+Astral's official platform installer. If Codex CLI is missing, it downloads and runs OpenAI's
+official platform installer. It then verifies `codex login status`; an unauthenticated user is
+sent through the interactive `codex login` flow. Existing Codex installations are not changed
+silently: the launcher displays the version and asks before running `codex update`.
+
+After authentication, the launcher synchronizes Python 3.12 dependencies, starts Streamlit at
+`http://127.0.0.1:8501`, and opens the default browser. Closing the launcher terminal stops the
+local server. The launcher does not approve external transfer of scientific materials; those
+authorizations remain explicit per HIKARI operation.
+
+If macOS blocks the downloaded repository script, open **System Settings → Privacy & Security**
+and approve the local script, or run `chmod +x "Launch HIKARI.command"` once. The macOS launcher
+is implemented and statically checked but has not yet been executed in the current Windows-only
+verification environment.
+
+### Manual setup and verification
+
 From the HIKARI repository root in PowerShell:
 
 ```powershell
@@ -18,6 +43,8 @@ Run these commands and use their current output as release evidence. Historical 
 the completion ledgers identify the exact checkpoint at which they were recorded.
 
 ## 2. Start the workbench
+
+This manual command is the fallback when the guided launcher is intentionally bypassed:
 
 ```powershell
 uv run streamlit run src/hikari/workbench/app.py `
@@ -32,6 +59,22 @@ $env:HIKARI_WORKBENCH_ROOT = "C:\approved\hikari-workbench"
 ```
 
 Do not aim this variable at a holdout-reference directory or an unrelated repository.
+
+### Launcher options
+
+Set these environment variables before opening the launcher when needed:
+
+| Variable | Effect |
+| --- | --- |
+| `HIKARI_SKIP_CODEX_UPDATE=1` | Do not ask whether to run `codex update`. |
+| `HIKARI_SKIP_BROWSER=1` | Start Streamlit without opening the default browser. |
+| `HIKARI_WORKBENCH_PORT=8502` | Bind to another localhost port from 1024 through 65535. |
+| `HIKARI_LAUNCHER_DRY_RUN=1` | Print the planned launch without downloads, login, updates, synchronization, browser, or server. |
+
+An unavailable network may prevent first-time prerequisite installation. If a Codex update fails
+but the existing executable still passes its version check, the launcher warns and continues.
+Failed installation, authentication, dependency synchronization, or an unusable Codex executable
+stops startup rather than opening a partially functional workbench.
 
 ## 3. Create and onboard a project
 
