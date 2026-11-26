@@ -4,7 +4,13 @@
 
 The treatment ladder is T0 purpose-built OASIS control; T1 schema-only generalized framework; T2 raw few-shot demonstrations; T3 single-pass learned package; T4 iterative learned package; T5 explicit-rule reference package; and T6 adaptation augmented with negative examples, corrections, policies, or process demonstrations.
 
-The workbench now enforces the context distinction for T1, T2, T3, and T5 and accepts a common bounded executor. References are evaluator-owned and are not a treatment request field. T5 must be labeled according to its actual author; a benchmark-author-defined package is not described as independent human specialization. T0, T4, T6, and a direct-Codex diagnostic remain to be integrated. No comparative scientific result is reported yet.
+The workbench now enforces the context distinction for T1, T2, T3, and T5 and accepts a common bounded executor. References are evaluator-owned and are not a treatment request field. T5 must be labeled according to its actual author; a benchmark-author-defined package is not described as independent human specialization. T4 package-level refinement is implemented as a separate bounded loop over development results. T0, T6, and a direct-Codex diagnostic remain to be integrated. No comparative scientific result is reported yet.
+
+## Iterative refinement
+
+T4 starts from an immutable approved package, evaluates development tasks, preserves categorized failure evidence, and asks the bounded reasoning backend for one package-only revision. Trusted code parses and validates the candidate, checks project identity, contract compatibility, demonstration retention, capability availability, and prohibited epistemic self-promotion. The candidate is evaluated independently and accepted only when predefined correct-coverage improvement, correctness, provenance, and unsupported-output safeguards are met. A regression or invalid candidate is rejected without replacing the prior package. The selected package is frozen before holdout evaluation.
+
+The live integration test confirms that the installed Codex CLI can propose a valid bounded revision through this pathway. Its evaluator is a controlled synthetic fixture, so that test demonstrates reasoning integration and lifecycle behavior, not scientific learning performance.
 
 ## Staged evaluation
 
