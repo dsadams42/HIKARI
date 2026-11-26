@@ -72,6 +72,19 @@ def _validate_csv(path: Path, content: bytes) -> IngestionIssue | None:
             path=str(path),
             message=f"output CSV requires a nonempty header: {path}",
         )
+    normalized = [column.strip() for column in header]
+    duplicates = sorted(
+        {column for column in normalized if normalized.count(column) > 1}
+    )
+    if duplicates:
+        return IngestionIssue(
+            code="duplicate_csv_header",
+            severity=IssueSeverity.ERROR,
+            path=str(path),
+            message=(
+                f"output CSV contains duplicate header names {duplicates}: {path}"
+            ),
+        )
     return None
 
 
@@ -105,6 +118,20 @@ def ingest_collection(
     for folder in sorted(path for path in root.iterdir() if path.is_dir()):
         input_path = folder / "input.json"
         output_path = folder / "output.csv"
+        json_candidates = sorted(folder.glob("*.json"))
+        csv_candidates = sorted(folder.glob("*.csv"))
+        if len(json_candidates) > 1 or len(csv_candidates) > 1:
+            issues.append(
+                IngestionIssue(
+                    code="multiple_pair_candidates",
+                    severity=IssueSeverity.ERROR,
+                    path=str(folder),
+                    message=(
+                        "pair folder must contain exactly one root JSON input and "
+                        f"one root CSV output: {folder}"
+                    ),
+                )
+            )
         for required in (input_path, output_path):
             if not required.is_file():
                 issues.append(

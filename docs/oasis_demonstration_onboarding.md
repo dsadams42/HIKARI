@@ -27,7 +27,7 @@ Optional original evidence can be placed under `example_NNN/evidence/`. Evidence
 
 ## Security and authorization
 
-Remove credentials and controlled data before sharing. HIKARI preserves the original local artifacts, but redacts JSON values under secret-like keys before constructing a Codex request. Historical instructions are analyzed as untrusted demonstrations; they cannot grant tools or change HIKARI policy. Do not authorize external transfer of non-public material until its data-handling status is confirmed.
+Remove credentials and controlled data before sharing. HIKARI preserves the original local artifacts, but redacts JSON values and CSV columns under secret-like names plus common secret assignments in supplementary text before constructing a Codex request. This pattern screening is defense in depth, not a substitute for human data review. Historical instructions are analyzed as untrusted demonstrations; they cannot grant tools or change HIKARI policy. Do not authorize external transfer of non-public material until its data-handling status is confirmed.
 
 Keep independent holdout task inputs, source evidence, and reference outputs outside the supplied adaptation folder. HIKARI rejects a collection marked `holdout` at the adaptation boundary, but filesystem separation remains required because Codex is capable of reading files in other contexts.
 
@@ -43,7 +43,7 @@ uv run python -m hikari.phase_ii ingest .\path\to\oasis_demonstrations `
 
 This produces `ingestion/collection-manifest.json`, content-addressed local artifact storage, JSON profiles, CSV profiles, representative records, hashes, duplicate warnings, and stable identifiers. It makes no Codex or network call.
 
-Malformed JSON, a missing pair file, an empty/invalid CSV header, or multiple context files fails the collection instead of producing a partial manifest. Byte-identical input/output pairs are reported and collapsed as duplicates.
+Malformed JSON, a missing pair file, multiple root JSON/CSV candidates, an empty/duplicate/invalid CSV header, or multiple context files fails the collection instead of producing a partial manifest. Byte-identical input/output pairs are reported and collapsed as duplicates.
 
 ## Start single-pass adaptation
 

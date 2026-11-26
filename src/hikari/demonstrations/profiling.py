@@ -114,14 +114,19 @@ def compare_json_profiles(profiles: list[JsonProfile]) -> JsonProfileComparison:
         present = [mapping[path] for mapping in mappings if path in mapping]
         if len(present) != len(mappings):
             intermittent.append(path)
+        if len(present) == len(mappings) and all(
+            values == present[0] for values in present[1:]
+        ):
+            stable[path] = (
+                present[0][0] if len(present[0]) == 1 else list(present[0])
+            )
+            continue
         flattened_values: list[Any] = []
         for values in present:
             for value in values:
                 if value not in flattened_values:
                     flattened_values.append(value)
-        if len(present) == len(mappings) and len(flattened_values) == 1:
-            stable[path] = flattened_values[0]
-        elif flattened_values:
+        if flattened_values:
             variable[path] = tuple(flattened_values)
     return JsonProfileComparison(
         stable_values=stable,
@@ -237,15 +242,50 @@ def profile_csv(
             )
         )
 
-    priority = {"missing": 0, "rare": 1, "minimum": 2, "maximum": 2, "baseline": 3}
-    ranked = sorted(
-        reasons,
-        key=lambda index: (
-            min(priority.get(reason.split(":", 1)[0], 9) for reason in reasons[index]),
-            index,
-        ),
-    )
-    selected = sorted(ranked[:max_representative_records])
+    kind_order = ("missing", "minimum", "maximum", "rare", "baseline")
+    features_by_kind = {
+        kind: sorted(
+            {
+                reason
+                for row_reasons in reasons.values()
+                for reason in row_reasons
+                if reason.split(":", 1)[0] == kind
+            }
+        )
+        for kind in kind_order
+    }
+    selected_set: set[int] = set()
+    covered: set[str] = set()
+    while len(selected_set) < max_representative_records:
+        progressed = False
+        for kind in kind_order:
+            feature = next(
+                (item for item in features_by_kind[kind] if item not in covered),
+                None,
+            )
+            if feature is None:
+                continue
+            candidates = [index for index, row_reasons in reasons.items() if feature in row_reasons]
+            chosen = min(
+                candidates,
+                key=lambda index: (
+                    -len(reasons[index] - covered),
+                    index,
+                ),
+            )
+            selected_set.add(chosen)
+            covered.update(reasons[chosen])
+            progressed = True
+            if len(selected_set) >= max_representative_records:
+                break
+        if not progressed:
+            break
+    if len(selected_set) < max_representative_records:
+        for index in sorted(reasons):
+            if len(selected_set) >= max_representative_records:
+                break
+            selected_set.add(index)
+    selected = sorted(selected_set)
     representative_records = tuple(
         RepresentativeRecord(
             row_number=index + 1,

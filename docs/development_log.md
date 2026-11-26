@@ -86,3 +86,7 @@ The live result establishes that a bounded model-backed pathway can transform pa
 
 Learned-package task binding, multi-step scientific execution, transactional observation/derivation persistence, deterministic transformations, PDF parsing, evaluation metrics/baselines, iterative refinement, live acquisition, real OASIS adaptation, and scientific benchmarking remain future work.
 
+### Independent review remediation
+
+Pre-merge review found no critical defects and identified six important trust/fidelity gaps. Trusted assembly now prevents model proposals from manufacturing human-confirmed or experimentally-supported status; collection and per-demonstration partitions must agree; sensitive JSON, CSV, and common supplementary-text assignments are redacted before reasoning; identical multi-value JSON arrays remain invariants; representative sampling stratifies missing, rare, minimum, and maximum cases; and ingestion rejects duplicate CSV headers or ambiguous root JSON/CSV candidates. Intermittent input paths now produce optional task variables. Each issue has a deterministic regression test.
+

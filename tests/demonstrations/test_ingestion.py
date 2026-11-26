@@ -142,3 +142,32 @@ def test_invalid_json_and_invalid_csv_are_rejected(tmp_path: Path) -> None:
         "invalid_json_input",
         "empty_csv_output",
     }
+
+
+def test_duplicate_csv_headers_are_rejected_before_profiling(tmp_path: Path) -> None:
+    source = tmp_path / "project"
+    write_pair(source, "example", {"target": "alpha"}, "value,value\n1,2\n")
+
+    with pytest.raises(DemonstrationIngestionError) as caught:
+        ingest_collection(source, tmp_path / "internal", project_id="project")
+
+    assert {issue.code for issue in caught.value.issues} == {"duplicate_csv_header"}
+
+
+@pytest.mark.parametrize("extra_name", ["alternate.json", "alternate.csv"])
+def test_multiple_root_input_or_output_candidates_are_rejected(
+    tmp_path: Path, extra_name: str
+) -> None:
+    source = tmp_path / "project"
+    write_pair(source, "example", {"target": "alpha"}, "value\n1\n")
+    (source / "example" / extra_name).write_text(
+        "{}" if extra_name.endswith(".json") else "value\n2\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DemonstrationIngestionError) as caught:
+        ingest_collection(source, tmp_path / "internal", project_id="project")
+
+    assert {issue.code for issue in caught.value.issues} == {
+        "multiple_pair_candidates"
+    }

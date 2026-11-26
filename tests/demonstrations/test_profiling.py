@@ -43,6 +43,20 @@ def test_json_comparison_separates_stable_and_variable_task_values() -> None:
     }
 
 
+def test_identical_multi_value_arrays_are_stable_configuration() -> None:
+    required = ["publisher", "coverage", "resolution", "license"]
+
+    comparison = compare_json_profiles(
+        [
+            profile_json({"required_fields": required, "theme": "elevation"}),
+            profile_json({"required_fields": required, "theme": "land_cover"}),
+        ]
+    )
+
+    assert comparison.stable_values["required_fields[]"] == required
+    assert "required_fields[]" not in comparison.variable_values
+
+
 def test_csv_profile_reports_types_missingness_ranges_and_candidate_roles() -> None:
     table = profile_csv(
         "id,category,value,source_url,observation_date,region\n"
@@ -86,6 +100,24 @@ def test_representative_sampling_preserves_missing_rare_and_boundaries() -> None
     assert any("minimum:value" in record.selection_reasons for record in records.values())
     assert any("maximum:value" in record.selection_reasons for record in records.values())
     assert len(records) <= 4
+
+
+def test_many_missing_rows_do_not_displace_numeric_boundaries() -> None:
+    rows = ["id,value,category"]
+    rows.extend(f"{index},,common" for index in range(1, 13))
+    rows.extend(("13,1,common", "14,999,rare"))
+
+    profile = profile_csv("\n".join(rows) + "\n", max_representative_records=12)
+    reasons = {
+        reason
+        for record in profile.representative_records
+        for reason in record.selection_reasons
+    }
+
+    assert "missing:value" in reasons
+    assert "minimum:value" in reasons
+    assert "maximum:value" in reasons
+    assert "rare:category=rare" in reasons
 
 
 def test_ingestion_attaches_profiles_without_changing_original_artifacts(

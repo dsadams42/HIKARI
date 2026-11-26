@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
 
@@ -87,4 +87,18 @@ class DemonstrationCollection(DemonstrationModel):
     supplementary_context: SupplementaryProjectContext | None = None
     issues: tuple[IngestionIssue, ...] = ()
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def demonstrations_match_collection_partition(self) -> DemonstrationCollection:
+        mismatched = [
+            item.demonstration_id
+            for item in self.demonstrations
+            if item.partition is not self.partition
+        ]
+        if mismatched:
+            raise ValueError(
+                "demonstration partitions must match the collection partition: "
+                + ", ".join(mismatched)
+            )
+        return self
 
