@@ -74,6 +74,19 @@ if validations:
     st.subheader("Validation results", icon=":material/verified:")
     for validation in validations:
         st.json(validation.model_dump(mode="json"), expanded=False)
+observation_context = application.repository.get_observation_context(observation_id)
+resolutions = tuple(
+    item
+    for item in application.repository.list_resolutions(
+        workflow_run_id=observation_context.workflow_run_id
+    )
+    if item.target_id in {observation_id, observation.entity_id}
+    or item.decision.get("chosen_entity_id") == observation.entity_id
+)
+if resolutions:
+    st.subheader("Entity and spatial resolution", icon=":material/location_searching:")
+    for resolution in resolutions:
+        st.json(resolution.model_dump(mode="json"), expanded=False)
 
 with st.form("review_decision", border=True):
     action = st.segmented_control(

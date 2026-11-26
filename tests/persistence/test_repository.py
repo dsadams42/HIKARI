@@ -25,6 +25,7 @@ from hikari.persistence.models import (
     CorrectionRecord,
     PackageRecord,
     RecordOrigin,
+    ResolutionRecord,
     ScientificRecordContext,
     ScientificTaskRecord,
 )
@@ -267,6 +268,65 @@ def test_observation_idempotency_replays_identical_write_and_rejects_conflict(
             _context(operation_id="extract", origin=RecordOrigin.EXTRACTED),
             idempotency_key="stable-effect-key",
         )
+
+
+def test_resolution_replay_is_idempotent_and_conflicting_history_is_rejected(
+    tmp_path: Path,
+) -> None:
+    repository = _repository(tmp_path)
+    resolution = ResolutionRecord(
+        resolution_id="resolution-entity-001",
+        resolution_type="entity",
+        target_id="entity-001",
+        decision={"status": "no_match"},
+        context=_context(operation_id="entity-resolution", origin=RecordOrigin.NORMALIZED),
+        requires_human_review=False,
+    )
+
+    assert repository.add_resolution(resolution) == resolution.resolution_id
+    assert repository.add_resolution(resolution) == resolution.resolution_id
+    assert repository.list_resolutions(workflow_run_id="run-001") == (resolution,)
+
+    with pytest.raises(IdempotencyConflictError):
+        repository.add_resolution(
+            resolution.model_copy(update={"decision": {"status": "matched"}})
+        )
+
+
+def test_project_rule_with_resolution_prefix_is_not_system_normalization(
+    tmp_path: Path,
+) -> None:
+    repository = _repository(tmp_path)
+    entity = Entity(entity_id="entity-001", semantic_type="synthetic")
+    source = Observation(
+        observation_id="source-observation",
+        entity_id=entity.entity_id,
+        attribute_id="source",
+        value=2,
+    )
+    output = Observation(
+        observation_id="derived-observation",
+        entity_id=entity.entity_id,
+        attribute_id="derived",
+        value=4,
+    )
+    context = _context(operation_id="transform", origin=RecordOrigin.COMPUTED)
+    with repository.atomic() as transaction:
+        transaction.add_entity(entity)
+        transaction.add_observation(source, context, idempotency_key="source-effect")
+        transaction.add_observation(output, context, idempotency_key="output-effect")
+        transaction.add_derivation(
+            Derivation(
+                derivation_id="ordinary-prefixed-derivation",
+                input_observation_ids=(source.observation_id,),
+                output_observation_id=output.observation_id,
+                rule_id="resolution-entity-project-rule",
+            ),
+            context,
+        )
+
+    assert repository.entity_normalization_input_ids(workflow_run_id="run-001") == ()
+    assert repository.entity_normalization_output_id(source.observation_id) is None
 
 
 def test_correction_is_append_only_and_preserves_original_observation(tmp_path: Path) -> None:

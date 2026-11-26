@@ -156,6 +156,13 @@ class ReviewService:
     def _check_transition(
         self, observation_id: str, action: ReviewAction
     ) -> ReviewStatus:
+        normalized_output = self.repository.entity_normalization_output_id(
+            observation_id
+        )
+        if normalized_output is not None:
+            raise InvalidReviewTransition(
+                f"observation is superseded by normalized output {normalized_output}"
+            )
         previous = self.status(observation_id)
         if previous in _TERMINAL:
             raise InvalidReviewTransition(

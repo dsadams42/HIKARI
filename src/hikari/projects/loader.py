@@ -31,8 +31,14 @@ def load_project_package(path: Path) -> ProjectPackage:
 def package_digest(package: ProjectPackage) -> str:
     """Return a stable SHA-256 digest of all executable package content."""
 
+    return package_content_digest(package.model_dump(mode="json"))
+
+
+def package_content_digest(content: dict[str, Any]) -> str:
+    """Hash the exact stored package document without materializing new defaults."""
+
     canonical = json.dumps(
-        package.model_dump(mode="json"),
+        content,
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,

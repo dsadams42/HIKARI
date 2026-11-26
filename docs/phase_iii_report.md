@@ -23,8 +23,8 @@ Implemented and integration-tested:
 - scientific evidence, observation, derivation, validation, review, correction, and lineage persistence;
 - text, HTML, CSV, JSON, and text-PDF ingestion;
 - restricted transformations and derivations;
-- conservative entity and controlled spatial resolution components, currently
-  withheld from the executable registry pending application persistence integration;
+- conservative entity and controlled spatial resolution operations with persistent
+  decisions and explicit human-review escalation;
 - layered validation, abstention, human review, and status-separated export;
 - immutable package lifecycle;
 - local/replay acquisition, Firecrawl provider implementation, deterministic discovery, coverage, and follow-up control;
@@ -55,7 +55,7 @@ unseen ScientificTask ───────────────────�
                                              ▼
  acquisition → parsing → extraction → transformation/synthesis
                                              │
-               [entity/spatial resolution: explicit capability gap]
+                         entity/spatial resolution
                                              │
                                    validation → coverage
                                              │
@@ -95,10 +95,10 @@ tests/                       unit, integration, security, and UI tests
 ## 5. Generalized capabilities
 
 The registry exposes the full capability vocabulary while distinguishing executable
-capabilities from proposed ones. Entity and spatial resolution have tested service
-components but are deliberately marked proposed because their decisions are not yet
-persisted by the integrated application workflow. Packages requiring either capability
-fail compilation with an explicit capability-gap report. Discovery and acquisition run
+capabilities from proposed ones. Entity and spatial resolution are executable workflow
+operations whose decisions persist with package, task, run, operation, and target
+context. Unmatched or ambiguous identity and geography force scientific human review.
+Discovery and acquisition run
 at the provider boundary before the scientific workflow; the compiler no longer emits
 false-success placeholder operations for those activities.
 
@@ -120,12 +120,16 @@ Validated rules support typed conversion, normalization, dates, categories, unit
 
 ## 10. Entity and spatial resolution
 
-Entity services support stable identifiers, normalized aliases, similarity candidates,
+Entity operations support stable identifiers, normalized aliases, similarity candidates,
 conflicts, ambiguous abstention, and non-merging when evidence is insufficient. Spatial
-services validate WGS84 coordinates, calculate controlled distances, and perform
-point-in-polygon association. These services are component-tested but not yet wired
-into application persistence, so they are not advertised as executable capabilities.
-External geocoding and general CRS transformation are not implemented.
+operations validate WGS84 coordinates, calculate controlled distances, and perform
+point-in-polygon association. Resolution decisions are persisted and visible in the
+review workbench; unresolved decisions override automated support with a human-review
+disposition. Canonical matches create normalized observations with derivation links to
+the immutable raw observations, so synthesis and export use the resolved identity while
+provenance retains the reported identity. Shared geography and spatial-review status
+propagate into derived observations. External geocoding and general CRS transformation
+are not implemented.
 
 ## 11. Scientific validation
 

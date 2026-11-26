@@ -114,12 +114,14 @@ def test_cli_runs_and_inspects_integrated_local_workflow(
                     "observation_id": "cli-observation",
                     "entity_id": "station-1",
                     "entity_type": "station",
+                    "entity_label": "",
                     "attribute_id": "temperature",
                     "value_json": "12.0",
                     "unit": "degree_Celsius",
                     "evidence_fragment_ids": [fragment_id],
                     "missing_reason": "",
                     "conflict_group": "",
+                    "geographic_context_json": "",
                 }
             ]
         }

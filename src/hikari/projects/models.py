@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from hikari.core.contracts import AgentDefinition, IDENTIFIER_PATTERN
 from hikari.core.capabilities import KNOWN_CAPABILITIES
 from hikari.coverage.models import CoverageObjective
+from hikari.resolution.models import EntityCandidate, Polygon
 from hikari.transformations.models import DeclarativeRule
 from hikari.validation.models import ScientificValidationPolicy
 
@@ -120,6 +121,8 @@ class ProjectPackage(ProjectModel):
     declarative_rules: tuple[DeclarativeRule, ...] = ()
     validation_policy: ScientificValidationPolicy | None = None
     coverage_objective: CoverageObjective | None = None
+    entity_resolution_candidates: tuple[EntityCandidate, ...] = ()
+    spatial_regions: tuple[Polygon, ...] = ()
     extensions: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -160,4 +163,15 @@ class ProjectPackage(ProjectModel):
             raise ValueError(
                 "a coverage objective requires the coverage_assessment capability"
             )
+        if self.entity_resolution_candidates and "entity_resolution" not in declared:
+            raise ValueError(
+                "entity resolution candidates require the entity_resolution capability"
+            )
+        candidate_ids = [
+            item.entity.entity_id for item in self.entity_resolution_candidates
+        ]
+        if len(candidate_ids) != len(set(candidate_ids)):
+            raise ValueError("candidate entity identifiers must be unique")
+        if self.spatial_regions and "spatial_resolution" not in declared:
+            raise ValueError("spatial regions require the spatial_resolution capability")
         return self

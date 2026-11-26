@@ -63,6 +63,7 @@ class ProjectExecutionCompiler:
         approval: ExecutionApproval = ExecutionApproval.UNAPPROVED,
         budget: ExecutionBudget | None = None,
         externally_satisfied_capabilities: tuple[str, ...] = (),
+        package_digest_override: str | None = None,
     ) -> CompilationResult:
         errors: list[str] = []
         warnings: list[str] = []
@@ -180,7 +181,7 @@ class ProjectExecutionCompiler:
                 for criterion in agent.completion_criteria
             )
         ) or ("Complete the compiled scientific task.",)
-        digest = package_digest(package)
+        digest = package_digest_override or package_digest(package)
         workflow = WorkflowDefinition(
             workflow_id=_portable_identifier(
                 "workflow", f"{digest}:{task.task_id}:{json.dumps(bound, sort_keys=True)}"

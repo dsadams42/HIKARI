@@ -58,6 +58,16 @@ class ValidationRecord(PersistenceModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class ResolutionRecord(PersistenceModel):
+    resolution_id: str = Field(min_length=1)
+    resolution_type: str = Field(pattern=r"^(entity|spatial)$")
+    target_id: str = Field(min_length=1)
+    decision: dict[str, Any]
+    context: ScientificRecordContext
+    requires_human_review: bool
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 class CorrectionRecord(PersistenceModel):
     correction_id: str = Field(min_length=1)
     original_observation_id: str = Field(min_length=1)
@@ -93,6 +103,7 @@ __all__ = [
     "EvaluationRunRecord",
     "PackageRecord",
     "RecordOrigin",
+    "ResolutionRecord",
     "ScientificRecordContext",
     "ScientificTaskRecord",
     "ValidationRecord",

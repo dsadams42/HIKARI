@@ -42,6 +42,7 @@ def observation_rows(repository: ScientificRepository) -> list[dict[str, Any]]:
             "review_status": review.status(item.observation_id).value,
         }
         for item in repository.list_observations()
+        if repository.entity_normalization_output_id(item.observation_id) is None
     ]
 
 

@@ -164,3 +164,29 @@ def test_phase_ii_package_extensions_are_inspectable_and_backward_compatible() -
     assert legacy.task_variables == ()
     assert payload["task_variables"][0]["input_path"] == "region"
     assert payload["capability_gaps"][0]["known_capability"] is True
+
+
+def test_entity_resolution_candidate_identifiers_are_unique() -> None:
+    data = minimal_package().model_dump(mode="json")
+    data["required_capabilities"].append("entity_resolution")
+    data["entity_resolution_candidates"] = [
+        {
+            "entity": {
+                "entity_id": "shared-entity",
+                "semantic_type": "station",
+                "labels": ["Station Alpha"],
+                "attributes": {},
+            }
+        },
+        {
+            "entity": {
+                "entity_id": "shared-entity",
+                "semantic_type": "installation",
+                "labels": ["Installation Alpha"],
+                "attributes": {},
+            }
+        },
+    ]
+
+    with pytest.raises(ValidationError, match="candidate entity identifiers must be unique"):
+        ProjectPackage.model_validate(data)

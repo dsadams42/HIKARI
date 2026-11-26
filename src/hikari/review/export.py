@@ -44,7 +44,17 @@ class ScientificExporter:
         scoped_observations = self.repository.list_observations(
             workflow_run_id=workflow_run_id
         )
-        for observation in scoped_observations:
+        normalized_inputs = set(
+            self.repository.entity_normalization_input_ids(
+                workflow_run_id=workflow_run_id
+            )
+        )
+        export_observations = tuple(
+            item
+            for item in scoped_observations
+            if item.observation_id not in normalized_inputs
+        )
+        for observation in export_observations:
             status = self.review_service.status(observation.observation_id)
             grouped[_EXPORT_GROUPS[status]].append(observation)
 
@@ -72,7 +82,7 @@ class ScientificExporter:
             files[f"{group}_json"] = json_path.name
             files[f"{group}_csv"] = csv_path.name
 
-        provenance = self._provenance(scoped_observations)
+        provenance = self._provenance(export_observations)
         provenance_path = destination / "provenance.json"
         provenance_path.write_text(
             json.dumps(provenance, indent=2, ensure_ascii=False) + "\n",

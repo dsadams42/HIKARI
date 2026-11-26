@@ -89,9 +89,9 @@ The verified Phase III baseline is commit `aa395de`: 86 tests passed, two live i
 - [x] G03: persist scientific state and reconstruct lineage after restart.
 - [x] G04: ingest all required local document formats, including page-aware PDF.
 - [x] G05: execute restricted transformations and derivations.
-- [ ] G06 application integration: deterministic entity and spatial services are
-  tested, but packages requiring them are blocked with explicit capability gaps
-  until their decisions are persisted in the generalized workflow.
+- [x] G06: execute deterministic entity and spatial resolution, persist decisions,
+  expose them during scientific review, and escalate unresolved identity or
+  geography to human review.
 - [x] G07: validate scientific evidence and abstain explicitly.
 - [x] G08: review, correct, and export scientific records.
 - [x] G09: manage immutable project-package lifecycles.
@@ -101,11 +101,11 @@ The verified Phase III baseline is commit `aa395de`: 86 tests passed, two live i
 - [x] G16 implementation: operate onboarding, adaptation, package approval, local/replay collection, evidence review/correction/export, controlled evaluation, and diagnostics through a localhost workbench.
 - [x] Verify all applicable integrated scenarios and publish the Phase III report; retain authorized live Firecrawl as an explicit external blocker.
 
-The Phase III gates have implementation evidence at different maturity levels. G06
-remains a tested component rather than an application-integrated capability. The local
-workbench is a thin Streamlit layer over application services; its actual localhost
+The Phase III gates have implementation evidence at different maturity levels. G06 is
+application-integrated and retains conservative review escalation. The local workbench
+is a thin Streamlit layer over application services; its actual localhost
 runtime and controlled comparison page were exercised through Streamlit's agent API.
-The deterministic suite currently passes 233 tests with five opt-in live integrations
+The deterministic suite currently passes 243 tests with five opt-in live integrations
 skipped. A continuous workbench run used actual Codex for adaptation and unseen-task
 extraction, reached human review, accepted six fields, and exported one record with
 provenance. Live Firecrawl remains externally blocked, actual scientific treatment

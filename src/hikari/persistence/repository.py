@@ -25,6 +25,7 @@ from hikari.persistence.models import (
     CorrectionRecord,
     EvaluationRunRecord,
     PackageRecord,
+    ResolutionRecord,
     ScientificRecordContext,
     ScientificTaskRecord,
     ValidationRecord,
@@ -136,6 +137,18 @@ _SCHEMA = (
     """CREATE TABLE evaluation_runs (
         evaluation_id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
         package_digest TEXT NOT NULL, content_json TEXT NOT NULL,
+        FOREIGN KEY(package_digest) REFERENCES project_packages(package_digest)
+    )""",
+)
+
+_RESOLUTION_SCHEMA = (
+    """CREATE TABLE resolution_records (
+        resolution_id TEXT PRIMARY KEY,
+        resolution_type TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        content_json TEXT NOT NULL,
+        workflow_run_id TEXT NOT NULL,
+        package_digest TEXT NOT NULL,
         FOREIGN KEY(package_digest) REFERENCES project_packages(package_digest)
     )""",
 )
@@ -294,6 +307,7 @@ class ScientificRepository:
     def __init__(self, database: Database) -> None:
         self.database = database
         self.database.migrate("scientific_repository", 1, _SCHEMA)
+        self.database.migrate("scientific_repository", 2, _RESOLUTION_SCHEMA)
 
     @contextmanager
     def atomic(self) -> Generator[ScientificTransaction]:
@@ -392,6 +406,50 @@ class ScientificRepository:
             )
         return validation.validation_id
 
+    def add_resolution(self, resolution: ResolutionRecord) -> str:
+        with self.database.transaction() as connection:
+            content = _dump(resolution)
+            existing = connection.execute(
+                "SELECT content_json FROM resolution_records WHERE resolution_id = ?",
+                (resolution.resolution_id,),
+            ).fetchone()
+            if existing is not None:
+                prior = ResolutionRecord.model_validate_json(existing["content_json"])
+                if prior.model_dump(exclude={"created_at"}) != resolution.model_dump(
+                    exclude={"created_at"}
+                ):
+                    raise IdempotencyConflictError(
+                        f"resolution {resolution.resolution_id} is already recorded differently"
+                    )
+                return resolution.resolution_id
+            connection.execute(
+                "INSERT INTO resolution_records VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    resolution.resolution_id,
+                    resolution.resolution_type,
+                    resolution.target_id,
+                    content,
+                    resolution.context.workflow_run_id,
+                    resolution.context.package_digest,
+                ),
+            )
+        return resolution.resolution_id
+
+    def list_resolutions(
+        self, *, workflow_run_id: str | None = None
+    ) -> tuple[ResolutionRecord, ...]:
+        query = "SELECT content_json FROM resolution_records"
+        parameters: tuple[str, ...] = ()
+        if workflow_run_id is not None:
+            query += " WHERE workflow_run_id = ?"
+            parameters = (workflow_run_id,)
+        query += " ORDER BY resolution_id"
+        with self.database.connect() as connection:
+            rows = connection.execute(query, parameters).fetchall()
+        return tuple(
+            ResolutionRecord.model_validate_json(row["content_json"]) for row in rows
+        )
+
     def record_adaptation(self, record: AdaptationRunRecord) -> str:
         return self._record_run("adaptation_runs", "adaptation_id", record.adaptation_id, record.project_id, record.package_digest, _dump(record))
 
@@ -431,6 +489,43 @@ class ScientificRepository:
                 (observation_id,),
             ).fetchone()
         return None if row is None else Derivation.model_validate_json(row["content_json"])
+
+    def entity_normalization_input_ids(
+        self, *, workflow_run_id: str
+    ) -> tuple[str, ...]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT inputs.input_observation_id
+                FROM derivation_inputs AS inputs
+                JOIN derivations AS derivation
+                  ON derivation.derivation_id = inputs.derivation_id
+                WHERE derivation.workflow_run_id = ?
+                  AND length(derivation.rule_id) = 38
+                  AND substr(derivation.rule_id, 1, 18) = 'resolution-entity-'
+                  AND substr(derivation.rule_id, 19) NOT GLOB '*[^0-9a-f]*'
+                ORDER BY inputs.input_observation_id
+                """,
+                (workflow_run_id,),
+            ).fetchall()
+        return tuple(row["input_observation_id"] for row in rows)
+
+    def entity_normalization_output_id(self, observation_id: str) -> str | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT derivation.output_observation_id
+                FROM derivation_inputs AS inputs
+                JOIN derivations AS derivation
+                  ON derivation.derivation_id = inputs.derivation_id
+                WHERE inputs.input_observation_id = ?
+                  AND length(derivation.rule_id) = 38
+                  AND substr(derivation.rule_id, 1, 18) = 'resolution-entity-'
+                  AND substr(derivation.rule_id, 19) NOT GLOB '*[^0-9a-f]*'
+                """,
+                (observation_id,),
+            ).fetchone()
+        return None if row is None else str(row["output_observation_id"])
 
     def validations_for(self, observation_id: str) -> tuple[ValidationRecord, ...]:
         with self.database.connect() as connection:

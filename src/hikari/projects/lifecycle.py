@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
@@ -10,7 +11,12 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.persistence.database import Database
-from hikari.projects.loader import PackageComparison, compare_packages, package_digest
+from hikari.projects.loader import (
+    PackageComparison,
+    compare_packages,
+    package_content_digest,
+    package_digest,
+)
 from hikari.projects.models import KnowledgeStatus, ProjectPackage
 
 
@@ -417,6 +423,11 @@ class PackageLifecycleRegistry:
         )
 
     def load(self, digest: str) -> ProjectPackage:
+        return ProjectPackage.model_validate(self.content(digest))
+
+    def content(self, digest: str) -> dict[str, Any]:
+        """Return the verified immutable document exactly as it was registered."""
+
         with self.database.connect() as connection:
             row = connection.execute(
                 "SELECT content_json FROM package_lifecycle_versions WHERE package_digest = ?",
@@ -424,10 +435,10 @@ class PackageLifecycleRegistry:
             ).fetchone()
         if row is None:
             raise KeyError(digest)
-        package = ProjectPackage.model_validate_json(row["content_json"])
-        if package_digest(package) != digest:
+        raw_content = json.loads(row["content_json"])
+        if not isinstance(raw_content, dict) or package_content_digest(raw_content) != digest:
             raise IOError("stored package content does not match its digest")
-        return package
+        return raw_content
 
     def history(self, digest: str) -> tuple[PackageStateEvent, ...]:
         self.describe(digest)

@@ -1,21 +1,27 @@
 from __future__ import annotations
 
+import hashlib
+from datetime import datetime, timezone
 from pathlib import Path
 import json
+
+import pytest
 
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
-from hikari.compiler.compiler import ProjectExecutionCompiler
 from hikari.compiler.models import ExecutionApproval, ScientificTask
-from hikari.core.capability_registry import default_capability_registry
 from hikari.core.contracts import AgentDefinition, ExecutionBudget
-from hikari.core.capabilities import KNOWN_CAPABILITIES
+from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
 from hikari.coverage.models import CoverageObjective
 from hikari.discovery.service import DiscoveryObjective
+from hikari.evidence.models import Entity
+from hikari.persistence.database import Database
+from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.models import ProjectPackage
-from hikari.review.models import ReviewStatus
+from hikari.resolution.models import Coordinate, EntityCandidate, Polygon
+from hikari.review.models import InvalidReviewTransition, ReviewStatus
 from hikari.transformations.models import DeclarativeRule, RuleOperator
 from hikari.validation.models import (
     ConstraintStatus,
@@ -23,6 +29,7 @@ from hikari.validation.models import (
     ValueConstraint,
 )
 from hikari.workflow.models import WorkflowState
+from hikari.workbench.viewmodels import observation_rows
 
 
 def _package(project_id: str = "synthetic-energy") -> ProjectPackage:
@@ -116,23 +123,27 @@ def _backend() -> MockReasoningBackend:
                     "observation_id": "obs-capacity",
                     "entity_id": "installation-1",
                     "entity_type": "installation",
+                    "entity_label": "",
                     "attribute_id": "capacity",
                     "value_json": "2.0",
                     "unit": "kilowatt",
                     "evidence_fragment_ids": ["fragment-capacity"],
                     "missing_reason": "",
                     "conflict_group": "",
+                    "geographic_context_json": "",
                 },
                 {
                     "observation_id": "obs-duration",
                     "entity_id": "installation-1",
                     "entity_type": "installation",
+                    "entity_label": "",
                     "attribute_id": "duration",
                     "value_json": "3.0",
                     "unit": "hour",
                     "evidence_fragment_ids": ["fragment-duration"],
                     "missing_reason": "",
                     "conflict_group": "",
+                    "geographic_context_json": "",
                 },
             ]
         }
@@ -266,34 +277,449 @@ def test_same_application_executes_materially_different_package_without_new_code
     assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
 
 
-def test_application_reports_unintegrated_resolution_capabilities_as_gaps(
+def test_resolution_capabilities_execute_and_persist_across_restart(
     tmp_path: Path,
 ) -> None:
     base = _package()
-    agent = base.agents[0].model_copy(
-        update={"capabilities": tuple(sorted(KNOWN_CAPABILITIES))}
-    )
     package = base.model_copy(
         update={
-            "required_capabilities": tuple(sorted(KNOWN_CAPABILITIES)),
-            "agents": (agent,),
+            "required_capabilities": (
+                *base.required_capabilities,
+                "entity_resolution",
+                "spatial_resolution",
+            ),
+            "entity_resolution_candidates": (
+                EntityCandidate(
+                    entity=Entity(
+                        entity_id="canonical-installation-1",
+                        semantic_type="installation",
+                        labels=("Station Alpha",),
+                    ),
+                    evidence_fragment_ids=("fragment-capacity",),
+                ),
+            ),
+            "spatial_regions": (
+                Polygon(
+                    polygon_id="synthetic-region",
+                    vertices=(
+                        Coordinate(latitude=0, longitude=0),
+                        Coordinate(latitude=0, longitude=2),
+                        Coordinate(latitude=2, longitude=2),
+                        Coordinate(latitude=2, longitude=0),
+                    ),
+                ),
+            ),
+            "declarative_rules": (
+                base.declarative_rules[0].model_copy(
+                    update={
+                        "input_observation_ids": (
+                            "obs-capacity",
+                            "obs-duration",
+                        ),
+                        "input_attribute_ids": (),
+                    }
+                ),
+            ),
         }
     )
-    result = ProjectExecutionCompiler(default_capability_registry()).compile(
+    response = json.loads(json.dumps(_backend()._response))  # type: ignore[attr-defined]
+    for observation in response["observations"]:
+        observation["entity_label"] = "Station Alpha"
+        observation["geographic_context_json"] = json.dumps(
+            {"latitude": 1.0, "longitude": 1.0}
+        )
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
+    )
+
+    result = app.execute_local(
         package,
         ScientificTask(
-            task_id="unseen-planned-task",
-            objective="Execute a deterministic scientific plan.",
+            task_id="unseen-resolution-task",
+            objective="Resolve a fictional station and its controlled region.",
             parameters={},
         ),
+        _evidence(),
+        run_id="resolution-run",
         approval=ExecutionApproval.EXPERIMENTAL,
     )
 
-    assert result.workflow is None
-    assert {gap.capability_id for gap in result.report.capability_gaps} == {
-        "entity_resolution",
-        "spatial_resolution",
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert result.workflow.operations["entity-resolution"].state.value == "completed"
+    assert result.workflow.operations["spatial-resolution"].state.value == "completed"
+    records = app.repository.list_resolutions(workflow_run_id="resolution-run")
+    assert {record.resolution_type for record in records} == {"entity", "spatial"}
+    entity_record = next(item for item in records if item.resolution_type == "entity")
+    assert entity_record.decision["status"] == "matched"
+    assert entity_record.decision["chosen_entity_id"] == "canonical-installation-1"
+    assert all(
+        item.decision["status"] == "inside"
+        for item in records
+        if item.resolution_type == "spatial"
+    )
+
+    restarted = ResearchApplication(
+        tmp_path,
+        extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
+    )
+    assert restarted.repository.list_resolutions(
+        workflow_run_id="resolution-run"
+    ) == records
+
+
+def test_unresolved_entity_identity_forces_scientific_review(
+    tmp_path: Path,
+) -> None:
+    base = _package()
+    package = base.model_copy(
+        update={
+            "required_capabilities": (
+                *base.required_capabilities,
+                "entity_resolution",
+            ),
+        }
+    )
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=_backend(),
+        allow_unregistered_experimental=True,
+    )
+
+    result = app.execute_local(
+        package,
+        ScientificTask(
+            task_id="unresolved-identity-task",
+            objective="Do not conflate an entity without a supported match.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="unresolved-identity-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    entity_resolution = result.workflow.operations["entity-resolution"].output
+    assert entity_resolution is not None
+    assert set(entity_resolution["resolution_issue_ids"]) == {
+        "obs-capacity",
+        "obs-duration",
     }
+    validation = result.workflow.operations["scientific-validation"].output
+    assert validation is not None
+    assert validation["validation_dispositions"]["obs-capacity"] == (
+        "requires_human_review"
+    )
+    record = app.repository.list_resolutions(
+        workflow_run_id="unresolved-identity-run"
+    )[0]
+    assert record.decision["status"] == "no_match"
+    assert record.requires_human_review is True
+
+
+def test_provider_null_geographic_context_is_preserved_as_missing(
+    tmp_path: Path,
+) -> None:
+    response = json.loads(json.dumps(_backend()._response))  # type: ignore[attr-defined]
+    for proposal in response["observations"]:
+        proposal["geographic_context_json"] = "null"
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
+    )
+
+    result = app.execute_local(
+        _package(),
+        ScientificTask(
+            task_id="missing-geography-task",
+            objective="Extract observations without inventing geography.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="missing-geography-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert all(not item.geographic_context for item in app.observations())
+
+
+def test_entity_aliases_are_normalized_before_multi_observation_derivation(
+    tmp_path: Path,
+) -> None:
+    base = _package()
+    package = base.model_copy(
+        update={
+            "required_capabilities": (
+                *base.required_capabilities,
+                "entity_resolution",
+            ),
+            "entity_resolution_candidates": (
+                EntityCandidate(
+                    entity=Entity(
+                        entity_id="canonical-installation",
+                        semantic_type="installation",
+                        labels=("Station Alpha",),
+                    ),
+                    aliases=("Alpha Installation",),
+                ),
+            ),
+            "declarative_rules": (
+                base.declarative_rules[0].model_copy(
+                    update={
+                        "input_observation_ids": (
+                            "obs-capacity",
+                            "obs-duration",
+                        ),
+                        "input_attribute_ids": (),
+                    }
+                ),
+            ),
+        }
+    )
+    response = json.loads(json.dumps(_backend()._response))  # type: ignore[attr-defined]
+    response["observations"][0].update(
+        entity_id="reported-station-alpha",
+        entity_label="Station Alpha",
+    )
+    response["observations"][1].update(
+        entity_id="reported-alpha-installation",
+        entity_label="Alpha Installation",
+    )
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
+    )
+
+    app.execute_local(
+        package,
+        ScientificTask(
+            task_id="alias-resolution-task",
+            objective="Derive one record from two aliases for the same installation.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="alias-resolution-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    canonical = [
+        item
+        for item in app.observations()
+        if item.entity_id == "canonical-installation"
+    ]
+    assert {item.attribute_id for item in canonical} == {
+        "capacity",
+        "duration",
+        "generation",
+    }
+    derived = next(item for item in canonical if item.attribute_id == "generation")
+    lineage = app.repository.reconstruct_lineage(derived.observation_id)
+    assert {"obs-capacity", "obs-duration"}.issubset(lineage.observation_ids)
+    app.export(tmp_path / "alias-export", workflow_run_id="alias-resolution-run")
+    exported = json.loads((tmp_path / "alias-export" / "draft.json").read_text())
+    assert exported == [
+        {
+            "entity_id": "canonical-installation",
+            "capacity": 2.0,
+            "duration": 3.0,
+            "generation": 6.0,
+        }
+    ]
+    with pytest.raises(InvalidReviewTransition, match="superseded"):
+        app.review.accept(
+            "obs-capacity",
+            reviewer_id="scientist-1",
+            rationale="Raw identity is not an independently reviewable output.",
+        )
+    reviewable_ids = {item["observation_id"] for item in observation_rows(app.repository)}
+    assert "obs-capacity" not in reviewable_ids
+    assert "obs-duration" not in reviewable_ids
+
+
+def test_derived_observation_inherits_ambiguous_spatial_review_requirement(
+    tmp_path: Path,
+) -> None:
+    base = _package()
+    region = (
+        Coordinate(latitude=0, longitude=0),
+        Coordinate(latitude=0, longitude=2),
+        Coordinate(latitude=2, longitude=2),
+        Coordinate(latitude=2, longitude=0),
+    )
+    package = base.model_copy(
+        update={
+            "required_capabilities": (
+                *base.required_capabilities,
+                "spatial_resolution",
+            ),
+            "spatial_regions": (
+                Polygon(polygon_id="overlap-a", vertices=region),
+                Polygon(polygon_id="overlap-b", vertices=region),
+            ),
+        }
+    )
+    response = json.loads(json.dumps(_backend()._response))  # type: ignore[attr-defined]
+    for proposal in response["observations"]:
+        proposal["geographic_context_json"] = json.dumps(
+            {"latitude": 1.0, "longitude": 1.0}
+        )
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
+    )
+
+    result = app.execute_local(
+        package,
+        ScientificTask(
+            task_id="ambiguous-spatial-derivation-task",
+            objective="Preserve spatial ambiguity through a derived value.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="ambiguous-spatial-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    derived_id = "ambiguous-spatial-run-generation-product-output"
+    derived = app.repository.get_observation(derived_id)
+    assert derived.geographic_context == {"latitude": 1.0, "longitude": 1.0}
+    validation = result.workflow.operations["scientific-validation"].output
+    assert validation is not None
+    assert validation["validation_dispositions"][derived_id] == (
+        "requires_human_review"
+    )
+
+
+def test_derived_observation_requires_review_for_conflicting_input_geographies(
+    tmp_path: Path,
+) -> None:
+    base = _package()
+    package = base.model_copy(
+        update={
+            "required_capabilities": (
+                *base.required_capabilities,
+                "spatial_resolution",
+            ),
+            "spatial_regions": (
+                Polygon(
+                    polygon_id="region-a",
+                    vertices=(
+                        Coordinate(latitude=0, longitude=0),
+                        Coordinate(latitude=0, longitude=2),
+                        Coordinate(latitude=2, longitude=2),
+                        Coordinate(latitude=2, longitude=0),
+                    ),
+                ),
+                Polygon(
+                    polygon_id="region-b",
+                    vertices=(
+                        Coordinate(latitude=10, longitude=10),
+                        Coordinate(latitude=10, longitude=12),
+                        Coordinate(latitude=12, longitude=12),
+                        Coordinate(latitude=12, longitude=10),
+                    ),
+                ),
+            ),
+        }
+    )
+    response = json.loads(json.dumps(_backend()._response))  # type: ignore[attr-defined]
+    response["observations"][0]["geographic_context_json"] = json.dumps(
+        {"latitude": 1.0, "longitude": 1.0}
+    )
+    response["observations"][1]["geographic_context_json"] = json.dumps(
+        {"latitude": 11.0, "longitude": 11.0}
+    )
+    app = ResearchApplication(
+        tmp_path,
+        extraction_backend=MockReasoningBackend(response),
+        allow_unregistered_experimental=True,
+    )
+
+    result = app.execute_local(
+        package,
+        ScientificTask(
+            task_id="conflicting-spatial-derivation-task",
+            objective="Do not combine incompatible spatial contexts silently.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="conflicting-spatial-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    derived_id = "conflicting-spatial-run-generation-product-output"
+    derived = app.repository.get_observation(derived_id)
+    assert derived.geographic_context == {}
+    assert derived.uncertainty["geographic_context_conflict"] is True
+    validation = result.workflow.operations["scientific-validation"].output
+    assert validation is not None
+    assert validation["validation_dispositions"][derived_id] == (
+        "requires_human_review"
+    )
+
+
+def test_lifecycle_governed_execution_accepts_legacy_package_digest(
+    tmp_path: Path,
+) -> None:
+    registry = PackageLifecycleRegistry(Database(tmp_path / "lifecycle.sqlite3"))
+    content = _package().model_dump(mode="json")
+    content.pop("entity_resolution_candidates")
+    content.pop("spatial_regions")
+    serialized = json.dumps(
+        content, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    with registry.database.transaction() as connection:
+        connection.execute(
+            "INSERT INTO package_lifecycle_versions VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                digest,
+                content["project_id"],
+                content["package_version"],
+                content["contract_version"],
+                None,
+                PackageState.CANDIDATE.value,
+                serialized,
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+    registry.validate(digest, actor="test", rationale="Legacy contract is valid.")
+    registry.mark_executable(
+        digest,
+        available_capabilities=set(IMPLEMENTED_CAPABILITIES),
+        actor="test",
+        rationale="Capabilities are available.",
+    )
+    registry.approve(digest, actor="test", rationale="Approved legacy package.")
+    registry.select_for_execution(digest, actor="test")
+    package = registry.load(digest)
+    app = ResearchApplication(
+        tmp_path / "execution",
+        extraction_backend=_backend(),
+        lifecycle_registry=registry,
+    )
+
+    result = app.execute_local(
+        package,
+        ScientificTask(
+            task_id="legacy-package-task",
+            objective="Execute a lifecycle-selected legacy package.",
+            parameters={},
+        ),
+        _evidence(),
+        run_id="legacy-package-run",
+        approval=ExecutionApproval.APPROVED,
+    )
+
+    assert result.workflow.workflow.package_digest == digest
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+
+
 def test_composite_model_record_is_split_into_schema_aware_observations(
     tmp_path: Path,
 ) -> None:
@@ -309,6 +735,7 @@ def test_composite_model_record_is_split_into_schema_aware_observations(
                 "observation_id": "composite-record",
                 "entity_id": "installation-1",
                 "entity_type": "installation",
+                "entity_label": "",
                 "attribute_id": "generation_record",
                 "value_json": json.dumps(
                     {
@@ -322,6 +749,7 @@ def test_composite_model_record_is_split_into_schema_aware_observations(
                 "evidence_fragment_ids": ["fragment-capacity", "fragment-duration"],
                 "missing_reason": "",
                 "conflict_group": "",
+                "geographic_context_json": "",
             }
         ]
     }
@@ -489,12 +917,14 @@ def test_attribute_bound_rule_derives_independently_for_multiple_entities(
                     "observation_id": f"{entity_id}-{attribute_id}",
                     "entity_id": entity_id,
                     "entity_type": "installation",
+                    "entity_label": "",
                     "attribute_id": attribute_id,
                     "value_json": json.dumps(value),
                     "unit": unit,
                     "evidence_fragment_ids": [fragment_id],
                     "missing_reason": "",
                     "conflict_group": "",
+                    "geographic_context_json": "",
                 }
             )
     app = ResearchApplication(
@@ -564,12 +994,14 @@ def test_replay_discovery_acquires_evidence_before_controlled_execution(
                     "observation_id": "obs-nitrogen",
                     "entity_id": "station-n-1",
                     "entity_type": "monitoring-station",
+                    "entity_label": "",
                     "attribute_id": "nitrogen",
                     "value_json": "4.0",
                     "unit": "milligram/liter",
                     "evidence_fragment_ids": [fragment_id],
                     "missing_reason": "",
                     "conflict_group": "",
+                    "geographic_context_json": "",
                 }
             ]
         }

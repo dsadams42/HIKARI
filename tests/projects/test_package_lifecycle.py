@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import hashlib
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -232,3 +235,36 @@ def test_rejected_revision_cannot_be_selected(tmp_path: Path) -> None:
     assert registry.describe(digest).state is PackageState.REJECTED
     with pytest.raises(InvalidPackageTransition, match="rejected"):
         registry.select_for_execution(digest, actor="scientist-01")
+
+
+def test_lifecycle_loads_legacy_package_without_rehashing_new_default_fields(
+    tmp_path: Path,
+) -> None:
+    registry = _registry(tmp_path)
+    content = minimal_package().model_dump(mode="json")
+    content.pop("entity_resolution_candidates")
+    content.pop("spatial_regions")
+    serialized = json.dumps(
+        content, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc).isoformat()
+    with registry.database.transaction() as connection:
+        connection.execute(
+            """INSERT INTO package_lifecycle_versions VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                digest,
+                content["project_id"],
+                content["package_version"],
+                content["contract_version"],
+                None,
+                PackageState.CANDIDATE.value,
+                serialized,
+                now,
+            ),
+        )
+
+    loaded = registry.load(digest)
+
+    assert loaded.entity_resolution_candidates == ()
+    assert loaded.spatial_regions == ()

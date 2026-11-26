@@ -89,12 +89,31 @@ class ScientificRuleEngine:
             "input_units": {item.observation_id: item.unit for item in inputs},
             **extra,
         }
+        shared_geography = all(
+            item.geographic_context == inputs[0].geographic_context
+            for item in inputs[1:]
+        )
         output = Observation(
             observation_id=output_observation_id,
             entity_id=inputs[0].entity_id,
             attribute_id=rule.output_attribute_id,
             value=value,
             unit=unit,
+            geographic_context=(
+                inputs[0].geographic_context
+                if shared_geography
+                else {}
+            ),
+            uncertainty=(
+                {}
+                if shared_geography
+                else {
+                    "geographic_context_conflict": True,
+                    "input_geographic_contexts": {
+                        item.observation_id: item.geographic_context for item in inputs
+                    },
+                }
+            ),
             evidence_fragment_ids=evidence,
             extensions=extensions,
         )

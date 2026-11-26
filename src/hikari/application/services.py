@@ -34,12 +34,19 @@ from hikari.discovery.service import (
     ScientificDiscoveryService,
 )
 from hikari.evidence.ingestion import DocumentIngestor, IngestedDocument
-from hikari.evidence.models import ArtifactType, Entity, EvidenceFragment, Observation
+from hikari.evidence.models import (
+    ArtifactType,
+    Derivation,
+    Entity,
+    EvidenceFragment,
+    Observation,
+)
 from hikari.evidence.store import ArtifactStore
 from hikari.persistence.database import Database
 from hikari.persistence.models import (
     PackageRecord,
     RecordOrigin,
+    ResolutionRecord,
     ScientificRecordContext,
     ScientificTaskRecord,
     ValidationRecord,
@@ -48,6 +55,14 @@ from hikari.persistence.repository import ScientificRepository
 from hikari.projects.loader import package_digest
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.models import ProjectPackage
+from hikari.resolution.entities import EntityResolver
+from hikari.resolution.models import (
+    Coordinate,
+    EntityQuery,
+    SpatialAssociation,
+    SpatialStatus,
+)
+from hikari.resolution.spatial import associate_point
 from hikari.review.export import ScientificExporter
 from hikari.review.models import ExportManifest
 from hikari.review.service import ReviewService
@@ -131,6 +146,7 @@ _EXTRACTION_SCHEMA: dict[str, Any] = {
                     "observation_id": {"type": "string"},
                     "entity_id": {"type": "string"},
                     "entity_type": {"type": "string"},
+                    "entity_label": {"type": "string"},
                     "attribute_id": {"type": "string"},
                     "value_json": {"type": "string"},
                     "unit": {"type": "string"},
@@ -140,17 +156,20 @@ _EXTRACTION_SCHEMA: dict[str, Any] = {
                     },
                     "missing_reason": {"type": "string"},
                     "conflict_group": {"type": "string"},
+                    "geographic_context_json": {"type": "string"},
                 },
                 "required": [
                     "observation_id",
                     "entity_id",
                     "entity_type",
+                    "entity_label",
                     "attribute_id",
                     "value_json",
                     "unit",
                     "evidence_fragment_ids",
                     "missing_reason",
                     "conflict_group",
+                    "geographic_context_json",
                 ],
                 "additionalProperties": False,
             },
@@ -210,13 +229,14 @@ class ResearchApplication:
             raise ValueError("run_id must be a portable HIKARI identifier")
         if not evidence:
             raise ValueError("controlled local execution requires evidence")
-        approval = self._authorize_package(package, approval)
+        approval, authorized_digest = self._authorize_package(package, approval)
         compilation = ProjectExecutionCompiler(default_capability_registry()).compile(
             package,
             task,
             approval=approval,
             budget=budget,
             externally_satisfied_capabilities=externally_satisfied_capabilities,
+            package_digest_override=authorized_digest,
         )
         if compilation.workflow is None:
             raise ValueError(
@@ -227,7 +247,13 @@ class ResearchApplication:
         resources = _RunResources(package=package, documents=documents)
         self._runs[run_id] = resources
         self._write_run_resources(run_id, resources)
-        self._register_scientific_run(run_id, task, package, resources)
+        self._register_scientific_run(
+            run_id,
+            task,
+            package,
+            resources,
+            package_digest_value=authorized_digest,
+        )
         workflow = self.runtime.start(
             compilation.workflow,
             run_id=run_id,
@@ -242,7 +268,7 @@ class ResearchApplication:
 
     def _authorize_package(
         self, package: ProjectPackage, requested: ExecutionApproval
-    ) -> ExecutionApproval:
+    ) -> tuple[ExecutionApproval, str]:
         """Enforce lifecycle approval at operator-facing application boundaries.
 
         A registry-less application is an explicit low-level experimental harness used
@@ -258,10 +284,10 @@ class ResearchApplication:
                     "package execution requires lifecycle approval; unregistered "
                     "experimental execution is disabled"
                 )
-            return requested
+            return requested, package_digest(package)
         descriptor = self.lifecycle_registry.active(package.project_id)
-        digest = package_digest(package)
-        if descriptor.package_digest != digest:
+        selected = self.lifecycle_registry.load(descriptor.package_digest)
+        if selected != package:
             raise ValueError("project package is not the lifecycle-selected active version")
         if descriptor.state not in {
             PackageState.APPROVED_SUPERVISED,
@@ -272,7 +298,7 @@ class ResearchApplication:
             )
         if requested is not ExecutionApproval.APPROVED:
             raise ValueError("lifecycle-governed execution requires approved authorization")
-        return ExecutionApproval.APPROVED
+        return ExecutionApproval.APPROVED, descriptor.package_digest
 
     def resume(
         self,
@@ -389,14 +415,21 @@ class ResearchApplication:
         task: ScientificTask,
         package: ProjectPackage,
         resources: _RunResources,
+        *,
+        package_digest_value: str,
     ) -> None:
-        digest = package_digest(package)
+        digest = package_digest_value
+        content = (
+            self.lifecycle_registry.content(digest)
+            if self.lifecycle_registry is not None
+            else package.model_dump(mode="json")
+        )
         self.repository.register_package(
             PackageRecord(
                 package_digest=digest,
                 project_id=package.project_id,
                 package_version=package.package_version,
-                content=package.model_dump(mode="json"),
+                content=content,
             )
         )
         self.repository.register_task(
@@ -418,6 +451,8 @@ class ResearchApplication:
         self.operation_registry.register(
             "evidence_extraction", self._extract_observations
         )
+        self.operation_registry.register("entity_resolution", self._resolve_entities)
+        self.operation_registry.register("spatial_resolution", self._resolve_spatial)
         self.operation_registry.register(
             "deterministic_transformation", self._transform_observations
         )
@@ -490,6 +525,7 @@ class ResearchApplication:
             )
         observations: list[Observation] = []
         entity_types: dict[str, str] = {}
+        entity_labels: dict[str, str] = {}
         output_properties = resources.package.output_schema.get("properties", {})
         for proposal in result.structured_output["observations"]:
             parsed_value = json.loads(proposal["value_json"])
@@ -520,6 +556,7 @@ class ResearchApplication:
                             else None
                         ),
                         conflict_group=proposal["conflict_group"] or None,
+                        geographic_context=self._geographic_context(proposal),
                         extensions={
                             "generated_by": "bounded_reasoning_extraction",
                             "split_from_composite_record": proposal["observation_id"],
@@ -527,6 +564,9 @@ class ResearchApplication:
                     )
                     observations.append(observation)
                     entity_types[entity_id] = proposal["entity_type"]
+                    entity_labels[entity_id] = (
+                        proposal.get("entity_label") or entity_id
+                    )
                 continue
             observation = Observation(
                 observation_id=proposal["observation_id"],
@@ -537,17 +577,25 @@ class ResearchApplication:
                 evidence_fragment_ids=tuple(proposal["evidence_fragment_ids"]),
                 missing_reason=proposal["missing_reason"] or None,
                 conflict_group=proposal["conflict_group"] or None,
+                geographic_context=self._geographic_context(proposal),
                 extensions={"generated_by": "bounded_reasoning_extraction"},
             )
             observations.append(observation)
             entity_types[observation.entity_id] = proposal["entity_type"]
+            entity_labels[observation.entity_id] = (
+                proposal.get("entity_label") or observation.entity_id
+            )
         record_context = self._record_context(
             context, origin=RecordOrigin.EXTRACTED
         )
         with self.repository.atomic() as transaction:
             for entity_id, semantic_type in sorted(entity_types.items()):
                 transaction.add_entity(
-                    Entity(entity_id=entity_id, semantic_type=semantic_type)
+                    Entity(
+                        entity_id=entity_id,
+                        semantic_type=semantic_type,
+                        labels=(entity_labels[entity_id],),
+                    )
                 )
             for observation in observations:
                 transaction.add_observation(
@@ -574,9 +622,12 @@ class ResearchApplication:
         }
         produced: list[Observation] = []
         derivations = []
+        resolution_issues = set(state["resolution_issue_ids"])
         engine = ScientificRuleEngine()
         for rule in resources.package.declarative_rules:
-            bindings = self._bind_rule_inputs(rule, observations)
+            bindings = self._bind_rule_inputs(
+                rule, observations, state["observation_id_aliases"]
+            )
             for runtime_rule in bindings:
                 rule_inputs = [
                     observations[identifier]
@@ -606,6 +657,14 @@ class ResearchApplication:
                 assert outcome.derivation is not None
                 produced.append(outcome.output_observation)
                 derivations.append(outcome.derivation)
+                if any(
+                    item.observation_id in resolution_issues for item in rule_inputs
+                ) or outcome.output_observation.uncertainty.get(
+                    "geographic_context_conflict"
+                ):
+                    resolution_issues.add(
+                        outcome.output_observation.observation_id
+                    )
                 observations[outcome.output_observation.observation_id] = (
                     outcome.output_observation
                 )
@@ -626,6 +685,213 @@ class ResearchApplication:
                     transaction.add_derivation(derivation, record_context)
         state["observation_ids"].extend(item.observation_id for item in produced)
         state["derivation_ids"].extend(item.derivation_id for item in derivations)
+        state["resolution_issue_ids"] = sorted(resolution_issues)
+        return OperationResult.completed(state)
+
+    def _resolve_entities(
+        self, context: OperationContext, inputs: dict[str, object]
+    ) -> OperationResult:
+        state = self._input_state(inputs)
+        resources = self._resources(context.run_id)
+        observations = [
+            self.repository.get_observation(identifier)
+            for identifier in state["observation_ids"]
+        ]
+        by_entity: dict[str, list[Observation]] = {}
+        for observation in observations:
+            by_entity.setdefault(observation.entity_id, []).append(observation)
+
+        resolver = EntityResolver()
+        issues = set(state["resolution_issue_ids"])
+        decisions = dict(state["entity_resolution"])
+        normalized_ids: dict[str, str] = {}
+        observation_id_aliases = dict(state["observation_id_aliases"])
+        normalization_derivation_ids: list[str] = []
+        candidates = {
+            item.entity.entity_id: item
+            for item in resources.package.entity_resolution_candidates
+        }
+        for entity_id, entity_observations in sorted(by_entity.items()):
+            entity = self.repository.get_entity(entity_id)
+            identifiers = entity.attributes.get("identifiers", {})
+            if not isinstance(identifiers, dict):
+                identifiers = {}
+            decision = resolver.resolve(
+                EntityQuery(
+                    label=entity.labels[0] if entity.labels else entity.entity_id,
+                    semantic_type=entity.semantic_type,
+                    identifiers={str(key): str(value) for key, value in identifiers.items()},
+                    coordinate=self._first_coordinate(entity_observations),
+                    attributes={
+                        key: value
+                        for key, value in entity.attributes.items()
+                        if key != "identifiers"
+                    },
+                ),
+                resources.package.entity_resolution_candidates,
+            )
+            resolution_id = self._resolution_id(
+                context.run_id, "entity", entity_id
+            )
+            requires_human_review = (
+                decision.requires_human_review or decision.chosen_entity_id is None
+            )
+            self.repository.add_resolution(
+                ResolutionRecord(
+                    resolution_id=resolution_id,
+                    resolution_type="entity",
+                    target_id=entity_id,
+                    decision=decision.model_dump(mode="json"),
+                    context=self._record_context(
+                        context, origin=RecordOrigin.NORMALIZED
+                    ),
+                    requires_human_review=requires_human_review,
+                )
+            )
+            state["resolution_ids"].append(resolution_id)
+            decisions[entity_id] = decision.model_dump(mode="json")
+            affected_observations = entity_observations
+            if decision.chosen_entity_id is not None:
+                candidate = candidates[decision.chosen_entity_id]
+                try:
+                    existing_entity = self.repository.get_entity(
+                        decision.chosen_entity_id
+                    )
+                except KeyError:
+                    self.repository.add_entity(candidate.entity)
+                else:
+                    if existing_entity.semantic_type != candidate.entity.semantic_type:
+                        raise ValueError(
+                            "canonical entity identifier has a conflicting semantic type"
+                        )
+                normalized: list[Observation] = []
+                for observation in entity_observations:
+                    normalized_id = self._normalized_observation_id(
+                        context.run_id, resolution_id, observation.observation_id
+                    )
+                    normalized_observation = observation.model_copy(
+                        update={
+                            "observation_id": normalized_id,
+                            "entity_id": decision.chosen_entity_id,
+                            "value": (
+                                decision.chosen_entity_id
+                                if observation.attribute_id == "entity_id"
+                                else observation.value
+                            ),
+                            "extensions": {
+                                **observation.extensions,
+                                "entity_resolution_id": resolution_id,
+                                "original_observation_id": observation.observation_id,
+                                "original_entity_id": observation.entity_id,
+                            },
+                        }
+                    )
+                    derivation_id = f"derivation-{normalized_id}"
+                    try:
+                        existing_observation = self.repository.get_observation(
+                            normalized_id
+                        )
+                    except KeyError:
+                        record_context = self._record_context(
+                            context, origin=RecordOrigin.NORMALIZED
+                        ).model_copy(update={"scientific_rule_id": resolution_id})
+                        with self.repository.atomic() as transaction:
+                            transaction.add_observation(
+                                normalized_observation,
+                                record_context,
+                                idempotency_key=(
+                                    f"{context.idempotency_key}:{normalized_id}"
+                                ),
+                            )
+                            transaction.add_derivation(
+                                Derivation(
+                                    derivation_id=derivation_id,
+                                    input_observation_ids=(
+                                        observation.observation_id,
+                                    ),
+                                    output_observation_id=normalized_id,
+                                    rule_id=resolution_id,
+                                    computation=json.dumps(
+                                        {
+                                            "operation": "entity_resolution",
+                                            "chosen_entity_id": decision.chosen_entity_id,
+                                        },
+                                        sort_keys=True,
+                                    ),
+                                    evidence_fragment_ids=(
+                                        observation.evidence_fragment_ids
+                                    ),
+                                ),
+                                record_context,
+                            )
+                    else:
+                        if existing_observation != normalized_observation:
+                            raise ValueError(
+                                "normalized observation identifier has conflicting content"
+                            )
+                    normalized_ids[observation.observation_id] = normalized_id
+                    observation_id_aliases[observation.observation_id] = normalized_id
+                    normalization_derivation_ids.append(derivation_id)
+                    normalized.append(normalized_observation)
+                affected_observations = normalized
+                decisions[decision.chosen_entity_id] = decision.model_dump(mode="json")
+            if requires_human_review:
+                issues.update(item.observation_id for item in affected_observations)
+
+        state["observation_ids"] = [
+            normalized_ids.get(identifier, identifier)
+            for identifier in state["observation_ids"]
+        ]
+        state["observation_id_aliases"] = observation_id_aliases
+        state["derivation_ids"].extend(normalization_derivation_ids)
+        state["entity_resolution"] = decisions
+        state["resolution_issue_ids"] = sorted(issues)
+        return OperationResult.completed(state)
+
+    def _resolve_spatial(
+        self, context: OperationContext, inputs: dict[str, object]
+    ) -> OperationResult:
+        state = self._input_state(inputs)
+        resources = self._resources(context.run_id)
+        issues = set(state["resolution_issue_ids"])
+        decisions = dict(state["spatial_resolution"])
+        for identifier in state["observation_ids"]:
+            observation = self.repository.get_observation(identifier)
+            coordinate = self._coordinate(observation)
+            if coordinate is None or not resources.package.spatial_regions:
+                association = SpatialAssociation(
+                    status=SpatialStatus.AMBIGUOUS,
+                    requires_human_review=True,
+                    uncertainty={
+                        "reason": "missing coordinate or configured spatial regions"
+                    },
+                )
+            else:
+                association = associate_point(
+                    coordinate, resources.package.spatial_regions
+                )
+            resolution_id = self._resolution_id(
+                context.run_id, "spatial", identifier
+            )
+            self.repository.add_resolution(
+                ResolutionRecord(
+                    resolution_id=resolution_id,
+                    resolution_type="spatial",
+                    target_id=identifier,
+                    decision=association.model_dump(mode="json"),
+                    context=self._record_context(
+                        context, origin=RecordOrigin.NORMALIZED
+                    ),
+                    requires_human_review=association.requires_human_review,
+                )
+            )
+            state["resolution_ids"].append(resolution_id)
+            decisions[identifier] = association.model_dump(mode="json")
+            if association.requires_human_review:
+                issues.add(identifier)
+
+        state["spatial_resolution"] = decisions
+        state["resolution_issue_ids"] = sorted(issues)
         return OperationResult.completed(state)
 
     def _validate_observations(
@@ -653,6 +919,22 @@ class ResearchApplication:
                 else semantic_service
             )
             result = service.validate(observation, policy, resources.fragments)
+            scientific_outcome = result.scientific.disposition.value
+            details = result.model_dump(mode="json")
+            entity_decision = state["entity_resolution"].get(
+                observation.entity_id, {}
+            )
+            resolution_requires_review = (
+                identifier in state["resolution_issue_ids"]
+                or (
+                    bool(entity_decision)
+                    and entity_decision.get("status") != "matched"
+                )
+                or bool(entity_decision.get("requires_human_review"))
+            )
+            if resolution_requires_review:
+                scientific_outcome = ValidationDisposition.REQUIRES_HUMAN_REVIEW.value
+                details["resolution_requires_human_review"] = True
             validation_id = "validation-" + hashlib.sha256(
                 f"{context.run_id}:{identifier}".encode("utf-8")
             ).hexdigest()[:20]
@@ -661,24 +943,32 @@ class ResearchApplication:
                     validation_id=validation_id,
                     target_id=identifier,
                     technical_valid=result.technical.valid,
-                    scientific_outcome=result.scientific.disposition.value,
-                    details=result.model_dump(mode="json"),
+                    scientific_outcome=scientific_outcome,
+                    details=details,
                 )
             )
             state["validation_ids"].append(validation_id)
-            dispositions[identifier] = result.scientific.disposition.value
+            dispositions[identifier] = scientific_outcome
             semantic_calls += int(result.scientific.semantic_backend_used)
         state["validation_dispositions"] = dispositions
         return OperationResult.completed(state, reasoning_calls=semantic_calls)
 
     @staticmethod
     def _bind_rule_inputs(
-        rule: DeclarativeRule, observations: dict[str, Observation]
+        rule: DeclarativeRule,
+        observations: dict[str, Observation],
+        observation_id_aliases: dict[str, str],
     ) -> tuple[DeclarativeRule, ...]:
-        if rule.input_observation_ids and all(
-            identifier in observations for identifier in rule.input_observation_ids
+        resolved_input_ids = tuple(
+            observation_id_aliases.get(identifier, identifier)
+            for identifier in rule.input_observation_ids
+        )
+        if resolved_input_ids and all(
+            identifier in observations for identifier in resolved_input_ids
         ):
-            return (rule,)
+            return (
+                rule.model_copy(update={"input_observation_ids": resolved_input_ids}),
+            )
         if not rule.input_attribute_ids:
             return ()
         by_entity: dict[str, dict[str, list[Observation]]] = {}
@@ -711,6 +1001,55 @@ class ResearchApplication:
             return f"{run_id}-{rule_id}-output"
         entity_digest = hashlib.sha256(entity_id.encode("utf-8")).hexdigest()[:10]
         return f"{run_id}-{rule_id}-{entity_digest}-output"
+
+    @staticmethod
+    def _coordinate(observation: Observation) -> Coordinate | None:
+        latitude = observation.geographic_context.get("latitude")
+        longitude = observation.geographic_context.get("longitude")
+        if latitude is None or longitude is None:
+            return None
+        try:
+            return Coordinate(latitude=float(latitude), longitude=float(longitude))
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _geographic_context(proposal: dict[str, Any]) -> dict[str, Any]:
+        parsed = json.loads(proposal.get("geographic_context_json") or "{}")
+        if parsed is None:
+            return {}
+        if not isinstance(parsed, dict):
+            raise ValueError("geographic context must be a JSON object or null")
+        return parsed
+
+    @classmethod
+    def _first_coordinate(
+        cls, observations: list[Observation]
+    ) -> Coordinate | None:
+        return next(
+            (
+                coordinate
+                for observation in observations
+                if (coordinate := cls._coordinate(observation)) is not None
+            ),
+            None,
+        )
+
+    @staticmethod
+    def _resolution_id(run_id: str, resolution_type: str, target_id: str) -> str:
+        digest = hashlib.sha256(
+            f"{run_id}:{resolution_type}:{target_id}".encode("utf-8")
+        ).hexdigest()[:20]
+        return f"resolution-{resolution_type}-{digest}"
+
+    @staticmethod
+    def _normalized_observation_id(
+        run_id: str, resolution_id: str, observation_id: str
+    ) -> str:
+        digest = hashlib.sha256(
+            f"{run_id}:{resolution_id}:{observation_id}".encode("utf-8")
+        ).hexdigest()[:20]
+        return f"normalized-entity-{digest}"
 
     def _assess_coverage(
         self, context: OperationContext, inputs: dict[str, object]
@@ -770,6 +1109,11 @@ class ResearchApplication:
         return {
             "observation_ids": [item.observation_id for item in observations],
             "derivation_ids": [],
+            "observation_id_aliases": {},
+            "resolution_ids": [],
+            "resolution_issue_ids": [],
+            "entity_resolution": {},
+            "spatial_resolution": {},
             "validation_ids": [],
             "validation_dispositions": {},
             "coverage_report": None,
@@ -785,6 +1129,13 @@ class ResearchApplication:
         return {
             "observation_ids": list(value.get("observation_ids", [])),
             "derivation_ids": list(value.get("derivation_ids", [])),
+            "observation_id_aliases": dict(
+                value.get("observation_id_aliases", {})
+            ),
+            "resolution_ids": list(value.get("resolution_ids", [])),
+            "resolution_issue_ids": list(value.get("resolution_issue_ids", [])),
+            "entity_resolution": dict(value.get("entity_resolution", {})),
+            "spatial_resolution": dict(value.get("spatial_resolution", {})),
             "validation_ids": list(value.get("validation_ids", [])),
             "validation_dispositions": dict(
                 value.get("validation_dispositions", {})
