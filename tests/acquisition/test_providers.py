@@ -19,6 +19,7 @@ from hikari.acquisition.base import (
     AcquisitionBudgetExceeded,
     AcquisitionDenied,
     AcquisitionNotFound,
+    AcquisitionProviderError,
 )
 
 
@@ -252,6 +253,84 @@ def test_firecrawl_rejects_sensitive_search_material_before_transfer(tmp_path: P
                 limit=1,
             )
         )
+
+
+def test_firecrawl_crawl_job_polling_is_bounded_budgeted_and_preserves_results(
+    tmp_path: Path,
+) -> None:
+    calls: list[tuple[str, str]] = []
+    statuses = iter(
+        (
+            {"status": "scraping", "total": 2, "completed": 1, "creditsUsed": 1, "data": []},
+            {
+                "status": "completed",
+                "total": 2,
+                "completed": 2,
+                "creditsUsed": 2,
+                "data": [
+                    {
+                        "markdown": "# Synthetic page",
+                        "metadata": {"sourceURL": "https://public.example/page"},
+                    }
+                ],
+            },
+        )
+    )
+
+    def transport(method, url, headers, payload, timeout):  # type: ignore[no-untyped-def]
+        calls.append((method, url))
+        if method == "POST":
+            return {"success": True, "id": "123e4567-e89b-12d3-a456-426614174000", "url": "https://api.firecrawl.dev/v2/crawl/123e4567-e89b-12d3-a456-426614174000"}
+        return next(statuses)
+
+    provider = FirecrawlProvider(
+        FirecrawlConfig(api_key="secret", external_transfer_authorized=True),
+        cache_root=tmp_path / "cache",
+        budget=AcquisitionBudget(max_requests=3, max_results=10, max_bytes=1000),
+        transport=transport,
+    )
+    started = provider.start_crawl(
+        request_id="crawl-start",
+        uri="https://public.example",
+        limit=2,
+    )
+    status = provider.wait_for_crawl(
+        request_id="crawl-status",
+        job_id=str(started["id"]),
+        max_polls=2,
+        poll_interval_seconds=0,
+    )
+
+    assert status["status"] == "completed"
+    assert status["data"][0]["metadata"]["sourceURL"] == "https://public.example/page"
+    assert [method for method, _ in calls] == ["POST", "GET", "GET"]
+    assert calls[-1][1].endswith("/crawl/123e4567-e89b-12d3-a456-426614174000")
+    assert [event.provider_status for event in provider.cache.events()] == [
+        "crawl_started",
+        "crawl_scraping",
+        "crawl_completed",
+    ]
+
+
+def test_firecrawl_crawl_polling_rejects_failure_timeout_and_unsafe_job_id(
+    tmp_path: Path,
+) -> None:
+    responses = iter(({"status": "scraping", "data": []}, {"status": "failed", "data": []}))
+    provider = FirecrawlProvider(
+        FirecrawlConfig(api_key="secret", external_transfer_authorized=True),
+        cache_root=tmp_path / "cache",
+        budget=AcquisitionBudget(max_requests=3, max_results=10, max_bytes=1000),
+        transport=lambda method, url, headers, payload, timeout: next(responses),
+    )
+    with pytest.raises(AcquisitionProviderError, match="failed"):
+        provider.wait_for_crawl(
+            request_id="failed-crawl",
+            job_id="123e4567-e89b-12d3-a456-426614174000",
+            max_polls=2,
+            poll_interval_seconds=0,
+        )
+    with pytest.raises(AcquisitionDenied, match="job identifier"):
+        provider.get_crawl_status(request_id="unsafe-job", job_id="../../secret")
 
 
 @pytest.mark.parametrize(

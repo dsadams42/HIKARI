@@ -6,6 +6,7 @@ import hashlib
 import ipaddress
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -36,6 +37,7 @@ _SENSITIVE = re.compile(
     r"(?:api[_-]?key|access[_-]?token|authorization|password|passwd|secret|credential)\s*[:=]",
     re.I,
 )
+_JOB_ID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 
 @dataclass(frozen=True)
@@ -221,10 +223,97 @@ class FirecrawlProvider(AcquisitionProvider):
         self._authorize()
         _require_public_http_uri(uri)
         self.budget.begin_request()
-        return self._post(
+        result = self._post(
             "/crawl",
             request_id,
             {"url": uri, "limit": limit, "scrapeOptions": {"formats": ["markdown"]}},
+        )
+        job_id = result.get("id")
+        if not isinstance(job_id, str) or _JOB_ID.fullmatch(job_id) is None:
+            raise AcquisitionProviderError("Firecrawl crawl response has no valid job id")
+        self.cache.record(
+            AcquisitionEvent(
+                request_id=request_id,
+                operation="crawl_start",
+                provider="firecrawl-v2",
+                mode=AcquisitionMode.LIVE,
+                request_parameters={"uri": uri, "limit": limit},
+                provider_status="crawl_started",
+                provider_metadata={"job_id": job_id},
+            )
+        )
+        return result
+
+    def get_crawl_status(
+        self, *, request_id: str, job_id: str
+    ) -> dict[str, Any]:
+        self._authorize()
+        if _JOB_ID.fullmatch(job_id) is None:
+            raise AcquisitionDenied("invalid Firecrawl crawl job identifier")
+        self.budget.begin_request()
+        result = self._request("GET", f"/crawl/{job_id}", request_id, {})
+        status = result.get("status")
+        if status not in {"scraping", "completed", "failed", "cancelled"}:
+            raise AcquisitionProviderError("Firecrawl crawl status response is invalid")
+        data = result.get("data", [])
+        if not isinstance(data, list):
+            raise AcquisitionProviderError("Firecrawl crawl status data is invalid")
+        if status == "completed":
+            self.budget.add_results(len(data))
+            self.budget.add_bytes(
+                sum(
+                    len(str(item.get("markdown", "")).encode("utf-8"))
+                    for item in data
+                    if isinstance(item, dict)
+                )
+            )
+        self.cache.record(
+            AcquisitionEvent(
+                request_id=request_id,
+                operation="crawl_status",
+                provider="firecrawl-v2",
+                mode=AcquisitionMode.LIVE,
+                request_parameters={"job_id": job_id},
+                provider_status=f"crawl_{status}",
+                result_count=len(data),
+                provider_metadata={
+                    "job_id": job_id,
+                    "total": result.get("total"),
+                    "completed": result.get("completed"),
+                    "credits_used": result.get("creditsUsed"),
+                    "next": result.get("next"),
+                },
+            )
+        )
+        return result
+
+    def wait_for_crawl(
+        self,
+        *,
+        request_id: str,
+        job_id: str,
+        max_polls: int,
+        poll_interval_seconds: float = 2.0,
+    ) -> dict[str, Any]:
+        if max_polls < 1:
+            raise ValueError("max_polls must be positive")
+        if poll_interval_seconds < 0:
+            raise ValueError("poll interval cannot be negative")
+        for index in range(max_polls):
+            status = self.get_crawl_status(
+                request_id=f"{request_id}-{index + 1}", job_id=job_id
+            )
+            state = status["status"]
+            if state == "completed":
+                return status
+            if state in {"failed", "cancelled"}:
+                raise AcquisitionProviderError(
+                    f"Firecrawl crawl job {state}: {job_id}"
+                )
+            if index + 1 < max_polls and poll_interval_seconds:
+                time.sleep(poll_interval_seconds)
+        raise AcquisitionProviderError(
+            f"Firecrawl crawl polling exhausted after {max_polls} polls"
         )
 
     def _authorize(self) -> None:
@@ -234,6 +323,15 @@ class FirecrawlProvider(AcquisitionProvider):
     def _post(
         self, endpoint: str, request_id: str, payload: dict[str, Any]
     ) -> dict[str, Any]:
+        return self._request("POST", endpoint, request_id, payload)
+
+    def _request(
+        self,
+        method: str,
+        endpoint: str,
+        request_id: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
         headers = {
             "Authorization": f"Bearer {self.config.api_key}",
             "Content-Type": "application/json",
@@ -241,7 +339,7 @@ class FirecrawlProvider(AcquisitionProvider):
         }
         try:
             result = self.transport(
-                "POST",
+                method,
                 self.config.api_url.rstrip("/") + endpoint,
                 headers,
                 payload,
@@ -284,7 +382,7 @@ def _urllib_transport(
 ) -> dict[str, Any]:
     request = urllib.request.Request(
         url,
-        data=json.dumps(payload).encode("utf-8"),
+        data=json.dumps(payload).encode("utf-8") if method != "GET" else None,
         headers=headers,
         method=method,
     )
