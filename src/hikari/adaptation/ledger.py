@@ -64,7 +64,6 @@ class KnowledgeAssertion(LedgerModel):
     def validate_epistemic_boundary(self) -> KnowledgeAssertion:
         statuses_requiring_support = {
             KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS,
-            KnowledgeStatus.TENTATIVELY_INFERRED,
             KnowledgeStatus.CONFLICTING_EVIDENCE,
             KnowledgeStatus.CONTRADICTED,
         }

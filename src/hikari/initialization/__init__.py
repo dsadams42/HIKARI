@@ -6,10 +6,20 @@ from hikari.initialization.models import (
     OnboardingMode,
     ProjectInitializationRequest,
 )
+from hikari.initialization.formulation import (
+    FormulationError,
+    FormulationOutcome,
+    FormulationReport,
+    ProjectFormulationService,
+)
 
 __all__ = [
     "ClarificationQuestion",
     "ClarificationResponse",
+    "FormulationError",
+    "FormulationOutcome",
+    "FormulationReport",
     "OnboardingMode",
     "ProjectInitializationRequest",
+    "ProjectFormulationService",
 ]

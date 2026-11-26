@@ -84,3 +84,13 @@ def test_phase_iv_origins_remain_distinguishable_and_model_prior_needs_confirmat
             authoritative=True,
         )
 
+    tentative = KnowledgeAssertion(
+        assertion_id="method-unconfirmed",
+        description="A provisional method proposed without historical demonstrations.",
+        category="methodology",
+        origin=KnowledgeOrigin.MODEL_PRIOR_HYPOTHESIS,
+        status=KnowledgeStatus.TENTATIVELY_INFERRED,
+        authoritative=False,
+    )
+    assert tentative.confirmation_required is True
+

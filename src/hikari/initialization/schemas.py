@@ -1,0 +1,83 @@
+"""Strict structured-output models for bounded project formulation."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.initialization.models import ClarificationQuestion
+
+
+class FormulationModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class EntityTypeProposal(FormulationModel):
+    entity_type: str = Field(pattern=IDENTIFIER_PATTERN)
+    description: str = Field(min_length=1)
+
+
+class AttributeProposal(FormulationModel):
+    attribute_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    description: str = Field(min_length=1)
+    json_type: Literal["string", "number", "integer", "boolean", "array", "object"]
+    unit: str = ""
+    required: bool = False
+
+
+class TaskVariableProposal(FormulationModel):
+    variable_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    input_path: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    data_type: Literal["string", "number", "integer", "boolean", "array", "object"]
+    required: bool = True
+
+
+class ConditionalRequirementProposal(FormulationModel):
+    requirement_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    condition: dict[str, Any]
+    requirement: str = Field(min_length=1)
+
+
+class MethodologyAlternative(FormulationModel):
+    alternative_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    description: str = Field(min_length=1)
+    tradeoffs: tuple[str, ...] = Field(min_length=1)
+
+
+class AdditionalCapabilityRequirement(FormulationModel):
+    capability_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    requirement: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+
+
+class FormulationProposal(FormulationModel):
+    project_summary: str = Field(min_length=1)
+    scientific_objectives: tuple[str, ...] = Field(min_length=1)
+    target_entities: tuple[EntityTypeProposal, ...] = Field(min_length=1)
+    attributes: tuple[AttributeProposal, ...] = Field(min_length=1)
+    task_variables: tuple[TaskVariableProposal, ...] = ()
+    conditional_requirements: tuple[ConditionalRequirementProposal, ...] = ()
+    source_categories: tuple[str, ...] = Field(min_length=1)
+    search_terminology: tuple[str, ...] = Field(min_length=1)
+    evidence_requirements: tuple[str, ...] = Field(min_length=1)
+    transformation_proposals: tuple[str, ...] = ()
+    derivation_proposals: tuple[str, ...] = ()
+    validation_requirements: tuple[str, ...] = Field(min_length=1)
+    methodology_alternatives: tuple[MethodologyAlternative, ...] = Field(min_length=2)
+    clarification_questions: tuple[ClarificationQuestion, ...] = ()
+    required_capabilities: tuple[str, ...] = Field(min_length=1)
+    additional_capability_requirements: tuple[AdditionalCapabilityRequirement, ...] = ()
+
+
+__all__ = [
+    "AdditionalCapabilityRequirement",
+    "AttributeProposal",
+    "ConditionalRequirementProposal",
+    "EntityTypeProposal",
+    "FormulationProposal",
+    "MethodologyAlternative",
+    "TaskVariableProposal",
+]
