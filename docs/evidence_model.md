@@ -15,6 +15,12 @@
 
 The models support draft, requires-review, accepted, rejected, corrected, and unresolved review states; multiple fragments per observation; reuse of one fragment across observations; explicit missing values; conflict grouping; and transitive derivation lineage. Project extensions are stored in dedicated extension fields rather than added to generalized classes.
 
+## Layered validation
+
+Technical and scientific validity are represented separately. Deterministic validation checks evidence-reference integrity, declared value types, unit dimensionality, authoritative ranges, and allowed categories. An explicitly missing value remains technically well-formed when it has a missing reason; it proceeds to an insufficient-evidence disposition rather than becoming a malformed record. Tentative constraints can generate warnings and human review but cannot reject or approve an observation.
+
+Scientific validation has explicit dispositions for supported draft, unsupported, conflicting, insufficient evidence, additional acquisition, human review, unresolved interpretation, and technical rejection. Optional semantic support assessment uses one bounded, schema-validated reasoning request with no tools and treats cited content as untrusted data. Model support never makes a record authoritative: even a supported result remains a draft requiring human review. Backend failure also requires review rather than default acceptance.
+
 ## Controlled evidence parsing
 
 `DocumentIngestor` provides one preservation-and-parsing interface for plain text, visible HTML text, CSV cells, JSON scalar values, and text-based PDFs. Text fragments retain character offsets, HTML fragments identify the visible-document section, CSV fragments retain table/row/column, JSON fragments retain JSON Pointer sections, and PDF fragments retain page numbers plus page-local character offsets. Every fragment identifier is derived from the artifact, location, and content. UTF-8 decoding and structural parse failures are explicit.

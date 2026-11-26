@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from hikari.core.contracts import AgentDefinition, IDENTIFIER_PATTERN
 from hikari.core.capabilities import KNOWN_CAPABILITIES
 from hikari.transformations.models import DeclarativeRule
+from hikari.validation.models import ScientificValidationPolicy
 
 
 class ProjectModel(BaseModel):
@@ -115,6 +116,7 @@ class ProjectPackage(ProjectModel):
     knowledge_ledger_refs: tuple[str, ...] = ()
     capability_gaps: tuple[CapabilityGap, ...] = ()
     declarative_rules: tuple[DeclarativeRule, ...] = ()
+    validation_policy: ScientificValidationPolicy | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
