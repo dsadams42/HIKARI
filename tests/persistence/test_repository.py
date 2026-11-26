@@ -60,6 +60,25 @@ def _context(*, operation_id: str, origin: RecordOrigin) -> ScientificRecordCont
     )
 
 
+def test_entity_registration_is_idempotent_but_rejects_conflicting_identity(
+    tmp_path: Path,
+) -> None:
+    repository = ScientificRepository(Database(tmp_path / "hikari.sqlite3"))
+    entity = Entity(
+        entity_id="station-1",
+        semantic_type="monitoring-station",
+        labels=("Station 1",),
+    )
+
+    assert repository.add_entity(entity) == "station-1"
+    assert repository.add_entity(entity) == "station-1"
+
+    with pytest.raises(IdempotencyConflictError, match="already represents"):
+        repository.add_entity(
+            entity.model_copy(update={"semantic_type": "different-type"})
+        )
+
+
 def _repository(tmp_path: Path) -> ScientificRepository:
     repository = ScientificRepository(Database(tmp_path / "scientific.sqlite3"))
     repository.register_package(

@@ -1,0 +1,401 @@
+"""Application-owned repeated discovery, execution, coverage, and follow-up."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from hikari.acquisition.base import AcquisitionError, AcquisitionProvider
+from hikari.application.services import ResearchApplication
+from hikari.collection.models import (
+    TERMINAL_COLLECTION_STATES,
+    CollectionBudget,
+    CollectionRound,
+    CollectionRun,
+    CollectionRunState,
+)
+from hikari.collection.store import CollectionStore
+from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.coverage.models import CoverageGap, CoverageRecord, CoverageReport
+from hikari.coverage.service import CoverageService
+from hikari.discovery.service import DiscoveryObjective
+from hikari.projects.loader import package_digest
+from hikari.projects.models import ProjectPackage
+from hikari.validation.models import ValidationDisposition
+
+
+class CollectionCoordinator:
+    """Coordinate bounded rounds while ordinary HIKARI workflows own science."""
+
+    def __init__(
+        self,
+        application: ResearchApplication,
+        *,
+        store: CollectionStore | None = None,
+    ) -> None:
+        self.application = application
+        self.store = store or CollectionStore(application.database)
+
+    def start(
+        self,
+        package: ProjectPackage,
+        task: ScientificTask,
+        *,
+        provider: AcquisitionProvider,
+        objective: DiscoveryObjective,
+        collection_id: str,
+        approval: ExecutionApproval,
+        budget: CollectionBudget,
+        max_rounds_per_call: int | None = None,
+    ) -> CollectionRun:
+        if package.coverage_objective is None:
+            raise ValueError("repeated collection requires a project coverage objective")
+        run = CollectionRun(
+            collection_id=collection_id,
+            project_id=package.project_id,
+            package_digest=package_digest(package),
+            package_content=package.model_dump(mode="json"),
+            task=task,
+            discovery_objective=objective,
+            approval=approval,
+            budget=budget,
+        )
+        self.store.create(run)
+        return self._advance(run, package, provider, max_rounds_per_call)
+
+    def resume(
+        self,
+        collection_id: str,
+        *,
+        provider: AcquisitionProvider,
+        max_rounds_per_call: int | None = None,
+    ) -> CollectionRun:
+        run = self.store.get(collection_id)
+        if run.state in TERMINAL_COLLECTION_STATES:
+            return run
+        package = ProjectPackage.model_validate(run.package_content)
+        return self._advance(run, package, provider, max_rounds_per_call)
+
+    def _advance(
+        self,
+        run: CollectionRun,
+        package: ProjectPackage,
+        provider: AcquisitionProvider,
+        max_rounds_per_call: int | None,
+    ) -> CollectionRun:
+        permitted = (
+            run.budget.max_rounds - len(run.rounds)
+            if max_rounds_per_call is None
+            else min(max_rounds_per_call, run.budget.max_rounds - len(run.rounds))
+        )
+        if permitted <= 0:
+            return self._stop(
+                run,
+                CollectionRunState.BUDGET_EXHAUSTED,
+                "maximum_rounds_reached",
+            )
+        current = run.model_copy(
+            update={"state": CollectionRunState.RUNNING, "updated_at": _now()}
+        )
+        self.store.save(current)
+        for _ in range(permitted):
+            if not self._has_budget_for_round(current):
+                return self._stop(
+                    current,
+                    CollectionRunState.BUDGET_EXHAUSTED,
+                    "execution_budget_exhausted",
+                )
+            round_number = len(current.rounds) + 1
+            targeted = self._targeted_gaps(current)
+            objective = self._round_objective(current.discovery_objective, targeted)
+            round_task = current.task.model_copy(
+                update={
+                    "task_id": f"{current.task.task_id}-round-{round_number}",
+                    "objective": objective.scientific_need,
+                }
+            )
+            workflow_run_id = f"{current.collection_id}-round-{round_number}"
+            before_requests = provider.budget.requests
+            before_results = provider.budget.results
+            before_bytes = provider.budget.bytes
+            try:
+                outcome = self.application.execute_discovery(
+                    package,
+                    round_task,
+                    provider=provider,
+                    objective=objective,
+                    run_id=workflow_run_id,
+                    approval=current.approval,
+                )
+            except AcquisitionError as exc:
+                return self._stop(
+                    current,
+                    CollectionRunState.BUDGET_EXHAUSTED,
+                    "acquisition_budget_or_provider_failure",
+                    error=str(exc),
+                )
+            except (OSError, RuntimeError, TypeError, ValueError) as exc:
+                return self._stop(
+                    current,
+                    CollectionRunState.FAILED,
+                    "workflow_failure",
+                    error=str(exc),
+                )
+            workflow = outcome.execution.workflow
+            observation_ids = tuple(
+                item.observation_id
+                for item in self.application.repository.list_observations(
+                    workflow_run_id=workflow_run_id
+                )
+            )
+            report = self._coverage_for_run_ids(
+                package,
+                tuple(item.workflow_run_id for item in current.rounds)
+                + (workflow_run_id,),
+            )
+            collection_round = CollectionRound(
+                round_number=round_number,
+                workflow_run_id=workflow_run_id,
+                task_id=round_task.task_id,
+                objective=objective,
+                targeted_gap_ids=tuple(item.gap_id for item in targeted),
+                queries=outcome.discovery.queries,
+                acquired_source_uris=tuple(
+                    item.uri for item in outcome.discovery.selected
+                ),
+                artifact_ids=outcome.execution.artifact_ids,
+                observation_ids=observation_ids,
+                coverage_report=report,
+                workflow_state=workflow.state,
+                reasoning_calls=workflow.reasoning_calls,
+                tool_calls=workflow.tool_calls,
+                acquisition_requests=provider.budget.requests - before_requests,
+                acquisition_results=provider.budget.results - before_results,
+                acquisition_bytes=provider.budget.bytes - before_bytes,
+            )
+            next_gaps = self._select_follow_up_gaps(
+                report,
+                current.budget.max_follow_up_objectives
+                - current.follow_up_objectives_used
+                - len(targeted),
+            )
+            updated = {
+                "rounds": current.rounds + (collection_round,),
+                "next_gap_ids": tuple(item.gap_id for item in next_gaps),
+                "follow_up_objectives_used": current.follow_up_objectives_used
+                + len(targeted),
+                "reasoning_calls": current.reasoning_calls + workflow.reasoning_calls,
+                "tool_calls": current.tool_calls + workflow.tool_calls,
+                "acquisition_requests": current.acquisition_requests
+                + collection_round.acquisition_requests,
+                "acquisition_results": current.acquisition_results
+                + collection_round.acquisition_results,
+                "acquisition_bytes": current.acquisition_bytes
+                + collection_round.acquisition_bytes,
+                "updated_at": _now(),
+            }
+            current = current.model_copy(update=updated)
+            self.store.save(current)
+            if report.satisfied:
+                return self._stop(
+                    current,
+                    CollectionRunState.COMPLETED,
+                    "objective_satisfied",
+                )
+            prior_observation_ids = {
+                identifier
+                for item in current.rounds[:-1]
+                for identifier in item.observation_ids
+            }
+            if round_number > 1 and not (
+                set(observation_ids) - prior_observation_ids
+            ):
+                return self._stop(
+                    current,
+                    CollectionRunState.NO_NEW_INFORMATION,
+                    "no_new_information",
+                )
+            if not next_gaps:
+                return self._stop(
+                    current,
+                    CollectionRunState.REQUIRES_HUMAN_INPUT,
+                    "follow_up_objective_budget_exhausted",
+                )
+        if len(current.rounds) >= current.budget.max_rounds:
+            return self._stop(
+                current,
+                CollectionRunState.BUDGET_EXHAUSTED,
+                "maximum_rounds_reached",
+            )
+        paused = current.model_copy(
+            update={
+                "state": CollectionRunState.PARTIALLY_COMPLETED,
+                "stop_reason": "round_limit_reached_for_call",
+                "updated_at": _now(),
+            }
+        )
+        self.store.save(paused)
+        return paused
+
+    def _has_budget_for_round(self, run: CollectionRun) -> bool:
+        return (
+            run.reasoning_calls < run.budget.max_reasoning_calls
+            and run.tool_calls <= run.budget.max_tool_calls
+            and run.acquisition_requests + 2 <= run.budget.max_acquisition_requests
+            and run.acquisition_results < run.budget.max_acquisition_results
+            and run.acquisition_bytes < run.budget.max_acquisition_bytes
+        )
+
+    def _targeted_gaps(self, run: CollectionRun) -> tuple[CoverageGap, ...]:
+        if not run.rounds:
+            return ()
+        by_id = {
+            item.gap_id: item for item in run.rounds[-1].coverage_report.gaps
+        }
+        return tuple(by_id[item] for item in run.next_gap_ids if item in by_id)
+
+    @staticmethod
+    def _select_follow_up_gaps(
+        report: CoverageReport, remaining: int
+    ) -> tuple[CoverageGap, ...]:
+        if remaining <= 0:
+            return ()
+        return report.gaps[:remaining]
+
+    @staticmethod
+    def _round_objective(
+        base: DiscoveryObjective, gaps: tuple[CoverageGap, ...]
+    ) -> DiscoveryObjective:
+        if not gaps:
+            return base
+        terms = list(base.terminology)
+        for gap in gaps:
+            for value in (gap.attribute_id, gap.entity_id):
+                if value and value not in terms:
+                    terms.append(value)
+        required_attributes = list(base.required_attributes)
+        for gap in gaps:
+            if gap.attribute_id and gap.attribute_id not in required_attributes:
+                required_attributes.append(gap.attribute_id)
+        return base.model_copy(
+            update={
+                "scientific_need": " ".join(
+                    item.follow_up_objective for item in gaps
+                ),
+                "terminology": tuple(terms),
+                "required_attributes": tuple(required_attributes),
+            }
+        )
+
+    def _coverage_for_run_ids(
+        self, package: ProjectPackage, run_ids: tuple[str, ...]
+    ) -> CoverageReport:
+        objective = package.coverage_objective
+        if objective is None:
+            raise ValueError("collection package has no coverage objective")
+        records: list[CoverageRecord] = []
+        seen: set[str] = set()
+        for run_id in run_ids:
+            superseded = set(
+                self.application.repository.entity_normalization_input_ids(
+                    workflow_run_id=run_id
+                )
+            )
+            for observation in self.application.repository.list_observations(
+                workflow_run_id=run_id
+            ):
+                if observation.observation_id in superseded or observation.observation_id in seen:
+                    continue
+                seen.add(observation.observation_id)
+                validations = self.application.repository.validations_for(
+                    observation.observation_id
+                )
+                disposition = validations[-1].scientific_outcome if validations else ""
+                artifacts = []
+                for fragment_id in observation.evidence_fragment_ids:
+                    fragment = self.application.repository.get_fragment(fragment_id)
+                    artifacts.append(
+                        self.application.repository.get_artifact(fragment.artifact_id)
+                    )
+                derivation = self.application.repository.derivation_for_output(
+                    observation.observation_id
+                )
+                derivation_attributes = ()
+                if derivation is not None:
+                    derivation_attributes = tuple(
+                        self.application.repository.get_observation(identifier).attribute_id
+                        for identifier in derivation.input_observation_ids
+                    )
+                records.append(
+                    CoverageRecord(
+                        observation_id=observation.observation_id,
+                        entity_id=observation.entity_id,
+                        attribute_id=observation.attribute_id,
+                        evidence_fragment_ids=observation.evidence_fragment_ids,
+                        source_ids=tuple(item.artifact_id for item in artifacts),
+                        source_family_ids=tuple(
+                            item.publisher or item.source_uri.split(":", 1)[0]
+                            for item in artifacts
+                        ),
+                        source_content_hashes=tuple(
+                            item.content_hash for item in artifacts
+                        ),
+                        geographic_unit=_context_value(
+                            observation.geographic_context,
+                            "geographic_unit",
+                            "region",
+                        ),
+                        temporal_period=_context_value(
+                            observation.temporal_context,
+                            "temporal_period",
+                            "period",
+                            "date",
+                        ),
+                        review_status=self.application.review.status(
+                            observation.observation_id
+                        ).value,
+                        supported=(
+                            disposition
+                            == ValidationDisposition.SUPPORTED_DRAFT.value
+                        ),
+                        conflicting=(
+                            disposition
+                            == ValidationDisposition.CONFLICTING_EVIDENCE.value
+                        ),
+                        derivation_input_attributes=derivation_attributes,
+                    )
+                )
+        return CoverageService().assess(objective, tuple(records))
+
+    def _stop(
+        self,
+        run: CollectionRun,
+        state: CollectionRunState,
+        reason: str,
+        *,
+        error: str | None = None,
+    ) -> CollectionRun:
+        stopped = run.model_copy(
+            update={
+                "state": state,
+                "stop_reason": reason,
+                "error": error,
+                "updated_at": _now(),
+            }
+        )
+        self.store.save(stopped)
+        return stopped
+
+
+def _context_value(context: dict[str, object], *keys: str) -> str | None:
+    for key in keys:
+        value = context.get(key)
+        if value is not None:
+            return str(value)
+    return None
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+__all__ = ["CollectionCoordinator"]

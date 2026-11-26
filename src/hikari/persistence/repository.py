@@ -178,9 +178,20 @@ class ScientificTransaction:
         return fragment.fragment_id
 
     def add_entity(self, entity: Entity) -> str:
+        content = _dump(entity)
+        existing = self.connection.execute(
+            "SELECT content_json FROM entities WHERE entity_id = ?",
+            (entity.entity_id,),
+        ).fetchone()
+        if existing is not None:
+            if existing["content_json"] == content:
+                return entity.entity_id
+            raise IdempotencyConflictError(
+                f"entity identifier {entity.entity_id} already represents different content"
+            )
         self.connection.execute(
             "INSERT INTO entities VALUES (?, ?)",
-            (entity.entity_id, _dump(entity)),
+            (entity.entity_id, content),
         )
         return entity.entity_id
 
