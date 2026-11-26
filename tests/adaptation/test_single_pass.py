@@ -11,6 +11,7 @@ from hikari.backends.mock import MockReasoningBackend
 from hikari.core.capability_registry import default_capability_registry
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.demonstrations.models import DatasetPartition
+from hikari.projects.models import KnowledgeStatus
 
 
 def _write_collection(root: Path) -> None:
@@ -124,6 +125,45 @@ def _proposal(demonstration_ids: list[str]) -> dict[str, object]:
             },
         ],
     }
+
+
+def test_adaptation_emits_supported_multilingual_policy_without_provider_paths(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "demonstrations"
+    _write_collection(source)
+    collection = ingest_collection(source, tmp_path / "ingested")
+    proposal = _proposal(
+        [item.demonstration_id for item in collection.demonstrations]
+    )
+    proposal["language_policy"] = {
+        "working_language": "en",
+        "output_language": "en",
+        "expected_source_languages": ["es", "ru"],
+        "allowed_routes": [["es", "en"], ["ru", "en"]],
+        "glossary": [
+            {"source_term": "temperatura", "target_term": "temperature"}
+        ],
+        "protected_terms": ["station-id"],
+        "origin": "cross_demonstration_abstraction",
+        "supporting_demonstration_ids": [
+            item.demonstration_id for item in collection.demonstrations
+        ],
+    }
+
+    outcome = SinglePassAdapter(
+        MockReasoningBackend(proposal), default_capability_registry()
+    ).adapt(collection, project_name="Multilingual stations")
+
+    assert outcome.package.language_policy is not None
+    assert outcome.package.language_policy.working_language == "en"
+    assert outcome.package.language_policy.knowledge_status is KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS
+    assert "language_identification" in outcome.package.required_capabilities
+    assert "evidence_translation" in outcome.package.required_capabilities
+    assert outcome.package.workflow["steps"].index("evidence_translation") < outcome.package.workflow["steps"].index("evidence_extraction")
+    serialized = outcome.package.model_dump_json()
+    assert "model_path" not in serialized
+    assert "executable_path" not in serialized
 
 
 class CapturingBackend(ReasoningBackend):

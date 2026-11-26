@@ -21,7 +21,75 @@ from hikari.projects.models import (
     ProjectPackage,
     TaskVariable,
     UnresolvedKnowledge,
+    LanguagePolicy,
 )
+
+
+def test_compiler_orders_multilingual_processing_before_extraction() -> None:
+    registry = _registry()
+    definitions = list(registry.definitions()) + [
+        CapabilityDefinition(
+            capability_id="language_identification",
+            purpose="Identify languages.",
+            supported_operations=("identify",),
+            status=CapabilityStatus.IMPLEMENTED,
+        ),
+        CapabilityDefinition(
+            capability_id="evidence_translation",
+            purpose="Translate evidence.",
+            supported_operations=("translate",),
+            status=CapabilityStatus.IMPLEMENTED,
+        ),
+    ]
+    package = _package().model_copy(
+        update={
+            "required_capabilities": (
+                "language_identification",
+                "evidence_translation",
+                "evidence_extraction",
+                "scientific_validation",
+            ),
+            "language_policy": LanguagePolicy(
+                working_language="en",
+                expected_source_languages=("es", "ru"),
+                allowed_routes=(("es", "en"), ("ru", "en")),
+            ),
+            "agents": (
+                _package().agents[0].model_copy(
+                    update={
+                        "capabilities": (
+                            "language_identification",
+                            "evidence_translation",
+                            "evidence_extraction",
+                        )
+                    }
+                ),
+            ),
+            "workflow": {
+                "steps": [
+                    "language_identification",
+                    "evidence_translation",
+                    "evidence_extraction",
+                    "scientific_validation",
+                    "human_review",
+                ]
+            },
+        }
+    )
+    result = ProjectExecutionCompiler(CapabilityRegistry(definitions)).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert result.workflow is not None
+    capabilities = [item.capability_id for item in result.workflow.operations]
+    assert capabilities.index("language_identification") < capabilities.index(
+        "evidence_translation"
+    ) < capabilities.index("evidence_extraction")
+    translation = next(
+        item for item in result.workflow.operations if item.capability_id == "evidence_translation"
+    )
+    assert translation.configuration["language_policy"]["working_language"] == "en"
 
 
 def _registry(*, validation_status: CapabilityStatus = CapabilityStatus.IMPLEMENTED) -> CapabilityRegistry:

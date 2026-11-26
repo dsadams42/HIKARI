@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.multilingual.models import LanguageTag
 
 
 class FormulationModel(BaseModel):
@@ -96,6 +97,22 @@ class AdditionalCapabilityRequirement(FormulationModel):
     reason: str = Field(min_length=1)
 
 
+class ProposedGlossaryEntry(FormulationModel):
+    source_term: str = Field(min_length=1)
+    target_term: str = Field(min_length=1)
+
+
+class ProposedLanguagePolicy(FormulationModel):
+    """Provider-neutral language policy proposed for supervised experimentation."""
+
+    working_language: LanguageTag
+    output_language: LanguageTag | None = None
+    expected_source_languages: tuple[LanguageTag, ...] = ()
+    allowed_routes: tuple[tuple[LanguageTag, ...], ...] = ()
+    glossary: tuple[ProposedGlossaryEntry, ...] = ()
+    protected_terms: tuple[str, ...] = ()
+
+
 class FormulationProposal(FormulationModel):
     project_summary: str = Field(min_length=1)
     scientific_objectives: tuple[str, ...] = Field(min_length=1)
@@ -112,6 +129,7 @@ class FormulationProposal(FormulationModel):
     methodology_alternatives: tuple[MethodologyAlternative, ...] = Field(min_length=2)
     clarification_questions: tuple[ClarificationQuestionProposal, ...] = ()
     required_capabilities: tuple[str, ...] = Field(min_length=1)
+    language_policy: ProposedLanguagePolicy | None = None
     additional_capability_requirements: tuple[AdditionalCapabilityRequirement, ...] = ()
 
 
@@ -125,5 +143,7 @@ __all__ = [
     "EntityTypeProposal",
     "FormulationProposal",
     "MethodologyAlternative",
+    "ProposedGlossaryEntry",
+    "ProposedLanguagePolicy",
     "TaskVariableProposal",
 ]

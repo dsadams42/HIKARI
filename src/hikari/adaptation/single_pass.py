@@ -19,7 +19,8 @@ from hikari.core.contracts import AgentDefinition, ExecutionBudget, ReasoningReq
 from hikari.demonstrations.models import DatasetPartition, DemonstrationCollection
 from hikari.demonstrations.profiling import JsonProfile, TableProfile, compare_json_profiles, profile_json
 from hikari.projects.loader import package_digest
-from hikari.projects.models import CapabilityGap, ConditionalRequirement, KnowledgeRule, KnowledgeStatus, ProjectPackage, TaskVariable, UnresolvedKnowledge
+from hikari.projects.models import CapabilityGap, ConditionalRequirement, KnowledgeRule, KnowledgeStatus, LanguagePolicy, ProjectPackage, TaskVariable, UnresolvedKnowledge
+from hikari.multilingual.models import LanguageTag
 
 
 class AdaptationModel(BaseModel):
@@ -69,6 +70,8 @@ KnownCapabilityId = Literal[
     "task_planning",
     "information_discovery",
     "information_acquisition",
+    "language_identification",
+    "evidence_translation",
     "evidence_extraction",
     "deterministic_transformation",
     "evidence_synthesis",
@@ -77,6 +80,28 @@ KnownCapabilityId = Literal[
     "scientific_validation",
     "coverage_assessment",
 ]
+
+
+class ProposedGlossaryEntry(AdaptationModel):
+    source_term: str = Field(min_length=1)
+    target_term: str = Field(min_length=1)
+
+
+class ProposedLanguagePolicy(AdaptationModel):
+    """Provider-neutral language requirements inferred from demonstrations.
+
+    The proposal intentionally cannot name model paths, executables, or download
+    locations. Provider selection remains trusted runtime configuration.
+    """
+
+    working_language: LanguageTag
+    output_language: LanguageTag | None = None
+    expected_source_languages: tuple[LanguageTag, ...] = ()
+    allowed_routes: tuple[tuple[LanguageTag, ...], ...] = ()
+    glossary: tuple[ProposedGlossaryEntry, ...] = ()
+    protected_terms: tuple[str, ...] = ()
+    origin: KnowledgeOrigin
+    supporting_demonstration_ids: tuple[str, ...] = ()
 
 
 class ProposedCapabilityGap(AdaptationModel):
@@ -95,6 +120,7 @@ class AdaptationProposal(AdaptationModel):
     conditional_requirements: tuple[ProposedConditionalRequirement, ...]
     unresolved_requirements: tuple[ProposedUnresolvedRequirement, ...]
     required_capabilities: tuple[KnownCapabilityId, ...] = Field(min_length=1)
+    language_policy: ProposedLanguagePolicy | None = None
     additional_capability_gaps: tuple[ProposedCapabilityGap, ...]
 
 
@@ -124,6 +150,44 @@ class AdaptationOutcome(AdaptationModel):
 
 class AdaptationError(RuntimeError):
     """Raised when adaptation cannot safely produce a validated package."""
+
+
+def _adapted_language_policy(
+    proposal: ProposedLanguagePolicy | None,
+    demonstration_ids: set[str],
+) -> LanguagePolicy | None:
+    if proposal is None:
+        return None
+    supported_ids = tuple(
+        item
+        for item in proposal.supporting_demonstration_ids
+        if item in demonstration_ids
+    )
+    explicit_origins = {
+        KnowledgeOrigin.EXPLICIT_TASK_INSTRUCTION,
+        KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT,
+    }
+    demonstration_origins = {
+        KnowledgeOrigin.HISTORICAL_DEMONSTRATION,
+        KnowledgeOrigin.DETERMINISTIC_DATA_PROFILING,
+        KnowledgeOrigin.CROSS_DEMONSTRATION_ABSTRACTION,
+        KnowledgeOrigin.EVIDENCE_OUTPUT_INDUCTION,
+    }
+    if proposal.origin in explicit_origins:
+        status = KnowledgeStatus.EXPLICITLY_PROVIDED
+    elif proposal.origin in demonstration_origins and supported_ids:
+        status = KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS
+    else:
+        status = KnowledgeStatus.TENTATIVELY_INFERRED
+    return LanguagePolicy(
+        working_language=proposal.working_language,
+        output_language=proposal.output_language,
+        expected_source_languages=proposal.expected_source_languages,
+        allowed_routes=proposal.allowed_routes,
+        glossary={item.source_term: item.target_term for item in proposal.glossary},
+        protected_terms=proposal.protected_terms,
+        knowledge_status=status,
+    )
 
 
 _SENSITIVE_KEY = re.compile(r"(?:api[_-]?key|access[_-]?token|auth(?:orization)?|password|passwd|secret|credential)", re.I)
@@ -376,7 +440,15 @@ class SinglePassAdapter:
             status=KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS if any(identifier in demo_ids for identifier in item.supporting_demonstration_ids) else KnowledgeStatus.UNRESOLVED,
             supporting_demonstration_ids=tuple(identifier for identifier in item.supporting_demonstration_ids if identifier in demo_ids),
         ) for item in proposal.conditional_requirements)
-        requested = tuple(dict.fromkeys(proposal.required_capabilities))
+        language_policy = _adapted_language_policy(proposal.language_policy, demo_ids)
+        language_capabilities = (
+            ("language_identification", "evidence_translation")
+            if language_policy is not None
+            else ()
+        )
+        requested = tuple(
+            dict.fromkeys((*proposal.required_capabilities, *language_capabilities))
+        )
         required = tuple(dict.fromkeys(["evidence_extraction"] + [item for item in requested if item in KNOWN_CAPABILITIES]))
         known_gaps = tuple(CapabilityGap(
             capability_id=item.capability_id,
@@ -411,11 +483,12 @@ class SinglePassAdapter:
             objective=proposal.scientific_objective, required_capabilities=required,
             ontology={"entity_types": list(proposal.entity_types), "attributes": [item.model_dump(mode="json") for item in proposal.attribute_definitions]},
             output_schema=_output_schema(collection), knowledge_rules=rules, agents=(agent,),
-            workflow={"mode": "controlled-supplied-evidence", "steps": ["bind_task_variables", "evidence_extraction", "human_review"], "output_state": "requires_review"},
+            workflow={"mode": "controlled-supplied-evidence", "steps": ["bind_task_variables", *language_capabilities, "evidence_extraction", "human_review"], "output_state": "requires_review"},
             unresolved=unresolved, demonstration_ids=tuple(sorted(demo_ids)),
             project_invariants=tuple(item.assertion_id for item in assertions if item.status is not KnowledgeStatus.UNRESOLVED),
             task_variables=variables, conditional_requirements=conditionals,
             knowledge_ledger_refs=tuple(item.assertion_id for item in assertions), capability_gaps=gaps,
+            language_policy=language_policy,
             extensions={"adaptation_collection_id": collection.collection_id, "scientific_outputs_require_human_approval": True},
         )
         explicit_origins = {KnowledgeOrigin.EXPLICIT_TASK_INSTRUCTION, KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT}

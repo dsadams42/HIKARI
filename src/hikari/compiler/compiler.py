@@ -33,6 +33,8 @@ _SYSTEM_STEPS = {"bind_task_variables", "task_binding", "human_review"}
 _PRE_WORKFLOW_STEPS = {"information_discovery", "information_acquisition"}
 _RUNTIME_CAPABILITY_ORDER = (
     "task_planning",
+    "language_identification",
+    "evidence_translation",
     "evidence_extraction",
     "entity_resolution",
     "spatial_resolution",
@@ -128,6 +130,15 @@ class ProjectExecutionCompiler:
                 )
 
         gaps = self.capabilities.gaps_for(package.required_capabilities)
+        if (
+            package.language_policy is not None
+            and package.language_policy.output_language
+            != package.language_policy.working_language
+        ):
+            warnings.append(
+                "Output-language rendering differs from the working language and "
+                "requires a separately reviewed export translation."
+            )
         approved = approval in {ExecutionApproval.EXPERIMENTAL, ExecutionApproval.APPROVED}
         if not approved:
             errors.append("Project package is not approved for supervised execution.")
@@ -358,6 +369,16 @@ def _build_operations(
                 agent_id=agent_id,
                 configuration={
                     "package_workflow_step": step,
+                    **(
+                        {
+                            "language_policy": package.language_policy.model_dump(
+                                mode="json"
+                            )
+                        }
+                        if step in {"language_identification", "evidence_translation"}
+                        and package.language_policy is not None
+                        else {}
+                    ),
                     **(
                         {
                             "coverage_objective": package.coverage_objective.model_dump(

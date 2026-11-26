@@ -16,6 +16,7 @@ from hikari.coverage.models import CoverageObjective
 from hikari.resolution.models import EntityCandidate, Polygon
 from hikari.transformations.models import DeclarativeRule
 from hikari.validation.models import ScientificValidationPolicy
+from hikari.multilingual.models import LanguageTag
 
 
 class ProjectModel(BaseModel):
@@ -31,6 +32,53 @@ class KnowledgeStatus(str, Enum):
     EXPERIMENTALLY_SUPPORTED = "experimentally_supported"
     CONTRADICTED = "contradicted"
     UNRESOLVED = "unresolved"
+
+
+class TranslationScope(str, Enum):
+    ALL_TEXT_FRAGMENTS = "all_text_fragments"
+    RELEVANT_FRAGMENTS = "relevant_fragments"
+    MANUAL = "manual"
+
+
+class UnsupportedLanguageAction(str, Enum):
+    ABSTAIN = "abstain"
+    REQUIRE_REVIEW = "require_review"
+
+
+class LanguagePolicy(ProjectModel):
+    working_language: LanguageTag
+    output_language: LanguageTag | None = None
+    expected_source_languages: tuple[LanguageTag, ...] = ()
+    auto_detect: bool = True
+    preferred_detector: str | None = None
+    preferred_translation_provider: str | None = None
+    allowed_routes: tuple[tuple[LanguageTag, ...], ...] = ()
+    translation_scope: TranslationScope = TranslationScope.RELEVANT_FRAGMENTS
+    max_fragments: int = Field(default=100, gt=0)
+    max_characters: int = Field(default=1_000_000, gt=0)
+    glossary: dict[str, str] = Field(default_factory=dict)
+    protected_terms: tuple[str, ...] = ()
+    preserve_original_names: bool = True
+    review_on_ambiguity: bool = True
+    unsupported_language_action: UnsupportedLanguageAction = (
+        UnsupportedLanguageAction.REQUIRE_REVIEW
+    )
+    knowledge_status: KnowledgeStatus = KnowledgeStatus.EXPLICITLY_PROVIDED
+
+    @model_validator(mode="after")
+    def validate_routes(self) -> LanguagePolicy:
+        output = self.output_language or self.working_language
+        object.__setattr__(self, "output_language", output)
+        for route in self.allowed_routes:
+            if len(route) < 2:
+                raise ValueError("translation routes require at least source and target")
+            if route[-1] != self.working_language:
+                raise ValueError("translation routes must end in the working language")
+        if len(set(self.expected_source_languages)) != len(
+            self.expected_source_languages
+        ):
+            raise ValueError("expected source languages must be unique")
+        return self
 
 
 class KnowledgeRule(ProjectModel):
@@ -123,6 +171,7 @@ class ProjectPackage(ProjectModel):
     coverage_objective: CoverageObjective | None = None
     entity_resolution_candidates: tuple[EntityCandidate, ...] = ()
     spatial_regions: tuple[Polygon, ...] = ()
+    language_policy: LanguagePolicy | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -139,6 +188,16 @@ class ProjectPackage(ProjectModel):
             raise ValueError(
                 f"unknown capability vocabulary: {sorted(unknown_vocabulary)}"
             )
+        if self.language_policy is not None:
+            language_capabilities = {"language_identification", "evidence_translation"}
+            missing_language_capabilities = language_capabilities - set(
+                self.required_capabilities
+            )
+            if missing_language_capabilities:
+                raise ValueError(
+                    "language policy requires capabilities: "
+                    + ", ".join(sorted(missing_language_capabilities))
+                )
         declared = set(self.required_capabilities)
         for agent in self.agents:
             unknown = set(agent.capabilities) - declared

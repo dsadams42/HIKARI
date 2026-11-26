@@ -38,6 +38,7 @@ from hikari.projects.models import (
     ConditionalRequirement,
     KnowledgeRule,
     KnowledgeStatus,
+    LanguagePolicy,
     ProjectPackage,
     TaskVariable,
     UnresolvedKnowledge,
@@ -181,11 +182,35 @@ class ProjectFormulationService:
             )
             for item in proposal.clarification_questions
         )
-        requested = tuple(dict.fromkeys(proposal.required_capabilities))
+        language_policy = (
+            LanguagePolicy(
+                working_language=proposal.language_policy.working_language,
+                output_language=proposal.language_policy.output_language,
+                expected_source_languages=proposal.language_policy.expected_source_languages,
+                allowed_routes=proposal.language_policy.allowed_routes,
+                glossary={
+                    item.source_term: item.target_term
+                    for item in proposal.language_policy.glossary
+                },
+                protected_terms=proposal.language_policy.protected_terms,
+                knowledge_status=KnowledgeStatus.TENTATIVELY_INFERRED,
+            )
+            if proposal.language_policy is not None
+            else None
+        )
+        language_capabilities = (
+            ("language_identification", "evidence_translation")
+            if language_policy is not None
+            else ()
+        )
+        requested = tuple(
+            dict.fromkeys((*proposal.required_capabilities, *language_capabilities))
+        )
         known_requested = tuple(item for item in requested if item in KNOWN_CAPABILITIES)
         required = tuple(
             dict.fromkeys(
                 (
+                    *language_capabilities,
                     "evidence_extraction",
                     "scientific_validation",
                     "coverage_assessment",
@@ -352,6 +377,7 @@ class ProjectFormulationService:
             conditional_requirements=conditionals,
             knowledge_ledger_refs=tuple(item.assertion_id for item in assertions),
             capability_gaps=gaps,
+            language_policy=language_policy,
             validation_policy=ScientificValidationPolicy(
                 policy_id="provisional-supervised-validation",
                 version="0.1.0",

@@ -172,6 +172,31 @@ def test_objective_formulation_builds_provisional_executable_package_and_ledger(
     assert compiled.workflow is not None
 
 
+def test_objective_formulation_keeps_model_proposed_language_policy_tentative() -> None:
+    proposal = _proposal()
+    proposal["language_policy"] = {
+        "working_language": "en",
+        "output_language": "en",
+        "expected_source_languages": ["es", "ar"],
+        "allowed_routes": [["es", "en"], ["ar", "en"]],
+        "glossary": [
+            {"source_term": "materiales", "target_term": "materials"}
+        ],
+        "protected_terms": ["building-stock-region"],
+    }
+    outcome = ProjectFormulationService(
+        MockReasoningBackend(proposal), default_capability_registry()
+    ).formulate(_request())
+
+    assert outcome.package.language_policy is not None
+    assert outcome.package.language_policy.knowledge_status is KnowledgeStatus.TENTATIVELY_INFERRED
+    assert "language_identification" in outcome.package.required_capabilities
+    assert "evidence_translation" in outcome.package.required_capabilities
+    steps = outcome.package.workflow["steps"]
+    assert steps.index("evidence_translation") < steps.index("evidence_extraction")
+    assert outcome.package.language_policy.preferred_translation_provider is None
+
+
 def test_unknown_capability_becomes_gap_and_cannot_expand_package_authority() -> None:
     proposal = _proposal()
     proposal["additional_capability_requirements"] = [
