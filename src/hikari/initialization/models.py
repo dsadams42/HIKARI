@@ -58,7 +58,11 @@ class ClarificationQuestion(InitializationModel):
     downstream_consequences: tuple[str, ...] = Field(min_length=2)
     required_before_safe_execution: bool
     conservative_provisional_policy: str | None = None
-    priority: int = Field(ge=1, le=100)
+    priority: int = Field(
+        ge=1,
+        le=100,
+        description="Scientific impact priority from 1 (low) to 100 (highest).",
+    )
 
     @model_validator(mode="after")
     def alternatives_have_consequences(self) -> ClarificationQuestion:

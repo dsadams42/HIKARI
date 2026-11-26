@@ -70,3 +70,26 @@ Prepare but do not place in the adaptation directory:
 - data-transfer and source-access restrictions.
 
 Original evidence is most valuable for evaluating evidence sufficiency, derivation correctness, source support, and changed-page limitations. Negative examples, corrections, rejected observations, and review history are particularly valuable for learning decision boundaries, but none is mandatory for the first ingestion.
+
+## Exact package to provide for the real experiment
+
+Provide the following outside HIKARI's repository until authorization and partition
+assignment are confirmed:
+
+1. An **adaptation bundle** containing diverse paired `input.json` and `output.csv`
+   folders plus optional `project_context.md` and approved evidence attachments.
+2. A **development bundle** containing previously unseen task inputs, approved task
+   evidence, and evaluator-held reference outputs suitable for bounded refinement.
+3. An **independent holdout bundle** containing task inputs and approved evidence,
+   while retaining every reference output outside HIKARI's runtime-accessible workspace.
+4. A grouping table identifying task families, source artifacts, publishers, geographic
+   families, and known duplicates across all three bundles.
+5. An adjudication note identifying trusted, uncertain, rejected, or corrected historical
+   outputs and acceptable alternative scientific results.
+6. Written data-transfer authorization for each bundle and any restrictions on Codex or
+   acquisition-provider processing.
+
+Before the first comparative run, the project owner and scientific reviewer must define
+record-matching keys, numerical tolerances, evidence-support criteria, review procedures,
+and practical comparability or noninferiority margins. HIKARI will generate its ontology,
+knowledge ledger, package, and workflows; the owner does not need to author them manually.

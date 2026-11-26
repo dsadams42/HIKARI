@@ -137,6 +137,57 @@ def test_codex_backend_builds_bounded_command_and_parses_usage(tmp_path: Path) -
     assert any(event.event_type == "turn.completed" for event in result.trace)
 
 
+def test_codex_backend_normalizes_optional_properties_for_strict_output_schema(
+    tmp_path: Path,
+) -> None:
+    observed_schema: dict[str, object] = {}
+
+    def runner(
+        args: list[str], input_text: str, timeout_seconds: float
+    ) -> subprocess.CompletedProcess[str]:
+        schema_path = Path(args[args.index("--output-schema") + 1])
+        observed_schema.update(json.loads(schema_path.read_text(encoding="utf-8")))
+        output_path = Path(args[args.index("--output-last-message") + 1])
+        output_path.write_text(json.dumps({"value": 7, "label": None}), encoding="utf-8")
+        return subprocess.CompletedProcess(
+            args,
+            0,
+            json.dumps({"type": "turn.completed", "usage": {}}),
+            "",
+        )
+
+    optional_request = ReasoningRequest(
+        request_id="strict-schema-001",
+        task_instructions="Return a value and optional label.",
+        output_schema={
+            "type": "object",
+            "properties": {
+                "value": {"type": "integer"},
+                "label": {
+                    "anyOf": [{"type": "string"}, {"type": "null"}],
+                    "default": None,
+                },
+            },
+            "required": ["value"],
+            "additionalProperties": False,
+        },
+    )
+    result = CodexCliBackend(
+        CodexCliConfig(
+            executable="codex",
+            scratch_root=tmp_path,
+            external_transfer_authorized=True,
+            backend_version="0.147.0-test",
+        ),
+        runner=runner,
+    ).reason(optional_request)
+
+    assert result.status is ReasoningStatus.SUCCEEDED
+    assert observed_schema["required"] == ["value", "label"]
+    label_schema = observed_schema["properties"]["label"]  # type: ignore[index]
+    assert "default" not in label_schema
+
+
 def test_codex_backend_rejects_nonzero_incomplete_empty_and_invalid_output(
     tmp_path: Path,
 ) -> None:

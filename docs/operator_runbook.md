@@ -14,7 +14,8 @@ uv run pytest -q
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 ```
 
-The release verification recorded 233 passing deterministic tests, five skipped opt-in live integrations, and 103 project-identity checks.
+Run these commands and use their current output as release evidence. Historical counts in
+the completion ledgers identify the exact checkpoint at which they were recorded.
 
 ## 2. Start the workbench
 
@@ -34,24 +35,38 @@ Do not aim this variable at a holdout-reference directory or an unrelated reposi
 
 ## 3. Create and onboard a project
 
-1. Open **Demonstration onboarding**.
+1. Open **Demonstration onboarding** and choose **Learn from examples**, **Start with an objective**, or **Combine both**.
 2. Enter a lowercase project identifier using letters, numbers, hyphens, or underscores.
 3. Upload one historical JSON task input and its corresponding CSV output.
 4. Optionally answer: **Is there anything else you would like HIKARI to know about your project?**
 5. Select **Add demonstration pair** and inspect the deterministic profile.
 6. Repeat for each paired task. Diversity is more useful than near-duplicate examples.
 
-The workbench creates the paired folders, content hashes, stable demonstration identifiers, content-addressed artifacts, collection manifest, and profiles. It rejects malformed or ambiguous pairs rather than silently ingesting them.
+For objective-driven initialization, answer **What scientific information are you trying
+to acquire, and what do you ultimately intend to do with it?** and optionally **Is there
+anything else you would like HIKARI to know about your project?** Supporting materials are
+treated as untrusted scientific context. Hybrid mode accepts both an objective and paired
+examples. All modes converge on the same package and knowledge-ledger contracts.
+
+For demonstration or hybrid modes, the workbench creates paired folders, content hashes,
+stable demonstration identifiers, content-addressed artifacts, a collection manifest, and
+profiles. It rejects malformed or ambiguous pairs rather than silently ingesting them.
 
 ## 4. Begin adaptation
 
 1. Open **Adaptation and packages**.
 2. Select the project and confirm its name.
 3. Review the transfer statement. Check authorization only for synthetic or approved demonstration summaries.
-4. Select **Begin bounded adaptation**.
+4. Select **Begin bounded adaptation**. Objective mode performs bounded formulation;
+   demonstration mode performs single-pass adaptation; hybrid mode consolidates both.
 5. Inspect the generated report, package knowledge, explicit/inferred origins, unresolved requirements, task variables, and capability gaps.
 
 Runtime Codex receives bounded structured requests without native shell, browser, app, plugin, or unrestricted tool access. A generated package is still a candidate; adaptation does not authorize scientific policy.
+
+Objective formulation may produce clarification questions. Resolve decisions that affect
+scientific meaning before authoritative use. Conservative provisional policies can support
+only a supervised pilot. Reviewed pilot observations can later be exported as paired
+demonstrations; unreviewed model output is rejected from that path.
 
 ## 5. Approve a package for supervised experimentation
 
@@ -100,13 +115,41 @@ Select **Export status-separated records and provenance**. HIKARI writes separat
 
 Never combine reviewed and unreviewed files without retaining their status.
 
-## 9. Run controlled evaluation infrastructure
+## 9. Run comparative experiments
 
-Open **Experimental workbench** to inspect the six synthetic portfolio manifests. The current button executes the T1/T2/T3/T5 protocol, matching, metric, and report pipeline using controlled executor outputs. It verifies experiment plumbing only and must not be reported as a scientific treatment comparison.
+Open **Experimental workbench** to inspect the synthetic portfolio and run controlled
+protocol checks. For actual bounded Codex development experiments from PowerShell:
+
+```powershell
+uv run python scripts/run_phase_iv_comparison.py
+uv run python scripts/run_phase_iv_objective_comparison.py
+```
+
+These commands explicitly authorize transfer of the bundled synthetic material and write
+machine-readable results under `runs/phase-iv/`. They are development-agent-authored
+synthetic experiments, not independent scientific evaluation. The workbench's controlled
+button remains a protocol/plumbing check unless its configured executor is explicitly an
+actual reasoning treatment.
 
 Actual treatment executors, evaluator-owned references, and preregistered comparison criteria are required before scientific conclusions.
 
-## 10. Diagnose status
+## 10. Use the Phase IV CLI
+
+Inspect exact arguments before execution:
+
+```powershell
+uv run hikari initialize-project --help
+uv run hikari run-collection --help
+uv run hikari resume-collection --help
+uv run hikari collection-status --help
+uv run hikari export-pilot-demonstration --help
+```
+
+`initialize-project` accepts the three onboarding modes. `run-collection` owns persistent
+multi-round replay execution; `resume-collection` continues an interrupted or incomplete
+run without duplicating prior observations. Pilot export succeeds only after review.
+
+## 11. Diagnose status
 
 Open **Settings and diagnostics** to inspect Codex availability, provider authorization presence, the capability registry, the Phase III ledger, storage location, and security boundaries. Credential values are never displayed.
 
@@ -119,7 +162,7 @@ uv run hikari resume --workspace .\runs\my-run --run-id run-001
 
 Run `uv run hikari --help` for complete argument requirements.
 
-## 11. Common failures and recovery
+## 12. Common failures and recovery
 
 - **Codex blocked:** confirm the CLI is installed and authenticated; then explicitly authorize only approved transfer material.
 - **Package not executable:** inspect missing task variables, unavailable capabilities, blocking unresolved requirements, and approval state.
@@ -129,7 +172,7 @@ Run `uv run hikari --help` for complete argument requirements.
 - **Firecrawl blocked:** no live request is attempted without a credential, explicit authorization, and a bounded budget.
 - **Holdout access denied:** this is expected. Evaluation references belong to the evaluator process and must not be copied into runtime workspaces.
 
-## 12. Prepare real OASIS demonstrations
+## 13. Prepare real OASIS demonstrations
 
 Follow [`oasis_demonstration_onboarding.md`](oasis_demonstration_onboarding.md). Supply paired historical JSON configurations and CSV outputs plus optional context. Keep development and independent references separate. Do not manually build an ontology or HIKARI workflow, and do not provide real materials until their external-processing authorization is established.
 

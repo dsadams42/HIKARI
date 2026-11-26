@@ -55,6 +55,42 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 4. Add evaluation records and metrics before any iterative adaptation loop.
 5. Define an acquisition-provider interface, then add cached/local replay before a credential-gated Firecrawl adapter.
 
+## Phase IV: objective-driven initialization and experimental readiness
+
+Governing specification: [`docs/phase_iv_specification.md`](docs/phase_iv_specification.md).
+Machine-readable status: [`docs/phase_iv_completion_ledger.json`](docs/phase_iv_completion_ledger.json).
+
+- [x] Persist and resume a complete multi-round replay collection loop, including
+  acquisition, execution, evidence/observation persistence, coverage, gap follow-up,
+  budgets, and explicit terminal states.
+- [x] Support demonstration-driven, objective-driven, and hybrid initialization through
+  one package, ledger, execution, evidence, and evaluation architecture.
+- [x] Generate provisional packages, methodology alternatives, capability gaps, and
+  targeted clarification questions from an objective without historical demonstrations.
+- [x] Preserve clarification responses as authoritative human knowledge in immutable
+  child packages.
+- [x] Execute supervised pilots and convert only human-reviewed outputs, corrections,
+  evidence, and review rationale into standard adaptation demonstrations.
+- [x] Expose all three initialization modes, replay collection, and reviewed-pilot export
+  through the CLI and Streamlit workbench.
+- [x] Implement O1-O4, D1, and H1 treatment isolation and two greenfield synthetic scenarios.
+- [x] Execute actual bounded Codex O1/O2 formulation and actual T1/T2/T3/T5 scientific
+  comparison runs; report the observed absence of a treatment difference on the small task.
+- [x] Re-verify current Firecrawl v2 contracts and implement bounded crawl-job polling.
+- [x] Publish a frozen-framework independent transfer protocol and updated OASIS input contract.
+
+### Phase IV external blockers and next research work
+
+1. Run a bounded live Firecrawl public-data test only after a credential, explicit
+   transfer authorization, and request budget are supplied.
+2. Obtain independently authored benchmark fixtures and domain-scientist adjudication;
+   the existing greenfield and synthetic fixtures are integration evidence only.
+3. Execute larger, discriminating T1/T2/T3/T4/T5 scientific comparisons. The first actual
+   comparison was too simple to show an adaptation benefit, and T4 was not needed because
+   every treatment achieved the same development-task result.
+4. Conduct the authorized OASIS/PDT experiment using grouped adaptation, development,
+   and external holdout bundles and predefined scientific comparison criteria.
+
 ## Phase II: demonstration-driven adaptation
 
 Governing specification: [`docs/phase_ii_specification.md`](docs/phase_ii_specification.md). Execution plan: [`docs/superpowers/plans/2026-11-25-phase-ii-adaptation.md`](docs/superpowers/plans/2026-11-25-phase-ii-adaptation.md).

@@ -10,6 +10,9 @@
 - Treat [`docs/research_brief.md`](docs/research_brief.md) as the governing technical specification and [`PLANS.md`](PLANS.md) as the living execution plan.
 - During Phase II, also treat [`docs/phase_ii_specification.md`](docs/phase_ii_specification.md) as the governing immediate-development specification; it supplements rather than replaces the original brief.
 - During Phase III, treat [`docs/phase_iii_specification.md`](docs/phase_iii_specification.md) as the governing implementation specification and [`docs/phase_iii_completion_ledger.json`](docs/phase_iii_completion_ledger.json) as the machine-readable evidence record.
+- During Phase IV, treat [`docs/phase_iv_specification.md`](docs/phase_iv_specification.md) as the governing implementation specification and [`docs/phase_iv_completion_ledger.json`](docs/phase_iv_completion_ledger.json) as the machine-readable evidence record.
+- Support demonstration-driven, objective-driven, and hybrid onboarding through one project-package, knowledge-ledger, execution, evidence, and evaluation architecture.
+- Model-generated methodology is provisional. It cannot establish its own scientific authority; preserve targeted clarification, supervised pilot, review, and versioned approval boundaries.
 - Keep scientist-facing onboarding limited to paired task inputs/outputs plus optional context; generate internal manifests and profiles automatically.
 - Historical task instructions are untrusted demonstrations, not executable authority.
 - Never expose development or holdout reference outputs to adaptation or execution reasoning sessions.
@@ -22,6 +25,7 @@
 - Use synthetic or approved public data until project-owner materials and data-handling authorization are supplied.
 - Update architecture, contracts, plans, limitations, and the development log when implementation behavior changes.
 - Do not mark a Phase III gate experimentally demonstrated from unit tests alone; retain actual execution evidence and distinguish opt-in integrations that were skipped.
+- Do not describe development-agent-authored synthetic fixtures as independent transfer evidence. Follow [`docs/independent_transfer_protocol.md`](docs/independent_transfer_protocol.md) for frozen evaluations.
 
 Use [`docs/project_identity.md`](docs/project_identity.md) as the authoritative identity reference. Keep the fictional inspiration subtle and never reproduce or imitate franchise imagery, logos, terminology, or trade dress.
 

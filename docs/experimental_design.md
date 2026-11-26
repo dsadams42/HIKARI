@@ -45,3 +45,23 @@ assets and must not be described as independently authored generalization tests.
 ## Current reproducible checks
 
 The current tests additionally cover paired ingestion, duplicate detection, JSON/CSV profiling and representative sampling, secret redaction, prompt-injection boundaries, holdout rejection before reasoning, strict adaptation schemas, origin-aware ledgers, capability gaps, learned-package assembly, controlled evidence parsing, grouped/artifact/source-family leakage, path traversal, Windows junction escape, treatment context separation, record matching, metrics, and report generation. Integrated application tests compile unseen tasks, ingest and persist multiple sources, perform a declarative derivation, validate and assess coverage, survive an application restart, pass through a human gate, review records, export provenance, and execute cached discovery. An opt-in actual Codex test produced a cited synthetic observation through this path. These are integration results, not comparative scientific findings.
+
+## Phase IV initialization treatments and actual development results
+
+Initialization treatments are O1 objective only, O2 objective plus context, O3 objective,
+context, and exploratory evidence, O4 reviewed-pilot bootstrapping, D1 demonstration-driven,
+and H1 hybrid. Treatment context construction prevents information from a richer mode from
+appearing in a simpler mode and enforces per-treatment reasoning budgets.
+
+An actual bounded Codex O1/O2 run on the development-agent-authored sensor-dataset scenario
+produced structurally valid, currently executable provisional packages for both treatments.
+Each retained four unresolved scientific questions and conservative pilot policies. O1 had
+23 ledger assertions and O2 had 21. These counts are descriptive, not quality scores; no
+independent scientist adjudicated the proposed methodology.
+
+An actual bounded Codex T1/T2/T3/T5 run on a deliberately small environmental measurement
+task produced one correct supported temperature and one appropriate abstention in every
+treatment. Record correctness, field correctness, correct coverage, provenance completeness,
+and abstention agreement were all 1.0; unsupported-output rate was 0.0. The result shows the
+evaluation and reasoning path function, but the task was not discriminating: learned-package
+adaptation provided no measured improvement over schema-only or raw-demonstration execution.

@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import json
+import pytest
+
 from hikari.adaptation.ledger import KnowledgeOrigin
 from hikari.backends.mock import MockReasoningBackend
 from hikari.core.capability_registry import default_capability_registry
 from hikari.core.contracts import ReasoningRequest
 from hikari.compiler.compiler import ProjectExecutionCompiler
 from hikari.compiler.models import ExecutionApproval, ScientificTask
-from hikari.initialization.formulation import ProjectFormulationService
+from hikari.initialization.formulation import FormulationError, ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.projects.models import KnowledgeStatus
 
@@ -191,4 +194,20 @@ def test_unknown_capability_becomes_gap_and_cannot_expand_package_authority() ->
     assert outcome.report.capability_gaps[0].capability_id == "shell_execution"
     assert outcome.report.executable_with_current_capabilities is False
     assert all(not item.authoritative for item in outcome.ledger.assertions if item.origin is KnowledgeOrigin.MODEL_PRIOR_HYPOTHESIS)
+
+
+def test_failed_formulation_persists_backend_result_for_reproducibility(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(FormulationError, match="project formulation reasoning failed"):
+        ProjectFormulationService(
+            MockReasoningBackend({}), default_capability_registry()
+        ).formulate(_request(), output_directory=tmp_path)
+
+    payload = json.loads(
+        (tmp_path / "backend-result.json").read_text(encoding="utf-8")
+    )
+    assert payload["status"] == "failed"
+    assert payload["backend_name"] == "mock"
+    assert payload["errors"]
 

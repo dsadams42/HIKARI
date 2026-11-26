@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import json
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
@@ -25,6 +26,7 @@ class ComparativeExperimentResult(BaseModel):
     metrics: dict[str, EvaluationMetrics]
     report_json: str
     report_markdown: str
+    treatment_runs_json: str
 
 
 class ComparativeExperimentService:
@@ -48,6 +50,7 @@ class ComparativeExperimentService:
             raise ValueError("adaptation records are not independent evaluation tasks")
         runner = TreatmentRunner()
         metrics: dict[ExperimentTreatment, EvaluationMetrics] = {}
+        runs = {}
         for spec in specs:
             try:
                 executor = executors[spec.treatment]
@@ -56,6 +59,7 @@ class ComparativeExperimentService:
                     f"missing executor for {spec.treatment.value}"
                 ) from exc
             run = runner.execute(spec, executor=executor)
+            runs[spec.treatment.value] = run
             matched = match_records(run.output.records, references, matching)
             metrics[spec.treatment] = calculate_metrics(
                 matched,
@@ -75,12 +79,23 @@ class ComparativeExperimentService:
             partition=partition,
             limitations=limitations,
         )
+        runs_path = destination / "treatment-runs.json"
+        runs_path.write_text(
+            json.dumps(
+                {key: value.model_dump(mode="json") for key, value in runs.items()},
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         return ComparativeExperimentResult(
             experiment_id=experiment_id,
             partition=partition,
             metrics={key.value: value for key, value in metrics.items()},
             report_json=str(report.json_path.resolve()),
             report_markdown=str(report.markdown_path.resolve()),
+            treatment_runs_json=str(runs_path.resolve()),
         )
 
 

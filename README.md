@@ -4,7 +4,7 @@
 
 ### Generalized by design. Specialized through learning.
 
-**Status:** HIKARI v0.1 · Integrated experimental research system
+**Status:** HIKARI v0.2 development candidate · Objective-driven experimental research system
 
 </div>
 
@@ -136,7 +136,31 @@ Phase III adds:
 - isolated treatment evaluation and bounded iterative package refinement;
 - six synthetic project portfolios and a thin localhost Streamlit workbench.
 
+Phase IV adds:
+
+- demonstration-driven, objective-driven, and hybrid onboarding through one shared
+  project-package and knowledge-ledger architecture;
+- bounded project formulation with methodology alternatives, targeted clarification,
+  provisional policy, capability-gap reporting, and immutable human responses;
+- supervised pilot execution and conversion of reviewed outputs, corrections, evidence,
+  and rationale into standard adaptation demonstrations;
+- a persistent restartable multi-round replay loop joining discovery, acquisition,
+  scientific execution, evidence persistence, coverage assessment, and gap follow-up;
+- CLI and workbench access to the three onboarding modes, repeated collection, and
+  reviewed-pilot export;
+- bounded Firecrawl crawl-job polling with authorization and request-budget boundaries;
+- objective-initialization and scientific-treatment experiment runners with persisted
+  actual outputs; and
+- a frozen-framework independent transfer protocol and expanded OASIS onboarding contract.
+
 An actual Codex-backed operator verification onboarded four synthetic demonstrations, generated and approved a learned package, executed an unseen task, reviewed six evidence-backed fields, and exported one accepted record with provenance. This is integration evidence, not a scientific performance claim.
+
+An actual Phase IV Codex comparison found no difference among T1 schema-only, T2 raw
+demonstrations, T3 learned package, and T5 explicit-rule execution on a small synthetic
+temperature task: all produced the same correct cited record and appropriate abstention.
+Actual O1 objective-only and O2 objective-plus-context runs both produced provisional,
+executable packages with four unresolved scientific questions. These are bounded development
+results, not independent validation of methodology quality or generalized scientific value.
 
 ## Setup and validation
 
@@ -185,6 +209,14 @@ uv run python -m hikari.phase_ii adapt .\examples\phase_ii\environmental_monitor
 ```
 
 See [`docs/oasis_demonstration_onboarding.md`](docs/oasis_demonstration_onboarding.md) before preparing real OASIS material.
+
+Run the Phase IV synthetic development comparisons (these invoke the authenticated Codex
+CLI and transfer only bundled synthetic material):
+
+```powershell
+uv run python scripts/run_phase_iv_comparison.py
+uv run python scripts/run_phase_iv_objective_comparison.py
+```
 
 The CLI also supports supervised local execution and recovery. Run `uv run hikari --help` for the exact commands. Scientific execution that uses Codex requires the explicit `--authorize-external-transfer` flag.
 
@@ -237,5 +269,5 @@ For local HTTP previewing from the repository root, any simple static file serve
 
 The authoritative identity reference is [`docs/project_identity.md`](docs/project_identity.md), the governing research specification is [`docs/research_brief.md`](docs/research_brief.md), and implemented architecture is documented in [`docs/architecture.md`](docs/architecture.md).
 
-Live Firecrawl is implemented but not verified because no authorized credential or external request budget is available. Real PDT/OASIS adaptation, independent frozen-framework transfer, confirmatory treatment comparisons, local-model testing, enterprise authentication, and production deployment remain future work. The current synthetic results establish integrated functionality only; they do not establish scientific effectiveness, generalization, or noninferiority to OASIS.
+Live Firecrawl is implemented but not verified because no authorized credential or external request budget is available. Real PDT/OASIS adaptation, independently authored frozen-framework transfer, confirmatory treatment comparisons, local-model testing, enterprise authentication, and production deployment remain future work. The current synthetic results establish integrated functionality only; they do not establish scientific effectiveness, generalization, or noninferiority to OASIS. See [`docs/independent_transfer_protocol.md`](docs/independent_transfer_protocol.md).
 

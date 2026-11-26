@@ -208,3 +208,50 @@ extraction. Runtime scientific stages are now rebuilt in a canonical dependency 
 package configuration selects stages but cannot place validation before extraction. The
 final deterministic count is 233.
 
+## 2026-11-26 — Phase IV objective-driven initialization and readiness
+
+### Integrated implementation
+
+- Added demonstration-driven, objective-driven, and hybrid initialization contracts that
+  converge on the existing project package, knowledge ledger, compiler, evidence store,
+  and experimental workbench.
+- Added bounded project formulation, methodology alternatives, high-impact clarification,
+  immutable human-confirmed revisions, capability-gap reporting, and provisional supervised
+  execution boundaries.
+- Added persistent multi-round replay collection joining discovery, acquisition, scientific
+  execution, observation persistence, aggregate coverage, targeted follow-up, budgets,
+  restart recovery, and explicit incomplete terminal states.
+- Added supervised pilot export. Only reviewed/accepted or corrected observations can become
+  paired demonstrations; source evidence and review history remain attached.
+- Added CLI and workbench surfaces for all onboarding modes, replay collection, and pilot
+  bootstrapping, plus two explicitly synthetic greenfield initialization scenarios.
+- Re-verified the Firecrawl v2 search, scrape, map, crawl-start, and crawl-status contracts
+  and added bounded polling for asynchronous crawl jobs. Live verification remains blocked.
+
+### Actual bounded Codex experiments
+
+The first T1/T2/T3/T5 development comparison executed one actual Codex reasoning call per
+treatment against the same synthetic evidence and budget. Every treatment returned the same
+correct 21.0 °C observation with the supplied evidence fragment, abstained from the ambiguous
+station, achieved 1.0 record/field correctness, correct coverage, provenance, and abstention
+agreement, and produced no unsupported observation. This is an important null result: the
+small task did not demonstrate an advantage from demonstrations or a learned package.
+
+The first objective-only attempt exposed an incompatible structured-output schema. Failed
+formulation results are now persisted before raising, and the Codex backend converts valid
+local schemas to the provider's strict required-property form without changing local
+validation. The formulation condition language was also replaced with the compiler's closed
+allowlisted clause model. A subsequent actual O1/O2 run succeeded: both produced valid,
+currently executable provisional packages and four unresolved scientific questions. O1
+recorded 23 assertions and O2 recorded 21. No independent scientist evaluated their quality.
+
+### Remaining boundaries
+
+- No Firecrawl credential, live-transfer authorization, or request budget was available, so
+  no live endpoint was called.
+- No independently authored benchmark or scientist adjudication was supplied. The frozen
+  transfer protocol is ready, but transfer performance remains untested.
+- The actual scientific comparison was deliberately small and non-discriminating. T4 remains
+  implemented and Codex-integrated but needs a task with genuine development failures before
+  its comparative value can be evaluated.
+

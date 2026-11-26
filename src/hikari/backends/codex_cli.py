@@ -7,6 +7,7 @@ import hashlib
 import subprocess
 import tempfile
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,33 @@ from hikari.core.contracts import (
 
 
 Runner = Callable[[list[str], str, float], subprocess.CompletedProcess[str]]
+
+
+def _strict_output_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Convert a valid local schema to the strict structured-output subset.
+
+    Codex structured outputs require every declared object property to appear in
+    ``required``. Optional values remain optional semantically by using nullable
+    types; Pydantic defaults are local concerns and are not sent to the provider.
+    """
+
+    normalized = deepcopy(schema)
+
+    def visit(value: Any) -> None:
+        if isinstance(value, dict):
+            value.pop("default", None)
+            properties = value.get("properties")
+            if isinstance(properties, dict):
+                value["required"] = list(properties)
+                value["additionalProperties"] = False
+            for child in value.values():
+                visit(child)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child)
+
+    visit(normalized)
+    return normalized
 
 
 @dataclass(frozen=True)
@@ -198,7 +226,8 @@ class CodexCliBackend(ReasoningBackend):
                 schema_path = workdir / "output-schema.json"
                 output_path = workdir / "last-message.json"
                 schema_path.write_text(
-                    json.dumps(request.output_schema, sort_keys=True), encoding="utf-8"
+                    json.dumps(_strict_output_schema(request.output_schema), sort_keys=True),
+                    encoding="utf-8",
                 )
                 completed = self._runner(
                     self._command(schema_path, output_path, workdir),

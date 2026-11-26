@@ -9,8 +9,9 @@
 - Text-based PDF extraction retains pages and completeness warnings. OCR, complex layouts, comprehensive table reconstruction, and scanned-document understanding are unavailable.
 - Entity similarity is a candidate signal, not calibrated identity confidence. Spatial operations are limited to controlled WGS84 validation, distance, and point-in-polygon fixtures; there is no external gazetteer or general CRS transformation.
 - Declarative rules cover a restricted trusted operator set. Unsupported project computations become capability gaps; HIKARI does not execute generated code to hide them.
-- Coverage objectives are package declarations, not proof of scientific completeness. Gap follow-up is bounded, while dynamic multi-round replay acquisition is not yet integrated into the operator application.
-- The workbench's T1/T2/T3/T5 button verifies treatment protocol, matching, metrics, and reporting using controlled executor outputs. It is not a scientific performance experiment.
+- Coverage objectives are package declarations, not proof of scientific completeness. The persistent replay loop performs bounded multi-round gap follow-up, but source ranking and stopping policies remain experimental.
+- Objective-driven formulation proposes executable methodology but does not validate scientific fitness for use. Clarification and supervised review remain mandatory where meaning or downstream use is unresolved.
+- Reviewed-pilot bootstrapping currently emits a flat entity-attribute CSV and rejects multiple accepted values for one entity/attribute.
 
 ## External blockers
 
@@ -22,7 +23,9 @@
 
 - Whether HIKARI recovers scientifically correct, identifiable project policies from real positive demonstrations is unknown.
 - The demonstration quantity, diversity, evidence enrichment, and clarification burden required for useful specialization remain empirical questions.
-- No actual scientific T1/T2/T3/T5 comparison has established value beyond raw demonstrations or a capable direct agent.
+- One actual bounded Codex T1/T2/T3/T5 comparison was completed on a small synthetic temperature task. All treatments produced the same correct supported record and the same appropriate abstention, so it established no measurable adaptation advantage. This is a negative/inconclusive development result, not evidence of equivalence.
+- Actual Codex O1 and O2 formulation each produced a valid provisional package and four targeted unresolved questions. This demonstrates runtime formulation, not scientific correctness or fitness for use.
+- T4 has executable refinement infrastructure and actual Codex integration coverage, but it has not yet been compared on a discriminating scientific task in the Phase IV treatment report.
 - Synthetic integration success does not establish cross-project generalization, real-world source discovery quality, or noninferiority to OASIS.
 - Historical outputs may contain errors and are not automatically ground truth. Independent scientific adjudication remains necessary.
 - Source relevance, publisher preference, and search rank do not establish scientific authority or correctness.

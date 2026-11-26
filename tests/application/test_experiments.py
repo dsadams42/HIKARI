@@ -93,3 +93,11 @@ def test_comparative_service_executes_four_treatments_and_scores_actual_outputs(
     assert "Controlled executor outputs" in Path(result.report_markdown).read_text(
         encoding="utf-8"
     )
+    runs = json.loads(Path(result.treatment_runs_json).read_text(encoding="utf-8"))
+    assert runs["t3_learned_package"]["output"]["records"] == [supported]
+    assert runs["t1_schema_only"]["exposed_context"] == [
+        "task",
+        "evidence",
+        "output_schema",
+        "budget",
+    ]

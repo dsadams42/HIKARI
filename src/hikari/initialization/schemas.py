@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -35,9 +35,31 @@ class TaskVariableProposal(FormulationModel):
     required: bool = True
 
 
+ConditionScalar = str | int | float | bool | None
+
+
+class ConditionClauseProposal(FormulationModel):
+    input_path: str = Field(min_length=1)
+    operator: Literal[
+        "exists",
+        "equals",
+        "eq",
+        "not_equals",
+        "ne",
+        "in",
+        "not_in",
+        "contains",
+        "greater_than",
+        "greater_than_or_equal",
+        "less_than",
+        "less_than_or_equal",
+    ]
+    value: ConditionScalar | tuple[ConditionScalar, ...]
+
+
 class ConditionalRequirementProposal(FormulationModel):
     requirement_id: str = Field(pattern=IDENTIFIER_PATTERN)
-    condition: dict[str, Any]
+    condition: ConditionClauseProposal
     requirement: str = Field(min_length=1)
 
 
@@ -75,6 +97,7 @@ class FormulationProposal(FormulationModel):
 __all__ = [
     "AdditionalCapabilityRequirement",
     "AttributeProposal",
+    "ConditionClauseProposal",
     "ConditionalRequirementProposal",
     "EntityTypeProposal",
     "FormulationProposal",

@@ -135,6 +135,11 @@ class ProjectFormulationService:
         )
         result = self.backend.reason(reasoning_request)
         if result.status is not ReasoningStatus.SUCCEEDED or result.structured_output is None:
+            if output_directory is not None:
+                _write_json(
+                    output_directory / "backend-result.json",
+                    result.model_dump(mode="json"),
+                )
             raise FormulationError(
                 "project formulation reasoning failed: "
                 + ("; ".join(result.errors) or result.status.value)
@@ -250,7 +255,7 @@ class ProjectFormulationService:
         conditionals = tuple(
             ConditionalRequirement(
                 requirement_id=item.requirement_id,
-                condition={"all": [item.condition]},
+                condition={"all": [item.condition.model_dump(mode="json")]},
                 requirement=item.requirement,
                 status=KnowledgeStatus.UNRESOLVED,
             )

@@ -112,6 +112,34 @@ match the validated package output schema. This keeps downstream review and expo
 project-configurable while preserving the original fragment citation on every split
 observation.
 
+## Implemented Phase IV paths
+
+Phase IV adds one convergent initialization boundary:
+
+```text
+historical demonstrations ─┐
+scientific objective ──────┼─► ProjectInitializationService
+optional context/material ─┘             │
+                                         ▼
+                         package + knowledge ledger + questions
+                                         │
+                     clarification / supervised pilot / review
+                                         │
+                                         ▼
+                            reviewed paired demonstrations
+```
+
+The objective formulation call is bounded, receives no tools, and returns a strict typed
+proposal. Trusted local code assembles the package and marks model-prior methodology
+tentative. Clarification creates an immutable child package. Human-reviewed pilots re-enter
+the existing demonstration contract; unreviewed outputs cannot become reference outputs.
+
+`MultiRoundCollectionCoordinator` owns durable replay collection state. Each round discovers
+and acquires authorized artifacts, calls the existing scientific execution application,
+persists resulting evidence and observations, calculates aggregate coverage, creates targeted
+follow-up objectives, and records budget or no-new-information stopping. Restart resumes from
+the stored round without duplicating previously persisted scientific records.
+
 ## Dependency posture
 
 The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, pypdf, Pint, and the locally installed Codex CLI. The orchestration layer is custom. Firecrawl v2 is an optional credential-gated HTTP provider rather than a required runtime dependency. No external agent framework or graph database is required.
