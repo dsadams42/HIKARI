@@ -8,15 +8,17 @@ DRY_RUN="${HIKARI_LAUNCHER_DRY_RUN:-0}"
 PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export PATH
 
-if ! command -v uv >/dev/null 2>&1; then
-    case "$DRY_RUN" in
-        1|true|TRUE|yes|YES|on|ON)
-            printf '%s\n' "DRY RUN: would install uv from https://astral.sh/uv/install.sh."
-            printf '%s\n' "DRY RUN: would start HIKARI after prerequisite setup."
-            exit 0
-            ;;
-    esac
+case "$DRY_RUN" in
+    1|true|TRUE|yes|YES|on|ON)
+        port="${HIKARI_WORKBENCH_PORT:-8501}"
+        printf '%s\n' "DRY RUN: would install uv if missing from https://astral.sh/uv/install.sh."
+        printf '%s\n' "DRY RUN: would install Codex if missing, verify login, and offer an update."
+        printf '%s\n' "DRY RUN: would synchronize Python 3.12 and start HIKARI at http://127.0.0.1:$port."
+        exit 0
+        ;;
+esac
 
+if ! command -v uv >/dev/null 2>&1; then
     printf '%s\n' "uv is not installed; installing it from Astral's official installer."
     installer="$(mktemp "${TMPDIR:-/tmp}/hikari-uv.XXXXXX")"
     trap 'rm -f "$installer"' EXIT HUP INT TERM

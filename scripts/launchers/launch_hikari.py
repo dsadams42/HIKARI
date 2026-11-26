@@ -137,7 +137,13 @@ def run_launcher(
                         "Codex update failed and the existing installation is unusable"
                     )
             else:
-                dependencies.run((codex, "--version"))
+                updated_version = dependencies.run((codex, "--version"))
+                if updated_version.returncode != 0:
+                    raise LauncherError(
+                        "Codex updated but the resulting version check failed"
+                    )
+                if updated_version.stdout.strip():
+                    dependencies.output(f"Using {updated_version.stdout.strip()}.")
 
     dependencies.output("Synchronizing the HIKARI Python environment.")
     sync = dependencies.run((uv, "sync", "--python", "3.12", "--extra", "dev"))

@@ -15,14 +15,19 @@ function Add-UserToolPaths {
 }
 
 Add-UserToolPaths
+if ($dryRun) {
+    $port = $env:HIKARI_WORKBENCH_PORT
+    if ([string]::IsNullOrWhiteSpace($port)) {
+        $port = "8501"
+    }
+    Write-Host "DRY RUN: would install uv if missing from https://astral.sh/uv/install.ps1."
+    Write-Host "DRY RUN: would install Codex if missing, verify login, and offer an update."
+    Write-Host "DRY RUN: would synchronize Python 3.12 and start HIKARI at http://127.0.0.1:$port."
+    exit 0
+}
+
 $uv = Get-Command uv -ErrorAction SilentlyContinue
 if (-not $uv) {
-    if ($dryRun) {
-        Write-Host "DRY RUN: would install uv from https://astral.sh/uv/install.ps1."
-        Write-Host "DRY RUN: would start HIKARI after prerequisite setup."
-        exit 0
-    }
-
     Write-Host "uv is not installed; installing it from Astral's official installer."
     $installer = Join-Path ([IO.Path]::GetTempPath()) (
         "hikari-uv-{0}.ps1" -f [guid]::NewGuid().ToString("N")

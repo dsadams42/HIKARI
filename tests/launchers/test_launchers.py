@@ -33,11 +33,13 @@ class RecordingRuntime:
         login_statuses: list[int] | None = None,
         update_status: int = 0,
         prompt_response: str = "n",
+        versions: list[str] | None = None,
     ) -> None:
         self.codex_present = codex_present
         self.login_statuses = list(login_statuses or [0])
         self.update_status = update_status
         self.prompt_response = prompt_response
+        self.versions = list(versions or ["codex-cli test-version"])
         self.commands: list[tuple[str, ...]] = []
         self.messages: list[str] = []
         self.installs: list[str] = []
@@ -58,7 +60,8 @@ class RecordingRuntime:
         if normalized[1:] == ("update",):
             return CommandResult(self.update_status, "")
         if normalized[1:] == ("--version",):
-            return CommandResult(0, "codex-cli test-version")
+            version = self.versions.pop(0) if len(self.versions) > 1 else self.versions[0]
+            return CommandResult(0, version)
         return CommandResult(0, "")
 
     def prompt(self, message: str) -> str:
@@ -141,6 +144,23 @@ def test_confirmed_update_failure_warns_and_uses_working_existing_codex() -> Non
     assert any("update failed" in message.lower() for message in runtime.messages)
 
 
+def test_confirmed_update_displays_the_resulting_codex_version() -> None:
+    runtime = RecordingRuntime(
+        prompt_response="y",
+        versions=["codex-cli old-version", "codex-cli new-version"],
+    )
+
+    result = run_launcher(
+        LauncherConfig(port=8501, skip_browser=True),
+        runtime.dependencies(),
+        platform_name="win32",
+        project_root=ROOT,
+    )
+
+    assert result == 0
+    assert any("codex-cli new-version" in message for message in runtime.messages)
+
+
 @pytest.mark.parametrize("value", ["0", "1023", "65536", "not-a-port"])
 def test_environment_rejects_invalid_workbench_port(value: str) -> None:
     with pytest.raises(ValueError, match="HIKARI_WORKBENCH_PORT"):
@@ -221,3 +241,44 @@ def test_windows_wrapper_dry_run_is_side_effect_free(tmp_path: Path) -> None:
     assert "DRY RUN" in completed.stdout
     assert "install uv" in completed.stdout
     assert "start HIKARI" in completed.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell dry run is Windows-only")
+def test_windows_dry_run_never_invokes_an_existing_uv(tmp_path: Path) -> None:
+    powershell = os.environ.get("SystemRoot", r"C:\Windows") + (
+        r"\System32\WindowsPowerShell\v1.0\powershell.exe"
+    )
+    sentinel = tmp_path / "uv-was-invoked.txt"
+    fake_uv = tmp_path / "uv.cmd"
+    fake_uv.write_text(
+        f'@echo invoked>"{sentinel}"\r\n@exit /b 0\r\n',
+        encoding="utf-8",
+    )
+    environment = dict(os.environ)
+    environment["PATH"] = str(tmp_path)
+    environment["HOME"] = str(tmp_path)
+    environment["USERPROFILE"] = str(tmp_path)
+    environment["LOCALAPPDATA"] = str(tmp_path / "local")
+    environment["APPDATA"] = str(tmp_path / "roaming")
+    environment["HIKARI_LAUNCHER_DRY_RUN"] = "1"
+
+    completed = subprocess.run(
+        [
+            powershell,
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(ROOT / "scripts" / "launchers" / "launch_hikari.ps1"),
+        ],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert not sentinel.exists()
+    assert "DRY RUN" in completed.stdout
