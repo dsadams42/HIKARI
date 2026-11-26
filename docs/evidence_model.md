@@ -46,3 +46,19 @@ The dependency is a pure-Python, BSD-3-Clause maintained library. The current co
 The in-memory `LineageGraph` and repository-backed lineage traversal deterministically reconstruct observation, derivation, evidence-fragment, and source-artifact dependencies. Persisted lineage additionally retains the project-package digest, workflow run, and scientific rule identifiers. It rejects cycles and missing observation/fragment mappings during traversal and remains reconstructable after application restart.
 
 The scientific repository does not yet make filesystem payload creation and SQLite metadata insertion one indivisible transaction; an interrupted artifact write may leave an unreferenced content object, which is safe but requires later garbage collection. Formal W3C PROV serialization and probabilistic uncertainty propagation remain deferred.
+
+## Multilingual provenance
+
+`LanguageIdentification` records the source fragment, detector/version, candidates,
+mixed-language spans, score semantics, warnings, and indeterminate state. Scores are
+provider-relative, not calibrated probabilities. `TranslationRecord` links the original
+fragment and identification to literal translated text, provider/model digests, route,
+preservation checks, warnings, disposition, and review state. `TranslationInterpretation` is a
+separate optional record for glossary-aware terminology, alternatives, and warnings; it cannot
+replace the original fragment or literal translation.
+
+Claims and observations may cite translation and interpretation identifiers alongside original
+evidence fragments. SQLite link tables preserve these relationships, repository traversal
+reconstructs them after restart, and provenance export includes the full records. A missing
+model fails before batch persistence; a failed preservation check persists as a review-requiring
+warning instead of silently accepting an altered quantity.

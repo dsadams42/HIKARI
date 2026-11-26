@@ -153,3 +153,30 @@ byte-exact webpage snapshot. Firecrawl remains a distinct provider and experimen
 ## Dependency posture
 
 The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, pypdf, Pint, and the locally installed Codex CLI. The orchestration layer is custom. Codex native search uses the existing authenticated CLI and does not require a Firecrawl key. Firecrawl v2 remains an optional credential-gated HTTP provider rather than a required runtime dependency. No external agent framework or graph database is required.
+
+## Multilingual evidence processing
+
+Multilingual processing is an explicit pair of generalized capabilities between acquisition
+and extraction: `language_identification` and `evidence_translation`. A project package may
+declare its working and output languages, expected source languages, allowed routes, glossary,
+protected terms, budgets, ambiguity policy, and unsupported-language behavior. The compiler
+orders identification and translation ahead of extraction and does not accept model paths or
+executables from learned package content.
+
+The local implementation uses Lingua for identification and a provider interface whose first
+adapter is CTranslate2 with SentencePiece tokenizers. Model installation is an operator action,
+never a workflow action. The catalog pins route, revision, license, archive checksum, installed
+directory checksum, required files, and tokenizer names. Downloads require an explicit flag;
+the bundled catalog contains no model entries and therefore authorizes no real route by default.
+
+For each source fragment, HIKARI preserves four distinct layers: original evidence, detector
+output, literal translation, and optional bounded terminology interpretation. The original is
+the citation authority. Literal text is never overwritten by interpretation. Deterministic
+checks cover numbers, dates, coordinates, URLs, units, identifiers, and protected terms. Batch
+records commit transactionally before extraction, and observations retain translation and
+interpretation identifiers in lineage. Unsupported routes abstain or fail by package policy;
+preservation failures and ambiguous interpretations require review.
+
+Deterministic fake providers verify orchestration without claiming language quality. Real model
+verification is opt-in and requires authorized, checksum-validated assets. No real route has
+been verified in the checked-in configuration.

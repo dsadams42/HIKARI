@@ -87,7 +87,7 @@ def _package() -> ProjectPackage:
 
 
 def _backend(seen: list[ReasoningRequest] | None = None) -> MockReasoningBackend:
-    response = {
+    response: dict[str, object] = {
             "observations": [
                 {
                     "observation_id": "obs-es",

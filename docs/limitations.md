@@ -14,6 +14,17 @@
 - Reviewed-pilot bootstrapping currently emits a flat entity-attribute CSV and rejects multiple accepted values for one entity/attribute.
 - Codex native web search and provisional retrieval are live-verified on bounded public USGS and EPA cases. One USGS retrieval completed package-governed extraction, entity resolution, semantic validation, human review, lineage reconstruction, and schema-driven export. Retrieval remains a citation-backed, model-mediated representation rather than preserved page bytes; it requires scientific review and is not an archival source snapshot.
 - The Windows guided launcher is execution-tested. The macOS launcher shares the tested Python coordinator and has static contract coverage, but it has not yet been executed on macOS; official Mac compatibility remains unverified.
+- Multilingual contracts, local detection, provider abstraction, transactional workflow,
+  preservation checks, provenance, CLI, and review UI are deterministic-tested. The bundled
+  model catalog is empty, and no real CTranslate2 route has been installed or verified.
+  Fake-provider success demonstrates orchestration only, not translation quality.
+- Lingua is not a scientific language adjudicator. Short, numeric, mixed, or unsupported text
+  may remain indeterminate or require review. Model quality, terminology behavior, language
+  coverage, and licensing vary by separately supplied translation model.
+- Preservation checks detect important token loss but cannot establish semantic fidelity.
+  Optional Codex terminology interpretation may share model errors and remains a derived,
+  reviewable aid. Authoritative output-language rendering distinct from the working language is
+  not yet implemented.
 
 ## External blockers
 

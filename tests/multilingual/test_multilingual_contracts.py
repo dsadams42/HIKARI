@@ -80,7 +80,7 @@ def test_translation_and_interpretation_remain_separate_immutable_records() -> N
 
     assert translation.literal_text != interpretation.interpreted_text
     with pytest.raises(ValidationError):
-        translation.literal_text = "changed"  # type: ignore[misc]
+        translation.literal_text = "changed"  # type: ignore[invalid-assignment]
 
 
 def test_claims_and_observations_retain_original_and_translation_references() -> None:

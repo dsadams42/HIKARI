@@ -20,6 +20,9 @@ The current single-file JSON/YAML package contains:
 - project invariants, typed task variables, and conditional requirements;
 - knowledge-ledger references and explicit generalized-capability gaps.
 - optional typed declarative rules using a closed transformation and derivation operator vocabulary.
+- an optional typed language policy defining working/output languages, expected sources,
+  approved routes, translation scope and budgets, glossary, protected terms, ambiguity review,
+  unsupported-language behavior, and epistemic status.
 
 Supported rule states additionally include `experimentally_supported` and `contradicted`. Demonstration-supported, tentative, and conflicting rules must retain at least one supporting demonstration identifier. The richer scientific knowledge ledger separately records origin, contradictory examples, alternative interpretations, confirmation requirements, revision history, and associated package versions.
 
@@ -28,6 +31,12 @@ The single-pass adapter produces a strict intermediate proposal. Trusted HIKARI 
 Packages may only declare identifiers from HIKARI's controlled foundational-capability vocabulary, and agents may only reference capabilities declared by their package. At execution time, the engine separately rejects an agent capability that is known but not yet implemented by that runtime. Packages declare a contract version and an independent project-package version. They receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
 
 Declarative rules cannot contain Python, shell commands, or arbitrary expressions. The trusted rule engine supports explicit type, unit, date, category, text, and identifier normalization; missing-value coalescing; allowlisted arithmetic; weighted combinations; and aggregations. It uses Pint for dimensional validation and retains package-declared output-unit labels, input values, units, assumptions, evidence fragments, rule version, and observation dependencies. Missing inputs do not produce a value. Dimensional mismatches and division by zero fail explicitly. Pint 0.26.x is used under its BSD-3-Clause license; see the [official package record](https://pypi.org/project/Pint/).
+
+A language policy requires both multilingual capability identifiers. Adaptation and formulation
+may propose languages, routes, and terminology, but cannot select provider executables, local
+model paths, downloads, or tool permissions. Demonstration-supported policies retain their
+support status; objective-only model proposals remain tentative. Provider/model availability is
+validated independently at execution time.
 
 ## Lifecycle and reproducibility
 

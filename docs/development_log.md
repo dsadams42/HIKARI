@@ -313,3 +313,22 @@ and four unresolved questions. No independent scientist evaluated their quality.
 - Windows bootstrap execution and the shared coordinator are covered by deterministic tests.
   macOS bootstrap and file-mode contracts are present but remain unverified on real Mac hardware.
 
+## 2026-11-26 — Multilingual evidence processing
+
+- Added provider-neutral language identification, literal translation, and optional terminology-
+  interpretation contracts. Original source fragments remain authoritative.
+- Added local Lingua detection, CTranslate2/SentencePiece provider infrastructure, a checksum-
+  and license-aware model store, scientific-token preservation checks, transactional
+  persistence, lineage, and export.
+- Extended learned and objective-proposed packages with versioned language policy. Supported
+  rules retain demonstration status; objective-only proposals remain tentative. Model output
+  cannot select executable or filesystem paths.
+- Integrated multilingual operations before extraction in resumable workflows. Controlled
+  Spanish and Russian fixtures retained original citations, derived translations, observation
+  links, restart idempotency, and review requirements. Batch failure left no partial rows.
+- Added CLI model management, diagnostic-only translation, workbench review/diagnostics,
+  route-disaggregated evaluation, and security tests for prompt injection, secret redaction,
+  unauthorized downloads, traversal identifiers, and untranslated-evidence abstention.
+- Real local-model verification remains skipped because no approved assets or routes are
+  configured. Fake-provider tests are integration evidence, not multilingual validation.
+

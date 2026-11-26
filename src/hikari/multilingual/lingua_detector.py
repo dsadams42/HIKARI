@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from importlib.metadata import version
+from typing import Any
 
 from lingua import Language, LanguageDetector, LanguageDetectorBuilder
 
@@ -21,7 +22,7 @@ def _tag(language: Language) -> str:
     return code.name.lower()
 
 
-_BY_TAG = {_tag(language): language for language in Language.all() if language.iso_code_639_1}
+_BY_TAG = {_tag(language): language for language in Language.all()}
 
 
 class LinguaLanguageDetector:
@@ -53,7 +54,7 @@ class LinguaLanguageDetector:
         self, text: str, *, candidate_languages: tuple[str, ...] = ()
     ) -> LanguageIdentification:
         digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
-        base = {
+        base: dict[str, Any] = {
             "identification_id": f"language-{digest}",
             "fragment_id": f"fragment-{digest}",
             "detector_id": self.detector_id,

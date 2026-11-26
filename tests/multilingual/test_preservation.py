@@ -3,10 +3,17 @@ from __future__ import annotations
 from hikari.multilingual.preservation import validate_preservation
 
 
-def _by_type(source: str, translated: str, **kwargs: object) -> dict[str, bool]:
+def _by_type(
+    source: str,
+    translated: str,
+    *,
+    protected_terms: tuple[str, ...] = (),
+) -> dict[str, bool]:
     return {
         item.check_type: item.passed
-        for item in validate_preservation(source, translated, **kwargs)
+        for item in validate_preservation(
+            source, translated, protected_terms=protected_terms
+        )
     }
 
 

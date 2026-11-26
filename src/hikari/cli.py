@@ -28,7 +28,7 @@ from hikari.discovery.service import DiscoveryObjective
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import ProjectInitializationService
-from hikari.multilingual.base import TranslationProvider
+from hikari.multilingual.base import LanguageDetector, TranslationProvider
 from hikari.multilingual.catalog import ModelCatalog, ModelStore
 from hikari.multilingual.models import TranslationRequest
 from hikari.multilingual.preservation import validate_preservation
@@ -202,7 +202,7 @@ def _runtime_multilingual(
     arguments: argparse.Namespace,
     *,
     provider_override: TranslationProvider | None = None,
-) -> tuple[object, TranslationProvider]:
+) -> tuple[LanguageDetector, TranslationProvider]:
     try:
         from hikari.multilingual.ctranslate2_provider import (
             CTranslate2TranslationProvider,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -92,6 +93,15 @@ def _policy_digest(policy: LanguagePolicy) -> str:
         separators=(",", ":"),
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+_SECRET_ASSIGNMENT = re.compile(
+    r"(?i)(\b(?:api[_-]?key|access[_-]?token|authorization|password|secret|credential)\b\s*[:=]\s*)([^\s,;]+)"
+)
+
+
+def _redacted_error(error: Exception) -> str:
+    return _SECRET_ASSIGNMENT.sub(r"\1[REDACTED]", str(error))
 
 
 class MultilingualEvidenceService:
@@ -252,7 +262,7 @@ class MultilingualEvidenceService:
         try:
             translated = self.translation_provider.translate(request)
         except (FileNotFoundError, RuntimeError, ValueError) as exc:
-            raise TranslationUnavailableError(str(exc)) from exc
+            raise TranslationUnavailableError(_redacted_error(exc)) from exc
         if len(translated.translated_text) > policy.max_characters:
             raise MultilingualBudgetError("translated text exceeds multilingual character budget")
 
