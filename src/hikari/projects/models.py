@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import AgentDefinition, IDENTIFIER_PATTERN
 from hikari.core.capabilities import KNOWN_CAPABILITIES
+from hikari.transformations.models import DeclarativeRule
 
 
 class ProjectModel(BaseModel):
@@ -113,6 +114,7 @@ class ProjectPackage(ProjectModel):
     conditional_requirements: tuple[ConditionalRequirement, ...] = ()
     knowledge_ledger_refs: tuple[str, ...] = ()
     capability_gaps: tuple[CapabilityGap, ...] = ()
+    declarative_rules: tuple[DeclarativeRule, ...] = ()
     extensions: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -143,4 +145,7 @@ class ProjectPackage(ProjectModel):
         rule_ids = [rule.rule_id for rule in self.knowledge_rules]
         if len(rule_ids) != len(set(rule_ids)):
             raise ValueError("knowledge rule identifiers must be unique")
+        executable_rule_ids = [rule.rule_id for rule in self.declarative_rules]
+        if len(executable_rule_ids) != len(set(executable_rule_ids)):
+            raise ValueError("declarative rule identifiers must be unique")
         return self

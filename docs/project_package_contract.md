@@ -19,6 +19,7 @@ The current single-file JSON/YAML package contains:
 - demonstration identifiers and extension metadata.
 - project invariants, typed task variables, and conditional requirements;
 - knowledge-ledger references and explicit generalized-capability gaps.
+- optional typed declarative rules using a closed transformation and derivation operator vocabulary.
 
 Supported rule states additionally include `experimentally_supported` and `contradicted`. Demonstration-supported, tentative, and conflicting rules must retain at least one supporting demonstration identifier. The richer scientific knowledge ledger separately records origin, contradictory examples, alternative interpretations, confirmation requirements, revision history, and associated package versions.
 
@@ -26,10 +27,12 @@ The single-pass adapter produces a strict intermediate proposal. Trusted HIKARI 
 
 Packages may only declare identifiers from HIKARI's controlled foundational-capability vocabulary, and agents may only reference capabilities declared by their package. At execution time, the engine separately rejects an agent capability that is known but not yet implemented by that runtime. Packages receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
 
+Declarative rules cannot contain Python, shell commands, or arbitrary expressions. The trusted rule engine supports explicit type, unit, date, category, text, and identifier normalization; missing-value coalescing; allowlisted arithmetic; weighted combinations; and aggregations. It uses Pint for dimensional validation and retains package-declared output-unit labels, input values, units, assumptions, evidence fragments, rule version, and observation dependencies. Missing inputs do not produce a value. Dimensional mismatches and division by zero fail explicitly. Pint 0.26.x is used under its BSD-3-Clause license; see the [official package record](https://pypi.org/project/Pint/).
+
 ## Synthetic packages
 
 `examples/projects/environmental-monitoring.json` and `examples/projects/dataset-inventory.json` are deliberately different, explicitly synthetic packages. They validate through the same generalized loader and demonstrate domain isolation. They are fixtures, not learned packages or scientific findings.
 
 ## Deferred contract features
 
-Package directories split across ontology, discovery, extraction, derivation, validation, workflow, and ledger files are deferred until the adaptation loop demonstrates a need. Version rollback, migrations, signatures, human policy-approval promotion, full executable derivation validation, and iterative adaptation-history selection are not yet implemented.
+Package directories split across ontology, discovery, extraction, derivation, validation, workflow, and ledger files are deferred until the adaptation loop demonstrates a need. Version rollback, signatures, human policy-approval promotion, scientific appropriateness adjudication of mathematically valid rules, and iterative adaptation-history selection are not yet implemented.
