@@ -16,6 +16,8 @@ class PersistedLineage:
     package_digests: tuple[str, ...]
     workflow_run_ids: tuple[str, ...]
     rule_ids: tuple[str, ...]
+    translation_ids: tuple[str, ...] = ()
+    translation_interpretation_ids: tuple[str, ...] = ()
 
 
 def reconstruct_lineage(database: Database, observation_id: str) -> PersistedLineage:
@@ -27,6 +29,8 @@ def reconstruct_lineage(database: Database, observation_id: str) -> PersistedLin
     runs: set[str] = set()
     rules: set[str] = set()
     active: set[str] = set()
+    translations: set[str] = set()
+    interpretations: set[str] = set()
 
     with database.connect() as connection:
         def visit(current: str) -> None:
@@ -51,6 +55,17 @@ def reconstruct_lineage(database: Database, observation_id: str) -> PersistedLin
                 (current,),
             ):
                 fragments.add(fragment["fragment_id"])
+            for translation in connection.execute(
+                "SELECT translation_id FROM observation_translations WHERE observation_id = ?",
+                (current,),
+            ):
+                translations.add(translation["translation_id"])
+            for interpretation in connection.execute(
+                """SELECT interpretation_id FROM observation_translation_interpretations
+                WHERE observation_id = ?""",
+                (current,),
+            ):
+                interpretations.add(interpretation["interpretation_id"])
             derivation = connection.execute(
                 "SELECT * FROM derivations WHERE output_observation_id = ?",
                 (current,),
@@ -94,6 +109,8 @@ def reconstruct_lineage(database: Database, observation_id: str) -> PersistedLin
         package_digests=tuple(sorted(packages)),
         workflow_run_ids=tuple(sorted(runs)),
         rule_ids=tuple(sorted(rules)),
+        translation_ids=tuple(sorted(translations)),
+        translation_interpretation_ids=tuple(sorted(interpretations)),
     )
 
 

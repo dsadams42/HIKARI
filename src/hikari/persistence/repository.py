@@ -18,6 +18,11 @@ from hikari.evidence.models import (
     ReviewDecision,
     SourceArtifact,
 )
+from hikari.multilingual.models import (
+    LanguageIdentification,
+    TranslationInterpretation,
+    TranslationRecord,
+)
 from hikari.persistence.database import Database
 from hikari.persistence.lineage import PersistedLineage, reconstruct_lineage
 from hikari.persistence.models import (
@@ -153,6 +158,57 @@ _RESOLUTION_SCHEMA = (
     )""",
 )
 
+_MULTILINGUAL_SCHEMA = (
+    """CREATE TABLE language_identifications (
+        identification_id TEXT PRIMARY KEY,
+        fragment_id TEXT NOT NULL,
+        content_json TEXT NOT NULL,
+        FOREIGN KEY(fragment_id) REFERENCES evidence_fragments(fragment_id)
+    )""",
+    """CREATE TABLE translations (
+        translation_id TEXT PRIMARY KEY,
+        fragment_id TEXT NOT NULL,
+        identification_id TEXT NOT NULL,
+        content_json TEXT NOT NULL,
+        FOREIGN KEY(fragment_id) REFERENCES evidence_fragments(fragment_id),
+        FOREIGN KEY(identification_id) REFERENCES language_identifications(identification_id)
+    )""",
+    """CREATE TABLE translation_interpretations (
+        interpretation_id TEXT PRIMARY KEY,
+        translation_id TEXT NOT NULL,
+        content_json TEXT NOT NULL,
+        FOREIGN KEY(translation_id) REFERENCES translations(translation_id)
+    )""",
+    """CREATE TABLE observation_translations (
+        observation_id TEXT NOT NULL,
+        translation_id TEXT NOT NULL,
+        PRIMARY KEY(observation_id, translation_id),
+        FOREIGN KEY(observation_id) REFERENCES scientific_observations(observation_id),
+        FOREIGN KEY(translation_id) REFERENCES translations(translation_id)
+    )""",
+    """CREATE TABLE observation_translation_interpretations (
+        observation_id TEXT NOT NULL,
+        interpretation_id TEXT NOT NULL,
+        PRIMARY KEY(observation_id, interpretation_id),
+        FOREIGN KEY(observation_id) REFERENCES scientific_observations(observation_id),
+        FOREIGN KEY(interpretation_id) REFERENCES translation_interpretations(interpretation_id)
+    )""",
+    """CREATE TABLE claim_translations (
+        claim_id TEXT NOT NULL,
+        translation_id TEXT NOT NULL,
+        PRIMARY KEY(claim_id, translation_id),
+        FOREIGN KEY(claim_id) REFERENCES claims(claim_id),
+        FOREIGN KEY(translation_id) REFERENCES translations(translation_id)
+    )""",
+    """CREATE TABLE claim_translation_interpretations (
+        claim_id TEXT NOT NULL,
+        interpretation_id TEXT NOT NULL,
+        PRIMARY KEY(claim_id, interpretation_id),
+        FOREIGN KEY(claim_id) REFERENCES claims(claim_id),
+        FOREIGN KEY(interpretation_id) REFERENCES translation_interpretations(interpretation_id)
+    )""",
+)
+
 
 class ScientificTransaction:
     def __init__(self, connection: sqlite3.Connection) -> None:
@@ -176,6 +232,68 @@ class ScientificTransaction:
             (fragment.fragment_id, fragment.artifact_id, _dump(fragment)),
         )
         return fragment.fragment_id
+
+    def _add_immutable(
+        self, table: str, key_column: str, identifier: str, values: tuple[Any, ...]
+    ) -> str:
+        content = str(values[-1])
+        existing = self.connection.execute(
+            f"SELECT content_json FROM {table} WHERE {key_column} = ?",
+            (identifier,),
+        ).fetchone()
+        if existing is not None:
+            if existing["content_json"] == content:
+                return identifier
+            raise IdempotencyConflictError(
+                f"{table} identifier {identifier} already represents different content"
+            )
+        placeholders = ", ".join("?" for _ in values)
+        self.connection.execute(
+            f"INSERT INTO {table} VALUES ({placeholders})",
+            values,
+        )
+        return identifier
+
+    def add_language_identification(
+        self, identification: LanguageIdentification
+    ) -> str:
+        return self._add_immutable(
+            "language_identifications",
+            "identification_id",
+            identification.identification_id,
+            (
+                identification.identification_id,
+                identification.fragment_id,
+                _dump(identification),
+            ),
+        )
+
+    def add_translation(self, translation: TranslationRecord) -> str:
+        return self._add_immutable(
+            "translations",
+            "translation_id",
+            translation.translation_id,
+            (
+                translation.translation_id,
+                translation.fragment_id,
+                translation.language_identification_id,
+                _dump(translation),
+            ),
+        )
+
+    def add_translation_interpretation(
+        self, interpretation: TranslationInterpretation
+    ) -> str:
+        return self._add_immutable(
+            "translation_interpretations",
+            "interpretation_id",
+            interpretation.interpretation_id,
+            (
+                interpretation.interpretation_id,
+                interpretation.translation_id,
+                _dump(interpretation),
+            ),
+        )
 
     def add_entity(self, entity: Entity) -> str:
         content = _dump(entity)
@@ -211,6 +329,16 @@ class ScientificTransaction:
             self.connection.execute(
                 "INSERT INTO claim_fragments VALUES (?, ?)",
                 (claim.claim_id, fragment_id),
+            )
+        for translation_id in claim.translation_record_ids:
+            self.connection.execute(
+                "INSERT INTO claim_translations VALUES (?, ?)",
+                (claim.claim_id, translation_id),
+            )
+        for interpretation_id in claim.translation_interpretation_ids:
+            self.connection.execute(
+                "INSERT INTO claim_translation_interpretations VALUES (?, ?)",
+                (claim.claim_id, interpretation_id),
             )
         return claim.claim_id
 
@@ -263,6 +391,16 @@ class ScientificTransaction:
             self.connection.execute(
                 "INSERT INTO observation_fragments VALUES (?, ?)",
                 (observation.observation_id, fragment_id),
+            )
+        for translation_id in observation.translation_record_ids:
+            self.connection.execute(
+                "INSERT INTO observation_translations VALUES (?, ?)",
+                (observation.observation_id, translation_id),
+            )
+        for interpretation_id in observation.translation_interpretation_ids:
+            self.connection.execute(
+                "INSERT INTO observation_translation_interpretations VALUES (?, ?)",
+                (observation.observation_id, interpretation_id),
             )
         return observation.observation_id
 
@@ -319,6 +457,7 @@ class ScientificRepository:
         self.database = database
         self.database.migrate("scientific_repository", 1, _SCHEMA)
         self.database.migrate("scientific_repository", 2, _RESOLUTION_SCHEMA)
+        self.database.migrate("scientific_repository", 3, _MULTILINGUAL_SCHEMA)
 
     @contextmanager
     def atomic(self) -> Generator[ScientificTransaction]:
@@ -380,6 +519,22 @@ class ScientificRepository:
     def add_entity(self, entity: Entity) -> str:
         with self.atomic() as transaction:
             return transaction.add_entity(entity)
+
+    def add_language_identification(
+        self, identification: LanguageIdentification
+    ) -> str:
+        with self.atomic() as transaction:
+            return transaction.add_language_identification(identification)
+
+    def add_translation(self, translation: TranslationRecord) -> str:
+        with self.atomic() as transaction:
+            return transaction.add_translation(translation)
+
+    def add_translation_interpretation(
+        self, interpretation: TranslationInterpretation
+    ) -> str:
+        with self.atomic() as transaction:
+            return transaction.add_translation_interpretation(interpretation)
 
     def add_observation(
         self,
@@ -491,6 +646,31 @@ class ScientificRepository:
     def get_artifact(self, artifact_id: str) -> SourceArtifact:
         return self._get_model(
             "source_artifacts", "artifact_id", artifact_id, SourceArtifact
+        )
+
+    def get_language_identification(
+        self, identification_id: str
+    ) -> LanguageIdentification:
+        return self._get_model(
+            "language_identifications",
+            "identification_id",
+            identification_id,
+            LanguageIdentification,
+        )
+
+    def get_translation(self, translation_id: str) -> TranslationRecord:
+        return self._get_model(
+            "translations", "translation_id", translation_id, TranslationRecord
+        )
+
+    def get_translation_interpretation(
+        self, interpretation_id: str
+    ) -> TranslationInterpretation:
+        return self._get_model(
+            "translation_interpretations",
+            "interpretation_id",
+            interpretation_id,
+            TranslationInterpretation,
         )
 
     def derivation_for_output(self, observation_id: str) -> Derivation | None:
@@ -614,6 +794,9 @@ class ScientificRepository:
             ("scientific_observations", "observation_id"),
             ("evidence_fragments", "fragment_id"),
             ("source_artifacts", "artifact_id"),
+            ("language_identifications", "identification_id"),
+            ("translations", "translation_id"),
+            ("translation_interpretations", "interpretation_id"),
         }
         if (table, key) not in allowed:
             raise ValueError("unsupported repository lookup")

@@ -152,6 +152,8 @@ class ScientificExporter:
     def _provenance(self, scoped_observations: tuple[Any, ...]) -> dict[str, Any]:
         observations: dict[str, Any] = {}
         review_history: dict[str, Any] = {}
+        translations: dict[str, Any] = {}
+        interpretations: dict[str, Any] = {}
         scoped_ids = {item.observation_id for item in scoped_observations}
         for observation in scoped_observations:
             lineage = self.repository.reconstruct_lineage(observation.observation_id)
@@ -159,6 +161,16 @@ class ScientificExporter:
                 key: list(value)
                 for key, value in vars(lineage).items()
             }
+            for translation_id in lineage.translation_ids:
+                translations[translation_id] = self.repository.get_translation(
+                    translation_id
+                ).model_dump(mode="json")
+            for interpretation_id in lineage.translation_interpretation_ids:
+                interpretations[interpretation_id] = (
+                    self.repository.get_translation_interpretation(
+                        interpretation_id
+                    ).model_dump(mode="json")
+                )
             history = self.review_service.history(observation.observation_id)
             if history:
                 review_history[observation.observation_id] = [
@@ -166,6 +178,8 @@ class ScientificExporter:
                 ]
         return {
             "observations": observations,
+            "translations": translations,
+            "translation_interpretations": interpretations,
             "review_history": review_history,
             "corrections": [
                 correction.model_dump(mode="json")
