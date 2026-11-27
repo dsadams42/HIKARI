@@ -166,6 +166,8 @@ adapter is Nominatim. Public lookups require explicit authorization and an ident
 User-Agent, are cached, limited to at most one request per second, and preserve OpenStreetMap
 attribution. Results are derived candidates and are never silently promoted to authoritative
 coordinates or administrative regions. No live Nominatim request has yet been verified.
+The operator tool is currently registered as experimental: learned packages surface geocoding
+as a capability gap until package policy, persistence, and workflow orchestration are connected.
 
 Multilingual evidence processing is an explicit optional capability. HIKARI identifies
 source language locally, preserves the original fragment as the citation authority, creates
