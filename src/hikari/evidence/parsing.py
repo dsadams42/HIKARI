@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from hikari.evidence.decoding import TextDecodingPolicy, decode_text
 from hikari.evidence.models import EvidenceFragment, EvidenceLocation, SourceArtifact
 
 
@@ -48,6 +49,18 @@ class ParseResult(BaseModel):
     classification: DocumentClassification = DocumentClassification.TEXT_BASED
     document_metadata: dict[str, Any] = Field(default_factory=dict)
     page_reports: tuple[PageParseReport, ...] = ()
+    encoding: str | None = None
+    delimiter: str | None = None
+    replacement_count: int = Field(default=0, ge=0)
+    parse_quality: dict[str, Any] = Field(default_factory=dict)
+
+
+class DelimitedTextPolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    delimiters: tuple[str, ...] = (",", "\t", ";")
+    max_rows: int = Field(default=100_000, gt=0)
+    max_columns: int = Field(default=1_000, gt=0)
+    max_field_characters: int = Field(default=1_000_000, gt=0)
 
 
 def _fragment_id(artifact_id: str, location: str, content: str) -> str:
@@ -57,9 +70,9 @@ def _fragment_id(artifact_id: str, location: str, content: str) -> str:
 
 def _decode(content: bytes) -> str:
     try:
-        return content.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise EvidenceParseError(f"evidence is not valid UTF-8: {exc}") from exc
+        return decode_text(content, TextDecodingPolicy()).text
+    except ValueError as exc:
+        raise EvidenceParseError(str(exc)) from exc
 
 
 class _VisibleTextParser(HTMLParser):
@@ -100,25 +113,52 @@ def _text_fragments(artifact: SourceArtifact, text: str) -> tuple[EvidenceFragme
     return tuple(fragments)
 
 
-def _csv_fragments(artifact: SourceArtifact, text: str) -> tuple[EvidenceFragment, ...]:
-    reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames:
-        raise EvidenceParseError("CSV evidence requires a header")
+def _delimited_fragments(
+    artifact: SourceArtifact,
+    text: str,
+    policy: DelimitedTextPolicy,
+) -> tuple[tuple[EvidenceFragment, ...], str, int]:
+    sample = text[:64_000]
+    candidates = tuple(delimiter for delimiter in policy.delimiters if delimiter in sample)
+    if len(candidates) != 1:
+        raise EvidenceParseError("delimited evidence has an ambiguous or missing delimiter")
+    delimiter = candidates[0]
+    reader = csv.reader(io.StringIO(text), delimiter=delimiter, strict=True)
+    try:
+        header = next(reader)
+    except (StopIteration, csv.Error) as exc:
+        raise EvidenceParseError("delimited evidence requires a valid header") from exc
+    if not header or any(not value for value in header):
+        raise EvidenceParseError("delimited evidence requires non-empty headers")
+    if len(header) > policy.max_columns:
+        raise EvidenceParseError("delimited evidence exceeds column limit")
     fragments = []
-    for row_number, row in enumerate(reader, start=2):
-        for column in reader.fieldnames:
-            value = row.get(column)
-            if value is None or value == "":
-                continue
-            location = f"row:{row_number}:column:{column}"
-            fragments.append(EvidenceFragment(
-                fragment_id=_fragment_id(artifact.artifact_id, location, value),
-                artifact_id=artifact.artifact_id,
-                content=value,
-                location=EvidenceLocation(table="csv", row=row_number, column=column),
-                extraction_method="deterministic-csv-cells-v1",
-            ))
-    return tuple(fragments)
+    row_count = 0
+    try:
+        for row_number, row in enumerate(reader, start=2):
+            row_count += 1
+            if row_count > policy.max_rows:
+                raise EvidenceParseError("delimited evidence exceeds row limit")
+            if len(row) != len(header):
+                raise EvidenceParseError(
+                    f"delimited row {row_number} has an inconsistent column count"
+                )
+            for column, value in zip(header, row, strict=True):
+                if len(value) > policy.max_field_characters:
+                    raise EvidenceParseError("delimited field exceeds character limit")
+                if value == "":
+                    continue
+                location = f"row:{row_number}:column:{column}"
+                fragments.append(EvidenceFragment(
+                    fragment_id=_fragment_id(artifact.artifact_id, location, value),
+                    artifact_id=artifact.artifact_id,
+                    content=value,
+                    location=EvidenceLocation(table="delimited", row=row_number, column=column),
+                    extraction_method="deterministic-delimited-cells-v2",
+                ))
+    except csv.Error as exc:
+        raise EvidenceParseError(f"delimited evidence cannot be parsed: {exc}") from exc
+    return tuple(fragments), delimiter, row_count
 
 
 def _flatten_json(value: Any, pointer: str = "") -> list[tuple[str, str]]:
@@ -266,13 +306,36 @@ def _page_contains_images(page: Any) -> bool:
         return False
 
 
-def parse_evidence(artifact: SourceArtifact, content: bytes) -> ParseResult:
+def parse_evidence(
+    artifact: SourceArtifact,
+    content: bytes,
+    *,
+    decoding_policy: TextDecodingPolicy | None = None,
+    delimited_policy: DelimitedTextPolicy | None = None,
+) -> ParseResult:
     """Parse supported evidence and fail explicitly for unsupported formats."""
 
-    media_type = (artifact.media_type or "").split(";", 1)[0].strip().lower()
+    raw_media_type = artifact.media_type or ""
+    parts = [part.strip() for part in raw_media_type.split(";")]
+    media_type = parts[0].lower()
     if media_type == "application/pdf":
         return _pdf_fragments(artifact, content)
-    text = _decode(content)
+    declared = next(
+        (
+            part.split("=", 1)[1].strip().strip('"')
+            for part in parts[1:]
+            if part.lower().startswith("charset=")
+        ),
+        None,
+    )
+    policy = decoding_policy or TextDecodingPolicy(declared_encoding=declared)
+    try:
+        decoded = decode_text(content, policy)
+    except ValueError as exc:
+        raise EvidenceParseError(str(exc)) from exc
+    text = decoded.text
+    delimiter = None
+    quality: dict[str, Any] = {}
     if media_type in {"text/plain", "text/markdown", ""}:
         fragments = _text_fragments(artifact, text)
         parser = "text-lines-v1"
@@ -285,9 +348,12 @@ def parse_evidence(artifact: SourceArtifact, content: bytes) -> ParseResult:
             "extraction_method": "deterministic-html-visible-text-v1",
         }) for fragment in _text_fragments(artifact, visible))
         parser = "html-visible-text-v1"
-    elif media_type == "text/csv":
-        fragments = _csv_fragments(artifact, text)
-        parser = "csv-cells-v1"
+    elif media_type in {"text/csv", "text/tab-separated-values"}:
+        fragments, delimiter, row_count = _delimited_fragments(
+            artifact, text, delimited_policy or DelimitedTextPolicy()
+        )
+        parser = "delimited-cells-v2"
+        quality = {"row_count": row_count}
         classification = DocumentClassification.STRUCTURED
     elif media_type in {"application/json", "text/json"}:
         fragments = _json_fragments(artifact, text)
@@ -304,11 +370,16 @@ def parse_evidence(artifact: SourceArtifact, content: bytes) -> ParseResult:
         fragments=fragments,
         warnings=() if fragments else ("Document contains no extractable content.",),
         classification=classification,
+        encoding=decoded.encoding,
+        delimiter=delimiter,
+        replacement_count=decoded.replacement_count,
+        parse_quality=quality,
     )
 
 
 __all__ = [
     "DocumentClassification",
+    "DelimitedTextPolicy",
     "EvidenceParseError",
     "PageParseReport",
     "ParseResult",
