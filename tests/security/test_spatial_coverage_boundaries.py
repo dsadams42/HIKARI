@@ -141,7 +141,10 @@ def test_registry_reports_unsupported_raster_and_experimental_geocoding() -> Non
     )
 
     assert {item.capability_id for item in gaps} == {"raster_coverage", "geocoding"}
-    assert all(not item.known_capability for item in gaps)
+    by_id = {item.capability_id: item for item in gaps}
+    assert by_id["raster_coverage"].known_capability is False
+    assert by_id["geocoding"].known_capability is True
+    assert by_id["geocoding"].current_status.value == "experimental"
 
 
 def _package() -> ProjectPackage:
