@@ -49,6 +49,18 @@ class ArtifactStore:
                     )
                     """
                 )
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS document_processing (
+                        processing_id TEXT PRIMARY KEY,
+                        original_artifact_id TEXT NOT NULL,
+                        derived_artifact_id TEXT NOT NULL,
+                        content_json TEXT NOT NULL,
+                        FOREIGN KEY(original_artifact_id) REFERENCES artifacts(artifact_id),
+                        FOREIGN KEY(derived_artifact_id) REFERENCES artifacts(artifact_id)
+                    )
+                    """
+                )
 
     def _object_path(self, digest: str) -> Path:
         return self.objects / digest[:2] / f"{digest}.bin"
@@ -138,3 +150,29 @@ class ArtifactStore:
                 f"expected {artifact.content_hash}, found {actual}"
             )
         return content
+
+    def record_document_processing(self, record: Any) -> str:
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.execute(
+                    "INSERT INTO document_processing VALUES (?, ?, ?, ?)",
+                    (
+                        record.processing_id,
+                        record.original_artifact_id,
+                        record.derived_artifact_id,
+                        record.model_dump_json(),
+                    ),
+                )
+        return str(record.processing_id)
+
+    def get_document_processing(self, processing_id: str) -> Any:
+        from hikari.ocr.models import DocumentProcessingRecord
+
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                "SELECT content_json FROM document_processing WHERE processing_id = ?",
+                (processing_id,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(processing_id)
+        return DocumentProcessingRecord.model_validate_json(row["content_json"])
