@@ -7,6 +7,19 @@ from hikari.backends.mock import MockReasoningBackend
 from hikari.cli import _parser, main
 from hikari.core.contracts import AgentDefinition
 from hikari.coverage.models import CoverageObjective
+from hikari.coverage.models import CoverageRecord, SpatialCoveragePolicy
+from hikari.coverage.spatial import SpatialCoveragePlanner
+from hikari.collection.models import (
+    CollectionBudget,
+    CollectionRound,
+    CollectionRun,
+    CollectionRunState,
+)
+from hikari.collection.store import CollectionStore
+from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.discovery.service import DiscoveryObjective
+from hikari.resolution.models import Coordinate, Polygon
+from hikari.workflow.models import WorkflowState
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry
@@ -462,3 +475,114 @@ def test_cli_objective_initialization_writes_shared_package_artifacts(
     assert json.loads((output / "knowledge-ledger.json").read_text(encoding="utf-8"))[
         "project_id"
     ] == "greenfield-sensors"
+
+
+def test_cli_collection_status_includes_spatial_operator_summary(
+    tmp_path: Path, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    policy = SpatialCoveragePolicy(
+        policy_id="cli-spatial-grid",
+        version="1.0.0",
+        study_area=Polygon(
+            polygon_id="study-area",
+            vertices=(
+                Coordinate(latitude=0, longitude=0),
+                Coordinate(latitude=0, longitude=1.7),
+                Coordinate(latitude=0.8, longitude=1.7),
+                Coordinate(latitude=0.8, longitude=0),
+            ),
+        ),
+        analysis_crs="EPSG:3857",
+        cell_size_m=100_000,
+    )
+    spatial_report = SpatialCoveragePlanner().assess(
+        policy,
+        (
+            CoverageRecord(
+                observation_id="west-observation",
+                entity_id="west-station",
+                attribute_id="temperature",
+                evidence_fragment_ids=("fragment",),
+                coordinate=Coordinate(latitude=0.4, longitude=0.4),
+            ),
+        ),
+    )
+    coverage_report = CoverageObjective(spatial_policy=policy)
+    objective = DiscoveryObjective(
+        scientific_need="Collect temperatures.", terminology=("temperature",)
+    )
+    from hikari.coverage.service import CoverageService
+
+    aggregate = CoverageService().assess(
+        coverage_report,
+        (
+            CoverageRecord(
+                observation_id="west-observation",
+                entity_id="west-station",
+                attribute_id="temperature",
+                evidence_fragment_ids=("fragment",),
+                coordinate=Coordinate(latitude=0.4, longitude=0.4),
+            ),
+        ),
+        spatial_report=spatial_report,
+    )
+    run = CollectionRun(
+        collection_id="cli-spatial-collection",
+        project_id="cli-spatial-project",
+        package_digest="a" * 64,
+        package_content={"project_id": "cli-spatial-project"},
+        task=ScientificTask(
+            task_id="cli-spatial-task", objective="Collect temperatures.", parameters={}
+        ),
+        discovery_objective=objective,
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(
+            max_rounds=2,
+            max_follow_up_objectives=1,
+            max_reasoning_calls=2,
+            max_tool_calls=0,
+        ),
+        state=CollectionRunState.PARTIALLY_COMPLETED,
+        rounds=(
+            CollectionRound(
+                round_number=1,
+                workflow_run_id="cli-spatial-round-1",
+                task_id="cli-spatial-task-round-1",
+                objective=objective,
+                queries=("temperature official report",),
+                acquired_source_uris=("https://example.test/west",),
+                artifact_ids=("artifact-west",),
+                observation_ids=("west-observation",),
+                coverage_report=aggregate,
+                workflow_state=WorkflowState.REQUIRES_HUMAN_INPUT,
+                reasoning_calls=1,
+                tool_calls=0,
+                acquisition_requests=2,
+                acquisition_results=1,
+                acquisition_bytes=100,
+            ),
+        ),
+        next_gap_ids=(spatial_report.gaps[0].gap_id,),
+        stop_reason="round_limit_reached_for_call",
+    )
+    CollectionStore(Database(workspace / "hikari.sqlite3")).create(run)
+
+    assert main(
+        [
+            "collection-status",
+            "--workspace",
+            str(workspace),
+            "--collection-id",
+            run.collection_id,
+        ]
+    ) == 0
+    payload = json.loads(capsys.readouterr().out)
+    spatial = payload["operator_summary"]["spatial_coverage"]
+    assert spatial["policy_id"] == "cli-spatial-grid"
+    assert spatial["gap_cells"] == 1
+    assert spatial["ranked_targets"][0]["cell_id"] == spatial_report.gaps[0].cell_id
+    assert payload["operator_summary"]["selected_gap_ids"] == [
+        spatial_report.gaps[0].gap_id
+    ]

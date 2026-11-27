@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from html import escape
 import os
 import shutil
 from importlib.util import find_spec
@@ -14,6 +15,8 @@ from hikari.multilingual.catalog import ModelCatalog, ModelStore
 from hikari.persistence.database import Database
 from hikari.persistence.repository import ScientificRepository
 from hikari.review.service import ReviewService
+from hikari.collection.models import CollectionRun
+from hikari.coverage.models import SpatialCoverageReport
 
 
 def project_summary(project: Path) -> dict[str, Any]:
@@ -199,10 +202,187 @@ def diagnostics(workspace: Path) -> dict[str, Any]:
     }
 
 
+def spatial_coverage_summary(report: SpatialCoverageReport) -> dict[str, Any]:
+    """Project a spatial report into safe operator-facing diagnostics."""
+
+    return {
+        "policy_id": report.policy_id,
+        "policy_version": report.policy_version,
+        "policy_digest": report.policy_digest,
+        "analysis_crs": report.analysis_crs,
+        "satisfied": report.satisfied,
+        "total_cells": len(report.cells),
+        "covered_cells": report.covered_cell_count,
+        "provisional_cells": report.provisional_cell_count,
+        "gap_cells": report.gap_cell_count,
+        "excluded_observation_ids": list(report.excluded_observation_ids),
+        "warnings": list(report.warnings),
+        "ranked_targets": [
+            {
+                "rank": index,
+                "gap_id": gap.gap_id,
+                "cell_id": gap.cell_id,
+                "status": gap.status.value,
+                "centroid": gap.centroid.model_dump(mode="json"),
+                "bounds_wgs84": list(gap.bounds_wgs84),
+                "observation_deficit": gap.observation_deficit,
+                "nearest_observation_distance_m": gap.nearest_observation_distance_m,
+                "priority_weight": gap.priority_weight,
+                "priority_score": gap.priority_score,
+                "reason": gap.reason,
+                "follow_up_objective": gap.follow_up_objective,
+            }
+            for index, gap in enumerate(report.gaps, start=1)
+        ],
+        "cells": [
+            {
+                "cell_id": cell.cell_id,
+                "status": cell.status.value,
+                "centroid": cell.centroid.model_dump(mode="json"),
+                "bounds_wgs84": list(cell.bounds_wgs84),
+                "supported_observation_count": cell.supported_observation_count,
+                "provisional_observation_count": len(
+                    cell.provisional_observation_ids
+                ),
+                "excluded_observation_count": len(cell.excluded_observation_ids),
+            }
+            for cell in report.cells
+        ],
+    }
+
+
+def collection_operator_summary(run: CollectionRun) -> dict[str, Any]:
+    latest = run.rounds[-1] if run.rounds else None
+    spatial_report = (
+        latest.coverage_report.spatial_report if latest is not None else None
+    )
+    selected_cell_id = None
+    if latest is not None and latest.objective.spatial_target is not None:
+        selected_cell_id = latest.objective.spatial_target.cell_id
+    return {
+        "collection_id": run.collection_id,
+        "state": run.state.value,
+        "stop_reason": run.stop_reason,
+        "round_count": len(run.rounds),
+        "selected_gap_ids": list(run.next_gap_ids),
+        "selected_cell_id": selected_cell_id,
+        "spatial_coverage": (
+            spatial_coverage_summary(spatial_report)
+            if spatial_report is not None
+            else None
+        ),
+        "rounds": [
+            {
+                "round": item.round_number,
+                "workflow_state": item.workflow_state.value,
+                "targeted_gap_ids": list(item.targeted_gap_ids),
+                "targeted_cell_id": (
+                    item.objective.spatial_target.cell_id
+                    if item.objective.spatial_target is not None
+                    else None
+                ),
+                "queries": list(item.queries),
+                "observations": len(item.observation_ids),
+                "coverage_satisfied": item.coverage_report.satisfied,
+            }
+            for item in run.rounds
+        ],
+    }
+
+
+def spatial_coverage_svg(
+    report: SpatialCoverageReport, *, width: int = 720, height: int = 320
+) -> str:
+    """Render report geometry only as a dependency-free, escaped SVG overview."""
+
+    cell_rings = [
+        (cell, _geometry_rings(cell.geometry_geojson)) for cell in report.cells
+    ]
+    positions = [point for _, rings in cell_rings for ring in rings for point in ring]
+    if not positions:
+        return (
+            '<svg role="img" aria-label="Empty spatial coverage report" '
+            f'viewBox="0 0 {width} {height}"><title>Empty spatial coverage report</title></svg>'
+        )
+    min_x = min(point[0] for point in positions)
+    max_x = max(point[0] for point in positions)
+    min_y = min(point[1] for point in positions)
+    max_y = max(point[1] for point in positions)
+    span_x = max(max_x - min_x, 1e-12)
+    span_y = max(max_y - min_y, 1e-12)
+    padding = 12.0
+
+    def project(point: tuple[float, float]) -> tuple[float, float]:
+        x = padding + ((point[0] - min_x) / span_x) * (width - 2 * padding)
+        y = padding + ((max_y - point[1]) / span_y) * (height - 2 * padding)
+        return x, y
+
+    colors = {
+        "covered": "#3AA76D",
+        "undersampled": "#E5A13C",
+        "distance_gap": "#D35C5C",
+        "ambiguous": "#7B6FD0",
+        "outside": "#7A8793",
+    }
+    polygons: list[str] = []
+    for cell, rings in cell_rings:
+        label = escape(cell.cell_id, quote=True)
+        status = escape(cell.status.value, quote=True)
+        fill = colors.get(cell.status.value, "#7A8793")
+        for ring in rings:
+            points = " ".join(
+                f"{x:.2f},{y:.2f}" for x, y in (project(point) for point in ring)
+            )
+            polygons.append(
+                f'<polygon points="{points}" fill="{fill}" fill-opacity="0.72" '
+                f'stroke="#17202A" stroke-width="1" data-cell-id="{label}">'
+                f"<title>{label} · {status}</title></polygon>"
+            )
+    return (
+        '<svg role="img" aria-label="Spatial coverage grid" '
+        f'viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg">'
+        "<title>Spatial coverage grid</title>"
+        + "".join(polygons)
+        + "</svg>"
+    )
+
+
+def _geometry_rings(geometry: dict[str, Any]) -> list[list[tuple[float, float]]]:
+    geometry_type = geometry.get("type")
+    coordinates = geometry.get("coordinates")
+    if geometry_type == "Polygon" and isinstance(coordinates, list):
+        return [_numeric_ring(ring) for ring in coordinates if isinstance(ring, list)]
+    if geometry_type == "MultiPolygon" and isinstance(coordinates, list):
+        return [
+            _numeric_ring(ring)
+            for polygon in coordinates
+            if isinstance(polygon, list)
+            for ring in polygon
+            if isinstance(ring, list)
+        ]
+    return []
+
+
+def _numeric_ring(values: list[Any]) -> list[tuple[float, float]]:
+    ring: list[tuple[float, float]] = []
+    for point in values:
+        if (
+            isinstance(point, list)
+            and len(point) >= 2
+            and isinstance(point[0], (int, float))
+            and isinstance(point[1], (int, float))
+        ):
+            ring.append((float(point[0]), float(point[1])))
+    return ring
+
+
 __all__ = [
     "diagnostics",
+    "collection_operator_summary",
     "multilingual_diagnostics",
     "multilingual_observation",
     "observation_rows",
     "project_summary",
+    "spatial_coverage_summary",
+    "spatial_coverage_svg",
 ]

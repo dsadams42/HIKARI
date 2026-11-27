@@ -4,6 +4,7 @@ import json
 import shutil
 import uuid
 
+import pandas as pd
 import streamlit as st
 
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
@@ -22,6 +23,10 @@ from hikari.workbench.shared import (
     list_projects,
     media_type,
     project_root,
+)
+from hikari.workbench.viewmodels import (
+    collection_operator_summary,
+    spatial_coverage_svg,
 )
 
 projects = list_projects()
@@ -289,7 +294,45 @@ if run:
                 title="Repeated scientific collection recorded",
                 icon=":material/check_circle:",
             )
-            st.json(result.model_dump(mode="json"), expanded=False)
+            summary = collection_operator_summary(result)
+            st.subheader("Collection progress", icon=":material/grid_view:")
+            state, rounds, selected, stop = st.columns(4)
+            state.metric("State", summary["state"])
+            rounds.metric("Rounds", summary["round_count"])
+            selected.metric(
+                "Selected cell", summary["selected_cell_id"] or "Not yet targeted"
+            )
+            stop.metric("Stop reason", summary["stop_reason"] or "Still running")
+            spatial = (
+                result.rounds[-1].coverage_report.spatial_report
+                if result.rounds
+                else None
+            )
+            if spatial is not None:
+                spatial_summary = summary["spatial_coverage"]
+                st.caption(
+                    f"Policy {spatial.policy_id} v{spatial.policy_version} · "
+                    f"{spatial.analysis_crs} · {spatial.covered_cell_count} covered · "
+                    f"{spatial.gap_cell_count} gaps"
+                )
+                st.html(spatial_coverage_svg(spatial))
+                if spatial_summary["ranked_targets"]:
+                    st.markdown("#### Ranked spatial follow-up targets")
+                    st.dataframe(
+                        pd.DataFrame(spatial_summary["ranked_targets"]),
+                        hide_index=True,
+                        alt="Ranked spatial cells requiring follow-up collection",
+                    )
+                for warning in spatial.warnings:
+                    st.warning(warning, title="Spatial coverage warning")
+            st.markdown("#### Collection round history")
+            st.dataframe(
+                pd.DataFrame(summary["rounds"]),
+                hide_index=True,
+                alt="Repeated scientific collection round history",
+            )
+            with st.expander("Inspect complete collection record"):
+                st.json(result.model_dump(mode="json"), expanded=False)
         else:
             st.session_state.last_run_id = result.workflow.run_id
             st.success(

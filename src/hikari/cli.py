@@ -37,6 +37,7 @@ from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.projects.lifecycle import PackageLifecycleRegistry
 from hikari.projects.loader import load_project_package
 from hikari.workflow.store import WorkflowStore
+from hikari.workbench.viewmodels import collection_operator_summary
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -462,9 +463,11 @@ def main(
             ).export(arguments.collection_id, arguments.destination)
             payload = export_result.model_dump(mode="json")
         elif arguments.command == "collection-status":
-            payload = CollectionStore(
+            collection_run = CollectionStore(
                 Database(arguments.workspace.resolve() / "hikari.sqlite3")
-            ).get(arguments.collection_id).model_dump(mode="json")
+            ).get(arguments.collection_id)
+            payload = collection_run.model_dump(mode="json")
+            payload["operator_summary"] = collection_operator_summary(collection_run)
         elif arguments.command == "status":
             run = WorkflowStore(
                 Database(arguments.workspace.resolve() / "hikari.sqlite3")
