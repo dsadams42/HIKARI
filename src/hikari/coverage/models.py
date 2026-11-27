@@ -3,12 +3,117 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pyproj import CRS
+
+from hikari.resolution.models import Coordinate, Polygon, SpatialStatus
 
 
 class CoverageModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class SpatialPolicyStatus(str, Enum):
+    EXPLICITLY_PROVIDED = "explicitly_provided"
+    HUMAN_CONFIRMED = "human_confirmed"
+    SUPPORTED_BY_DEMONSTRATIONS = "supported_by_demonstrations"
+    TENTATIVELY_INFERRED = "tentatively_inferred"
+    CONFLICTING_EVIDENCE = "conflicting_evidence"
+    EXPERIMENTALLY_SUPPORTED = "experimentally_supported"
+    CONTRADICTED = "contradicted"
+    UNRESOLVED = "unresolved"
+
+
+class SpatialPriorityZone(CoverageModel):
+    zone_id: str = Field(min_length=1)
+    polygon: Polygon
+    weight: float = Field(ge=0, le=10)
+
+
+class SpatialCoveragePolicy(CoverageModel):
+    policy_id: str = Field(min_length=1)
+    version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
+    study_area: Polygon
+    analysis_crs: str = "EPSG:6933"
+    cell_size_m: float = Field(gt=0)
+    max_cells: int = Field(default=10_000, ge=1, le=1_000_000)
+    minimum_supported_observations_per_cell: int = Field(default=1, ge=0)
+    maximum_distance_to_supported_observation_m: float | None = Field(
+        default=None, gt=0
+    )
+    priority_zones: tuple[SpatialPriorityZone, ...] = ()
+    count_reviewed_only: bool = False
+    knowledge_status: SpatialPolicyStatus = SpatialPolicyStatus.EXPLICITLY_PROVIDED
+
+    @model_validator(mode="after")
+    def valid_projected_crs_and_zones(self) -> SpatialCoveragePolicy:
+        try:
+            crs = CRS.from_user_input(self.analysis_crs)
+        except Exception as exc:
+            raise ValueError("analysis_crs must be a valid CRS") from exc
+        if not crs.is_projected:
+            raise ValueError("analysis_crs must be projected")
+        identifiers = [zone.zone_id for zone in self.priority_zones]
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError("priority zone identifiers must be unique")
+        return self
+
+
+class SpatialCellStatus(str, Enum):
+    COVERED = "covered"
+    UNDERSAMPLED = "undersampled"
+    DISTANCE_GAP = "distance_gap"
+    AMBIGUOUS = "ambiguous"
+    OUTSIDE = "outside"
+
+
+class SpatialCoverageCell(CoverageModel):
+    cell_id: str = Field(min_length=1)
+    geometry_geojson: dict[str, Any]
+    centroid: Coordinate
+    bounds_wgs84: tuple[float, float, float, float]
+    status: SpatialCellStatus
+    supported_observation_ids: tuple[str, ...] = ()
+    provisional_observation_ids: tuple[str, ...] = ()
+    excluded_observation_ids: tuple[str, ...] = ()
+    supported_observation_count: int = Field(ge=0)
+    required_observation_count: int = Field(ge=0)
+    nearest_observation_distance_m: float | None = Field(default=None, ge=0)
+    maximum_distance_m: float | None = Field(default=None, gt=0)
+    priority_weight: float = Field(default=0, ge=0, le=10)
+
+
+class SpatialCoverageGap(CoverageModel):
+    gap_id: str = Field(min_length=1)
+    cell_id: str = Field(min_length=1)
+    status: SpatialCellStatus
+    centroid: Coordinate
+    bounds_wgs84: tuple[float, float, float, float]
+    geometry_geojson: dict[str, Any]
+    observation_deficit: int = Field(ge=0)
+    nearest_observation_distance_m: float | None = Field(default=None, ge=0)
+    priority_weight: float = Field(default=0, ge=0, le=10)
+    priority_score: float = Field(ge=0)
+    reason: str = Field(min_length=1)
+    follow_up_objective: str = Field(min_length=1)
+
+
+class SpatialCoverageReport(CoverageModel):
+    policy_id: str = Field(min_length=1)
+    policy_version: str = Field(min_length=1)
+    policy_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    report_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    analysis_crs: str = Field(min_length=1)
+    cells: tuple[SpatialCoverageCell, ...]
+    gaps: tuple[SpatialCoverageGap, ...]
+    satisfied: bool = False
+    covered_cell_count: int = Field(ge=0)
+    provisional_cell_count: int = Field(ge=0)
+    gap_cell_count: int = Field(ge=0)
+    excluded_observation_ids: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
 
 
 class CoverageObjective(CoverageModel):
@@ -20,6 +125,7 @@ class CoverageObjective(CoverageModel):
     required_temporal_periods: tuple[str, ...] = ()
     derivation_components: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     minimum_supported_observations: int = Field(default=0, ge=0)
+    spatial_policy: SpatialCoveragePolicy | None = None
 
 
 class CoverageRecord(CoverageModel):
@@ -36,6 +142,8 @@ class CoverageRecord(CoverageModel):
     supported: bool = True
     conflicting: bool = False
     derivation_input_attributes: tuple[str, ...] = ()
+    coordinate: Coordinate | None = None
+    spatial_resolution_status: SpatialStatus | None = None
 
 
 class CoverageGapKind(str, Enum):
@@ -47,6 +155,7 @@ class CoverageGapKind(str, Enum):
     MISSING_DERIVATION_COMPONENT = "missing_derivation_component"
     INSUFFICIENT_SUPPORTED_OBSERVATIONS = "insufficient_supported_observations"
     CONFLICTING_EVIDENCE = "conflicting_evidence"
+    SPATIAL_COVERAGE = "spatial_coverage"
 
 
 class CoverageGap(CoverageModel):
@@ -58,6 +167,7 @@ class CoverageGap(CoverageModel):
     target: str
     description: str
     follow_up_objective: str
+    spatial_target: SpatialCoverageGap | None = None
 
 
 class CoverageReport(CoverageModel):
@@ -71,6 +181,7 @@ class CoverageReport(CoverageModel):
     temporal_periods_covered: tuple[str, ...]
     source_families_covered: tuple[str, ...]
     redundant_source_count: int = Field(ge=0)
+    spatial_report: SpatialCoverageReport | None = None
 
 
 class CollectionLoopBudget(CoverageModel):
@@ -112,4 +223,11 @@ __all__ = [
     "CoverageRecord",
     "CoverageReport",
     "GapCollectionResult",
+    "SpatialCellStatus",
+    "SpatialCoverageCell",
+    "SpatialCoverageGap",
+    "SpatialCoveragePolicy",
+    "SpatialCoverageReport",
+    "SpatialPolicyStatus",
+    "SpatialPriorityZone",
 ]
