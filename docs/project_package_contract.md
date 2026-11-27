@@ -38,6 +38,78 @@ model paths, downloads, or tool permissions. Demonstration-supported policies re
 support status; objective-only model proposals remain tentative. Provider/model availability is
 validated independently at execution time.
 
+## Spatial coverage policy
+
+A package may configure deterministic vector spatial sampling through
+`coverage_objective.spatial_policy`. This is an exact minimal package example accepted by the
+current contract:
+
+```json
+{
+  "contract_version": "1.0.0",
+  "package_version": "0.1.0",
+  "project_id": "regional-monitoring",
+  "name": "Regional monitoring",
+  "objective": "Collect supported measurements across the declared study area.",
+  "required_capabilities": [
+    "evidence_extraction",
+    "spatial_coverage_planning",
+    "coverage_assessment"
+  ],
+  "ontology": {
+    "entity_types": ["station"],
+    "attributes": ["measurement"]
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {}
+  },
+  "agents": [
+    {
+      "agent_id": "extractor",
+      "purpose": "Extract supported station measurements.",
+      "instructions": "Use supplied evidence and preserve coordinates.",
+      "capabilities": ["evidence_extraction"],
+      "completion_criteria": ["Return cited observations or abstain."]
+    }
+  ],
+  "coverage_objective": {
+    "required_attributes": ["measurement"],
+    "minimum_supported_observations": 1,
+    "spatial_policy": {
+      "policy_id": "regional-grid",
+      "version": "1.0.0",
+      "study_area": {
+        "polygon_id": "study-area",
+        "vertices": [
+          {"latitude": 0.0, "longitude": 0.0},
+          {"latitude": 0.0, "longitude": 2.0},
+          {"latitude": 2.0, "longitude": 2.0},
+          {"latitude": 2.0, "longitude": 0.0}
+        ],
+        "crs": "EPSG:4326"
+      },
+      "analysis_crs": "EPSG:6933",
+      "cell_size_m": 100000.0,
+      "max_cells": 100,
+      "minimum_supported_observations_per_cell": 1,
+      "maximum_distance_to_supported_observation_m": 150000.0,
+      "priority_zones": [],
+      "count_reviewed_only": false,
+      "knowledge_status": "explicitly_provided"
+    }
+  }
+}
+```
+
+Omitted fields use their declared defaults. `analysis_crs` must be an EPSG identifier for a
+projected CRS; arbitrary PROJ pipelines and geographic analysis CRSs are rejected. The study
+area must be a valid non-self-intersecting WGS84 polygon within the supported non-polar,
+non-antimeridian extent. Cell size, distance, and cell count are bounded. A learned policy may
+be explicit, human-confirmed, demonstration-supported, tentative, conflicting, experimentally
+supported, contradicted, or unresolved. Passing schema validation does not make a tentative
+sampling design scientifically authoritative.
+
 The current executable subset requires automatic detection, direct source-to-working-language
 routes, preservation of original names, and `all_text_fragments` scope. Other policy values are
 rejected during package validation instead of being accepted but ignored. A configured preferred

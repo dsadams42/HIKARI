@@ -163,6 +163,19 @@ Lingua and checksum-pinned CTranslate2 model assets. No translation models are s
 downloaded, and the bundled approved-model catalog is intentionally empty until licensed,
 checksum-verified routes are registered by an operator.
 
+Spatial coverage planning is also an explicit, package-governed capability. A project may
+declare a WGS84 study polygon, a projected EPSG analysis CRS, a metric square-cell size,
+minimum supported observations per cell, an optional maximum distance to a supported
+observation, and weighted priority zones. Trusted local code projects the polygon, creates a
+stable vector grid, assigns supported/provisional observations conservatively, ranks missing
+cells, and carries the selected cell bounds and centroid into the next bounded discovery
+objective. The resulting report is visible in collection status and the local workbench.
+This is a sampling-plan diagnostic: a satisfied grid does **not** establish statistical
+representativeness, source quality, scientific validity, or exhaustive geographic coverage.
+Antimeridian-crossing and polar study areas, raster analysis, terrain/network routing, and
+external geocoding are not supported by this planner and surface as validation failures or
+capability gaps.
+
 An actual Codex-backed operator verification onboarded four synthetic demonstrations, generated and approved a learned package, executed an unseen task, reviewed six evidence-backed fields, and exported one accepted record with provenance. This is integration evidence, not a scientific performance claim.
 
 An actual Phase IV Codex comparison found no difference among T1 schema-only, T2 raw

@@ -75,11 +75,11 @@ class SpatialCoveragePolicyProposal(CoverageModel):
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
     study_area: SpatialPolygonProposal
     analysis_crs: str = "EPSG:6933"
-    cell_size_m: float = Field(gt=0)
+    cell_size_m: float = Field(gt=0, le=40_000_000)
     max_cells: int = Field(default=10_000, ge=1, le=1_000_000)
     minimum_supported_observations_per_cell: int = Field(default=1, ge=0)
     maximum_distance_to_supported_observation_m: float | None = Field(
-        default=None, gt=0
+        default=None, gt=0, le=40_000_000
     )
     priority_zones: tuple[SpatialPriorityZoneProposal, ...] = ()
     count_reviewed_only: bool = False
@@ -90,11 +90,11 @@ class SpatialCoveragePolicy(CoverageModel):
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
     study_area: Polygon
     analysis_crs: str = "EPSG:6933"
-    cell_size_m: float = Field(gt=0)
+    cell_size_m: float = Field(gt=0, le=40_000_000)
     max_cells: int = Field(default=10_000, ge=1, le=1_000_000)
     minimum_supported_observations_per_cell: int = Field(default=1, ge=0)
     maximum_distance_to_supported_observation_m: float | None = Field(
-        default=None, gt=0
+        default=None, gt=0, le=40_000_000
     )
     priority_zones: tuple[SpatialPriorityZone, ...] = ()
     count_reviewed_only: bool = False

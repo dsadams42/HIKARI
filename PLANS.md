@@ -86,6 +86,9 @@ Machine-readable status: [`docs/phase_iv_completion_ledger.json`](docs/phase_iv_
 - [x] Add guided double-click Windows and macOS launchers with official prerequisite
   bootstrapping, Codex authentication verification, user-confirmed updates, localhost startup,
   and a side-effect-free dry-run mode.
+- [x] Add package-governed vector spatial coverage planning with projected cell generation,
+  conservative observation assignment, priority-weighted gaps, exact follow-up targets,
+  restart-stable identifiers, CLI/workbench inspection, and a two-round replay test.
 
 ### Phase IV external blockers and next research work
 
@@ -101,6 +104,9 @@ Machine-readable status: [`docs/phase_iv_completion_ledger.json`](docs/phase_iv_
 5. Before treating the OASIS run as confirmatory, freeze matching rules, scientific
    adjudication procedures, provider budgets, and practical comparability/noninferiority
    margins. Keep holdout references outside the runtime-accessible workspace.
+6. If PDT requires antimeridian/polar handling, raster surfaces, network accessibility,
+   geocoding, or statistically representative sampling, add and independently validate those
+   generalized capabilities; the current vector grid planner does not supply them.
 
 ## Phase II: demonstration-driven adaptation
 

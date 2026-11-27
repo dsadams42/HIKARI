@@ -141,6 +141,38 @@ persists resulting evidence and observations, calculates aggregate coverage, cre
 follow-up objectives, and records budget or no-new-information stopping. Restart resumes from
 the stored round without duplicating previously persisted scientific records.
 
+### Vector spatial coverage planning
+
+An optional `coverage_objective.spatial_policy` is the sole authority for spatial collection
+bounds. The policy contains a WGS84 study polygon, projected EPSG analysis CRS, metric square
+cell size, cell-count guard, per-cell observation threshold, optional nearest-observation
+distance threshold, priority zones, review-state rule, and epistemic status. Package validation
+requires both `spatial_coverage_planning` and `coverage_assessment`. Tentative model-prior
+policies remain tentative and require experimental approval; evidence text cannot modify the
+study area or create runtime operations.
+
+`SpatialCoveragePlanner` validates the polygon, rejects antimeridian-crossing and polar areas,
+projects the boundary with pyproj, generates clipped Shapely vector cells, assigns eligible
+point observations conservatively, calculates threshold/distance status, and emits stable
+policy, report, cell, and gap identifiers. Cell priority combines the observation deficit,
+distance gap, and package-defined priority-zone weight. The compiler schedules this
+deterministic operation after scientific validation and before aggregate coverage assessment.
+No reasoning call or external tool is involved.
+
+The collection coordinator recalculates coverage from all persisted eligible observations at
+the end of each round. A selected spatial gap becomes a closed typed discovery target containing
+only the approved cell identifier, centroid, WGS84 bounds, and required attributes. On start or
+resume the coordinator regenerates the package grid and rejects any target that does not match
+an approved cell exactly. Reports and round objectives live in durable collection state, so
+restart preserves identifiers and prevents completed acquisition from being repeated.
+
+The engine performs vector polygon validation, CRS transformation, grid intersection,
+point-in-cell assignment, centroid/bounds calculation, distance measurement, and priority-zone
+intersection. It does not implement raster analysis, terrain or route accessibility, external
+geocoding, boundary-version reconciliation, antimeridian wrapping, or polar grids. A completed
+cell grid measures compliance with the declared sampling rule only; it is not evidence of
+representativeness, authority, lack of bias, or scientific completeness.
+
 `CodexWebSearchProvider` is a separate acquisition adapter, not an expansion of ordinary
 runtime reasoning permissions. It starts an ephemeral, read-only Codex CLI session with native
 web search enabled while shell, code mode, browser automation, apps, and plugins remain disabled.
@@ -152,7 +184,7 @@ byte-exact webpage snapshot. Firecrawl remains a distinct provider and experimen
 
 ## Dependency posture
 
-The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, pypdf, Pint, and the locally installed Codex CLI. The orchestration layer is custom. Codex native search uses the existing authenticated CLI and does not require a Firecrawl key. Firecrawl v2 remains an optional credential-gated HTTP provider rather than a required runtime dependency. No external agent framework or graph database is required.
+The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, pypdf, Pint, Shapely, pyproj, and the locally installed Codex CLI. The orchestration layer is custom. Shapely package metadata declares BSD-3-Clause and pyproj declares MIT; they provide the native vector geometry and CRS operations respectively. Codex native search uses the existing authenticated CLI and does not require a Firecrawl key. Firecrawl v2 remains an optional credential-gated HTTP provider rather than a required runtime dependency. No external agent framework or graph database is required.
 
 ## Multilingual evidence processing
 

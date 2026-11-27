@@ -17,6 +17,7 @@ from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.coverage.models import CoverageGap, CoverageRecord, CoverageReport
 from hikari.coverage.service import CoverageService
+from hikari.coverage.spatial import SpatialCoveragePlanner
 from hikari.discovery.service import DiscoveryObjective, SpatialDiscoveryTarget
 from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
@@ -50,6 +51,7 @@ class CollectionCoordinator:
     ) -> CollectionRun:
         if package.coverage_objective is None:
             raise ValueError("repeated collection requires a project coverage objective")
+        self._validate_spatial_objective(package, objective)
         run = CollectionRun(
             collection_id=collection_id,
             project_id=package.project_id,
@@ -74,7 +76,34 @@ class CollectionCoordinator:
         if run.state in TERMINAL_COLLECTION_STATES:
             return run
         package = ProjectPackage.model_validate(run.package_content)
+        self._validate_spatial_objective(package, run.discovery_objective)
         return self._advance(run, package, provider, max_rounds_per_call)
+
+    @staticmethod
+    def _validate_spatial_objective(
+        package: ProjectPackage, objective: DiscoveryObjective
+    ) -> None:
+        target = objective.spatial_target
+        if target is None:
+            return
+        coverage = package.coverage_objective
+        policy = coverage.spatial_policy if coverage is not None else None
+        if policy is None:
+            raise ValueError(
+                "spatial discovery target is not governed by an approved spatial policy"
+            )
+        report = SpatialCoveragePlanner().assess(policy, ())
+        cell = next(
+            (item for item in report.cells if item.cell_id == target.cell_id), None
+        )
+        if (
+            cell is None
+            or target.centroid != cell.centroid
+            or target.bounds_wgs84 != cell.bounds_wgs84
+        ):
+            raise ValueError(
+                "spatial discovery target is outside the approved spatial policy"
+            )
 
     def _advance(
         self,

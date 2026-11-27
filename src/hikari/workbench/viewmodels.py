@@ -256,8 +256,16 @@ def collection_operator_summary(run: CollectionRun) -> dict[str, Any]:
     spatial_report = (
         latest.coverage_report.spatial_report if latest is not None else None
     )
+    pending_spatial_gap = None
+    if spatial_report is not None and run.next_gap_ids:
+        pending_spatial_gap = next(
+            (gap for gap in spatial_report.gaps if gap.gap_id in run.next_gap_ids),
+            None,
+        )
     selected_cell_id = None
-    if latest is not None and latest.objective.spatial_target is not None:
+    if pending_spatial_gap is not None:
+        selected_cell_id = pending_spatial_gap.cell_id
+    elif latest is not None and latest.objective.spatial_target is not None:
         selected_cell_id = latest.objective.spatial_target.cell_id
     return {
         "collection_id": run.collection_id,
@@ -266,6 +274,17 @@ def collection_operator_summary(run: CollectionRun) -> dict[str, Any]:
         "round_count": len(run.rounds),
         "selected_gap_ids": list(run.next_gap_ids),
         "selected_cell_id": selected_cell_id,
+        "selected_spatial_target": (
+            {
+                "gap_id": pending_spatial_gap.gap_id,
+                "cell_id": pending_spatial_gap.cell_id,
+                "centroid": pending_spatial_gap.centroid.model_dump(mode="json"),
+                "bounds_wgs84": list(pending_spatial_gap.bounds_wgs84),
+                "follow_up_objective": pending_spatial_gap.follow_up_objective,
+            }
+            if pending_spatial_gap is not None
+            else None
+        ),
         "spatial_coverage": (
             spatial_coverage_summary(spatial_report)
             if spatial_report is not None

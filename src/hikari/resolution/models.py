@@ -18,7 +18,9 @@ class Coordinate(ResolutionModel):
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     crs: Literal["EPSG:4326"] = "EPSG:4326"
-    uncertainty_radius_m: float | None = Field(default=None, ge=0)
+    uncertainty_radius_m: float | None = Field(
+        default=None, ge=0, le=40_000_000
+    )
 
 
 class Polygon(ResolutionModel):

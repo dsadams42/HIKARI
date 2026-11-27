@@ -138,6 +138,13 @@ For replay discovery, select the synthetic corpus and provide comma-separated te
 
 For Codex web discovery, provide terminology, optional allowed domains, explicit Codex-web authorization, acquisition limits, and the separate Codex evidence-transfer authorization. Search results are live. Retrieved content is a provisional citation-backed model representation, not a byte-exact page snapshot, and every resulting observation remains subject to review.
 
+If the active package contains a spatial coverage policy, collection status also shows its
+policy/version, analysis CRS, covered/provisional/gap counts, compact vector grid, ranked next
+cells, exact centroids/bounds, warnings, selected target, and round history. HIKARI chooses only
+cells defined by the approved package; source text cannot expand the study boundary. Review the
+sampling design before execution. A fully covered grid means only that the declared cell rule
+was met—it does not prove statistical representativeness or scientific completeness.
+
 Workflow results distinguish completion, human review, partial completion, blocked operations, terminal failure, and exhausted budgets. A partial result is not a successful task.
 
 ## 7. Inspect evidence and review observations
@@ -197,6 +204,44 @@ uv run hikari translate-test --help
 `initialize-project` accepts the three onboarding modes. `run-collection` owns persistent
 multi-round replay or Codex-web execution; `resume-collection` continues an interrupted or
 incomplete run without duplicating prior observations. Pilot export succeeds only after review.
+
+For a package with `coverage_objective.spatial_policy`, the ordinary replay commands are also
+the spatial workflow commands. The replay corpus must contain search results whose query terms
+can satisfy the initial and follow-up objectives:
+
+```powershell
+uv run hikari run-collection `
+  --workspace .\runs\spatial-replay `
+  --package .\projects\spatial\project-package.json `
+  --task .\tasks\spatial-task.json `
+  --collection-id spatial-replay-001 `
+  --terminology "regional monitoring measurement" `
+  --provider replay `
+  --replay-corpus .\corpora\spatial-replay.json `
+  --authorize-external-transfer `
+  --max-rounds 3 `
+  --max-rounds-per-call 1 `
+  --max-follow-up-objectives 2
+
+uv run hikari collection-status `
+  --workspace .\runs\spatial-replay `
+  --collection-id spatial-replay-001
+
+uv run hikari resume-collection `
+  --workspace .\runs\spatial-replay `
+  --collection-id spatial-replay-001 `
+  --provider replay `
+  --replay-corpus .\corpora\spatial-replay.json `
+  --authorize-external-transfer `
+  --max-rounds-per-call 2
+```
+
+The first command intentionally stops after one round; status exposes the ranked missing cell
+and stored next objective; resume continues from that objective. Scientific extraction still
+uses Codex and therefore requires explicit external-transfer authorization. In the workbench,
+open **Scientific collection**, select an approved spatial package and Replay or Codex web,
+launch the bounded run, then inspect **Spatial coverage** and **Ranked spatial targets**. The
+map is a report projection, not a GIS editing surface.
 
 ### Local multilingual evidence
 

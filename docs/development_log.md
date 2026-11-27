@@ -340,3 +340,30 @@ and four unresolved questions. No independent scientist evaluated their quality.
 - The post-review deterministic suite passes 379 tests with seven authorization-gated live tests
   skipped. No real translation route has yet been installed or scientifically evaluated.
 
+## 2026-11-26 — Native vector spatial coverage planning
+
+- Added a package-governed vector sampling policy with a WGS84 study polygon, projected EPSG
+  analysis CRS, metric cell size, bounded grid size, supported-observation and distance
+  thresholds, priority zones, review-state behavior, and explicit epistemic status.
+- Added deterministic Shapely/pyproj planning: polygon validation, CRS transformation, clipped
+  grid generation, conservative point assignment, distance assessment, stable cell/gap/report
+  identifiers, and priority-ranked follow-up targets. Installed metadata declares Shapely
+  BSD-3-Clause and pyproj MIT.
+- Integrated the planner into the capability registry, learned-package contract, compiler,
+  persistent application state, multi-round collection, CLI status, and Streamlit workbench.
+  Source evidence cannot alter the approved study bounds, and resume rejects targets that are
+  not exact cells from the active package policy.
+- Added a two-round replay integration fixture in which the first round covers only one cell,
+  the persisted next objective targets the highest-ranked missing cell, restart resumes without
+  duplicate acquisition, and the second supported observation satisfies the declared grid.
+- Added security coverage for invalid/self-intersecting/antimeridian/polar geometry, arbitrary
+  CRS pipelines, negative or excessive limits, malicious coordinate metadata, unsupported
+  raster/geocoding requests, and out-of-policy collection targets.
+- The implementation is a sampling-plan and gap-targeting capability, not a proof of spatial
+  representativeness or scientific completeness. Raster, terrain, routing, geocoding,
+  antimeridian wrapping, and polar grids remain unsupported.
+- Final verification passed 427 deterministic tests with seven authorization-gated integrations
+  skipped, all source type checks, and 103 project identity checks. The persisted CLI replay
+  artifact is under `runs/spatial-coverage-verification-pytest/`; it uses synthetic evidence and
+  a deterministic mock reasoning backend, not an independently adjudicated scientific run.
+
