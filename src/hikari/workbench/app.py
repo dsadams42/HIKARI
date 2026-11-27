@@ -62,6 +62,12 @@ page = st.navigation(
                 icon=":material/document_scanner:",
                 help="Inspect deterministic document, spreadsheet, PDF-layout, and optional OCR tools.",
             ),
+            st.Page(
+                "app_pages/geocoding.py",
+                title="Geocoding",
+                icon=":material/add_location_alt:",
+                help="Inspect cached, explicitly authorized forward and reverse geocoding.",
+            ),
         ],
         "Evaluation": [
             st.Page(

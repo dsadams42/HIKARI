@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import mimetypes
 import shutil
@@ -32,6 +33,9 @@ from hikari.evidence.store import ArtifactStore
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import ProjectInitializationService
+from hikari.geocoding.base import GeocodingProvider
+from hikari.geocoding.models import ForwardGeocodeRequest, ReverseGeocodeRequest
+from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
 from hikari.multilingual.base import LanguageDetector, TranslationProvider
 from hikari.multilingual.catalog import ModelCatalog, ModelStore
 from hikari.multilingual.m2m100_installer import M2M100Installer
@@ -163,6 +167,26 @@ def _parser() -> argparse.ArgumentParser:
     document_inspect.add_argument("--media-type")
     document_inspect.add_argument("--ocr", action="store_true")
     document_inspect.add_argument("--ocr-language", action="append", default=[])
+
+    geocode = commands.add_parser(
+        "geocode", help="run review-only forward or reverse geocoding diagnostics"
+    )
+    geocode_commands = geocode.add_subparsers(dest="geocode_command", required=True)
+    geocode_status = geocode_commands.add_parser("status")
+    geocode_status.add_argument("--workspace", type=Path, required=True)
+    for name in ("forward", "reverse"):
+        lookup = geocode_commands.add_parser(name)
+        lookup.add_argument("--workspace", type=Path, required=True)
+        lookup.add_argument("--authorize-external-transfer", action="store_true")
+        lookup.add_argument("--user-agent", required=True)
+        lookup.add_argument("--limit", type=int, default=5)
+        lookup.add_argument("--language")
+        if name == "forward":
+            lookup.add_argument("--query", required=True)
+            lookup.add_argument("--country-code", action="append", default=[])
+        else:
+            lookup.add_argument("--latitude", type=float, required=True)
+            lookup.add_argument("--longitude", type=float, required=True)
     return parser
 
 
@@ -390,15 +414,57 @@ def _inspect_document(arguments: argparse.Namespace) -> dict[str, object]:
     return payload
 
 
+def _geocoding_provider(arguments: argparse.Namespace) -> GeocodingProvider:
+    return NominatimProvider(
+        NominatimConfig(
+            user_agent=arguments.user_agent,
+            external_transfer_authorized=arguments.authorize_external_transfer,
+            max_results=arguments.limit,
+        ),
+        cache_root=arguments.workspace.resolve() / "geocoding-cache",
+    )
+
+
+def _geocode_request_id(operation: str, value: str) -> str:
+    return "geocode-" + hashlib.sha256(f"{operation}:{value}".encode()).hexdigest()[:20]
+
+
 def main(
     argv: list[str] | None = None,
     *,
     reasoning_backend: ReasoningBackend | None = None,
     translation_provider: TranslationProvider | None = None,
+    geocoding_provider: GeocodingProvider | None = None,
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
-        if arguments.command == "documents":
+        if arguments.command == "geocode":
+            if arguments.geocode_command == "status":
+                from hikari.workbench.viewmodels import geocoding_diagnostics
+
+                payload = geocoding_diagnostics(arguments.workspace)
+            else:
+                provider = geocoding_provider or _geocoding_provider(arguments)
+                if arguments.geocode_command == "forward":
+                    request = ForwardGeocodeRequest(
+                        request_id=_geocode_request_id("forward", arguments.query),
+                        query=arguments.query,
+                        country_codes=tuple(arguments.country_code),
+                        language=arguments.language,
+                        limit=arguments.limit,
+                    )
+                    payload = provider.forward(request).model_dump(mode="json")
+                else:
+                    request = ReverseGeocodeRequest(
+                        request_id=_geocode_request_id(
+                            "reverse", f"{arguments.latitude},{arguments.longitude}"
+                        ),
+                        latitude=arguments.latitude,
+                        longitude=arguments.longitude,
+                        language=arguments.language,
+                    )
+                    payload = provider.reverse(request).model_dump(mode="json")
+        elif arguments.command == "documents":
             payload = (
                 _document_status()
                 if arguments.documents_command == "status"

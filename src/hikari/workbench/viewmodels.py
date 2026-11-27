@@ -18,6 +18,7 @@ from hikari.review.service import ReviewService
 from hikari.collection.models import CollectionRun
 from hikari.coverage.models import SpatialCoverageReport
 from hikari.ocr.ocrmypdf_provider import OcrMyPdfProvider
+from hikari.geocoding.cache import GeocodingCache
 
 
 def project_summary(project: Path) -> dict[str, Any]:
@@ -241,6 +242,21 @@ def document_diagnostics() -> dict[str, Any]:
             "missing_dependencies": list(ocr.missing_dependencies),
             "derived_artifact_only": True,
         },
+    }
+
+
+def geocoding_diagnostics(workspace: Path) -> dict[str, Any]:
+    cache = GeocodingCache(workspace.resolve() / "geocoding-cache")
+    return {
+        "provider": "nominatim",
+        "endpoint": "https://nominatim.openstreetmap.org",
+        "attribution": "© OpenStreetMap contributors",
+        "license": "ODbL 1.0",
+        "cached_entries": cache.count(),
+        "public_minimum_interval_seconds": 1.0,
+        "requires_explicit_authorization": True,
+        "live_authorized": False,
+        "results_are_review_candidates": True,
     }
 
 
