@@ -3,15 +3,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from hikari.cli import main
 
 
 def test_document_status_reports_safe_operational_boundaries(
-    tmp_path: Path, capsys: object
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert main(["documents", "status", "--workspace", str(tmp_path)]) == 0
 
-    payload = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
+    payload = json.loads(capsys.readouterr().out)
     assert payload["delimited_text"]["encodings"] == [
         "utf-8",
         "utf-8-sig",
@@ -25,7 +27,7 @@ def test_document_status_reports_safe_operational_boundaries(
 
 
 def test_document_inspect_preserves_and_parses_operator_supplied_csv(
-    tmp_path: Path, capsys: object
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     source = tmp_path / "measurements.csv"
     source.write_text("station,value,unit\nA-1,4.5,mg/L\n", encoding="utf-8")
@@ -43,7 +45,7 @@ def test_document_inspect_preserves_and_parses_operator_supplied_csv(
         ]
     ) == 0
 
-    payload = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
+    payload = json.loads(capsys.readouterr().out)
     assert payload["artifact"]["content_hash"]
     assert payload["parse"]["classification"] == "structured"
     assert payload["parse"]["fragment_count"] >= 2
