@@ -62,6 +62,18 @@ class DiscoveryResult(DiscoveryModel):
     duplicate_uris: tuple[str, ...]
 
 
+def spatial_bounds_label(
+    bounds_wgs84: tuple[float, float, float, float],
+) -> str:
+    """Return a deterministic provider-readable label for an approved cell."""
+
+    west, south, east, north = bounds_wgs84
+    return (
+        f"WGS84 bounds {west:.6f},{south:.6f} to "
+        f"{east:.6f},{north:.6f}"
+    )
+
+
 class ScientificDiscoveryService:
     def __init__(self, provider: AcquisitionProvider) -> None:
         self.provider = provider
@@ -122,8 +134,16 @@ class ScientificDiscoveryService:
 
     @staticmethod
     def _queries(objective: DiscoveryObjective) -> tuple[str, ...]:
+        geographic_constraints = list(objective.geographic_constraints)
+        if (
+            objective.spatial_target is not None
+            and objective.spatial_target.geographic_label
+            and objective.spatial_target.geographic_label
+            not in geographic_constraints
+        ):
+            geographic_constraints.append(objective.spatial_target.geographic_label)
         core = " ".join(
-            (*objective.terminology, *objective.geographic_constraints)
+            (*objective.terminology, *geographic_constraints)
         ).strip()
         values = [f"{core} official report".strip(), core]
         if objective.temporal_constraints:
@@ -141,7 +161,12 @@ class ScientificDiscoveryService:
             term.lower()
             for term in (
                 *objective.terminology,
-                *objective.geographic_constraints,
+                *(
+                    item
+                    for item in objective.geographic_constraints
+                    if objective.spatial_target is None
+                    or item != objective.spatial_target.geographic_label
+                ),
                 *objective.required_attributes,
             )
             if term
@@ -180,4 +205,5 @@ __all__ = [
     "RankedSource",
     "ScientificDiscoveryService",
     "SpatialDiscoveryTarget",
+    "spatial_bounds_label",
 ]

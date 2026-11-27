@@ -18,7 +18,11 @@ from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.coverage.models import CoverageGap, CoverageRecord, CoverageReport
 from hikari.coverage.service import CoverageService
 from hikari.coverage.spatial import SpatialCoveragePlanner
-from hikari.discovery.service import DiscoveryObjective, SpatialDiscoveryTarget
+from hikari.discovery.service import (
+    DiscoveryObjective,
+    SpatialDiscoveryTarget,
+    spatial_bounds_label,
+)
 from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
 from hikari.resolution.models import Coordinate, SpatialStatus
@@ -92,6 +96,7 @@ class CollectionCoordinator:
             raise ValueError(
                 "spatial discovery target is not governed by an approved spatial policy"
             )
+        assert coverage is not None
         report = SpatialCoveragePlanner().assess(policy, ())
         cell = next(
             (item for item in report.cells if item.cell_id == target.cell_id), None
@@ -100,6 +105,10 @@ class CollectionCoordinator:
             cell is None
             or target.centroid != cell.centroid
             or target.bounds_wgs84 != cell.bounds_wgs84
+            or not set(target.required_attributes).issubset(
+                coverage.required_attributes
+            )
+            or target.geographic_label != spatial_bounds_label(cell.bounds_wgs84)
         ):
             raise ValueError(
                 "spatial discovery target is outside the approved spatial policy"
@@ -137,6 +146,7 @@ class CollectionCoordinator:
             round_number = len(current.rounds) + 1
             targeted = self._targeted_gaps(current)
             objective = self._round_objective(current.discovery_objective, targeted)
+            self._validate_spatial_objective(package, objective)
             round_task = current.task.model_copy(
                 update={
                     "task_id": f"{current.task.task_id}-round-{round_number}",
@@ -317,7 +327,7 @@ class CollectionCoordinator:
         spatial_target = None
         geographic_constraints = list(base.geographic_constraints)
         if spatial_gap is not None:
-            geographic_label = spatial_gap.cell_id
+            geographic_label = spatial_bounds_label(spatial_gap.bounds_wgs84)
             spatial_target = SpatialDiscoveryTarget(
                 cell_id=spatial_gap.cell_id,
                 centroid=spatial_gap.centroid,

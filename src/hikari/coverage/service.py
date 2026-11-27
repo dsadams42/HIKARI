@@ -175,11 +175,12 @@ class CoverageService:
                     CoverageGap(
                         gap_id=spatial_gap.gap_id,
                         kind=CoverageGapKind.SPATIAL_COVERAGE,
-                        priority=min(
-                            100,
-                            70
-                            + int(spatial_gap.priority_weight * 2)
-                            + min(10, spatial_gap.observation_deficit),
+                        priority=(
+                            90
+                            + min(5, spatial_gap.observation_deficit)
+                            + min(5, int(spatial_gap.priority_weight / 2))
+                            if spatial_gap.observation_deficit
+                            else 70 + min(19, int(spatial_gap.priority_weight * 2))
                         ),
                         target=spatial_gap.cell_id,
                         description=spatial_gap.reason,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
+import math
 import re
 from typing import Any, Literal
 
@@ -76,8 +77,10 @@ class SpatialCoveragePolicyProposal(CoverageModel):
     study_area: SpatialPolygonProposal
     analysis_crs: str = "EPSG:6933"
     cell_size_m: float = Field(gt=0, le=40_000_000)
-    max_cells: int = Field(default=10_000, ge=1, le=1_000_000)
-    minimum_supported_observations_per_cell: int = Field(default=1, ge=0)
+    max_cells: int = Field(default=10_000, ge=1, le=100_000)
+    minimum_supported_observations_per_cell: int = Field(
+        default=1, ge=0, le=1_000_000
+    )
     maximum_distance_to_supported_observation_m: float | None = Field(
         default=None, gt=0, le=40_000_000
     )
@@ -91,8 +94,10 @@ class SpatialCoveragePolicy(CoverageModel):
     study_area: Polygon
     analysis_crs: str = "EPSG:6933"
     cell_size_m: float = Field(gt=0, le=40_000_000)
-    max_cells: int = Field(default=10_000, ge=1, le=1_000_000)
-    minimum_supported_observations_per_cell: int = Field(default=1, ge=0)
+    max_cells: int = Field(default=10_000, ge=1, le=100_000)
+    minimum_supported_observations_per_cell: int = Field(
+        default=1, ge=0, le=1_000_000
+    )
     maximum_distance_to_supported_observation_m: float | None = Field(
         default=None, gt=0, le=40_000_000
     )
@@ -110,6 +115,32 @@ class SpatialCoveragePolicy(CoverageModel):
             raise ValueError("analysis_crs must be a valid CRS") from exc
         if not crs.is_projected:
             raise ValueError("analysis_crs must be projected")
+        horizontal_axes = crs.axis_info[:2]
+        if len(horizontal_axes) != 2 or any(
+            not math.isclose(axis.unit_conversion_factor, 1.0)
+            for axis in horizontal_axes
+        ):
+            raise ValueError("analysis_crs must use metre-based horizontal axes")
+        area = crs.area_of_use
+        if area is not None:
+            longitudes = [point.longitude for point in self.study_area.vertices]
+            latitudes = [point.latitude for point in self.study_area.vertices]
+            if any(abs(latitude) > 86 for latitude in latitudes):
+                raise ValueError("study area contains unsupported polar geometry")
+            longitude_inside = (
+                min(longitudes) >= area.west and max(longitudes) <= area.east
+                if area.west <= area.east
+                else all(
+                    longitude >= area.west or longitude <= area.east
+                    for longitude in longitudes
+                )
+            )
+            if (
+                not longitude_inside
+                or min(latitudes) < area.south
+                or max(latitudes) > area.north
+            ):
+                raise ValueError("study area is outside the analysis_crs area of use")
         identifiers = [zone.zone_id for zone in self.priority_zones]
         if len(identifiers) != len(set(identifiers)):
             raise ValueError("priority zone identifiers must be unique")

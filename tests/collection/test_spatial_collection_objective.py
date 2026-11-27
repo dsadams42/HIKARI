@@ -60,7 +60,13 @@ def test_round_objective_carries_exact_bounded_spatial_target() -> None:
         "temperature",
         "humidity",
     )
-    assert objective.geographic_constraints == ("approved-region", "cell-002")
+    assert objective.spatial_target.geographic_label is not None
+    assert objective.spatial_target.geographic_label.startswith("WGS84 bounds ")
+    assert objective.geographic_constraints == (
+        "approved-region",
+        objective.spatial_target.geographic_label,
+    )
+    assert "cell-002" not in objective.geographic_constraints
     assert base.spatial_target is None
 
 

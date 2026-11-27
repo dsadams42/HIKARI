@@ -164,7 +164,7 @@ downloaded, and the bundled approved-model catalog is intentionally empty until 
 checksum-verified routes are registered by an operator.
 
 Spatial coverage planning is also an explicit, package-governed capability. A project may
-declare a WGS84 study polygon, a projected EPSG analysis CRS, a metric square-cell size,
+declare a WGS84 study polygon, a metre-based projected EPSG analysis CRS, a metric square-cell size,
 minimum supported observations per cell, an optional maximum distance to a supported
 observation, and weighted priority zones. Trusted local code projects the polygon, creates a
 stable vector grid, assigns supported/provisional observations conservatively, ranks missing

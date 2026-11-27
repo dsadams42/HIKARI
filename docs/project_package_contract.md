@@ -103,9 +103,12 @@ current contract:
 ```
 
 Omitted fields use their declared defaults. `analysis_crs` must be an EPSG identifier for a
-projected CRS; arbitrary PROJ pipelines and geographic analysis CRSs are rejected. The study
+metre-based projected CRS whose registered area of use contains the study polygon; arbitrary
+PROJ pipelines, geographic CRSs, mismatched areas of use, and projected CRSs using feet or other
+non-metre horizontal units are rejected. The study
 area must be a valid non-self-intersecting WGS84 polygon within the supported non-polar,
-non-antimeridian extent. Cell size, distance, and cell count are bounded. A learned policy may
+non-antimeridian extent. Cell size, distance, observation thresholds, and cell count are bounded;
+the current global grid ceiling is 100,000 cells. A learned policy may
 be explicit, human-confirmed, demonstration-supported, tentative, conflicting, experimentally
 supported, contradicted, or unresolved. Passing schema validation does not make a tentative
 sampling design scientifically authoritative.

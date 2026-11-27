@@ -362,8 +362,12 @@ and four unresolved questions. No independent scientist evaluated their quality.
 - The implementation is a sampling-plan and gap-targeting capability, not a proof of spatial
   representativeness or scientific completeness. Raster, terrain, routing, geocoding,
   antimeridian wrapping, and polar grids remain unsupported.
-- Final verification passed 427 deterministic tests with seven authorization-gated integrations
+- Final verification passed 437 deterministic tests with seven authorization-gated integrations
   skipped, all source type checks, and 103 project identity checks. The persisted CLI replay
   artifact is under `runs/spatial-coverage-verification-pytest/`; it uses synthetic evidence and
   a deterministic mock reasoning backend, not an independently adjudicated scientific run.
+- Whole-branch review hardened the planner further: non-metre projected CRSs and excessive grid
+  or observation thresholds now fail; scientific deficits outrank distance-only gaps; excluded
+  points remain visible in their cells; follow-up searches use approved WGS84 bounds instead of
+  opaque cell hashes; and modified target labels or attributes are rejected.
 

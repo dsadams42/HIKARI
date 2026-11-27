@@ -20,7 +20,7 @@ from hikari.coverage.models import (
     SpatialCoveragePolicy,
 )
 from hikari.coverage.spatial import SpatialCoveragePlanner
-from hikari.discovery.service import DiscoveryObjective
+from hikari.discovery.service import DiscoveryObjective, spatial_bounds_label
 from hikari.persistence.database import Database
 from hikari.persistence.repository import ScientificRepository
 from hikari.projects.lifecycle import PackageLifecycleRegistry
@@ -148,6 +148,19 @@ def _expected_gap() -> tuple[str, str]:
 
 def _corpus(path: Path) -> Path:
     _, cell_id = _expected_gap()
+    report = SpatialCoveragePlanner().assess(
+        _policy(),
+        (
+            CoverageRecord(
+                observation_id="west-temperature",
+                entity_id="west-station",
+                attribute_id="temperature",
+                evidence_fragment_ids=("fragment",),
+                coordinate=Coordinate(latitude=0.4, longitude=0.4),
+            ),
+        ),
+    )
+    label = spatial_bounds_label(report.gaps[0].bounds_wgs84)
     payload = {
         "searches": {
             "temperature official report": [
@@ -158,7 +171,7 @@ def _corpus(path: Path) -> Path:
                     "source_category": "institutional_report",
                 }
             ],
-            f"temperature {cell_id} official report": [
+            f"temperature {label} official report": [
                 {
                     "uri": "https://official.synthetic/east",
                     "title": "East temperature report",

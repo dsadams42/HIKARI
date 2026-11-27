@@ -144,7 +144,7 @@ the stored round without duplicating previously persisted scientific records.
 ### Vector spatial coverage planning
 
 An optional `coverage_objective.spatial_policy` is the sole authority for spatial collection
-bounds. The policy contains a WGS84 study polygon, projected EPSG analysis CRS, metric square
+bounds. The policy contains a WGS84 study polygon, metre-based projected EPSG analysis CRS, metric square
 cell size, cell-count guard, per-cell observation threshold, optional nearest-observation
 distance threshold, priority zones, review-state rule, and epistemic status. Package validation
 requires both `spatial_coverage_planning` and `coverage_assessment`. Tentative model-prior
@@ -155,13 +155,15 @@ study area or create runtime operations.
 projects the boundary with pyproj, generates clipped Shapely vector cells, assigns eligible
 point observations conservatively, calculates threshold/distance status, and emits stable
 policy, report, cell, and gap identifiers. Cell priority combines the observation deficit,
-distance gap, and package-defined priority-zone weight. The compiler schedules this
+distance gap, and package-defined priority-zone weight; missing-observation deficits always rank
+ahead of distance-only gaps. The compiler schedules this
 deterministic operation after scientific validation and before aggregate coverage assessment.
 No reasoning call or external tool is involved.
 
 The collection coordinator recalculates coverage from all persisted eligible observations at
 the end of each round. A selected spatial gap becomes a closed typed discovery target containing
-only the approved cell identifier, centroid, WGS84 bounds, and required attributes. On start or
+only the approved cell identifier, centroid, WGS84 bounds, provider-readable bounds label, and
+required attributes. On start or
 resume the coordinator regenerates the package grid and rejects any target that does not match
 an approved cell exactly. Reports and round objectives live in durable collection state, so
 restart preserves identifiers and prevents completed acquisition from being repeated.

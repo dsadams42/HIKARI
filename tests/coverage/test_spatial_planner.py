@@ -177,6 +177,60 @@ def test_count_distance_and_priority_zone_drive_reproducible_gap_ranking() -> No
     )
 
 
+def test_observation_deficit_ranks_ahead_of_weighted_distance_only_gap() -> None:
+    policy = _policy(
+        minimum_supported_observations_per_cell=1,
+        maximum_distance_to_supported_observation_m=1_000,
+        priority_zones=(
+            SpatialPriorityZone(
+                zone_id="weighted-south-west",
+                polygon=_polygon(
+                    "weighted-south-west", west=0, south=0, east=0.8, north=0.8
+                ),
+                weight=10,
+            ),
+        ),
+    )
+
+    report = SpatialCoveragePlanner().assess(
+        policy,
+        (_record("south-west-corner", 0.05, 0.05),),
+    )
+
+    distance_only_index = next(
+        index
+        for index, gap in enumerate(report.gaps)
+        if gap.status is SpatialCellStatus.DISTANCE_GAP
+    )
+    deficit_indexes = [
+        index for index, gap in enumerate(report.gaps) if gap.observation_deficit > 0
+    ]
+    assert deficit_indexes
+    assert max(deficit_indexes) < distance_only_index
+
+
+def test_scientifically_excluded_points_remain_visible_in_their_cells() -> None:
+    report = SpatialCoveragePlanner().assess(
+        _policy(),
+        (
+            _record("unsupported-in-cell", 0.4, 0.4, supported=False),
+            _record(
+                "ambiguous-in-cell",
+                0.4,
+                1.3,
+                spatial_status=SpatialStatus.AMBIGUOUS,
+            ),
+        ),
+    )
+
+    cell_exclusions = {
+        identifier
+        for cell in report.cells
+        for identifier in cell.excluded_observation_ids
+    }
+    assert cell_exclusions == {"ambiguous-in-cell", "unsupported-in-cell"}
+
+
 @pytest.mark.parametrize(
     ("study_area", "message"),
     [

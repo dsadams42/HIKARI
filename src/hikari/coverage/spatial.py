@@ -67,6 +67,7 @@ class _CellWork:
     priority_weight: float
     supported: list[str] = field(default_factory=list)
     provisional: list[str] = field(default_factory=list)
+    excluded: list[str] = field(default_factory=list)
 
 
 class SpatialCoveragePlanner:
@@ -114,11 +115,10 @@ class SpatialCoveragePlanner:
 
         for record in sorted(records, key=lambda item: item.observation_id):
             reason = self._exclusion_reason(policy, record)
-            if reason is not None:
+            if record.coordinate is None:
                 excluded.append(record.observation_id)
-                warning_reasons.add(reason)
+                warning_reasons.add(reason or "missing coordinate")
                 continue
-            assert record.coordinate is not None
             point = Point(
                 *forward.transform(
                     record.coordinate.longitude, record.coordinate.latitude
@@ -130,6 +130,12 @@ class SpatialCoveragePlanner:
                 continue
             containing = [cell for cell in cells if cell.geometry.contains(point)]
             touching = [cell for cell in cells if cell.geometry.covers(point)]
+            if reason is not None:
+                excluded.append(record.observation_id)
+                for cell in touching:
+                    cell.excluded.append(record.observation_id)
+                warning_reasons.add(reason)
+                continue
             if len(containing) != 1:
                 for cell in touching:
                     cell.provisional.append(record.observation_id)
@@ -178,6 +184,7 @@ class SpatialCoveragePlanner:
                 status=status,
                 supported_observation_ids=tuple(sorted(cell.supported)),
                 provisional_observation_ids=tuple(sorted(cell.provisional)),
+                excluded_observation_ids=tuple(sorted(cell.excluded)),
                 supported_observation_count=len(cell.supported),
                 required_observation_count=(
                     policy.minimum_supported_observations_per_cell
@@ -315,7 +322,12 @@ class SpatialCoveragePlanner:
     @staticmethod
     def _gap(cell: SpatialCoverageCell, deficit: int) -> SpatialCoverageGap:
         distance = cell.nearest_observation_distance_m or 0.0
-        score = cell.priority_weight * 1_000_000 + deficit * 100_000 + distance
+        score = (
+            (1_000_000_000_000_000 if deficit else 0)
+            + cell.priority_weight * 1_000_000_000_000
+            + deficit * 1_000_000
+            + distance
+        )
         if deficit:
             reason = (
                 f"Cell requires {deficit} additional supported observation"

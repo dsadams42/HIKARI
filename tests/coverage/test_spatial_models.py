@@ -59,8 +59,15 @@ def test_spatial_policy_validates_projected_crs_thresholds_and_priority_zones() 
     ("updates", "message"),
     [
         ({"analysis_crs": "EPSG:4326"}, "projected"),
+        ({"analysis_crs": "EPSG:2263"}, "metre-based"),
+        ({"analysis_crs": "EPSG:32618"}, "area of use"),
         ({"cell_size_m": 0}, "greater than 0"),
         ({"max_cells": 0}, "greater than or equal to 1"),
+        ({"max_cells": 100_001}, "less than or equal"),
+        (
+            {"minimum_supported_observations_per_cell": 1_000_001},
+            "less than or equal",
+        ),
         ({"maximum_distance_to_supported_observation_m": 0}, "greater than 0"),
     ],
 )
