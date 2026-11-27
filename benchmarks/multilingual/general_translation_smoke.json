@@ -1,0 +1,34 @@
+{
+  "benchmark_id": "general-translation-smoke-v1",
+  "purpose": "Non-scientific smoke verification of the pinned local general translation model.",
+  "cases": [
+    {
+      "case_id": "es-en-scientific-tokens",
+      "source_language": "es",
+      "target_language": "en",
+      "source_text": "La estación S-17 registró 12 mg/L el 2026-11-26.",
+      "protected_terms": ["S-17"]
+    },
+    {
+      "case_id": "ru-en-scientific-tokens",
+      "source_language": "ru",
+      "target_language": "en",
+      "source_text": "Станция S-17 зарегистрировала 12 mg/L 2026-11-26.",
+      "protected_terms": ["S-17"]
+    },
+    {
+      "case_id": "ar-en-scientific-tokens",
+      "source_language": "ar",
+      "target_language": "en",
+      "source_text": "سجلت المحطة S-17 قيمة 12 mg/L بتاريخ 2026-11-26.",
+      "protected_terms": ["S-17"]
+    },
+    {
+      "case_id": "en-fr-scientific-tokens",
+      "source_language": "en",
+      "target_language": "fr",
+      "source_text": "Station S-17 recorded 12 mg/L on 2026-11-26.",
+      "protected_terms": ["S-17"]
+    }
+  ]
+}

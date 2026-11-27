@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -109,6 +111,26 @@ def test_language_mapping_is_explicit_and_never_approximates() -> None:
         m2m100_language_code("ru-RU")
     with pytest.raises(ValueError, match="unsupported M2M-100 language tag"):
         m2m100_language_code("zzz")
+
+
+def test_default_runtime_uses_portable_cpu_execution(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[str, str]] = []
+
+    def translator(path: str, *, device: str) -> object:
+        calls.append((path, device))
+        return object()
+
+    monkeypatch.setitem(
+        sys.modules,
+        "ctranslate2",
+        SimpleNamespace(Translator=translator),
+    )
+
+    CTranslate2TranslationProvider._default_translator(tmp_path)
+
+    assert calls == [(str(tmp_path), "cpu")]
 
 
 def test_many_to_many_provider_selects_languages_prefix_and_reuses_runtime(tmp_path: Path) -> None:

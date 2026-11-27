@@ -43,7 +43,7 @@ class CTranslate2TranslationProvider:
     def _default_translator(path: Path) -> Any:
         import ctranslate2
 
-        return ctranslate2.Translator(str(path), device="auto")
+        return ctranslate2.Translator(str(path), device="cpu")
 
     @staticmethod
     def _default_tokenizer(path: Path) -> Any:

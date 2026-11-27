@@ -1,0 +1,61 @@
+{
+  "verification_id": "general-translation-local-2026-11-26",
+  "verified_at": "2026-11-26",
+  "scope": "Non-scientific local runtime smoke verification; not scientific quality validation.",
+  "model": {
+    "catalog_entry_id": "m2m100-418m-int8",
+    "model_id": "facebook/m2m100_418M",
+    "upstream_revision": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
+    "license": "MIT",
+    "quantization": "int8",
+    "installed_directory_digest": "b13d6c4cacc7c51ea3c9c7d220aa988781b25edceae5f8d94e5872a936c77fb5",
+    "weights_committed_to_repository": false
+  },
+  "runtime": {
+    "python": "3.14.6",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "ctranslate2": "4.9.1",
+    "device": "cpu",
+    "wall_runtime_seconds": 9.554
+  },
+  "results": [
+    {
+      "case_id": "es-en-scientific-tokens",
+      "source_language": "es",
+      "target_language": "en",
+      "translated_text": "The S-17 station recorded 12 mg/L in 2026-11-26.",
+      "runtime_ms": 7866.112,
+      "all_preservation_checks_passed": true
+    },
+    {
+      "case_id": "ru-en-scientific-tokens",
+      "source_language": "ru",
+      "target_language": "en",
+      "translated_text": "The S-17 station recorded 12 mg/L 2026-11-26.",
+      "runtime_ms": 450.612,
+      "all_preservation_checks_passed": true
+    },
+    {
+      "case_id": "ar-en-scientific-tokens",
+      "source_language": "ar",
+      "target_language": "en",
+      "translated_text": "The S-17 station recorded the value of 12 mg/L on the date of 2026-11-26.",
+      "runtime_ms": 643.113,
+      "all_preservation_checks_passed": true
+    },
+    {
+      "case_id": "en-fr-scientific-tokens",
+      "source_language": "en",
+      "target_language": "fr",
+      "translated_text": "La station S-17 a enregistré 12 mg/L en 2026-11-26.",
+      "runtime_ms": 563.126,
+      "all_preservation_checks_passed": true
+    }
+  ],
+  "limitations": [
+    "The four short smoke cases do not establish translation quality across 100 languages.",
+    "Literal translation remains derived evidence and requires scientific review against the original source.",
+    "Cold model loading dominated the first request; warm requests were substantially faster on this machine.",
+    "OCR errors, tables, specialized terminology, ambiguity, and long-document segmentation require separate evaluation."
+  ]
+}
