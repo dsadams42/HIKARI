@@ -716,8 +716,19 @@ class ResearchApplication:
         observations: list[Observation] = []
         entity_types: dict[str, str] = {}
         entity_labels: dict[str, str] = {}
+        allowed_fragment_ids = {
+            fragment.fragment_id
+            for fragment in resources.fragments
+            if fragment.fragment_id not in abstained
+        }
         output_properties = resources.package.output_schema.get("properties", {})
         for proposal in result.structured_output["observations"]:
+            unavailable_fragment_ids = set(proposal["evidence_fragment_ids"]) - allowed_fragment_ids
+            if unavailable_fragment_ids:
+                return OperationResult.terminal_failure(
+                    "bounded evidence extraction cited unavailable evidence fragments: "
+                    + ", ".join(sorted(unavailable_fragment_ids))
+                )
             parsed_value = json.loads(proposal["value_json"])
             if isinstance(parsed_value, dict) and isinstance(output_properties, dict):
                 matching_fields = [

@@ -242,6 +242,26 @@ def test_abstained_foreign_fragment_is_not_sent_to_extraction(tmp_path: Path) ->
             return result.model_copy(update={"detected_language": "ar"})
 
     seen: list[ReasoningRequest] = []
+
+    def capture_empty(request: ReasoningRequest) -> dict[str, object]:
+        seen.append(request)
+        return {
+            "observations": [
+                {
+                    "observation_id": "hallucinated-ar",
+                    "entity_id": "station-ar",
+                    "entity_type": "station",
+                    "entity_label": "station-ar",
+                    "attribute_id": "concentration",
+                    "value_json": "99",
+                    "unit": "mg/L",
+                    "evidence_fragment_ids": ["fragment-ar"],
+                    "missing_reason": "",
+                    "conflict_group": "",
+                    "geographic_context_json": "{}",
+                }
+            ]
+        }
     package = _package().model_copy(
         update={
             "language_policy": LanguagePolicy(
@@ -261,7 +281,7 @@ def test_abstained_foreign_fragment_is_not_sent_to_extraction(tmp_path: Path) ->
     )
     application = ResearchApplication(
         tmp_path,
-        extraction_backend=_backend(seen),
+        extraction_backend=MockReasoningBackend(capture_empty),
         language_detector=ArabicDetector(),
         translation_provider=FakeTranslationProvider({}),
         allow_unregistered_experimental=True,
@@ -272,8 +292,14 @@ def test_abstained_foreign_fragment_is_not_sent_to_extraction(tmp_path: Path) ->
         evidence,
         run_id="abstain-run",
         approval=ExecutionApproval.EXPERIMENTAL,
-        max_operations=4,
+        max_operations=10,
     )
     assert execution.workflow.state is WorkflowState.PARTIALLY_COMPLETED
+    assert any(
+        record.state is WorkflowState.TERMINAL_FAILURE
+        and "unavailable evidence fragments" in (record.error or "")
+        for record in execution.workflow.operations.values()
+    )
     assert seen[0].context["evidence_fragments"] == []
     assert seen[0].context["multilingual_evidence"] == []
+    assert application.observations() == ()

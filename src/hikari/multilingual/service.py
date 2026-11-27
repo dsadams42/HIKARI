@@ -204,15 +204,6 @@ class MultilingualEvidenceService:
                 f"fragment exceeds multilingual character budget ({policy.max_characters})"
             )
         identification = identification or self.identify_fragment(fragment, policy)
-        if (
-            policy.preferred_translation_provider
-            and policy.preferred_translation_provider
-            != self.translation_provider.provider_id
-        ):
-            raise TranslationUnavailableError(
-                "preferred translation provider is not configured: "
-                + policy.preferred_translation_provider
-            )
         detected = identification.detected_language
         if detected is None:
             return _PreparedFragment(
@@ -241,6 +232,16 @@ class MultilingualEvidenceService:
                     warnings=identification.warnings,
                 ),
                 identification=identification,
+            )
+
+        if (
+            policy.preferred_translation_provider
+            and policy.preferred_translation_provider
+            != self.translation_provider.provider_id
+        ):
+            raise TranslationUnavailableError(
+                "preferred translation provider is not configured: "
+                + policy.preferred_translation_provider
             )
 
         target = str(policy.working_language)
