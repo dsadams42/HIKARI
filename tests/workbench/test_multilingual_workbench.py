@@ -183,6 +183,41 @@ def test_multilingual_diagnostics_omits_paths_and_handles_empty_catalog(tmp_path
     assert "ctranslate2_available" in status
 
 
+def test_multilingual_diagnostics_describes_general_model_without_exposing_path(
+    tmp_path: Path,
+) -> None:
+    catalog_path = (
+        Path(__file__).parents[2] / "src" / "hikari" / "multilingual" / "catalog.json"
+    )
+
+    status = multilingual_diagnostics(
+        tmp_path,
+        catalog_path=catalog_path,
+        model_store=tmp_path / "translation-models",
+    )
+
+    assert status["catalog_entries"] == 1
+    assert status["available_models"][0]["strategy"] == "transformers_m2m100"
+    assert len(status["available_models"][0]["supported_languages"]) == 100
+    assert "translation-models" not in json.dumps(status)
+    assert "transformers_available" in status
+
+
+def test_diagnostics_page_offers_guided_model_installation() -> None:
+    page = (
+        Path(__file__).parents[2]
+        / "src"
+        / "hikari"
+        / "workbench"
+        / "app_pages"
+        / "diagnostics.py"
+    ).read_text(encoding="utf-8")
+
+    assert "models plan-install" in page
+    assert "models install" in page
+    assert "No model is downloaded during routine startup" in page
+
+
 def test_evidence_review_page_labels_translation_as_derived() -> None:
     page = (
         Path(__file__).parents[2]

@@ -55,6 +55,17 @@ else:
         "No checksum-validated translation routes are installed. Ordinary English-only "
         "workflows remain available; multilingual packages will report a missing route."
     )
+    st.code(
+        "hikari models plan-install --workspace <workspace> --entry-id m2m100-418m-int8\n"
+        "hikari models install --workspace <workspace> --entry-id m2m100-418m-int8 "
+        "--authorize-download",
+        language="shell",
+    )
+    st.caption(
+        "No model is downloaded during routine startup. Review the transfer and disk plan, "
+        "then explicitly authorize the one-time installation. Later launches reuse and "
+        "verify the local model."
+    )
 if multilingual["error_type"]:
     st.warning(
         "The approved model catalog or installation manifest could not be read "

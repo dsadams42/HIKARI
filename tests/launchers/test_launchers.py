@@ -108,6 +108,17 @@ def test_missing_codex_is_installed_before_authentication_and_launch() -> None:
         "--server.port=8501",
         "--server.headless=true",
     )
+    assert (
+        "/tools/uv",
+        "sync",
+        "--python",
+        "3.12",
+        "--extra",
+        "dev",
+        "--extra",
+        "translation",
+    ) in runtime.commands
+    assert not any("models" in command for command in runtime.commands)
 
 
 def test_unauthenticated_codex_runs_login_and_verifies_again() -> None:

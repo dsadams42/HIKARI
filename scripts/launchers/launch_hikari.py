@@ -146,7 +146,18 @@ def run_launcher(
                     dependencies.output(f"Using {updated_version.stdout.strip()}.")
 
     dependencies.output("Synchronizing the HIKARI Python environment.")
-    sync = dependencies.run((uv, "sync", "--python", "3.12", "--extra", "dev"))
+    sync = dependencies.run(
+        (
+            uv,
+            "sync",
+            "--python",
+            "3.12",
+            "--extra",
+            "dev",
+            "--extra",
+            "translation",
+        )
+    )
     if sync.returncode != 0:
         raise LauncherError("HIKARI dependency synchronization failed")
 

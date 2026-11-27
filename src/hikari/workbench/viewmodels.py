@@ -170,12 +170,24 @@ def multilingual_diagnostics(
         "lingua_available": find_spec("lingua") is not None,
         "ctranslate2_available": find_spec("ctranslate2") is not None,
         "sentencepiece_available": find_spec("sentencepiece") is not None,
+        "transformers_available": find_spec("transformers") is not None,
         "catalog_entries": entries,
+        "available_models": [
+            {
+                "entry_id": item.entry_id,
+                "model_id": item.model_id,
+                "strategy": item.strategy,
+                "supported_languages": list(item.supported_languages),
+                "license": item.license,
+            }
+            for item in catalog.entries
+        ] if error is None else [],
         "installed_models": [
             {
                 "entry_id": item.entry.entry_id,
                 "model_id": item.entry.model_id,
-                "route": list(item.entry.route),
+                "route": list(item.entry.route) if item.entry.route else None,
+                "supported_languages": list(item.entry.supported_languages),
                 "license": item.entry.license,
                 "model_digest": item.model_digest,
             }

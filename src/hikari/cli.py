@@ -30,6 +30,7 @@ from hikari.initialization.models import OnboardingMode, ProjectInitializationRe
 from hikari.initialization.service import ProjectInitializationService
 from hikari.multilingual.base import LanguageDetector, TranslationProvider
 from hikari.multilingual.catalog import ModelCatalog, ModelStore
+from hikari.multilingual.m2m100_installer import M2M100Installer
 from hikari.multilingual.models import TranslationRequest
 from hikari.multilingual.preservation import validate_preservation
 from hikari.persistence.database import Database
@@ -121,12 +122,12 @@ def _parser() -> argparse.ArgumentParser:
         "models", help="inspect and manage approved local translation models"
     )
     model_commands = models.add_subparsers(dest="models_command", required=True)
-    for name in ("list", "register", "install"):
+    for name in ("list", "register", "install", "plan-install", "verify"):
         model_command = model_commands.add_parser(name)
         model_command.add_argument("--workspace", type=Path, required=True)
         model_command.add_argument("--catalog", type=Path, default=_default_catalog())
         model_command.add_argument("--model-store", type=Path)
-        if name in {"register", "install"}:
+        if name in {"register", "install", "plan-install"}:
             model_command.add_argument("--entry-id", required=True)
         if name == "register":
             model_command.add_argument("--path", type=Path, required=True)
@@ -314,22 +315,45 @@ def main(
                 installed = store.register_local(arguments.entry_id, arguments.path)
                 payload = {
                     "entry_id": installed.entry.entry_id,
-                    "route": list(installed.entry.route),
+                    "route": list(installed.entry.route) if installed.entry.route else None,
                     "license": installed.entry.license,
                     "model_digest": installed.model_digest,
                     "installed": True,
                 }
             elif arguments.models_command == "install":
-                installed = store.install(
-                    arguments.entry_id,
-                    authorize_download=arguments.authorize_download,
-                )
+                entry = store.catalog.get(arguments.entry_id)
+                if entry.strategy == "transformers_m2m100":
+                    installed = M2M100Installer(store, entry.entry_id).install(
+                        authorize_download=arguments.authorize_download
+                    )
+                else:
+                    installed = store.install(
+                        arguments.entry_id,
+                        authorize_download=arguments.authorize_download,
+                    )
                 payload = {
                     "entry_id": installed.entry.entry_id,
-                    "route": list(installed.entry.route),
+                    "route": list(installed.entry.route) if installed.entry.route else None,
                     "license": installed.entry.license,
                     "model_digest": installed.model_digest,
                     "installed": True,
+                }
+            elif arguments.models_command == "plan-install":
+                plan = M2M100Installer(store, arguments.entry_id).plan()
+                payload = {
+                    **plan.model_dump(mode="json"),
+                    "requires_explicit_authorization": not plan.already_installed,
+                }
+            elif arguments.models_command == "verify":
+                payload = {
+                    "installed_models": [
+                        {
+                            "entry_id": item.entry.entry_id,
+                            "model_digest": item.model_digest,
+                        }
+                        for item in store.installed_models()
+                    ],
+                    "verified": True,
                 }
             else:
                 installed_ids = {
@@ -341,7 +365,9 @@ def main(
                             "entry_id": item.entry_id,
                             "provider": item.provider,
                             "model_id": item.model_id,
-                            "route": list(item.route),
+                            "strategy": item.strategy,
+                            "route": list(item.route) if item.route else None,
+                            "supported_languages": list(item.supported_languages),
                             "license": item.license,
                             "upstream_revision": item.upstream_revision,
                             "installed": item.entry_id in installed_ids,

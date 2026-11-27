@@ -48,6 +48,40 @@ def _catalog(tmp_path: Path) -> tuple[Path, Path]:
     return catalog, model
 
 
+def _m2m_catalog(tmp_path: Path) -> Path:
+    catalog = tmp_path / "m2m-catalog.json"
+    catalog.write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {
+                        "entry_id": "m2m100-fixture",
+                        "provider": "ctranslate2",
+                        "strategy": "transformers_m2m100",
+                        "model_id": "facebook/m2m100_418M",
+                        "upstream_revision": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
+                        "supported_languages": ["en", "fr", "ru"],
+                        "license": "MIT",
+                        "artifact_url": "https://huggingface.co/facebook/m2m100_418M",
+                        "size_bytes": 2000000000,
+                        "required_files": [
+                            "model.bin",
+                            "config.json",
+                            "tokenizer_config.json",
+                            "sentencepiece.bpe.model",
+                            "vocab.json",
+                        ],
+                        "tokenizer_config": "tokenizer_config.json",
+                        "quantization": "int8",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    return catalog
+
+
 def test_cli_registers_and_lists_checksum_pinned_models(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-def]
     catalog, model = _catalog(tmp_path)
     workspace = tmp_path / "workspace"
@@ -106,6 +140,78 @@ def test_cli_model_install_requires_explicit_download_authorization(tmp_path: Pa
     assert exit_code == 1
     assert "explicit authorization" in captured.err
     assert "https://" not in captured.err
+
+
+def test_cli_plans_and_lists_general_translation_without_network(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-def]
+    catalog = _m2m_catalog(tmp_path)
+    workspace = tmp_path / "workspace"
+
+    assert main(
+        [
+            "models",
+            "plan-install",
+            "--workspace",
+            str(workspace),
+            "--catalog",
+            str(catalog),
+            "--entry-id",
+            "m2m100-fixture",
+        ]
+    ) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["entry_id"] == "m2m100-fixture"
+    assert plan["download_bytes"] == 2000000000
+    assert plan["already_installed"] is False
+    assert plan["requires_explicit_authorization"] is True
+
+    assert main(
+        [
+            "models",
+            "list",
+            "--workspace",
+            str(workspace),
+            "--catalog",
+            str(catalog),
+        ]
+    ) == 0
+    listed = json.loads(capsys.readouterr().out)["models"][0]
+    assert listed["strategy"] == "transformers_m2m100"
+    assert listed["route"] is None
+    assert listed["supported_languages"] == ["en", "fr", "ru"]
+
+
+def test_cli_general_model_install_and_verify_require_no_network_when_absent(
+    tmp_path: Path, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    catalog = _m2m_catalog(tmp_path)
+    workspace = tmp_path / "workspace"
+
+    assert main(
+        [
+            "models",
+            "install",
+            "--workspace",
+            str(workspace),
+            "--catalog",
+            str(catalog),
+            "--entry-id",
+            "m2m100-fixture",
+        ]
+    ) == 1
+    assert "explicit authorization" in capsys.readouterr().err
+
+    assert main(
+        [
+            "models",
+            "verify",
+            "--workspace",
+            str(workspace),
+            "--catalog",
+            str(catalog),
+        ]
+    ) == 0
+    verification = json.loads(capsys.readouterr().out)
+    assert verification == {"installed_models": [], "verified": True}
 
 
 def test_translate_test_is_non_scientific_and_writes_no_workspace_database(
