@@ -27,34 +27,90 @@ class CatalogModel(BaseModel):
 class ModelCatalogEntry(CatalogModel):
     entry_id: str = Field(pattern=IDENTIFIER_PATTERN)
     provider: Literal["ctranslate2"]
+    strategy: Literal["sentencepiece_pair", "transformers_m2m100"] = (
+        "sentencepiece_pair"
+    )
     model_id: str = Field(min_length=1)
     upstream_revision: str = Field(min_length=1)
-    source_language: LanguageTag
-    target_language: LanguageTag
+    source_language: LanguageTag | None = None
+    target_language: LanguageTag | None = None
+    supported_languages: tuple[LanguageTag, ...] = ()
     license: str = Field(min_length=1)
     artifact_url: HttpUrl
     archive_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     model_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     size_bytes: int = Field(gt=0)
     required_files: tuple[str, ...] = Field(min_length=1)
-    source_tokenizer: str = Field(min_length=1)
-    target_tokenizer: str = Field(min_length=1)
+    source_tokenizer: str | None = Field(default=None, min_length=1)
+    target_tokenizer: str | None = Field(default=None, min_length=1)
+    tokenizer_config: str | None = Field(default=None, min_length=1)
+    quantization: Literal["float32", "float16", "int8", "int8_float16"] | None = None
     limitations: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def validate_model_files(self) -> ModelCatalogEntry:
         required = set(self.required_files)
-        for name in (*self.required_files, self.source_tokenizer, self.target_tokenizer):
+        referenced = tuple(
+            name
+            for name in (
+                *self.required_files,
+                self.source_tokenizer,
+                self.target_tokenizer,
+                self.tokenizer_config,
+            )
+            if name is not None
+        )
+        for name in referenced:
             candidate = Path(name)
             if candidate.is_absolute() or ".." in candidate.parts or candidate.as_posix() in {"", "."}:
                 raise ValueError("model file paths must be safe relative paths")
-        if self.source_tokenizer not in required or self.target_tokenizer not in required:
-            raise ValueError("tokenizer files must be declared in required_files")
+        if self.strategy == "sentencepiece_pair":
+            if self.source_language is None or self.target_language is None:
+                raise ValueError("pair model requires source_language and target_language")
+            if self.source_language == self.target_language:
+                raise ValueError("translation route must use different languages")
+            if self.supported_languages:
+                raise ValueError("pair model cannot declare supported_languages")
+            if self.source_tokenizer is None or self.target_tokenizer is None:
+                raise ValueError("pair model requires source and target tokenizer files")
+            if self.source_tokenizer not in required or self.target_tokenizer not in required:
+                raise ValueError("tokenizer files must be declared in required_files")
+        else:
+            if self.source_language is not None or self.target_language is not None:
+                raise ValueError("many-to-many model uses supported_languages")
+            if len(set(self.supported_languages)) < 2:
+                raise ValueError("many-to-many model requires at least two supported languages")
+            if len(set(self.supported_languages)) != len(self.supported_languages):
+                raise ValueError("supported_languages must be unique")
+            if self.tokenizer_config is None or self.tokenizer_config not in required:
+                raise ValueError("tokenizer_config must be declared in required_files")
+            if self.source_tokenizer is not None or self.target_tokenizer is not None:
+                raise ValueError("many-to-many model does not use pair tokenizers")
         return self
 
     @property
-    def route(self) -> tuple[str, str]:
+    def route(self) -> tuple[str, str] | None:
+        if self.source_language is None or self.target_language is None:
+            return None
         return (self.source_language, self.target_language)
+
+    def supports_route(self, source_language: str, target_language: str) -> bool:
+        if source_language == target_language:
+            return False
+        if self.strategy == "sentencepiece_pair":
+            return self.route == (source_language, target_language)
+        supported = set(self.supported_languages)
+        return source_language in supported and target_language in supported
+
+    def routes(self) -> tuple[tuple[str, str], ...]:
+        if self.route is not None:
+            return (self.route,)
+        return tuple(
+            (source, target)
+            for source in self.supported_languages
+            for target in self.supported_languages
+            if source != target
+        )
 
 
 class InstalledModel(CatalogModel):
@@ -69,9 +125,9 @@ class ModelCatalog:
         identifiers = [item.entry_id for item in entries]
         if len(identifiers) != len(set(identifiers)):
             raise ValueError("model catalog entry identifiers must be unique")
-        routes = [item.route for item in entries]
+        routes = [route for item in entries for route in item.routes()]
         if len(routes) != len(set(routes)):
-            raise ValueError("model catalog routes must be unique")
+            raise ValueError("translation route coverage must be unique")
         self.entries = entries
         self._by_id = {item.entry_id: item for item in entries}
 
@@ -137,7 +193,14 @@ class ModelStore:
             digest = self._validate_directory(entry, staged)
             destination = self.root / entry_id
             if destination.exists():
-                existing = self.for_route(*entry.route)
+                existing = next(
+                    (
+                        item
+                        for item in self.installed_models()
+                        if item.entry.entry_id == entry_id
+                    ),
+                    None,
+                )
                 if existing is not None and existing.model_digest == digest:
                     return existing
                 raise ValueError(f"model destination already exists: {entry_id}")
@@ -220,7 +283,7 @@ class ModelStore:
             (
                 item
                 for item in self.installed_models()
-                if item.entry.route == (source_language, target_language)
+                if item.entry.supports_route(source_language, target_language)
             ),
             None,
         )

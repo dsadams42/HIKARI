@@ -43,6 +43,30 @@ def _entry(model_digest: str, *, archive_sha256: str = "a" * 64) -> ModelCatalog
     )
 
 
+def _multi_entry(model_digest: str) -> ModelCatalogEntry:
+    return ModelCatalogEntry(
+        entry_id="m2m100-418m-int8",
+        provider="ctranslate2",
+        strategy="transformers_m2m100",
+        model_id="facebook/m2m100_418M",
+        upstream_revision="7d1e03b4f5e1f5a9",
+        supported_languages=("ar", "en", "es", "fr", "ru"),
+        license="MIT",
+        artifact_url="https://huggingface.co/facebook/m2m100_418M",
+        archive_sha256="a" * 64,
+        model_digest=model_digest,
+        size_bytes=2_000_000_000,
+        required_files=(
+            "model.bin",
+            "config.json",
+            "tokenizer_config.json",
+            "sentencepiece.bpe.model",
+        ),
+        tokenizer_config="tokenizer_config.json",
+        quantization="int8",
+    )
+
+
 def test_catalog_requires_license_revision_digest_and_language_route() -> None:
     with pytest.raises(ValidationError):
         ModelCatalogEntry.model_validate(
@@ -127,4 +151,53 @@ def test_installed_model_is_revalidated_against_disk_and_active_catalog(tmp_path
 
     with pytest.raises(ValueError, match="digest mismatch"):
         store.installed_models()
+
+
+def test_many_to_many_catalog_entry_resolves_every_declared_direct_route(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "m2m"
+    source.mkdir()
+    for name, content in {
+        "model.bin": b"model",
+        "config.json": b"{}",
+        "tokenizer_config.json": b"{}",
+        "sentencepiece.bpe.model": b"tokenizer",
+    }.items():
+        (source / name).write_bytes(content)
+    from hikari.multilingual.catalog import directory_digest
+
+    entry = _multi_entry(directory_digest(source))
+    store = ModelStore(tmp_path / "store", ModelCatalog((entry,)))
+    installed = store.register_local(entry.entry_id, source)
+
+    assert entry.route is None
+    assert entry.supports_route("ru", "en")
+    assert entry.supports_route("en", "fr")
+    assert not entry.supports_route("de", "en")
+    assert store.for_route("ru", "en") == installed
+    assert store.for_route("en", "fr") == installed
+    assert store.for_route("en", "en") is None
+
+
+def test_catalog_rejects_ambiguous_many_to_many_route_coverage() -> None:
+    first = _multi_entry("a" * 64)
+    second = first.model_copy(
+        update={
+            "entry_id": "second-model",
+            "model_id": "fixture/second",
+            "model_digest": "b" * 64,
+        }
+    )
+
+    with pytest.raises(ValueError, match="translation route coverage"):
+        ModelCatalog((first, second))
+
+
+def test_many_to_many_entry_rejects_missing_tokenizer_manifest() -> None:
+    payload = _multi_entry("a" * 64).model_dump(mode="json")
+    payload["required_files"].remove("tokenizer_config.json")
+
+    with pytest.raises(ValidationError, match="tokenizer_config"):
+        ModelCatalogEntry.model_validate(payload)
 
