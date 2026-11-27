@@ -6,8 +6,10 @@ from hikari.coverage.models import (
     CoverageObjective,
     CoverageRecord,
     CollectionStopReason,
+    SpatialCoveragePolicy,
 )
 from hikari.coverage.service import CoverageService, GapDrivenCollectionLoop
+from hikari.resolution.models import Coordinate, Polygon
 
 
 def _record(
@@ -182,3 +184,57 @@ def test_gap_loop_reports_budget_exhaustion_without_calling_acquisition() -> Non
     assert called is False
     assert result.stop_reason is CollectionStopReason.BUDGET_EXHAUSTED
     assert result.final_report.gaps
+
+
+def test_spatial_policy_contributes_typed_gaps_to_aggregate_coverage() -> None:
+    spatial_policy = SpatialCoveragePolicy(
+        policy_id="station-grid",
+        version="1.0.0",
+        study_area=Polygon(
+            polygon_id="study-area",
+            vertices=(
+                Coordinate(latitude=0, longitude=0),
+                Coordinate(latitude=0, longitude=1.7),
+                Coordinate(latitude=1.7, longitude=1.7),
+                Coordinate(latitude=1.7, longitude=0),
+            ),
+        ),
+        analysis_crs="EPSG:3857",
+        cell_size_m=100_000,
+        max_cells=10,
+    )
+    objective = CoverageObjective(
+        required_entities=("station-1",),
+        required_attributes=("temperature",),
+        spatial_policy=spatial_policy,
+    )
+    record = _record(
+        "temperature",
+        "station-1",
+        "temperature",
+        review_status="accepted",
+    ).model_copy(
+        update={"coordinate": Coordinate(latitude=0.4, longitude=0.4)}
+    )
+
+    report = CoverageService().assess(objective, (record,))
+
+    assert report.spatial_report is not None
+    assert report.spatial_report.gap_cell_count == 3
+    assert report.satisfied is False
+    spatial_gaps = [
+        gap for gap in report.gaps if gap.kind is CoverageGapKind.SPATIAL_COVERAGE
+    ]
+    assert len(spatial_gaps) == 3
+    assert all(gap.spatial_target is not None for gap in spatial_gaps)
+    assert all(gap.spatial_target.cell_id == gap.target for gap in spatial_gaps if gap.spatial_target)
+
+
+def test_non_spatial_coverage_remains_without_spatial_report() -> None:
+    report = CoverageService().assess(
+        CoverageObjective(),
+        (),
+    )
+
+    assert report.satisfied is True
+    assert report.spatial_report is None

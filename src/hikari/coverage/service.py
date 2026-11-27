@@ -16,7 +16,9 @@ from hikari.coverage.models import (
     CoverageRecord,
     CoverageReport,
     GapCollectionResult,
+    SpatialCoverageReport,
 )
+from hikari.coverage.spatial import SpatialCoveragePlanner
 
 
 FollowUpAcquirer = Callable[
@@ -29,6 +31,8 @@ class CoverageService:
         self,
         objective: CoverageObjective,
         records: tuple[CoverageRecord, ...],
+        *,
+        spatial_report: SpatialCoverageReport | None = None,
     ) -> CoverageReport:
         supported = tuple(record for record in records if record.supported)
         gaps: list[CoverageGap] = []
@@ -157,6 +161,34 @@ class CoverageService:
                     "Collect additional supported observations relevant to the objective.",
                 )
             )
+        if objective.spatial_policy is not None:
+            spatial_report = spatial_report or SpatialCoveragePlanner().assess(
+                objective.spatial_policy, records
+            )
+            if (
+                spatial_report.policy_id != objective.spatial_policy.policy_id
+                or spatial_report.policy_version != objective.spatial_policy.version
+            ):
+                raise ValueError("spatial report does not match the coverage objective policy")
+            for spatial_gap in spatial_report.gaps:
+                gaps.append(
+                    CoverageGap(
+                        gap_id=spatial_gap.gap_id,
+                        kind=CoverageGapKind.SPATIAL_COVERAGE,
+                        priority=min(
+                            100,
+                            70
+                            + int(spatial_gap.priority_weight * 2)
+                            + min(10, spatial_gap.observation_deficit),
+                        ),
+                        target=spatial_gap.cell_id,
+                        description=spatial_gap.reason,
+                        follow_up_objective=spatial_gap.follow_up_objective,
+                        spatial_target=spatial_gap,
+                    )
+                )
+        elif spatial_report is not None:
+            raise ValueError("spatial report requires a spatial coverage policy")
         source_hashes = {
             (source_id, content_hash)
             for record in records
@@ -183,6 +215,7 @@ class CoverageService:
                 sorted({family for record in supported for family in record.source_family_ids})
             ),
             redundant_source_count=redundant,
+            spatial_report=spatial_report,
         )
 
 

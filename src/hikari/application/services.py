@@ -1303,6 +1303,10 @@ class ResearchApplication:
         records = []
         for identifier in state["observation_ids"]:
             observation = self.repository.get_observation(identifier)
+            spatial_decision = state["spatial_resolution"].get(identifier, {})
+            spatial_status = None
+            if spatial_decision.get("status") is not None:
+                spatial_status = SpatialStatus(spatial_decision["status"])
             fragment_ids = observation.evidence_fragment_ids
             artifacts = [
                 resources.artifact_by_id[resources.fragment_by_id[item].artifact_id]
@@ -1322,7 +1326,7 @@ class ResearchApplication:
                         for item in artifacts
                     ),
                     source_content_hashes=tuple(item.content_hash for item in artifacts),
-                    review_status="draft",
+                    review_status=self.review.status(identifier).value,
                     supported=(
                         disposition == ValidationDisposition.SUPPORTED_DRAFT.value
                     ),
@@ -1331,6 +1335,8 @@ class ResearchApplication:
                         == ValidationDisposition.CONFLICTING_EVIDENCE.value
                     ),
                     derivation_input_attributes=derivation_inputs.get(identifier, ()),
+                    coordinate=self._coordinate(observation),
+                    spatial_resolution_status=spatial_status,
                 )
             )
         report = CoverageService().assess(objective, tuple(records))
