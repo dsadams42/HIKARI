@@ -1,5 +1,12 @@
 # HIKARI Development Log
 
+## 2026-11-26 — General document intelligence and geocoding tools
+
+- Added strict multilingual-safe text decoding and bounded CSV/TSV/semicolon parsing, Calamine-backed `.xls`/`.xlsx`/`.xlsm`/`.xlsb`/`.ods` ingestion, positioned PDF words, and heuristic ruled-table candidates.
+- Added optional OCRmyPDF/Tesseract processing that preserves the original and persists a separately hashed derived artifact plus processing lineage. Real OCR remains externally dependent and unverified; injected-provider integration is tested.
+- Added provider-neutral forward/reverse geocoding and a policy-compliant Nominatim adapter with canonical caching, shared public rate limiting, HTTPS/host validation, sensitive-query denial, explicit authorization, attribution, and review-only outcomes.
+- Integrated document and geocoding status/diagnostics into the CLI and Streamlit workbench. Ordinary launch installs document dependencies but never installs OCR system software or performs geocoding.
+
 ## 2026-11-25 — Phase III initiation
 
 - Recorded the governing Phase III specification and integrated-system design.

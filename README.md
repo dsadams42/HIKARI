@@ -154,6 +154,19 @@ Phase IV adds:
   actual outputs; and
 - a frozen-framework independent transfer protocol and expanded OASIS onboarding contract.
 
+The controlled document-ingestion layer now accepts strictly decoded CSV/TSV and common
+spreadsheet formats (`.xls`, `.xlsx`, `.xlsm`, `.xlsb`, and `.ods`), extracts positioned PDF
+words and heuristic candidate tables, and can preserve an optional OCR-derived PDF alongside
+the original. Spreadsheet formulas and macros are never executed. Candidate tables and OCR
+text remain review-bound; OCR requires the optional Python extra plus an operator-installed
+Tesseract executable.
+
+Forward and reverse geocoding are available through a provider-neutral interface whose first
+adapter is Nominatim. Public lookups require explicit authorization and an identifying
+User-Agent, are cached, limited to at most one request per second, and preserve OpenStreetMap
+attribution. Results are derived candidates and are never silently promoted to authoritative
+coordinates or administrative regions. No live Nominatim request has yet been verified.
+
 Multilingual evidence processing is an explicit optional capability. HIKARI identifies
 source language locally, preserves the original fragment as the citation authority, creates
 a separately traceable literal translation, checks scientific tokens such as numbers, dates,
@@ -173,9 +186,9 @@ cells, and carries the selected cell bounds and centroid into the next bounded d
 objective. The resulting report is visible in collection status and the local workbench.
 This is a sampling-plan diagnostic: a satisfied grid does **not** establish statistical
 representativeness, source quality, scientific validity, or exhaustive geographic coverage.
-Antimeridian-crossing and polar study areas, raster analysis, terrain/network routing, and
-external geocoding are not supported by this planner and surface as validation failures or
-capability gaps.
+Antimeridian-crossing and polar study areas, raster analysis, and terrain/network routing are
+not supported by this planner. Geocoding is a separate explicitly authorized capability rather
+than an implicit behavior of the coverage planner.
 
 An actual Codex-backed operator verification onboarded four synthetic demonstrations, generated and approved a learned package, executed an unseen task, reviewed six evidence-backed fields, and exported one accepted record with provenance. This is integration evidence, not a scientific performance claim.
 

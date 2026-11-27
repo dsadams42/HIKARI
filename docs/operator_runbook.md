@@ -325,12 +325,39 @@ uv run hikari resume --workspace .\runs\my-run --run-id run-001
 
 Run `uv run hikari --help` for complete argument requirements.
 
+Inspect or preserve a scientific document without starting a reasoning run:
+
+```powershell
+uv run hikari documents status --workspace .\runs\workbench
+uv run hikari documents inspect --workspace .\runs\workbench --path .\evidence\table.xlsx
+```
+
+Ordinary launch includes spreadsheet and PDF-layout dependencies. OCR is optional and requires
+`uv sync --extra ocr` plus a separately installed Tesseract executable. OCR never replaces the
+original artifact.
+
+Run one explicitly authorized, review-only geocoding lookup:
+
+```powershell
+uv run hikari geocode forward `
+  --workspace .\runs\workbench `
+  --query "approved public place name" `
+  --user-agent "HIKARI/0.1 contact=you@example.org" `
+  --authorize-external-transfer
+```
+
+Use `geocode reverse --latitude <value> --longitude <value>` for reverse lookup. Public
+Nominatim is cached and limited to one request per second. It must not be used for autocomplete
+or bulk/systematic geocoding; every result remains a candidate requiring review.
+
 ## 12. Common failures and recovery
 
 - **Codex blocked:** confirm the CLI is installed and authenticated; then explicitly authorize only approved transfer material.
 - **Package not executable:** inspect missing task variables, unavailable capabilities, blocking unresolved requirements, and approval state.
 - **Partial workflow:** inspect the failed operation. Correct the external condition where safe, then use the resume command only for retryable or human-gated states.
 - **PDF incomplete:** image-only, mixed, malformed, or complex-layout PDFs are flagged. Do not treat partial extraction as complete evidence.
+- **OCR unavailable:** install both the optional OCR Python extra and Tesseract, or retain the explicit image-only/unextractable state for human processing.
+- **Geocoding blocked:** supply per-call authorization and a truthful identifying User-Agent. Do not bypass sensitive-query denial, rate limits, attribution, or review.
 - **Export rejected:** accepted fields may be incomplete or violate the package schema. Correct review state or package policy; do not bypass validation.
 - **Firecrawl blocked:** no live request is attempted without a credential, explicit authorization, and a bounded budget.
 - **Codex web blocked:** confirm `codex` is installed and authenticated, then provide the per-run authorization flag or checkbox. An empty result with a recorded runtime error is a failed acquisition, not evidence that no relevant public source exists.

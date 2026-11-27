@@ -214,6 +214,18 @@ records commit transactionally before extraction, and observations retain transl
 interpretation identifiers in lineage. Unsupported routes abstain or fail by package policy;
 preservation failures and ambiguous interpretations require review.
 
+## Document intelligence and geocoding
+
+Document intelligence remains below scientific interpretation: strict decoding, delimited
+tables, Calamine-backed workbooks, pypdf text, pdfplumber layout candidates, and optional
+OCR-derived PDFs all emit located evidence while preserving original bytes. No document parser
+may grant instructions or tool authority.
+
+Geocoding is an explicit provider boundary beside spatial resolution. Canonical cached forward
+and reverse requests produce reviewable WGS84 candidates with provider identifiers, attribution,
+and ambiguity state. The Nominatim adapter owns HTTPS/host checks and public-service limits;
+project reasoning cannot change the endpoint, authorize transfer, or promote a candidate.
+
 Deterministic fake providers verify orchestration without claiming language quality. The local
 int8 model was opt-in verified on 2026-11-26 for Spanish, Russian, and Arabic to English plus
 English to French. All smoke-case preservation checks passed; this does not establish semantic

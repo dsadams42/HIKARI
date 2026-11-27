@@ -97,7 +97,17 @@ class NominatimProvider:
         self._host = parsed.hostname or ""
 
     def forward(self, request: ForwardGeocodeRequest) -> GeocodeResponse:
-        self._authorize(request.query)
+        self._authorize(
+            " ".join(
+                (
+                    request.query,
+                    *request.structured_address.keys(),
+                    *request.structured_address.values(),
+                    *request.country_codes,
+                    request.language or "",
+                )
+            )
+        )
         limit = min(request.limit, self.config.max_results)
         params = {
             "format": "jsonv2",
@@ -126,7 +136,10 @@ class NominatimProvider:
         return self._execute("reverse", request.request_id, params, reverse=True)
 
     def _execute(self, operation: str, request_id: str, params: dict[str, str], *, reverse: bool) -> GeocodeResponse:
-        key = self.cache.key(operation, params)
+        key = self.cache.key(
+            operation,
+            {"endpoint": self.config.endpoint, "parameters": params},
+        )
         cached = self.cache.get(key)
         if cached is not None:
             return GeocodeResponse.model_validate({**cached, "request_id": request_id, "cached": True})
@@ -211,8 +224,13 @@ class NominatimProvider:
 def _urllib_transport(url: str, parameters: dict[str, str], headers: dict[str, str], timeout: float) -> TransportResponse:
     full_url = url + "?" + urllib.parse.urlencode(parameters)
     request = urllib.request.Request(full_url, headers=headers, method="GET")
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
+            return None
+
+    opener = urllib.request.build_opener(_NoRedirect())
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with opener.open(request, timeout=timeout) as response:
             return TransportResponse(
                 status=response.status,
                 final_url=response.geturl(),

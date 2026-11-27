@@ -33,6 +33,14 @@ def test_live_lookup_requires_authorization_and_rejects_secret_like_query(tmp_pa
         authorized.forward(
             ForwardGeocodeRequest(request_id="secret", query="api_key=sk-secret location")
         )
+    with pytest.raises(GeocodingDenied, match="sensitive"):
+        authorized.forward(
+            ForwardGeocodeRequest(
+                request_id="structured-secret",
+                query="Example place",
+                structured_address={"street": "password=classified"},
+            )
+        )
 
 
 def test_redirect_to_unapproved_host_is_rejected(tmp_path: Path) -> None:

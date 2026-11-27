@@ -83,3 +83,16 @@ contains Meta's MIT-licensed `facebook/m2m100_418M`, pinned to immutable revisio
 authorized installer; Transformers is used for trusted local conversion/tokenizer loading,
 and CTranslate2 runs the converted int8 model locally. Remote model code is disabled. The
 model supplies 100 exact language codes but does not make its output scientifically authoritative.
+
+## Document and geocoding components
+
+HIKARI uses `python-calamine` as a replaceable Rust-backed reader for common workbook formats
+without invoking Excel, macros, or generated code. `pdfplumber` supplies positioned PDF words
+and ruled-table candidates; `pypdf` remains the conservative page-text classifier. OCRmyPDF is
+an optional adapter and delegates recognition to operator-installed Tesseract. These components
+provide parsing mechanics, not scientific interpretation or acceptance.
+
+Nominatim is accessed through HIKARI's provider-neutral geocoding protocol. The public service
+adapter enforces identifying User-Agent, caching, attribution, one-request-per-second pacing,
+no autocomplete, and no systematic bulk geocoding. A self-hosted or alternative provider can
+replace it without changing scientific observation or spatial-resolution contracts.
