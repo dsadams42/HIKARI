@@ -33,6 +33,13 @@ multilingual = [
   "lingua-language-detector>=2,<3",
   "sentencepiece>=0.2,<1",
 ]
+translation = [
+  "ctranslate2>=4,<5",
+  "huggingface-hub>=0.25,<1",
+  "lingua-language-detector>=2,<3",
+  "sentencepiece>=0.2,<1",
+  "transformers[torch]>=4.45,<5",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hikari"]

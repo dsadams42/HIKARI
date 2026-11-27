@@ -37,8 +37,8 @@ class ModelCatalogEntry(CatalogModel):
     supported_languages: tuple[LanguageTag, ...] = ()
     license: str = Field(min_length=1)
     artifact_url: HttpUrl
-    archive_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    model_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    archive_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    model_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     size_bytes: int = Field(gt=0)
     required_files: tuple[str, ...] = Field(min_length=1)
     source_tokenizer: str | None = Field(default=None, min_length=1)
@@ -177,7 +177,7 @@ class ModelStore:
             if path.resolve() not in candidate.parents or not candidate.is_file():
                 raise ValueError(f"required model file is missing: {name}")
         actual = directory_digest(path)
-        if actual != entry.model_digest:
+        if entry.model_digest is not None and actual != entry.model_digest:
             raise ValueError(
                 f"model digest mismatch for {entry.entry_id}: expected {entry.model_digest}, got {actual}"
             )
@@ -215,6 +215,8 @@ class ModelStore:
         if not authorize_download:
             raise PermissionError("model download requires explicit authorization")
         entry = self.catalog.get(entry_id)
+        if entry.archive_sha256 is None:
+            raise ValueError("archive install requires archive_sha256")
         temporary = Path(tempfile.mkdtemp(prefix=f"{entry_id}-", dir=self.root))
         archive = temporary / "model.zip"
         extracted = temporary / "model"

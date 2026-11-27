@@ -48,6 +48,8 @@ class CTranslate2TranslationProvider:
         cached = self._loaded.get(model.model_digest)
         if cached is None:
             entry = model.entry
+            assert entry.source_tokenizer is not None
+            assert entry.target_tokenizer is not None
             root = model.path.resolve(strict=True)
             source_tokenizer = (root / entry.source_tokenizer).resolve(strict=True)
             target_tokenizer = (root / entry.target_tokenizer).resolve(strict=True)
