@@ -103,6 +103,7 @@ _PURPOSES = {
     "evidence_synthesis": "Combine supported observations while retaining dependencies.",
     "entity_resolution": "Resolve entity identity without unsupported conflation.",
     "spatial_resolution": "Associate observations with geographic context and uncertainty.",
+    "geocoding": "Generate reviewable place and coordinate candidates through an authorized provider.",
     "spatial_coverage_planning": (
         "Measure deterministic vector coverage and rank bounded geographic gaps."
     ),
@@ -131,6 +132,12 @@ _OPERATIONS = {
     "evidence_synthesis": ("multi_observation_derivation",),
     "entity_resolution": ("exact", "normalized", "candidate_similarity"),
     "spatial_resolution": ("validate_coordinates", "point_in_polygon"),
+    "geocoding": (
+        "forward_geocode",
+        "reverse_geocode",
+        "rank_candidates",
+        "cache_lookup",
+    ),
     "spatial_coverage_planning": (
         "generate_cells",
         "assign_observations",
@@ -158,6 +165,10 @@ _LIMITATIONS = {
     ),
     "spatial_resolution": (
         "The initial deterministic implementation supports controlled WGS84 fixtures.",
+    ),
+    "geocoding": (
+        "Live lookup requires explicit external-transfer authorization, an identifying User-Agent, and a bounded request budget.",
+        "Provider results are derived candidates requiring review, not authoritative scientific coordinates.",
     ),
     "spatial_coverage_planning": (
         "Vector square-grid coverage only; raster, terrain, routing, and geocoding are unsupported.",

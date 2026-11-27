@@ -45,6 +45,18 @@ def test_registry_reports_document_intelligence_capabilities_and_boundaries() ->
     assert any("optional" in limitation.lower() for limitation in ocr.limitations)
 
 
+def test_registry_reports_geocoding_as_provider_bounded_capability() -> None:
+    geocoding = default_capability_registry().get("geocoding")
+    assert geocoding.status is CapabilityStatus.IMPLEMENTED
+    assert geocoding.supported_operations == (
+        "forward_geocode",
+        "reverse_geocode",
+        "rank_candidates",
+        "cache_lookup",
+    )
+    assert any("authoriz" in item.lower() for item in geocoding.limitations)
+
+
 def test_registry_reports_known_and_unknown_capability_gaps() -> None:
     registry = default_capability_registry()
 
