@@ -43,6 +43,8 @@ class EvidenceLocation(EvidenceModel):
     character_start: int | None = Field(default=None, ge=0)
     character_end: int | None = Field(default=None, ge=0)
     spatial_reference: str | None = None
+    sheet: str | None = None
+    scalar_type: str | None = None
 
     @model_validator(mode="after")
     def character_range_is_ordered(self) -> EvidenceLocation:

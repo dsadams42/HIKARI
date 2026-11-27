@@ -318,6 +318,29 @@ def parse_evidence(
     raw_media_type = artifact.media_type or ""
     parts = [part.strip() for part in raw_media_type.split(";")]
     media_type = parts[0].lower()
+    workbook_media_types = {
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-excel.sheet.macroenabled.12",
+        "application/vnd.ms-excel.sheet.binary.macroenabled.12",
+        "application/vnd.oasis.opendocument.spreadsheet",
+    }
+    if media_type in workbook_media_types:
+        from hikari.evidence.spreadsheets import SpreadsheetPolicy, parse_workbook
+
+        report = parse_workbook(artifact, content, SpreadsheetPolicy())
+        return ParseResult(
+            artifact_id=artifact.artifact_id,
+            parser="python-calamine-cell-v1",
+            complete=report.complete,
+            fragments=report.fragments,
+            warnings=report.warnings,
+            classification=DocumentClassification.STRUCTURED,
+            document_metadata={
+                "sheets": [item.model_dump(mode="json") for item in report.sheet_reports]
+            },
+            parse_quality={"sheet_count": len(report.sheet_reports)},
+        )
     if media_type == "application/pdf":
         return _pdf_fragments(artifact, content)
     declared = next(
