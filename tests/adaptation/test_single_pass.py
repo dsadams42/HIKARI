@@ -218,9 +218,7 @@ def test_adaptation_preserves_explicit_spatial_policy_and_surfaces_gaps(
     assert "coverage_assessment" in outcome.package.required_capabilities
     assert {item.capability_id for item in outcome.package.capability_gaps} >= {
         "raster_coverage",
-    }
-    assert "geocoding" not in {
-        item.capability_id for item in outcome.package.capability_gaps
+        "geocoding",
     }
 
 

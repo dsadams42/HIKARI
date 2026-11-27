@@ -22,6 +22,10 @@ KNOWN_CAPABILITIES = frozenset(
     }
 )
 
+# Tools with bounded operator surfaces that are not yet available as compiled workflow
+# operations. Adaptation must surface these as capability gaps until orchestration exists.
+EXPERIMENTAL_CAPABILITIES = frozenset({"geocoding"})
+
 # Capabilities with executable Phase III implementations.  Availability is still
 # checked per workflow because a provider, policy, or authorization may be absent.
 IMPLEMENTED_CAPABILITIES = frozenset(
@@ -39,7 +43,6 @@ IMPLEMENTED_CAPABILITIES = frozenset(
         "evidence_synthesis",
         "entity_resolution",
         "spatial_resolution",
-        "geocoding",
         "spatial_coverage_planning",
         "scientific_validation",
         "coverage_assessment",

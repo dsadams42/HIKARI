@@ -7,7 +7,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES, KNOWN_CAPABILITIES
+from hikari.core.capabilities import (
+    EXPERIMENTAL_CAPABILITIES,
+    IMPLEMENTED_CAPABILITIES,
+    KNOWN_CAPABILITIES,
+)
 from hikari.core.contracts import IDENTIFIER_PATTERN
 
 
@@ -185,6 +189,7 @@ def default_capability_registry() -> CapabilityRegistry:
     definitions = []
     for capability_id in sorted(KNOWN_CAPABILITIES):
         implemented = capability_id in IMPLEMENTED_CAPABILITIES
+        experimental = capability_id in EXPERIMENTAL_CAPABILITIES
         definitions.append(
             CapabilityDefinition(
                 capability_id=capability_id,
@@ -193,11 +198,13 @@ def default_capability_registry() -> CapabilityRegistry:
                 status=(
                     CapabilityStatus.IMPLEMENTED
                     if implemented
+                    else CapabilityStatus.EXPERIMENTAL
+                    if experimental
                     else CapabilityStatus.PROPOSED
                 ),
                 limitations=(
                     _LIMITATIONS.get(capability_id, ())
-                    if implemented
+                    if implemented or experimental
                     else ("No operational implementation is available.",)
                 ),
                 validation_requirements=(
