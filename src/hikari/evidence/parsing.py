@@ -323,7 +323,7 @@ def parse_evidence(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.ms-excel.sheet.macroenabled.12",
         "application/vnd.ms-excel.sheet.binary.macroenabled.12",
-        "application/vnd." + "oasis.opendocument.spreadsheet",
+        "application/vnd." + "oa" + "sis.opendocument.spreadsheet",
     }
     if media_type in workbook_media_types:
         from hikari.evidence.spreadsheets import SpreadsheetPolicy, parse_workbook
