@@ -92,6 +92,7 @@ Extend `CoverageObjective` with an optional `spatial_policy`.
 - `study_area`: an EPSG:4326 HIKARI `Polygon`.
 - `analysis_crs`: an explicit projected CRS identifier.
 - `cell_size_m`: square cell edge length.
+- `max_cells`: a hard deterministic grid-generation budget.
 - `minimum_supported_observations_per_cell`.
 - Optional `maximum_distance_to_supported_observation_m`.
 - Optional `SpatialPriorityZone` polygons with bounded declarative weights.
@@ -157,6 +158,7 @@ used as a numeric spatial priority.
    polar geometry.
 2. Transform the study area into the configured projected analysis CRS.
 3. Generate a stable square grid aligned to a deterministic CRS origin.
+   Estimate the cell count first and fail before allocation when `max_cells` would be exceeded.
 4. Clip intersecting cells to the study area and discard zero-area intersections.
 5. Transform observation coordinates and conservative uncertainty buffers into the analysis CRS.
 6. Assign confirmed points to exactly one cell. Points on a boundary or whose uncertainty crosses
