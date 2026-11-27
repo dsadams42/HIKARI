@@ -12,6 +12,7 @@ from hikari.core.capability_registry import default_capability_registry
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.demonstrations.models import DatasetPartition
 from hikari.projects.models import KnowledgeStatus
+from hikari.coverage.models import SpatialPolicyStatus
 
 
 def _write_collection(root: Path) -> None:
@@ -164,6 +165,61 @@ def test_adaptation_emits_supported_multilingual_policy_without_provider_paths(
     serialized = outcome.package.model_dump_json()
     assert "model_path" not in serialized
     assert "executable_path" not in serialized
+
+
+def test_adaptation_preserves_explicit_spatial_policy_and_surfaces_gaps(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "demonstrations"
+    _write_collection(source)
+    collection = ingest_collection(source, tmp_path / "ingested")
+    demo_ids = [item.demonstration_id for item in collection.demonstrations]
+    proposal = _proposal(demo_ids)
+    proposal["spatial_policy"] = {
+        "policy_id": "regional-grid",
+        "version": "1.0.0",
+        "study_area": {
+            "polygon_id": "study-area",
+            "vertices": [
+                {"latitude": 0, "longitude": 0},
+                {"latitude": 0, "longitude": 2},
+                {"latitude": 2, "longitude": 2},
+                {"latitude": 2, "longitude": 0},
+            ],
+        },
+        "analysis_crs": "EPSG:3857",
+        "cell_size_m": 100000,
+        "origin": "explicit_supplementary_context",
+        "supporting_demonstration_ids": demo_ids,
+    }
+    proposal["additional_capability_gaps"] = [
+        *proposal["additional_capability_gaps"],  # type: ignore[index]
+        {
+            "capability_id": "raster_coverage",
+            "requirement": "Measure raster footprint completeness.",
+            "reason": "Raster coverage is outside the vector planner.",
+        },
+        {
+            "capability_id": "geocoding",
+            "requirement": "Resolve unknown place names.",
+            "reason": "No authorized geocoder is configured.",
+        },
+    ]
+
+    outcome = SinglePassAdapter(
+        MockReasoningBackend(proposal), default_capability_registry()
+    ).adapt(collection, project_name="Spatial stations")
+
+    assert outcome.package.coverage_objective is not None
+    policy = outcome.package.coverage_objective.spatial_policy
+    assert policy is not None
+    assert policy.knowledge_status is SpatialPolicyStatus.EXPLICITLY_PROVIDED
+    assert "spatial_coverage_planning" in outcome.package.required_capabilities
+    assert "coverage_assessment" in outcome.package.required_capabilities
+    assert {item.capability_id for item in outcome.package.capability_gaps} >= {
+        "raster_coverage",
+        "geocoding",
+    }
 
 
 class CapturingBackend(ReasoningBackend):

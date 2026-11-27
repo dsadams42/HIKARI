@@ -26,7 +26,11 @@ from hikari.core.contracts import (
     ReasoningResult,
     ReasoningStatus,
 )
-from hikari.coverage.models import CoverageObjective
+from hikari.coverage.models import (
+    CoverageObjective,
+    SpatialCoveragePolicy,
+    SpatialPolicyStatus,
+)
 from hikari.initialization.models import (
     ClarificationQuestion,
     ProjectInitializationRequest,
@@ -198,13 +202,47 @@ class ProjectFormulationService:
             if proposal.language_policy is not None
             else None
         )
+        spatial_policy = (
+            SpatialCoveragePolicy(
+                policy_id=proposal.spatial_policy.policy_id,
+                version=proposal.spatial_policy.version,
+                study_area=proposal.spatial_policy.study_area.to_polygon(),
+                analysis_crs=proposal.spatial_policy.analysis_crs,
+                cell_size_m=proposal.spatial_policy.cell_size_m,
+                max_cells=proposal.spatial_policy.max_cells,
+                minimum_supported_observations_per_cell=(
+                    proposal.spatial_policy.minimum_supported_observations_per_cell
+                ),
+                maximum_distance_to_supported_observation_m=(
+                    proposal.spatial_policy.maximum_distance_to_supported_observation_m
+                ),
+                priority_zones=tuple(
+                    item.to_priority_zone()
+                    for item in proposal.spatial_policy.priority_zones
+                ),
+                count_reviewed_only=proposal.spatial_policy.count_reviewed_only,
+                knowledge_status=SpatialPolicyStatus.TENTATIVELY_INFERRED,
+            )
+            if proposal.spatial_policy is not None
+            else None
+        )
         language_capabilities = (
             ("language_identification", "evidence_translation")
             if language_policy is not None
             else ()
         )
         requested = tuple(
-            dict.fromkeys((*proposal.required_capabilities, *language_capabilities))
+            dict.fromkeys(
+                (
+                    *proposal.required_capabilities,
+                    *language_capabilities,
+                    *(
+                        ("spatial_coverage_planning", "coverage_assessment")
+                        if spatial_policy is not None
+                        else ()
+                    ),
+                )
+            )
         )
         known_requested = tuple(item for item in requested if item in KNOWN_CAPABILITIES)
         required = tuple(
@@ -390,6 +428,7 @@ class ProjectFormulationService:
                 minimum_supported_observations=sum(
                     item.required for item in proposal.attributes
                 ),
+                spatial_policy=spatial_policy,
             ),
             extensions={
                 "initialization": {

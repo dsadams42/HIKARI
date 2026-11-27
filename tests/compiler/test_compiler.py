@@ -8,7 +8,11 @@ from hikari.compiler.models import (
     ExecutionApproval,
     ScientificTask,
 )
-from hikari.coverage.models import CoverageObjective
+from hikari.coverage.models import (
+    CoverageObjective,
+    SpatialCoveragePolicy,
+    SpatialPolicyStatus,
+)
 from hikari.core.capability_registry import (
     CapabilityDefinition,
     CapabilityRegistry,
@@ -23,6 +27,7 @@ from hikari.projects.models import (
     UnresolvedKnowledge,
     LanguagePolicy,
 )
+from hikari.resolution.models import Coordinate, Polygon
 
 
 def test_compiler_orders_multilingual_processing_before_extraction() -> None:
@@ -449,6 +454,123 @@ def test_compiler_carries_package_coverage_objective_into_workflow() -> None:
     assert operation.configuration["coverage_objective"] == objective.model_dump(
         mode="json"
     )
+
+
+def test_compiler_places_deterministic_spatial_planning_before_coverage() -> None:
+    registry = CapabilityRegistry(
+        [
+            *list(_registry().definitions()),
+            CapabilityDefinition(
+                capability_id="spatial_coverage_planning",
+                purpose="Plan deterministic spatial coverage.",
+                supported_operations=("measure_coverage",),
+                status=CapabilityStatus.IMPLEMENTED,
+            ),
+        ]
+    )
+    base = _package()
+    spatial_policy = SpatialCoveragePolicy(
+        policy_id="regional-grid",
+        version="1.0.0",
+        study_area=Polygon(
+            polygon_id="study-area",
+            vertices=(
+                Coordinate(latitude=0, longitude=0),
+                Coordinate(latitude=0, longitude=2),
+                Coordinate(latitude=2, longitude=2),
+                Coordinate(latitude=2, longitude=0),
+            ),
+        ),
+        analysis_crs="EPSG:3857",
+        cell_size_m=100_000,
+    )
+    package = base.model_copy(
+        update={
+            "required_capabilities": (
+                *base.required_capabilities,
+                "spatial_coverage_planning",
+                "coverage_assessment",
+            ),
+            "coverage_objective": CoverageObjective(spatial_policy=spatial_policy),
+        }
+    )
+
+    result = ProjectExecutionCompiler(registry).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert result.workflow is not None
+    capabilities = [item.capability_id for item in result.workflow.operations]
+    assert capabilities.index("scientific_validation") < capabilities.index(
+        "spatial_coverage_planning"
+    ) < capabilities.index("coverage_assessment")
+    operation = next(
+        item
+        for item in result.workflow.operations
+        if item.capability_id == "spatial_coverage_planning"
+    )
+    assert operation.expected_reasoning_calls == 0
+    assert operation.expected_tool_calls == 0
+    assert operation.configuration["spatial_policy"] == spatial_policy.model_dump(
+        mode="json"
+    )
+
+
+def test_tentative_spatial_policy_can_only_execute_experimentally() -> None:
+    registry = CapabilityRegistry(
+        [
+            *list(_registry().definitions()),
+            CapabilityDefinition(
+                capability_id="spatial_coverage_planning",
+                purpose="Plan deterministic spatial coverage.",
+                status=CapabilityStatus.IMPLEMENTED,
+            ),
+        ]
+    )
+    base = _package()
+    policy = SpatialCoveragePolicy(
+        policy_id="tentative-grid",
+        version="0.1.0",
+        study_area=Polygon(
+            polygon_id="study-area",
+            vertices=(
+                Coordinate(latitude=0, longitude=0),
+                Coordinate(latitude=0, longitude=1),
+                Coordinate(latitude=1, longitude=1),
+                Coordinate(latitude=1, longitude=0),
+            ),
+        ),
+        cell_size_m=50_000,
+        knowledge_status=SpatialPolicyStatus.TENTATIVELY_INFERRED,
+    )
+    package = base.model_copy(
+        update={
+            "required_capabilities": (
+                *base.required_capabilities,
+                "spatial_coverage_planning",
+                "coverage_assessment",
+            ),
+            "coverage_objective": CoverageObjective(spatial_policy=policy),
+        }
+    )
+
+    authoritative = ProjectExecutionCompiler(registry).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.APPROVED,
+    )
+    experimental = ProjectExecutionCompiler(registry).compile(
+        package,
+        _task(),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    assert authoritative.workflow is None
+    assert any("Tentative spatial coverage policy" in item for item in authoritative.report.errors)
+    assert experimental.workflow is not None
+    assert any("tentative" in item.lower() for item in experimental.report.warnings)
 
 
 @pytest.mark.parametrize(

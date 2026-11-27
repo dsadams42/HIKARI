@@ -19,6 +19,15 @@ def test_registry_reports_executable_multilingual_capabilities() -> None:
         "assess",
         "target_follow_up",
     )
+    spatial = registry.get("spatial_coverage_planning")
+    assert spatial.status is CapabilityStatus.IMPLEMENTED
+    assert spatial.supported_operations == (
+        "generate_cells",
+        "assign_observations",
+        "measure_coverage",
+        "rank_spatial_gaps",
+    )
+    assert any("raster" in limitation.lower() for limitation in spatial.limitations)
     assert registry.get("scientific_validation").validation_requirements
 
 

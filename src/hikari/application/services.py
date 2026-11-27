@@ -30,8 +30,9 @@ from hikari.core.contracts import (
     ReasoningRequest,
     ReasoningStatus,
 )
-from hikari.coverage.models import CoverageRecord
+from hikari.coverage.models import CoverageRecord, SpatialCoverageReport
 from hikari.coverage.service import CoverageService
+from hikari.coverage.spatial import SpatialCoveragePlanner
 from hikari.discovery.service import (
     DiscoveryObjective,
     DiscoveryResult,
@@ -545,6 +546,9 @@ class ResearchApplication:
         )
         self.operation_registry.register(
             "scientific_validation", self._validate_observations
+        )
+        self.operation_registry.register(
+            "spatial_coverage_planning", self._plan_spatial_coverage
         )
         self.operation_registry.register(
             "coverage_assessment", self._assess_coverage
@@ -1292,6 +1296,40 @@ class ResearchApplication:
         objective = resources.package.coverage_objective
         if objective is None:
             return OperationResult.completed(state)
+        spatial_report_payload = state.get("spatial_coverage_report")
+        spatial_report = (
+            SpatialCoverageReport.model_validate(spatial_report_payload)
+            if spatial_report_payload is not None
+            else None
+        )
+        report = CoverageService().assess(
+            objective,
+            self._coverage_records(state, resources),
+            spatial_report=spatial_report,
+        )
+        state["coverage_report"] = report.model_dump(mode="json")
+        return OperationResult.completed(state)
+
+    def _plan_spatial_coverage(
+        self, context: OperationContext, inputs: dict[str, object]
+    ) -> OperationResult:
+        state = self._input_state(inputs)
+        resources = self._resources(context.run_id)
+        objective = resources.package.coverage_objective
+        if objective is None or objective.spatial_policy is None:
+            raise ValueError(
+                "spatial coverage planning requires a package spatial policy"
+            )
+        report = SpatialCoveragePlanner().assess(
+            objective.spatial_policy,
+            self._coverage_records(state, resources),
+        )
+        state["spatial_coverage_report"] = report.model_dump(mode="json")
+        return OperationResult.completed(state)
+
+    def _coverage_records(
+        self, state: dict[str, Any], resources: _RunResources
+    ) -> tuple[CoverageRecord, ...]:
         derivation_inputs: dict[str, tuple[str, ...]] = {}
         for output_id in state["observation_ids"]:
             derivation = self.repository.derivation_for_output(output_id)
@@ -1300,7 +1338,7 @@ class ResearchApplication:
                     self.repository.get_observation(identifier).attribute_id
                     for identifier in derivation.input_observation_ids
                 )
-        records = []
+        records: list[CoverageRecord] = []
         for identifier in state["observation_ids"]:
             observation = self.repository.get_observation(identifier)
             spatial_decision = state["spatial_resolution"].get(identifier, {})
@@ -1339,9 +1377,7 @@ class ResearchApplication:
                     spatial_resolution_status=spatial_status,
                 )
             )
-        report = CoverageService().assess(objective, tuple(records))
-        state["coverage_report"] = report.model_dump(mode="json")
-        return OperationResult.completed(state)
+        return tuple(records)
 
     @staticmethod
     def _state(*, observations: list[Observation]) -> dict[str, Any]:
@@ -1356,6 +1392,7 @@ class ResearchApplication:
             "validation_ids": [],
             "validation_dispositions": {},
             "coverage_report": None,
+            "spatial_coverage_report": None,
             "language_identifications": {},
             "multilingual_fragments": {},
             "translation_record_ids": {},
@@ -1386,6 +1423,7 @@ class ResearchApplication:
                 value.get("validation_dispositions", {})
             ),
             "coverage_report": value.get("coverage_report"),
+            "spatial_coverage_report": value.get("spatial_coverage_report"),
             "language_identifications": dict(
                 value.get("language_identifications", {})
             ),

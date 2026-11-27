@@ -14,6 +14,7 @@ from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.initialization.formulation import FormulationError, ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.projects.models import KnowledgeStatus
+from hikari.coverage.models import SpatialPolicyStatus
 
 
 def _proposal() -> dict[str, object]:
@@ -170,6 +171,59 @@ def test_objective_formulation_builds_provisional_executable_package_and_ledger(
         ),
     )
     assert compiled.workflow is not None
+
+
+def test_objective_formulation_keeps_spatial_method_tentative() -> None:
+    proposal = _proposal()
+    proposal["spatial_policy"] = {
+        "policy_id": "proposed-regional-grid",
+        "version": "0.1.0",
+        "study_area": {
+            "polygon_id": "study-area",
+            "vertices": [
+                {"latitude": 0, "longitude": 0},
+                {"latitude": 0, "longitude": 1},
+                {"latitude": 1, "longitude": 1},
+                {"latitude": 1, "longitude": 0},
+            ],
+        },
+        "analysis_crs": "EPSG:3857",
+        "cell_size_m": 50000,
+    }
+
+    outcome = ProjectFormulationService(
+        MockReasoningBackend(proposal), default_capability_registry()
+    ).formulate(_request())
+
+    assert outcome.package.coverage_objective is not None
+    policy = outcome.package.coverage_objective.spatial_policy
+    assert policy is not None
+    assert policy.knowledge_status is SpatialPolicyStatus.TENTATIVELY_INFERRED
+    assert "spatial_coverage_planning" in outcome.package.required_capabilities
+
+
+def test_objective_formulation_rejects_generated_crs_pipeline() -> None:
+    proposal = _proposal()
+    proposal["spatial_policy"] = {
+        "policy_id": "unsafe-grid",
+        "version": "0.1.0",
+        "study_area": {
+            "polygon_id": "study-area",
+            "vertices": [
+                {"latitude": 0, "longitude": 0},
+                {"latitude": 0, "longitude": 1},
+                {"latitude": 1, "longitude": 1},
+                {"latitude": 1, "longitude": 0},
+            ],
+        },
+        "analysis_crs": "+proj=pipeline +step +proj=merc",
+        "cell_size_m": 50000,
+    }
+
+    with pytest.raises(FormulationError, match="bounded EPSG identifier"):
+        ProjectFormulationService(
+            MockReasoningBackend(proposal), default_capability_registry()
+        ).formulate(_request())
 
 
 def test_objective_formulation_keeps_model_proposed_language_policy_tentative() -> None:

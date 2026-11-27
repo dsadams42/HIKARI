@@ -100,6 +100,9 @@ _PURPOSES = {
     "evidence_synthesis": "Combine supported observations while retaining dependencies.",
     "entity_resolution": "Resolve entity identity without unsupported conflation.",
     "spatial_resolution": "Associate observations with geographic context and uncertainty.",
+    "spatial_coverage_planning": (
+        "Measure deterministic vector coverage and rank bounded geographic gaps."
+    ),
     "scientific_validation": "Assess semantic evidence support and project scientific policy.",
     "coverage_assessment": "Identify collection gaps against project objectives.",
 }
@@ -115,6 +118,12 @@ _OPERATIONS = {
     "evidence_synthesis": ("multi_observation_derivation",),
     "entity_resolution": ("exact", "normalized", "candidate_similarity"),
     "spatial_resolution": ("validate_coordinates", "point_in_polygon"),
+    "spatial_coverage_planning": (
+        "generate_cells",
+        "assign_observations",
+        "measure_coverage",
+        "rank_spatial_gaps",
+    ),
     "scientific_validation": ("technical", "semantic", "abstain"),
     "coverage_assessment": ("assess", "target_follow_up"),
 }
@@ -125,6 +134,11 @@ _LIMITATIONS = {
     ),
     "spatial_resolution": (
         "The initial deterministic implementation supports controlled WGS84 fixtures.",
+    ),
+    "spatial_coverage_planning": (
+        "Vector square-grid coverage only; raster, terrain, routing, and geocoding are unsupported.",
+        "Antimeridian-crossing and unsupported polar study areas are rejected.",
+        "Cell coverage is a sampling criterion and does not establish representativeness.",
     ),
     "scientific_validation": (
         "Automated validation produces draft decisions and never authoritative approval.",

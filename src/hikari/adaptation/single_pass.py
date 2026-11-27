@@ -21,6 +21,12 @@ from hikari.demonstrations.profiling import JsonProfile, TableProfile, compare_j
 from hikari.projects.loader import package_digest
 from hikari.projects.models import CapabilityGap, ConditionalRequirement, KnowledgeRule, KnowledgeStatus, LanguagePolicy, ProjectPackage, TaskVariable, UnresolvedKnowledge
 from hikari.multilingual.models import LanguageTag
+from hikari.coverage.models import (
+    CoverageObjective,
+    SpatialCoveragePolicy,
+    SpatialCoveragePolicyProposal,
+    SpatialPolicyStatus,
+)
 
 
 class AdaptationModel(BaseModel):
@@ -77,6 +83,7 @@ KnownCapabilityId = Literal[
     "evidence_synthesis",
     "entity_resolution",
     "spatial_resolution",
+    "spatial_coverage_planning",
     "scientific_validation",
     "coverage_assessment",
 ]
@@ -104,6 +111,13 @@ class ProposedLanguagePolicy(AdaptationModel):
     supporting_demonstration_ids: tuple[str, ...] = ()
 
 
+class ProposedSpatialCoveragePolicy(SpatialCoveragePolicyProposal):
+    """Closed declarative vector-coverage proposal; no executable geometry code."""
+
+    origin: KnowledgeOrigin
+    supporting_demonstration_ids: tuple[str, ...] = ()
+
+
 class ProposedCapabilityGap(AdaptationModel):
     capability_id: str = Field(pattern=r"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$")
     requirement: str = Field(min_length=1)
@@ -121,6 +135,7 @@ class AdaptationProposal(AdaptationModel):
     unresolved_requirements: tuple[ProposedUnresolvedRequirement, ...]
     required_capabilities: tuple[KnownCapabilityId, ...] = Field(min_length=1)
     language_policy: ProposedLanguagePolicy | None = None
+    spatial_policy: ProposedSpatialCoveragePolicy | None = None
     additional_capability_gaps: tuple[ProposedCapabilityGap, ...]
 
 
@@ -186,6 +201,57 @@ def _adapted_language_policy(
         allowed_routes=proposal.allowed_routes,
         glossary={item.source_term: item.target_term for item in proposal.glossary},
         protected_terms=proposal.protected_terms,
+        knowledge_status=status,
+    )
+
+
+def _adapted_spatial_policy(
+    proposal: ProposedSpatialCoveragePolicy | None,
+    demonstration_ids: set[str],
+    *,
+    has_supplementary_context: bool,
+) -> SpatialCoveragePolicy | None:
+    if proposal is None:
+        return None
+    supported_ids = tuple(
+        item
+        for item in proposal.supporting_demonstration_ids
+        if item in demonstration_ids
+    )
+    if (
+        proposal.origin is KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT
+        and has_supplementary_context
+    ) or (
+        proposal.origin is KnowledgeOrigin.EXPLICIT_TASK_INSTRUCTION
+        and supported_ids
+    ):
+        status = SpatialPolicyStatus.EXPLICITLY_PROVIDED
+    elif proposal.origin in {
+        KnowledgeOrigin.HISTORICAL_DEMONSTRATION,
+        KnowledgeOrigin.DETERMINISTIC_DATA_PROFILING,
+        KnowledgeOrigin.CROSS_DEMONSTRATION_ABSTRACTION,
+        KnowledgeOrigin.EVIDENCE_OUTPUT_INDUCTION,
+    } and supported_ids:
+        status = SpatialPolicyStatus.SUPPORTED_BY_DEMONSTRATIONS
+    else:
+        status = SpatialPolicyStatus.TENTATIVELY_INFERRED
+    return SpatialCoveragePolicy(
+        policy_id=proposal.policy_id,
+        version=proposal.version,
+        study_area=proposal.study_area.to_polygon(),
+        analysis_crs=proposal.analysis_crs,
+        cell_size_m=proposal.cell_size_m,
+        max_cells=proposal.max_cells,
+        minimum_supported_observations_per_cell=(
+            proposal.minimum_supported_observations_per_cell
+        ),
+        maximum_distance_to_supported_observation_m=(
+            proposal.maximum_distance_to_supported_observation_m
+        ),
+        priority_zones=tuple(
+            item.to_priority_zone() for item in proposal.priority_zones
+        ),
+        count_reviewed_only=proposal.count_reviewed_only,
         knowledge_status=status,
     )
 
@@ -441,13 +507,28 @@ class SinglePassAdapter:
             supporting_demonstration_ids=tuple(identifier for identifier in item.supporting_demonstration_ids if identifier in demo_ids),
         ) for item in proposal.conditional_requirements)
         language_policy = _adapted_language_policy(proposal.language_policy, demo_ids)
+        spatial_policy = _adapted_spatial_policy(
+            proposal.spatial_policy,
+            demo_ids,
+            has_supplementary_context=collection.supplementary_context is not None,
+        )
         language_capabilities = (
             ("language_identification", "evidence_translation")
             if language_policy is not None
             else ()
         )
         requested = tuple(
-            dict.fromkeys((*proposal.required_capabilities, *language_capabilities))
+            dict.fromkeys(
+                (
+                    *proposal.required_capabilities,
+                    *language_capabilities,
+                    *(
+                        ("spatial_coverage_planning", "coverage_assessment")
+                        if spatial_policy is not None
+                        else ()
+                    ),
+                )
+            )
         )
         required = tuple(dict.fromkeys(["evidence_extraction"] + [item for item in requested if item in KNOWN_CAPABILITIES]))
         known_gaps = tuple(CapabilityGap(
@@ -489,6 +570,11 @@ class SinglePassAdapter:
             task_variables=variables, conditional_requirements=conditionals,
             knowledge_ledger_refs=tuple(item.assertion_id for item in assertions), capability_gaps=gaps,
             language_policy=language_policy,
+            coverage_objective=(
+                CoverageObjective(spatial_policy=spatial_policy)
+                if spatial_policy is not None
+                else None
+            ),
             extensions={"adaptation_collection_id": collection.collection_id, "scientific_outputs_require_human_approval": True},
         )
         explicit_origins = {KnowledgeOrigin.EXPLICIT_TASK_INSTRUCTION, KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT}

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any
+import re
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pyproj import CRS
@@ -32,6 +33,58 @@ class SpatialPriorityZone(CoverageModel):
     weight: float = Field(ge=0, le=10)
 
 
+class SpatialPolygonProposal(CoverageModel):
+    """Closed reasoning-facing polygon without runtime metadata extensions."""
+
+    polygon_id: str = Field(min_length=1)
+    vertices: tuple[Coordinate, ...] = Field(min_length=3)
+    crs: Literal["EPSG:4326"] = "EPSG:4326"
+
+    @model_validator(mode="after")
+    def nondegenerate(self) -> SpatialPolygonProposal:
+        positions = {(point.latitude, point.longitude) for point in self.vertices}
+        if len(positions) < 3:
+            raise ValueError("polygon requires at least three distinct vertices")
+        return self
+
+    def to_polygon(self) -> Polygon:
+        return Polygon(
+            polygon_id=self.polygon_id,
+            vertices=self.vertices,
+            crs=self.crs,
+        )
+
+
+class SpatialPriorityZoneProposal(CoverageModel):
+    zone_id: str = Field(min_length=1)
+    polygon: SpatialPolygonProposal
+    weight: float = Field(ge=0, le=10)
+
+    def to_priority_zone(self) -> SpatialPriorityZone:
+        return SpatialPriorityZone(
+            zone_id=self.zone_id,
+            polygon=self.polygon.to_polygon(),
+            weight=self.weight,
+        )
+
+
+class SpatialCoveragePolicyProposal(CoverageModel):
+    """Closed provider-neutral policy proposal accepted from reasoning backends."""
+
+    policy_id: str = Field(min_length=1)
+    version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
+    study_area: SpatialPolygonProposal
+    analysis_crs: str = "EPSG:6933"
+    cell_size_m: float = Field(gt=0)
+    max_cells: int = Field(default=10_000, ge=1, le=1_000_000)
+    minimum_supported_observations_per_cell: int = Field(default=1, ge=0)
+    maximum_distance_to_supported_observation_m: float | None = Field(
+        default=None, gt=0
+    )
+    priority_zones: tuple[SpatialPriorityZoneProposal, ...] = ()
+    count_reviewed_only: bool = False
+
+
 class SpatialCoveragePolicy(CoverageModel):
     policy_id: str = Field(min_length=1)
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
@@ -49,6 +102,8 @@ class SpatialCoveragePolicy(CoverageModel):
 
     @model_validator(mode="after")
     def valid_projected_crs_and_zones(self) -> SpatialCoveragePolicy:
+        if re.fullmatch(r"EPSG:\d+", self.analysis_crs) is None:
+            raise ValueError("analysis_crs must be a bounded EPSG identifier")
         try:
             crs = CRS.from_user_input(self.analysis_crs)
         except Exception as exc:
@@ -227,7 +282,10 @@ __all__ = [
     "SpatialCoverageCell",
     "SpatialCoverageGap",
     "SpatialCoveragePolicy",
+    "SpatialCoveragePolicyProposal",
     "SpatialCoverageReport",
     "SpatialPolicyStatus",
     "SpatialPriorityZone",
+    "SpatialPriorityZoneProposal",
+    "SpatialPolygonProposal",
 ]

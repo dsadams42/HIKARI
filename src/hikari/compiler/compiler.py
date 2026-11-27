@@ -24,6 +24,7 @@ from hikari.compiler.models import (
 )
 from hikari.core.capability_registry import CapabilityRegistry
 from hikari.core.contracts import ExecutionBudget
+from hikari.coverage.models import SpatialPolicyStatus
 from hikari.projects.loader import package_digest
 from hikari.projects.models import KnowledgeStatus, ProjectPackage, TaskVariable
 
@@ -41,6 +42,7 @@ _RUNTIME_CAPABILITY_ORDER = (
     "deterministic_transformation",
     "evidence_synthesis",
     "scientific_validation",
+    "spatial_coverage_planning",
     "coverage_assessment",
 )
 _AUTHORITATIVE_STATUSES = {
@@ -142,6 +144,26 @@ class ProjectExecutionCompiler:
         approved = approval in {ExecutionApproval.EXPERIMENTAL, ExecutionApproval.APPROVED}
         if not approved:
             errors.append("Project package is not approved for supervised execution.")
+        spatial_policy = (
+            package.coverage_objective.spatial_policy
+            if package.coverage_objective is not None
+            else None
+        )
+        if spatial_policy is not None and spatial_policy.knowledge_status in {
+            SpatialPolicyStatus.TENTATIVELY_INFERRED,
+            SpatialPolicyStatus.CONFLICTING_EVIDENCE,
+            SpatialPolicyStatus.UNRESOLVED,
+        }:
+            if approval is ExecutionApproval.APPROVED:
+                errors.append(
+                    "Tentative spatial coverage policy may only execute experimentally "
+                    "until it is human confirmed."
+                )
+            elif approval is ExecutionApproval.EXPERIMENTAL:
+                warnings.append(
+                    "Spatial coverage policy is tentative and is being used only as "
+                    "a supervised experimental completion criterion."
+                )
 
         steps, step_errors = _workflow_steps(
             package,
@@ -369,6 +391,19 @@ def _build_operations(
                 agent_id=agent_id,
                 configuration={
                     "package_workflow_step": step,
+                    **(
+                        {
+                            "spatial_policy": (
+                                package.coverage_objective.spatial_policy.model_dump(
+                                    mode="json"
+                                )
+                            )
+                        }
+                        if step == "spatial_coverage_planning"
+                        and package.coverage_objective is not None
+                        and package.coverage_objective.spatial_policy is not None
+                        else {}
+                    ),
                     **(
                         {
                             "language_policy": package.language_policy.model_dump(

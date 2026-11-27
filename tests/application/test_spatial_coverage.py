@@ -21,6 +21,7 @@ def _package() -> ProjectPackage:
         required_capabilities=(
             "evidence_extraction",
             "scientific_validation",
+            "spatial_coverage_planning",
             "coverage_assessment",
         ),
         ontology={"entity_types": ["station"], "attributes": ["temperature"]},
@@ -46,6 +47,7 @@ def _package() -> ProjectPackage:
             "steps": [
                 "evidence_extraction",
                 "scientific_validation",
+                "spatial_coverage_planning",
                 "coverage_assessment",
                 "human_review",
             ]
@@ -125,9 +127,13 @@ def test_application_coverage_uses_persisted_observation_coordinates(
     )
 
     output = result.workflow.operations["coverage-assessment"].output
+    planning_output = result.workflow.operations["spatial-coverage-planning"].output
+    assert planning_output is not None
+    assert planning_output["spatial_coverage_report"] is not None
     assert output is not None
     report = output["coverage_report"]["spatial_report"]
     assert report is not None
     assert sum(cell["supported_observation_count"] for cell in report["cells"]) == 1
     assert len(report["gaps"]) == 3
     assert report["excluded_observation_ids"] == []
+    assert report == planning_output["spatial_coverage_report"]

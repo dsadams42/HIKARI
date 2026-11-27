@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.multilingual.models import LanguageTag
+from hikari.coverage.models import SpatialCoveragePolicyProposal
 
 
 class FormulationModel(BaseModel):
@@ -130,6 +131,7 @@ class FormulationProposal(FormulationModel):
     clarification_questions: tuple[ClarificationQuestionProposal, ...] = ()
     required_capabilities: tuple[str, ...] = Field(min_length=1)
     language_policy: ProposedLanguagePolicy | None = None
+    spatial_policy: SpatialCoveragePolicyProposal | None = None
     additional_capability_requirements: tuple[AdditionalCapabilityRequirement, ...] = ()
 
 
@@ -145,5 +147,6 @@ __all__ = [
     "MethodologyAlternative",
     "ProposedGlossaryEntry",
     "ProposedLanguagePolicy",
+    "SpatialCoveragePolicyProposal",
     "TaskVariableProposal",
 ]

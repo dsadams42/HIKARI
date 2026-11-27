@@ -12,6 +12,7 @@ KNOWN_CAPABILITIES = frozenset(
         "evidence_synthesis",
         "entity_resolution",
         "spatial_resolution",
+        "spatial_coverage_planning",
         "scientific_validation",
         "coverage_assessment",
     }
@@ -31,6 +32,7 @@ IMPLEMENTED_CAPABILITIES = frozenset(
         "evidence_synthesis",
         "entity_resolution",
         "spatial_resolution",
+        "spatial_coverage_planning",
         "scientific_validation",
         "coverage_assessment",
     }

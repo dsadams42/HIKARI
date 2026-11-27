@@ -225,11 +225,26 @@ class ProjectPackage(ProjectModel):
             raise ValueError("declarative rule identifiers must be unique")
         if (
             self.coverage_objective is not None
+            and self.coverage_objective.spatial_policy is None
             and "coverage_assessment" not in self.required_capabilities
         ):
             raise ValueError(
                 "a coverage objective requires the coverage_assessment capability"
             )
+        if (
+            self.coverage_objective is not None
+            and self.coverage_objective.spatial_policy is not None
+        ):
+            required_spatial_capabilities = {
+                "coverage_assessment",
+                "spatial_coverage_planning",
+            }
+            missing = required_spatial_capabilities - declared
+            if missing:
+                raise ValueError(
+                    "a spatial policy requires capabilities: "
+                    + ", ".join(sorted(missing))
+                )
         if self.entity_resolution_candidates and "entity_resolution" not in declared:
             raise ValueError(
                 "entity resolution candidates require the entity_resolution capability"
