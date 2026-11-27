@@ -135,15 +135,12 @@ def test_evidence_text_cannot_expand_typed_follow_up_bounds() -> None:
     assert objective.spatial_target.bounds_wgs84 == (0.5, 0.5, 1.5, 1.5)
 
 
-def test_registry_reports_unsupported_raster_and_geocoding_as_gaps() -> None:
+def test_registry_reports_unsupported_raster_but_operational_geocoding() -> None:
     gaps = default_capability_registry().gaps_for(
         ("spatial_coverage_planning", "raster_coverage", "geocoding")
     )
 
-    assert {item.capability_id for item in gaps} == {
-        "raster_coverage",
-        "geocoding",
-    }
+    assert {item.capability_id for item in gaps} == {"raster_coverage"}
     assert all(not item.known_capability for item in gaps)
 
 
