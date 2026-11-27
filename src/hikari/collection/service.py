@@ -17,9 +17,10 @@ from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.coverage.models import CoverageGap, CoverageRecord, CoverageReport
 from hikari.coverage.service import CoverageService
-from hikari.discovery.service import DiscoveryObjective
+from hikari.discovery.service import DiscoveryObjective, SpatialDiscoveryTarget
 from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
+from hikari.resolution.models import Coordinate, SpatialStatus
 from hikari.validation.models import ValidationDisposition
 
 
@@ -259,7 +260,11 @@ class CollectionCoordinator:
     ) -> tuple[CoverageGap, ...]:
         if remaining <= 0:
             return ()
-        return report.gaps[:remaining]
+        selected = report.gaps[:remaining]
+        spatial = next(
+            (item for item in selected if item.spatial_target is not None), None
+        )
+        return (spatial,) if spatial is not None else selected
 
     @staticmethod
     def _round_objective(
@@ -276,6 +281,23 @@ class CollectionCoordinator:
         for gap in gaps:
             if gap.attribute_id and gap.attribute_id not in required_attributes:
                 required_attributes.append(gap.attribute_id)
+        spatial_gap = next(
+            (item.spatial_target for item in gaps if item.spatial_target is not None),
+            None,
+        )
+        spatial_target = None
+        geographic_constraints = list(base.geographic_constraints)
+        if spatial_gap is not None:
+            geographic_label = spatial_gap.cell_id
+            spatial_target = SpatialDiscoveryTarget(
+                cell_id=spatial_gap.cell_id,
+                centroid=spatial_gap.centroid,
+                bounds_wgs84=spatial_gap.bounds_wgs84,
+                required_attributes=tuple(required_attributes),
+                geographic_label=geographic_label,
+            )
+            if geographic_label not in geographic_constraints:
+                geographic_constraints.append(geographic_label)
         return base.model_copy(
             update={
                 "scientific_need": " ".join(
@@ -283,6 +305,8 @@ class CollectionCoordinator:
                 ),
                 "terminology": tuple(terms),
                 "required_attributes": tuple(required_attributes),
+                "geographic_constraints": tuple(geographic_constraints),
+                "spatial_target": spatial_target,
             }
         )
 
@@ -295,6 +319,14 @@ class CollectionCoordinator:
         records: list[CoverageRecord] = []
         seen: set[str] = set()
         for run_id in run_ids:
+            spatial_statuses = {
+                item.target_id: SpatialStatus(item.decision["status"])
+                for item in self.application.repository.list_resolutions(
+                    workflow_run_id=run_id
+                )
+                if item.resolution_type == "spatial"
+                and item.decision.get("status") is not None
+            }
             superseded = set(
                 self.application.repository.entity_normalization_input_ids(
                     workflow_run_id=run_id
@@ -362,6 +394,10 @@ class CollectionCoordinator:
                             == ValidationDisposition.CONFLICTING_EVIDENCE.value
                         ),
                         derivation_input_attributes=derivation_attributes,
+                        coordinate=_coordinate(observation.geographic_context),
+                        spatial_resolution_status=spatial_statuses.get(
+                            observation.observation_id
+                        ),
                     )
                 )
         return CoverageService().assess(objective, tuple(records))
@@ -392,6 +428,31 @@ def _context_value(context: dict[str, object], *keys: str) -> str | None:
         if value is not None:
             return str(value)
     return None
+
+
+def _coordinate(context: dict[str, object]) -> Coordinate | None:
+    latitude = _as_float(context.get("latitude"))
+    longitude = _as_float(context.get("longitude"))
+    uncertainty = _as_float(context.get("uncertainty_radius_m"))
+    if latitude is None or longitude is None:
+        return None
+    try:
+        return Coordinate(
+            latitude=latitude,
+            longitude=longitude,
+            uncertainty_radius_m=uncertainty,
+        )
+    except ValueError:
+        return None
+
+
+def _as_float(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        return None
 
 
 def _now() -> datetime:

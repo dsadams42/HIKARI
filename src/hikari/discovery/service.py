@@ -14,10 +14,21 @@ from hikari.acquisition.models import (
     SearchCandidate,
     SearchRequest,
 )
+from hikari.resolution.models import Coordinate
 
 
 class DiscoveryModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class SpatialDiscoveryTarget(DiscoveryModel):
+    """Immutable approved geographic target for one bounded follow-up round."""
+
+    cell_id: str = Field(min_length=1)
+    centroid: Coordinate
+    bounds_wgs84: tuple[float, float, float, float]
+    required_attributes: tuple[str, ...] = ()
+    geographic_label: str | None = None
 
 
 class DiscoveryObjective(DiscoveryModel):
@@ -28,6 +39,7 @@ class DiscoveryObjective(DiscoveryModel):
     preferred_source_categories: tuple[str, ...] = ()
     preferred_domains: tuple[str, ...] = ()
     required_attributes: tuple[str, ...] = ()
+    spatial_target: SpatialDiscoveryTarget | None = None
     max_queries: int = Field(default=3, ge=1, le=10)
     max_selected_sources: int = Field(default=5, ge=1, le=20)
 
@@ -167,4 +179,5 @@ __all__ = [
     "DiscoveryResult",
     "RankedSource",
     "ScientificDiscoveryService",
+    "SpatialDiscoveryTarget",
 ]

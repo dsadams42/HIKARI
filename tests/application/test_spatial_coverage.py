@@ -97,7 +97,23 @@ def test_application_coverage_uses_persisted_observation_coordinates(
                     "geographic_context_json": (
                         '{"latitude": 0.4, "longitude": 0.4}'
                     ),
-                }
+                },
+                {
+                    "observation_id": "uncertain-temperature",
+                    "entity_id": "station-uncertain",
+                    "entity_type": "station",
+                    "entity_label": "Uncertain station",
+                    "attribute_id": "temperature",
+                    "value_json": "13.0",
+                    "unit": "degree_Celsius",
+                    "evidence_fragment_ids": ["temperature-fragment"],
+                    "missing_reason": "",
+                    "conflict_group": "",
+                    "geographic_context_json": (
+                        '{"latitude": 0.4, "longitude": 0.895, '
+                        '"uncertainty_radius_m": 2000}'
+                    ),
+                },
             ]
         }
     )
@@ -136,4 +152,8 @@ def test_application_coverage_uses_persisted_observation_coordinates(
     assert sum(cell["supported_observation_count"] for cell in report["cells"]) == 1
     assert len(report["gaps"]) == 3
     assert report["excluded_observation_ids"] == []
+    assert any(
+        "uncertain-temperature" in cell["provisional_observation_ids"]
+        for cell in report["cells"]
+    )
     assert report == planning_output["spatial_coverage_report"]

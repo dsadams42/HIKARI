@@ -1243,10 +1243,17 @@ class ResearchApplication:
     def _coordinate(observation: Observation) -> Coordinate | None:
         latitude = observation.geographic_context.get("latitude")
         longitude = observation.geographic_context.get("longitude")
+        uncertainty = observation.geographic_context.get("uncertainty_radius_m")
         if latitude is None or longitude is None:
             return None
         try:
-            return Coordinate(latitude=float(latitude), longitude=float(longitude))
+            return Coordinate(
+                latitude=float(latitude),
+                longitude=float(longitude),
+                uncertainty_radius_m=(
+                    float(uncertainty) if uncertainty is not None else None
+                ),
+            )
         except (TypeError, ValueError):
             return None
 
