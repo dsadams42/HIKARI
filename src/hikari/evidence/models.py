@@ -45,6 +45,7 @@ class EvidenceLocation(EvidenceModel):
     spatial_reference: str | None = None
     sheet: str | None = None
     scalar_type: str | None = None
+    bounding_box: tuple[float, float, float, float] | None = None
 
     @model_validator(mode="after")
     def character_range_is_ordered(self) -> EvidenceLocation:
