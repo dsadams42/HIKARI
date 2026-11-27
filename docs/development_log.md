@@ -329,8 +329,8 @@ and four unresolved questions. No independent scientist evaluated their quality.
 - Added CLI model management, diagnostic-only translation, workbench review/diagnostics,
   route-disaggregated evaluation, and security tests for prompt injection, secret redaction,
   unauthorized downloads, traversal identifiers, and untranslated-evidence abstention.
-- Real local-model verification remains skipped because no approved assets or routes are
-  configured. Fake-provider tests are integration evidence, not multilingual validation.
+- At that milestone, real local-model verification remained skipped because no approved assets
+  or routes were configured. Fake-provider tests were integration evidence only.
 - Review hardening now removes abstained fragments from extraction, forces review for failed
   translation or interpretation invariants, and rejects policy controls that the current engine
   cannot honestly execute. Direct routes and all-text-fragment scope are the supported v1 subset.
@@ -338,7 +338,18 @@ and four unresolved questions. No independent scientist evaluated their quality.
   timing and model metadata are retained, model assets are checksum-revalidated at use time, and
   runtime compilation reports unavailable multilingual services or routes as capability gaps.
 - The post-review deterministic suite passes 379 tests with seven authorization-gated live tests
-  skipped. No real translation route has yet been installed or scientifically evaluated.
+  skipped; no real translation route had yet been installed.
+
+## 2026-11-26 — Operational general multilingual translation
+
+- Added a pinned M2M-100 418M catalog strategy, transactional snapshot conversion, atomic
+  activation, complete-directory digest verification, exact 100-language routing, bounded
+  segmentation, and local CPU CTranslate2 execution.
+- Added resource planning, authorized install, verification, launcher dependency, and workbench
+  diagnostics. Routine startup never downloads or updates model weights.
+- Installed the model outside Git and verified Spanish, Russian, and Arabic to English plus
+  English to French. All short-fixture number, date, unit, and identifier preservation checks
+  passed. These are runtime smoke results, not multilingual scientific-quality validation.
 
 ## 2026-11-26 — Native vector spatial coverage planning
 

@@ -66,10 +66,10 @@ Sources: [commit](https://github.com/stanfordnlp/dspy/commit/644e1a93d52805fe19b
 
 ## Local multilingual components
 
-The optional multilingual extra pins `lingua-language-detector` 2.x, `ctranslate2` 4.x, and
-`sentencepiece` 0.2.x. Installed package metadata identifies Lingua as Apache-licensed,
-CTranslate2 as MIT, and SentencePiece as Apache-2.0. HIKARI adopts these as replaceable local
-adapters, not as scientific ground truth or required framework dependencies.
+The optional translation extra pins `lingua-language-detector` 2.x, `ctranslate2` 4.x,
+`sentencepiece` 0.2.x, Transformers 4.x, and Hugging Face Hub. Installed package metadata
+identifies Lingua as Apache-licensed, CTranslate2 as MIT, and SentencePiece as Apache-2.0.
+HIKARI adopts these as replaceable local adapters, not as scientific ground truth.
 
 Lingua supplies offline identification, including candidate values and mixed-language spans.
 CTranslate2 supplies local transformer inference; SentencePiece supplies model tokenization.
@@ -77,7 +77,9 @@ HIKARI owns route authorization, catalog metadata, checksums, provenance, budget
 abstention, and review. Translation-model licenses remain separate from library licenses and
 must be recorded per catalog entry.
 
-No external model repository is automatically trusted or downloaded. The checked-in catalog is
-empty because a route requires a reviewed revision, license, URL, archive SHA-256, installed-
-directory SHA-256, required-file list, and tokenizer metadata. This defers model selection
-rather than fabricating licensing or integrity claims.
+No external model repository is automatically trusted or downloaded. The checked-in catalog
+contains Meta's MIT-licensed `facebook/m2m100_418M`, pinned to immutable revision
+`55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636`. Hugging Face Hub is used only by the explicitly
+authorized installer; Transformers is used for trusted local conversion/tokenizer loading,
+and CTranslate2 runs the converted int8 model locally. Remote model code is disabled. The
+model supplies 100 exact language codes but does not make its output scientifically authoritative.

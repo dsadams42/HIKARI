@@ -159,9 +159,10 @@ source language locally, preserves the original fragment as the citation authori
 a separately traceable literal translation, checks scientific tokens such as numbers, dates,
 units, coordinates, URLs, and identifiers, and can attach a separately reviewed terminology
 interpretation. Translation providers are replaceable; the initial implementation uses
-Lingua and checksum-pinned CTranslate2 model assets. No translation models are silently
-downloaded, and the bundled approved-model catalog is intentionally empty until licensed,
-checksum-verified routes are registered by an operator.
+Lingua and a pinned, MIT-licensed M2M-100 418M model converted to CTranslate2 int8. The
+bundled catalog describes 100 exact language codes and 9,900 directed routes. Model weights
+remain outside Git and are downloaded only after the operator reviews a resource plan and
+passes explicit authorization; subsequent launches verify and reuse the local installation.
 
 Spatial coverage planning is also an explicit, package-governed capability. A project may
 declare a WGS84 study polygon, a metre-based projected EPSG analysis CRS, a metric square-cell size,
@@ -215,14 +216,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 Enable local multilingual evidence processing and inspect approved routes:
 
 ```powershell
-uv sync --python 3.12 --extra dev --extra multilingual
+uv sync --python 3.12 --extra dev --extra translation
 uv run hikari models list --workspace .\runs\workbench
+uv run hikari models plan-install --workspace .\runs\workbench --entry-id m2m100-418m-int8
 ```
 
-Use `hikari models register` for an approved local model directory, or `hikari models
-install --authorize-download` only for a catalog entry with reviewed license and checksum
-metadata. `hikari translate-test` is a non-scientific diagnostic: it writes no observation
-and is not a scientific validation of the route.
+Use `hikari models install --entry-id m2m100-418m-int8 --authorize-download` for the
+one-time pinned installation after checking the plan. `hikari models verify` revalidates the
+manifest and complete directory digest without network access. `hikari translate-test` is a
+non-scientific diagnostic: it writes no observation and is not scientific validation.
 
 Launch the local operator workbench:
 

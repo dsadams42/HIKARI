@@ -62,3 +62,10 @@ evidence fragments. SQLite link tables preserve these relationships, repository 
 reconstructs them after restart, and provenance export includes the full records. A missing
 model fails before batch persistence; a failed preservation check persists as a review-requiring
 warning instead of silently accepting an altered quantity.
+
+The operational general provider uses a pinned M2M-100 model locally through CTranslate2.
+Its literal output remains a derived aid: the original fragment is retained as the citation
+authority, exact model revision and installed-directory digest are recorded, and every
+translation is subject to deterministic scientific-token checks and human review. Exact
+two- or three-letter model codes are supported; regional tags are not silently collapsed to
+another language route.

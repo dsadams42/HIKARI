@@ -198,10 +198,13 @@ orders identification and translation ahead of extraction and does not accept mo
 executables from learned package content.
 
 The local implementation uses Lingua for identification and a provider interface whose first
-adapter is CTranslate2 with SentencePiece tokenizers. Model installation is an operator action,
-never a workflow action. The catalog pins route, revision, license, archive checksum, installed
-directory checksum, required files, and tokenizer names. Downloads require an explicit flag;
-the bundled catalog contains no model entries and therefore authorizes no real route by default.
+adapter is CTranslate2. It supports legacy SentencePiece language-pair artifacts and a pinned
+M2M-100 418M many-to-many strategy with exact language-code mapping, target-language prefixes,
+bounded segmentation, and deterministic reassembly. Model installation is an operator action,
+never a workflow action. The installer displays resource estimates, requires explicit
+authorization, downloads only allowlisted files from an immutable revision, converts in a
+temporary directory, atomically activates a complete model, and records a directory digest.
+Ordinary launches perform local manifest/digest verification and never contact Hugging Face.
 
 For each source fragment, HIKARI preserves four distinct layers: original evidence, detector
 output, literal translation, and optional bounded terminology interpretation. The original is
@@ -211,6 +214,7 @@ records commit transactionally before extraction, and observations retain transl
 interpretation identifiers in lineage. Unsupported routes abstain or fail by package policy;
 preservation failures and ambiguous interpretations require review.
 
-Deterministic fake providers verify orchestration without claiming language quality. Real model
-verification is opt-in and requires authorized, checksum-validated assets. No real route has
-been verified in the checked-in configuration.
+Deterministic fake providers verify orchestration without claiming language quality. The local
+int8 model was opt-in verified on 2026-11-26 for Spanish, Russian, and Arabic to English plus
+English to French. All smoke-case preservation checks passed; this does not establish semantic
+quality across the model's 100 languages or scientific fitness for use.

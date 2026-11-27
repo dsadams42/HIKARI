@@ -248,39 +248,37 @@ map is a report projection, not a GIS editing surface.
 Install the optional local dependencies without downloading any translation model:
 
 ```powershell
-uv sync --python 3.12 --extra dev --extra multilingual
+uv sync --python 3.12 --extra dev --extra translation
 uv run hikari models list --workspace .\runs\workbench
 ```
 
-The bundled catalog is empty by default. Before a route is usable, add a reviewed catalog
-entry containing the language route, upstream revision, license, artifact URL, archive
-SHA-256, installed-directory SHA-256, required files, and tokenizer paths. Then use one of
-these explicit operator actions:
+The bundled catalog contains the pinned MIT-licensed M2M-100 418M entry. First inspect the
+estimated download, temporary, and final storage requirements. Installation is a one-time,
+explicitly authorized action; it never occurs during ordinary launch or scientific execution:
 
 ```powershell
-uv run hikari models register `
+uv run hikari models plan-install `
   --workspace .\runs\workbench `
-  --catalog .\approved-model-catalog.json `
-  --entry-id approved-es-en `
-  --path C:\approved-models\es-en
+  --entry-id m2m100-418m-int8
 
 uv run hikari models install `
   --workspace .\runs\workbench `
-  --catalog .\approved-model-catalog.json `
-  --entry-id approved-es-en `
+  --entry-id m2m100-418m-int8 `
   --authorize-download
+
+uv run hikari models verify --workspace .\runs\workbench
 ```
 
-`register` copies and validates an existing model into HIKARI's managed store. `install`
-performs a network download only with the explicit flag and rejects checksum or archive-path
-violations. Scientific execution never downloads models.
+`install` fetches an immutable allowlisted snapshot, converts it locally, and activates only a
+complete directory. A valid existing model is reused without network access. `register` remains
+available for separately reviewed legacy pair-model directories. Scientific execution never
+downloads or updates models.
 
 Test a registered route without creating observations:
 
 ```powershell
 uv run hikari translate-test `
   --workspace .\runs\workbench `
-  --catalog .\approved-model-catalog.json `
   --source-language es `
   --target-language en `
   --text "La estación informó 12 mg/L."
