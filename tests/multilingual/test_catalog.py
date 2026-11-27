@@ -201,3 +201,18 @@ def test_many_to_many_entry_rejects_missing_tokenizer_manifest() -> None:
     with pytest.raises(ValidationError, match="tokenizer_config"):
         ModelCatalogEntry.model_validate(payload)
 
+
+def test_packaged_catalog_declares_pinned_general_translation_model() -> None:
+    catalog = ModelCatalog.from_path(
+        Path(__file__).parents[2] / "src" / "hikari" / "multilingual" / "catalog.json"
+    )
+
+    entry = catalog.get("m2m100-418m-int8")
+    assert entry.strategy == "transformers_m2m100"
+    assert entry.model_id == "facebook/m2m100_418M"
+    assert entry.upstream_revision == "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636"
+    assert entry.license == "MIT"
+    assert len(entry.supported_languages) == 100
+    assert entry.supports_route("ru", "en")
+    assert entry.supports_route("en", "fr")
+

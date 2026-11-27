@@ -1,3 +1,40 @@
 {
-  "entries": []
+  "entries": [
+    {
+      "entry_id": "m2m100-418m-int8",
+      "provider": "ctranslate2",
+      "strategy": "transformers_m2m100",
+      "model_id": "facebook/m2m100_418M",
+      "upstream_revision": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
+      "supported_languages": [
+        "af", "am", "ar", "ast", "az", "ba", "be", "bg", "bn", "br",
+        "bs", "ca", "ceb", "cs", "cy", "da", "de", "el", "en", "es",
+        "et", "fa", "ff", "fi", "fr", "fy", "ga", "gd", "gl", "gu",
+        "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "ig", "ilo",
+        "is", "it", "ja", "jv", "ka", "kk", "km", "kn", "ko", "lb",
+        "lg", "ln", "lo", "lt", "lv", "mg", "mk", "ml", "mn", "mr",
+        "ms", "my", "ne", "nl", "no", "ns", "oc", "or", "pa", "pl",
+        "ps", "pt", "ro", "ru", "sd", "si", "sk", "sl", "so", "sq",
+        "sr", "ss", "su", "sv", "sw", "ta", "th", "tl", "tn", "tr",
+        "uk", "ur", "uz", "vi", "wo", "xh", "yi", "yo", "zh", "zu"
+      ],
+      "license": "MIT",
+      "artifact_url": "https://huggingface.co/facebook/m2m100_418M",
+      "size_bytes": 2000000000,
+      "required_files": [
+        "model.bin",
+        "config.json",
+        "tokenizer_config.json",
+        "sentencepiece.bpe.model",
+        "vocab.json"
+      ],
+      "tokenizer_config": "tokenizer_config.json",
+      "quantization": "int8",
+      "limitations": [
+        "Machine translation is a derived aid and requires scientific review.",
+        "Regional language tags are not approximated to base-language routes.",
+        "Original evidence remains authoritative and is always preserved."
+      ]
+    }
+  ]
 }
