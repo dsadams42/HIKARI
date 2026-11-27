@@ -17,6 +17,7 @@ from hikari.persistence.repository import ScientificRepository
 from hikari.review.service import ReviewService
 from hikari.collection.models import CollectionRun
 from hikari.coverage.models import SpatialCoverageReport
+from hikari.ocr.ocrmypdf_provider import OcrMyPdfProvider
 
 
 def project_summary(project: Path) -> dict[str, Any]:
@@ -211,6 +212,35 @@ def diagnostics(workspace: Path) -> dict[str, Any]:
         ),
         "registered_capabilities": len(capabilities),
         "multilingual": multilingual_diagnostics(workspace),
+        "documents": document_diagnostics(),
+    }
+
+
+def document_diagnostics() -> dict[str, Any]:
+    """Report local document-tool availability without exposing executable paths."""
+
+    ocr = OcrMyPdfProvider().availability()
+    return {
+        "delimited_text": {
+            "available": True,
+            "encodings": ["utf-8", "utf-8-sig", "utf-16-le", "utf-16-be"],
+            "delimiters": [",", "tab", ";"],
+        },
+        "spreadsheet": {
+            "available": find_spec("python_calamine") is not None,
+            "formats": ["xls", "xlsx", "xlsm", "xlsb", "ods"],
+        },
+        "pdf_layout": {
+            "available": find_spec("pdfplumber") is not None,
+            "candidate_tables_are_heuristic": True,
+        },
+        "ocr": {
+            "available": ocr.available,
+            "provider": ocr.provider_id,
+            "provider_version": ocr.provider_version,
+            "missing_dependencies": list(ocr.missing_dependencies),
+            "derived_artifact_only": True,
+        },
     }
 
 

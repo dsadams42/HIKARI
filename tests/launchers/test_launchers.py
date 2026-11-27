@@ -117,7 +117,10 @@ def test_missing_codex_is_installed_before_authentication_and_launch() -> None:
         "dev",
         "--extra",
         "translation",
+        "--extra",
+        "documents",
     ) in runtime.commands
+    assert "ocr" not in runtime.commands[-2]
     assert not any("models" in command for command in runtime.commands)
 
 

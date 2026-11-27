@@ -25,6 +25,10 @@ from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.discovery.service import DiscoveryObjective
+from hikari.evidence.ingestion import DocumentIngestor
+from hikari.evidence.models import ArtifactType
+from hikari.evidence.pdf_layout import PdfLayoutPolicy, extract_pdf_layout
+from hikari.evidence.store import ArtifactStore
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import ProjectInitializationService
@@ -33,6 +37,8 @@ from hikari.multilingual.catalog import ModelCatalog, ModelStore
 from hikari.multilingual.m2m100_installer import M2M100Installer
 from hikari.multilingual.models import TranslationRequest
 from hikari.multilingual.preservation import validate_preservation
+from hikari.ocr.models import OcrPolicy
+from hikari.ocr.ocrmypdf_provider import OcrMyPdfProvider
 from hikari.persistence.database import Database
 from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.projects.lifecycle import PackageLifecycleRegistry
@@ -142,6 +148,21 @@ def _parser() -> argparse.ArgumentParser:
     translate_test.add_argument("--target-language", required=True)
     translate_test.add_argument("--text", required=True)
     _translation_arguments(translate_test)
+
+    documents = commands.add_parser(
+        "documents", help="inspect and exercise bounded document intelligence tools"
+    )
+    document_commands = documents.add_subparsers(
+        dest="documents_command", required=True
+    )
+    document_status = document_commands.add_parser("status")
+    document_status.add_argument("--workspace", type=Path, required=True)
+    document_inspect = document_commands.add_parser("inspect")
+    document_inspect.add_argument("--workspace", type=Path, required=True)
+    document_inspect.add_argument("--path", type=Path, required=True)
+    document_inspect.add_argument("--media-type")
+    document_inspect.add_argument("--ocr", action="store_true")
+    document_inspect.add_argument("--ocr-language", action="append", default=[])
     return parser
 
 
@@ -301,6 +322,74 @@ def _evidence(path: Path) -> EvidenceInput:
     )
 
 
+def _document_status() -> dict[str, object]:
+    from hikari.workbench.viewmodels import document_diagnostics
+
+    status = document_diagnostics()
+    return {
+        "delimited_text": status["delimited_text"],
+        "spreadsheets": status["spreadsheet"],
+        "pdf_layout": status["pdf_layout"],
+        "ocr": status["ocr"],
+    }
+
+
+def _inspect_document(arguments: argparse.Namespace) -> dict[str, object]:
+    source = arguments.path.resolve(strict=True)
+    content = source.read_bytes()
+    media_type = arguments.media_type or mimetypes.guess_type(source.name)[0]
+    if media_type is None:
+        raise ValueError("document media type could not be determined; provide --media-type")
+    provider = OcrMyPdfProvider() if arguments.ocr else None
+    store = ArtifactStore(arguments.workspace.resolve() / "document-store")
+    ingested = DocumentIngestor(
+        store,
+        ocr_provider=provider,
+    ).ingest_bytes(
+        content,
+        source_uri=f"operator-upload://{source.name}",
+        artifact_type=ArtifactType.DOCUMENT,
+        media_type=media_type,
+        metadata={"operator_supplied": True, "filename": source.name},
+        ocr_policy=(
+            OcrPolicy(languages=tuple(arguments.ocr_language or ["eng"]))
+            if arguments.ocr
+            else None
+        ),
+    )
+    parsed = ingested.parse_result
+    payload: dict[str, object] = {
+        "artifact": {
+            "artifact_id": ingested.artifact.artifact_id,
+            "content_hash": ingested.artifact.content_hash,
+            "media_type": ingested.artifact.media_type,
+            "derived_from_original": ingested.processing_record is not None,
+        },
+        "parse": {
+            "parser": parsed.parser,
+            "complete": parsed.complete,
+            "classification": parsed.classification.value,
+            "fragment_count": len(parsed.fragments),
+            "encoding": parsed.encoding,
+            "delimiter": parsed.delimiter,
+            "warnings": list(parsed.warnings),
+        },
+    }
+    if media_type == "application/pdf":
+        layout = extract_pdf_layout(
+            ingested.artifact,
+            store.read_bytes(ingested.artifact.artifact_id),
+            PdfLayoutPolicy(),
+        )
+        payload["layout"] = {
+            "complete": layout.complete,
+            "word_fragment_count": len(layout.word_fragments),
+            "candidate_table_count": len(layout.tables),
+            "warnings": list(layout.warnings),
+        }
+    return payload
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -309,7 +398,13 @@ def main(
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
-        if arguments.command == "models":
+        if arguments.command == "documents":
+            payload = (
+                _document_status()
+                if arguments.documents_command == "status"
+                else _inspect_document(arguments)
+            )
+        elif arguments.command == "models":
             store = _model_store(arguments)
             if arguments.models_command == "register":
                 installed = store.register_local(arguments.entry_id, arguments.path)

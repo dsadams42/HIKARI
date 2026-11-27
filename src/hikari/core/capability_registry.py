@@ -93,6 +93,9 @@ _PURPOSES = {
     "task_planning": "Decompose bounded scientific objectives into explicit tasks.",
     "information_discovery": "Develop and refine project-guided source discovery strategies.",
     "information_acquisition": "Acquire and preserve source artifacts through approved providers.",
+    "document_parsing": "Parse bounded scientific documents and tables into located evidence fragments.",
+    "document_layout_extraction": "Extract positioned PDF text and heuristic candidate tables.",
+    "document_ocr": "Create an auditable derived text layer for image-only PDFs through an optional provider.",
     "language_identification": "Identify the language of scientific evidence without changing its content.",
     "evidence_translation": "Translate evidence through explicit providers while retaining original provenance.",
     "evidence_extraction": "Produce structured candidate observations from supplied evidence.",
@@ -111,6 +114,16 @@ _OPERATIONS = {
     "task_planning": ("compile_workflow", "bind_task_variables"),
     "information_discovery": ("plan_queries", "rank_sources"),
     "information_acquisition": ("local", "replay", "live"),
+    "document_parsing": (
+        "parse_text",
+        "parse_html",
+        "parse_json",
+        "parse_delimited_text",
+        "parse_spreadsheet",
+        "parse_pdf_text",
+    ),
+    "document_layout_extraction": ("extract_positioned_text", "extract_candidate_tables"),
+    "document_ocr": ("diagnose", "ocr_image_only_pdf"),
     "language_identification": ("identify", "identify_spans"),
     "evidence_translation": ("translate", "validate_preservation"),
     "evidence_extraction": ("bounded_structured_extraction",),
@@ -131,6 +144,17 @@ _OPERATIONS = {
 _LIMITATIONS = {
     "information_acquisition": (
         "Live acquisition requires explicit provider authorization and budget.",
+    ),
+    "document_parsing": (
+        "Workbook formulas and macros are never executed; cached formula semantics may be incomplete.",
+        "Undeclared legacy text encodings are rejected rather than guessed.",
+    ),
+    "document_layout_extraction": (
+        "Candidate PDF tables are heuristic and require review; scanned documents require OCR.",
+    ),
+    "document_ocr": (
+        "OCR is optional and requires separately installed OCRmyPDF and Tesseract dependencies.",
+        "OCR output is a derived artifact and never replaces the original source.",
     ),
     "spatial_resolution": (
         "The initial deterministic implementation supports controlled WGS84 fixtures.",

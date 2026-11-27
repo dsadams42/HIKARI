@@ -31,6 +31,20 @@ def test_registry_reports_executable_multilingual_capabilities() -> None:
     assert registry.get("scientific_validation").validation_requirements
 
 
+def test_registry_reports_document_intelligence_capabilities_and_boundaries() -> None:
+    registry = default_capability_registry()
+
+    assert registry.get("document_parsing").status is CapabilityStatus.IMPLEMENTED
+    assert "parse_spreadsheet" in registry.get("document_parsing").supported_operations
+    assert registry.get("document_layout_extraction").status is CapabilityStatus.IMPLEMENTED
+    assert "extract_candidate_tables" in registry.get(
+        "document_layout_extraction"
+    ).supported_operations
+    ocr = registry.get("document_ocr")
+    assert ocr.status is CapabilityStatus.IMPLEMENTED
+    assert any("optional" in limitation.lower() for limitation in ocr.limitations)
+
+
 def test_registry_reports_known_and_unknown_capability_gaps() -> None:
     registry = default_capability_registry()
 

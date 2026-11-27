@@ -56,6 +56,12 @@ page = st.navigation(
                 icon=":material/fact_check:",
                 help="Inspect observations and lineage, record human decisions, and export reviewed data.",
             ),
+            st.Page(
+                "app_pages/documents.py",
+                title="Document intelligence",
+                icon=":material/document_scanner:",
+                help="Inspect deterministic document, spreadsheet, PDF-layout, and optional OCR tools.",
+            ),
         ],
         "Evaluation": [
             st.Page(

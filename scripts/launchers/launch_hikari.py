@@ -156,6 +156,8 @@ def run_launcher(
             "dev",
             "--extra",
             "translation",
+            "--extra",
+            "documents",
         )
     )
     if sync.returncode != 0:
