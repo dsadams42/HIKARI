@@ -2,6 +2,14 @@
 
 ## Implemented but intentionally narrow
 
+- Inventory auditing is a CLI comparison against a selected, reviewed reference run.
+  Its checks preserve IDs and resolve citations. Independent evidence selection and
+  ambiguous identifier mappings still require an operator.
+- Coverage research starts from an exported aggregate table. Direct warehouse or S3
+  queries, distributed inventory scans, record linkage at scale, and bulk downloads
+  are outside the current integration. The brief treats source-register claims and
+  imported HEAD metadata as review inputs and has been verified with replay.
+
 - HIKARI v0.1 is a local supervised research system, not a production or multi-user platform. Local reviewer identifiers are not authenticated organizational identities.
 - Codex CLI 0.147.0 is the only live reasoning backend tested. The backend abstraction exists, but model portability has not been experimentally demonstrated.
 - Bounded semantic extraction and validation may use the same model family and therefore may share systematic errors. Automated validation never makes observations authoritative.

@@ -32,6 +32,22 @@ SourceArtifact ─► EvidenceFragment ─► Observation ─► Derivation line
 
 The implementation is deliberately small and synchronous. The generalized source contains no PDT or OASIS scientific logic. Project semantics live in validated project packages.
 
+## Inventory quality and coverage
+
+The inventory CLI exposes two entry points around the existing research runtime.
+`inventory audit` reconciles an external sample against observations in a saved
+scientific run. It reads review events and citation lineage from the existing
+repositories and emits a separate comparison report. Identifiers, units and
+comparisons are configured per audit. Findings never write back to a baseline.
+
+`inventory plan` ranks deficits from eligible and labeled counts. `inventory brief`
+binds a selected area and attribute to the existing discovery and acquisition
+providers, excludes configured holdings before retrieval, and preserves document
+artifacts and fragment locations. An import boundary accepts established source,
+holdings and endpoint-probe JSON shapes, with no runtime dependency on another
+project. The coverage summary is the boundary for large warehouses. Package
+execution and the browser workbench currently use their existing entry points.
+
 ## Implemented Phase II adaptation path
 
 ```text

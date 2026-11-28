@@ -11,6 +11,12 @@ This document tracks implementation status against the foundational [research br
 
 ## Reusable acquisition and review tools
 
+- [x] Compare existing inventory fields with reviewed, cited observations using stable external IDs.
+- [x] Rank attribute-level coverage gaps and produce bounded discovery briefs with replay verification.
+- [x] Consume existing source, holdings, and endpoint-probe exports at the research handoff.
+- [ ] Connect an approved inventory warehouse or S3 query endpoint to the coverage summary contract.
+- [ ] Validate the workflows on independently reviewed real records and, where authorized, verify live inventory-gap research.
+
 - [x] Archive authorized direct HTTP retrievals and use them as controlled evidence inputs.
 - [x] Verify exact quotations and optional literal values against cited fragments.
 - [x] Persist candidate-only location decisions from an explicitly configured workflow.

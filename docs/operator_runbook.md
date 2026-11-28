@@ -4,6 +4,96 @@
 
 This runbook operates the experimental research system on one workstation. It does not provide enterprise identity, remote multi-user access, unattended scientific acceptance, or production deployment. Bind the workbench to localhost. Use only synthetic or explicitly approved material. Codex and live acquisition transfers require separate, visible authorization.
 
+## Inventory audit and coverage-driven research
+
+Use a normal supervised project run when starting from source documents and creating new
+records. To audit an existing inventory, run that same workflow against independent
+supporting documents for the entities and fields under review. Review the resulting
+observations, then compare them with the original inventory sample:
+
+```powershell
+uv run hikari inventory audit --input inventory.csv --policy audit-policy.json --workspace runs/project --run-id reference-run --output audit.json
+```
+
+`audit-policy.json` can map identifiers and specify field comparison rules:
+
+```json
+{
+  "record_id_field": "inventory_id",
+  "entity_to_record": {"workflow-entity-a": "A"},
+  "fields": [
+    {"field": "reported_height_m", "observation_attribute": "height", "comparison": "numeric", "unit": "m", "tolerance": 0.5}
+  ]
+}
+```
+
+Without a mapping, the inventory identifier must equal the workflow entity identifier.
+Numeric comparisons require the stored reference unit to equal the policy unit. Omit
+`unit` for unitless values. `exact` retains type, and `normalized_text` compares case
+and whitespace insensitively. An optional `row_schema` runs separate JSON Schema
+checks on the original rows. CSV values retain their string types and leading zeros.
+The report distinguishes confirmed, contradicted, insufficient-evidence, and
+unchecked fields. It includes citations and suggested values for clear discrepancies.
+The input remains untouched. A source with bytes identical to the baseline cannot
+support its own audit. Verify scientific independence of other sources during review.
+
+For gap-directed research, use your approved query engine to export one eligible and
+labeled count per area and attribute. For example:
+
+```csv
+dataset_version,area_id,area_label,attribute,total_eligible,labeled,target_coverage
+inventory-v1,north,North District,wall material,1000,200,0.8
+```
+
+```powershell
+uv run hikari inventory plan --coverage coverage.csv --limit 5 --output coverage-plan.json
+uv run hikari inventory brief --plan coverage-plan.json --replay-corpus replay.json --workspace runs/coverage --output acquisition-brief.json
+```
+
+The plan ranks by how many eligible records still need labels to meet the target.
+`--gap-id` selects a specific gap. Without it, the brief researches the highest-ranked
+gap. Both commands accept bounded UTF-8 CSV or JSON-array table inputs where a table
+is required. Use a new filename for every output. A minimal replay fixture is:
+
+```json
+{
+  "searches": {
+    "wall material North District official report": [
+      {"uri": "https://publisher.example/survey", "title": "North District wall material survey"}
+    ]
+  },
+  "documents": {
+    "https://publisher.example/survey": {
+      "media_type": "text/plain",
+      "content": "Each survey record reports observed wall material."
+    }
+  }
+}
+```
+
+For authorized public search, replace `--replay-corpus replay.json` with
+`--codex-web --authorize-external-transfer --allowed-domain publisher.example`,
+using a real approved public publisher instead of the synthetic hostname. Only use
+public area and attribute names. A brief allows up to three search calls, three source
+retrieval calls and 2 MiB of returned content. Codex web excerpts are model-mediated
+and need verification against the publisher. The brief reuses the provider and marks
+the artifact's fidelity and the provenance archive.
+
+To attach existing research, optionally add `--source-export source.json`,
+`--holdings holdings.json`, and `--probe-output probe.json`. The source input accepts a
+registry array or a single source with evidence. These are the JSON shapes used by
+GBI's `gbi source export DEST --job JOB`, `gbi source show SOURCE_ID`, and
+`gbi source probe PUBLIC_URL`. Use approved public-safe exports. Holdings use the
+existing version-1 catalog, and `exclude_rediscovery` blocks listed URLs before retrieval.
+Known download URLs are carried as access leads, with imported HEAD metadata when
+the report confirms the exact endpoint. Probe history cannot approve a download or
+verify current data content. The brief preserves retrieved documentation, relevant
+excerpts, source identifiers, and access details for follow-up review.
+
+These are CLI operations. Use a bounded sample for audits and an aggregate export for
+coverage work across a large inventory. Direct S3 queries, spatial joining of acquired
+data to the inventory, and orchestrated bulk acquisition require separate integration.
+
 ## 1. Install and verify
 
 ### Guided startup

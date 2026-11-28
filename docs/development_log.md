@@ -1,5 +1,16 @@
 # HIKARI Development Log
 
+## 2026-11-28 — Inventory audits and coverage-directed discovery
+
+- Added an evidence-backed inventory comparison against a saved, reviewed HIKARI run.
+  Technical schema findings and scientific discrepancies remain distinguishable.
+- Added coverage planning from externally computed eligible and labeled counts.
+- Connected a coverage gap to bounded discovery and an acquisition brief. Reused the
+  established GBI source, holdings and probe export contracts as read-only inputs.
+- Tested the mock extraction-to-review-to-audit path and a replay coverage-to-brief
+  path, including holding exclusions, unavailable evidence, archive recovery,
+  exact-endpoint probe matching, and explicit live transfer authorization.
+
 ## 2026-11-28 — Upload-first scientist workbench
 
 - Added a loopback browser workbench and made it the default launcher destination.

@@ -35,6 +35,7 @@ from hikari.evidence.store import ArtifactStore
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import ProjectInitializationService
+from hikari.inventory.cli import add_inventory_commands, run_inventory
 from hikari.geocoding.base import GeocodingProvider
 from hikari.geocoding.models import ForwardGeocodeRequest, ReverseGeocodeRequest
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
@@ -56,6 +57,9 @@ from hikari.workbench.viewmodels import collection_operator_summary
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+
+    inventory = commands.add_parser("inventory", help="audit records and research inventory gaps")
+    add_inventory_commands(inventory)
 
     run = commands.add_parser("run-local", help="execute a supervised local-evidence task")
     run.add_argument("--workspace", type=Path, required=True)
@@ -537,7 +541,9 @@ def main(
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
-        if arguments.command == "geocode":
+        if arguments.command == "inventory":
+            payload = run_inventory(arguments)
+        elif arguments.command == "geocode":
             if arguments.geocode_command == "status":
                 from hikari.workbench.viewmodels import geocoding_diagnostics
 
