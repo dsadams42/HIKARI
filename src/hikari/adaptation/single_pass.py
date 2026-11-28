@@ -412,6 +412,9 @@ class SinglePassAdapter:
                 "Cite demonstration identifiers for every induced assertion.",
                 "Do not treat historical outputs as independently validated ground truth.",
                 "Return unresolved ambiguity instead of inventing scientific policy.",
+                "When supplementary materials describe a downstream workflow, identify "
+                "requirements that conflict with the demonstrated outputs or remain ambiguous. "
+                "Present them as unresolved requirements for the scientist.",
                 "Propose research_policies only where useful for the demonstrated task. "
                 "Use exact output field names and cite supplied demonstration IDs. "
                 "Search probes are hypotheses, and location lookups need operator authorization.",

@@ -1,6 +1,6 @@
 # Browser workbench handoff
 
-HIKARI currently serves its operator interface through Streamlit. The collection page in `src/hikari/workbench/app_pages/collection.py` calls the scientific workflow synchronously inside a spinner. The next interface should keep the browser responsive while work runs and make it easy to move from a run to a specific observation, its evidence, and a review decision. Use the [HIKARI identity](project_identity.md) for the visual design.
+HIKARI's original Streamlit collection page in `src/hikari/workbench/app_pages/collection.py` calls the scientific workflow synchronously inside a spinner. The loopback browser workbench in `src/hikari/workbench/browser/` implements the upload-first experience and retains project tabs for draft review and supervised runs. The [operator runbook](operator_runbook.md) covers the default launcher and the legacy Streamlit option. Use the [HIKARI identity](project_identity.md) for the visual design.
 
 ## OASIS implementation reference
 
@@ -22,3 +22,12 @@ The following paths are relative to an authorized OASIS checkout. They describe 
 ## First delivery
 
 Use a synthetic replay or local-evidence run. Select a project package and start the run, observe progress, reload and reopen the same run, inspect and review one observation against its source, then export the reviewed result through the existing service. Check this flow at desktop and narrow widths and exercise an interrupted run or failed status request. Once that path works, add a package review screen that shows learned rules, unresolved questions, candidate versions, and approval status from the existing adaptation and package lifecycle records.
+
+## Upload-first onboarding
+
+The drop zone accepts paired historical JSON/CSV examples, downstream requirements, and
+supporting materials. Filename matches suggest demonstration pairs and ambiguous files require
+a role selection. **Build my workflow** creates a named project tab with observable build stages.
+Each project tab exposes the proposed workflow, clarification or revision, approval, task
+inputs derived from the active package, run history, and evidence-backed review. Previous
+workflow versions and research records retain their immutable identifiers.

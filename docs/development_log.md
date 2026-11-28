@@ -1,5 +1,15 @@
 # HIKARI Development Log
 
+## 2026-11-28 — Upload-first scientist workbench
+
+- Added a loopback browser workbench and made it the default launcher destination.
+- Built mixed-upload onboarding with role and pair review, downstream excerpts, background draft
+  generation, persistent project tabs, versioned revisions, and approval.
+- Connected package-derived task fields, scientific execution, source inspection, review, and
+  status-separated export to existing services. Verified with synthetic evidence and a mock
+  backend.
+- Retained the legacy Streamlit launcher option with its first-run email prompt disabled.
+
 ## 2026-11-28 — Provisional research policy proposals
 
 - Added typed quote, search probe, entity evidence, and geocoding proposals to demonstration-driven and objective-driven onboarding.

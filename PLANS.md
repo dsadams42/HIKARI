@@ -2,6 +2,13 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Scientist-facing browser workbench
+
+- [x] Add mixed upload onboarding, background workflow drafts, and persistent project tabs.
+- [x] Connect project approval, package-derived task fields, evidence review, and export.
+- [ ] Verify live Codex onboarding and discovery in the new workbench on an authorized public-data task.
+- [ ] Add direct migration of existing Streamlit projects and collection-level recovery to the browser workbench.
+
 ## Reusable acquisition and review tools
 
 - [x] Archive authorized direct HTTP retrievals and use them as controlled evidence inputs.

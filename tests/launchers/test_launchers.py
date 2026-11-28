@@ -101,12 +101,12 @@ def test_missing_codex_is_installed_before_authentication_and_launch() -> None:
     assert runtime.commands[-1] == (
         "/tools/uv",
         "run",
-        "streamlit",
-        "run",
-        str(ROOT / "src" / "hikari" / "workbench" / "app.py"),
-        "--server.address=127.0.0.1",
-        "--server.port=8501",
-        "--server.headless=true",
+        "python",
+        "-m",
+        "hikari.workbench.browser.server",
+        "--port",
+        "8501",
+        "--no-browser",
     )
     assert (
         "/tools/uv",
@@ -122,6 +122,16 @@ def test_missing_codex_is_installed_before_authentication_and_launch() -> None:
     ) in runtime.commands
     assert "ocr" not in runtime.commands[-2]
     assert not any("models" in command for command in runtime.commands)
+
+
+def test_legacy_workbench_remains_available() -> None:
+    runtime = RecordingRuntime()
+    result = run_launcher(
+        LauncherConfig.from_environment({"HIKARI_LEGACY_WORKBENCH": "1", "HIKARI_SKIP_CODEX_UPDATE": "1"}),
+        runtime.dependencies(), platform_name="darwin", project_root=ROOT,
+    )
+    assert result == 0
+    assert runtime.commands[-1][2:4] == ("streamlit", "run")
 
 
 def test_unauthenticated_codex_runs_login_and_verifies_again() -> None:

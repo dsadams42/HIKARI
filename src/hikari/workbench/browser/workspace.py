@@ -1,0 +1,436 @@
+"""Connect a browser project to HIKARI's initialization and scientific services."""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import re
+import shutil
+from collections.abc import Callable
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
+from hikari.acquisition.models import AcquisitionBudget
+from hikari.acquisition.replay import ReplayAcquisitionProvider
+from hikari.adaptation.single_pass import SinglePassAdapter
+from hikari.application.services import EvidenceInput, ResearchApplication
+from hikari.backends.base import ReasoningBackend
+from hikari.collection.models import CollectionBudget
+from hikari.collection.service import CollectionCoordinator
+from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
+from hikari.core.capability_registry import default_capability_registry
+from hikari.core.contracts import ExecutionBudget
+from hikari.discovery.service import DiscoveryObjective
+from hikari.evidence.models import Observation
+from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
+from hikari.initialization.formulation import ProjectFormulationService
+from hikari.initialization.models import ClarificationResponse, OnboardingMode, ProjectInitializationRequest
+from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
+from hikari.persistence.database import Database
+from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
+from hikari.projects.loader import package_digest
+from hikari.workbench.shared import codex_backend, offline_backend
+from hikari.workflow.models import WorkflowState
+
+from hikari.workbench.browser.materials import Upload, UploadRole, prepare_materials, upload_media_type
+
+
+BackendFactory = Callable[[Path], ReasoningBackend]
+_RUNTIME_STATES = {
+    WorkflowState.PARTIALLY_COMPLETED, WorkflowState.RUNNING,
+    WorkflowState.PENDING, WorkflowState.RETRYABLE_FAILURE,
+}
+_ID = re.compile(r"^[a-z][a-z0-9-]{1,80}$")
+
+
+def identifier(value: str) -> str:
+    if not _ID.fullmatch(value):
+        raise ValueError("Invalid project or run identifier.")
+    return value
+
+
+def _write_json(path: Path, payload: Any) -> None:
+    temporary = path.with_name(f".{path.name}-{uuid4().hex}.tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(path)
+
+
+def _read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+class Workspace:
+    def __init__(self, root: Path, backend_factory: BackendFactory | None = None) -> None:
+        self.root = root.resolve()
+        self.backend_factory = backend_factory or (lambda path: codex_backend(path, authorized=True))
+        (self.root / "projects").mkdir(parents=True, exist_ok=True)
+
+    def project(self, project_id: str) -> Path:
+        path = self.root / "projects" / identifier(project_id)
+        if path.resolve() != path or not (path / "browser-project.json").is_file():
+            raise KeyError("Project not found.")
+        return path
+
+    def projects(self) -> list[dict[str, str]]:
+        output = []
+        for path in sorted((self.root / "projects").glob("*/browser-project.json")):
+            if path.parent.resolve() != path.parent:
+                continue
+            metadata = _read_json(path)
+            output.append({"id": path.parent.name, "name": metadata["name"]})
+        return output
+
+    def create(
+        self, project_id: str, *, name: str, objective: str, context: str, uploads: tuple[Upload, ...],
+    ) -> None:
+        root = self.root / "projects" / identifier(project_id)
+        root.mkdir(exist_ok=False)
+        archive = root / "uploads"
+        archive.mkdir()
+        manifest = []
+        for index, item in enumerate(uploads):
+            (archive / f"{index:03d}.bin").write_bytes(item.content)
+            manifest.append({"name": item.filename, "role": item.role.value, "pair": item.pair})
+        _write_json(root / "browser-project.json", {
+            "name": name, "objective": objective, "context": context, "uploads": manifest,
+        })
+
+    @staticmethod
+    def _registry(root: Path) -> PackageLifecycleRegistry:
+        return PackageLifecycleRegistry(Database(root / "lifecycle.sqlite3"))
+
+    @staticmethod
+    def _current(root: Path) -> InitializationOutcome | None:
+        pointer = root / "browser-candidate.json"
+        if not pointer.is_file():
+            return None
+        digest = _read_json(pointer)["digest"]
+        return InitializationOutcome.model_validate_json(
+            (root / "candidates" / f"{digest}.json").read_text(encoding="utf-8")
+        )
+
+    def details(self, project_id: str) -> dict[str, Any]:
+        root = self.project(project_id)
+        metadata = _read_json(root / "browser-project.json")
+        candidate = self._current(root)
+        registry = self._registry(root)
+        material_report = root / "browser-materials.json"
+        try:
+            active = registry.active(project_id)
+        except KeyError:
+            active = None
+        return {
+            "id": project_id,
+            "name": metadata["name"],
+            "objective": metadata["objective"],
+            "uploads": metadata["uploads"],
+            "material_report": _read_json(material_report) if material_report.exists() else [],
+            "candidate": candidate.model_dump(mode="json") if candidate is not None else None,
+            "candidate_digest": package_digest(candidate.package) if candidate is not None else None,
+            "active": active.model_dump(mode="json") if active is not None else None,
+            "active_package": registry.load(active.package_digest).model_dump(mode="json") if active else None,
+        }
+
+    def _save_candidate(self, root: Path, candidate: InitializationOutcome) -> str:
+        digest = self._registry(root).register(
+            candidate.package, parent_digest=candidate.parent_package_digest,
+        ).package_digest
+        directory = root / "candidates"
+        directory.mkdir(exist_ok=True)
+        _write_json(directory / f"{digest}.json", candidate.model_dump(mode="json"))
+        _write_json(root / "browser-candidate.json", {"digest": digest})
+        return digest
+
+    def build(
+        self, project_id: str, revision_id: str, progress: Callable[[str], None], *, feedback: str = "",
+    ) -> dict[str, Any]:
+        root = self.project(project_id)
+        metadata = _read_json(root / "browser-project.json")
+        previous = self._current(root)
+        progress("Reading project materials")
+        uploads = tuple(
+            Upload(
+                item["name"], (root / "uploads" / f"{index:03d}.bin").read_bytes(),
+                UploadRole(item["role"]), item["pair"],
+            )
+            for index, item in enumerate(metadata["uploads"])
+        )
+        history_path = root / "workflow-feedback.json"
+        history = _read_json(history_path) if history_path.exists() else []
+        if feedback:
+            history.append(feedback)
+        context = metadata["context"]
+        if previous is not None:
+            clarifications = previous.package.extensions.get("initialization", {}).get(
+                "clarification_responses", [],
+            )
+            history_context = "\n".join(item["response"] for item in clarifications)
+            context = "\n\n".join(part for part in (context, history_context, *history) if part)
+        objective = metadata["objective"]
+        materials = prepare_materials(
+            root / "browser-builds" / identifier(revision_id), uploads,
+            project_id=project_id, objective=objective, context=context[-4000:],
+        )
+        _write_json(root / "browser-materials.json", [
+            {
+                "name": item["filename"], "complete": item["complete"],
+                "excerpt_included": bool(item["excerpts"]), "warnings": item["warnings"],
+            }
+            for item in materials.supporting_materials
+        ])
+        collection = materials.collection
+        if collection is not None:
+            mode = OnboardingMode.HYBRID if objective else OnboardingMode.DEMONSTRATION_DRIVEN
+        else:
+            mode = OnboardingMode.OBJECTIVE_DRIVEN
+        request = ProjectInitializationRequest(
+            project_id=project_id, project_name=metadata["name"], mode=mode,
+            objective=objective or None, supplementary_context=context[-4000:] or None,
+            supporting_artifact_ids=tuple(item["artifact_id"] for item in materials.supporting_materials),
+            demonstration_collection_id=collection.collection_id if collection else None,
+        )
+        progress("Drafting your workflow")
+        backend = self.backend_factory(root)
+        capabilities = default_capability_registry()
+        candidate = ProjectInitializationService(
+            formulation_service=ProjectFormulationService(backend, capabilities),
+            demonstration_adapter=SinglePassAdapter(backend, capabilities),
+        ).initialize(request, collection=collection, supporting_materials=materials.supporting_materials)
+        if previous is not None:
+            base, separator, suffix = previous.package.package_version.partition("-")
+            major, minor, patch = (int(item) for item in base.split("."))
+            version = f"{major}.{minor}.{patch + 1}{separator}{suffix}"
+            candidate = candidate.model_copy(update={
+                "package": candidate.package.model_copy(update={"package_version": version}),
+                "parent_package_digest": package_digest(previous.package),
+                "ledger": candidate.ledger.model_copy(update={
+                    "assertions": tuple(
+                        item.model_copy(update={"project_package_versions": (version,)})
+                        for item in candidate.ledger.assertions
+                    ),
+                }),
+            })
+        digest = self._save_candidate(root, candidate)
+        if feedback:
+            _write_json(history_path, history)
+        return {"digest": digest, "version": candidate.package.package_version}
+
+    def clarify(self, project_id: str, digest: str, response: ClarificationResponse) -> str:
+        root = self.project(project_id)
+        candidate = self._current(root)
+        if candidate is None or package_digest(candidate.package) != digest:
+            raise ValueError("Refresh the project and answer the current workflow draft.")
+        revised = ProjectInitializationService().revise_with_clarifications(candidate, (response,))
+        return self._save_candidate(root, revised)
+
+    def approve(self, project_id: str, digest: str, actor: str, rationale: str) -> None:
+        if not actor.strip() or not rationale.strip():
+            raise ValueError("Approval requires your reviewer name and rationale.")
+        root = self.project(project_id)
+        candidate = self._current(root)
+        if candidate is None or package_digest(candidate.package) != digest:
+            raise ValueError("Refresh the project and review the current workflow draft.")
+        package = candidate.package
+        if package.extensions.get("blocking_unresolved_issue_ids"):
+            raise ValueError("Answer the scientific questions marked as required before approval.")
+        registry = self._registry(root)
+        state = registry.describe(digest)
+        if state.state is PackageState.CANDIDATE:
+            state = registry.validate(digest, actor=actor, rationale=rationale)
+        if state.state is PackageState.VALIDATED:
+            available = set(IMPLEMENTED_CAPABILITIES)
+            if package.location_resolution_policy is not None:
+                available.add("geocoding")  # The run still requires separate provider authorization.
+            state = registry.mark_executable(
+                digest, available_capabilities=available, actor=actor, rationale=rationale,
+            )
+        if state.state is PackageState.EXECUTABLE:
+            registry.approve(digest, actor=actor, rationale=rationale)
+        registry.select_for_execution(digest, actor=actor, rationale=rationale)
+
+    def application(self, root: Path, *, live: bool = False, geocoding_contact: str = "") -> ResearchApplication:
+        geocoder = (
+            NominatimProvider(
+                NominatimConfig(user_agent=geocoding_contact, external_transfer_authorized=True),
+                cache_root=root / "execution" / "geocoding-cache",
+            )
+            if geocoding_contact else None
+        )
+        return ResearchApplication(
+            root / "execution",
+            extraction_backend=self.backend_factory(root) if live else offline_backend(),
+            lifecycle_registry=self._registry(root),
+            geocoding_provider=geocoder,
+        )
+
+    def run(
+        self, project_id: str, run_id: str, *, task: ScientificTask, digest: str,
+        mode: str, uploads: tuple[Upload, ...], terminology: tuple[str, ...],
+        allowed_domains: tuple[str, ...], geocoding_contact: str, rounds: int,
+        progress: Callable[[str], None],
+    ) -> dict[str, Any]:
+        root = self.project(project_id)
+        registry = self._registry(root)
+        package = registry.load(digest)
+        if registry.active(project_id).package_digest != digest:
+            raise ValueError("Select the approved workflow version before running.")
+        app = self.application(root, live=True, geocoding_contact=geocoding_contact)
+        lookups = package.location_resolution_policy.max_lookups if package.location_resolution_policy else 0
+        if mode == "local":
+            progress("Processing supplied evidence")
+            satisfied = ("information_acquisition", "information_discovery")
+            result = app.execute_local(
+                package, task, tuple(
+                    EvidenceInput(
+                        source_uri=f"upload:{item.filename}", media_type=upload_media_type(item.filename),
+                        content=item.content, metadata={"operator_uploaded": True, "filename": item.filename},
+                    ) for item in uploads
+                ), run_id=run_id, approval=ExecutionApproval.APPROVED,
+                budget=ExecutionBudget(max_reasoning_calls=12, max_tool_calls=lookups),
+                externally_satisfied_capabilities=satisfied,
+            )
+            return {"state": result.workflow.state.value, "workflow_run_ids": [run_id]}
+
+        progress("Discovering and processing evidence")
+        budget = AcquisitionBudget(max_requests=10, max_results=20, max_bytes=2_000_000)
+        cache = root / "execution" / "acquisition-cache" / run_id
+        if mode == "replay":
+            corpus = root / "browser-builds" / f"{run_id}-replay.json"
+            corpus.parent.mkdir(exist_ok=True)
+            corpus.write_bytes(uploads[0].content)
+            provider = ReplayAcquisitionProvider(corpus, cache_root=cache, budget=budget)
+        else:
+            executable = shutil.which("codex")
+            if executable is None:
+                raise ValueError("Codex CLI is unavailable.")
+            provider = CodexWebSearchProvider(
+                CodexWebConfig(
+                    executable=executable, scratch_root=root / "codex-web-scratch",
+                    external_transfer_authorized=True, allowed_domains=allowed_domains,
+                ), cache_root=cache, budget=budget,
+            )
+        objective = DiscoveryObjective(
+            scientific_need=task.objective, terminology=terminology,
+            required_attributes=package.coverage_objective.required_attributes if package.coverage_objective else (),
+        )
+        if package.coverage_objective is None:
+            result = app.execute_discovery(
+                package, task, provider=provider, objective=objective, run_id=run_id,
+                approval=ExecutionApproval.APPROVED,
+                budget=ExecutionBudget(max_reasoning_calls=12, max_tool_calls=lookups),
+            )
+            return {"state": result.execution.workflow.state.value, "workflow_run_ids": [run_id]}
+        collection = CollectionCoordinator(app).start(
+            package, task, provider=provider, objective=objective, collection_id=run_id,
+            approval=ExecutionApproval.APPROVED,
+            budget=CollectionBudget(max_rounds=rounds, max_follow_up_objectives=4,
+                                    max_reasoning_calls=12, max_tool_calls=rounds * lookups,
+                                    max_acquisition_requests=10, max_acquisition_results=20,
+                                    max_acquisition_bytes=2_000_000),
+        )
+        return {
+            "state": collection.state.value, "collection_id": collection.collection_id,
+            "stop_reason": collection.stop_reason,
+            "workflow_run_ids": [item.workflow_run_id for item in collection.rounds if item.workflow_run_id],
+        }
+
+    def resume(self, project_id: str, run_id: str, geocoding_contact: str) -> dict[str, Any]:
+        root = self.project(project_id)
+        app = self.application(root, live=True, geocoding_contact=geocoding_contact)
+        current = app.workflow_store.get_run(identifier(run_id))
+        if current.state not in _RUNTIME_STATES:
+            raise ValueError("This workflow has no resumable operations.")
+        result = app.resume(run_id)
+        return {"state": result.state.value, "workflow_run_ids": [run_id]}
+
+    def results(self, project_id: str, run_id: str) -> dict[str, Any]:
+        root = self.project(project_id)
+        app = self.application(root)
+        workflow = app.workflow_store.get_run(identifier(run_id))
+        package = self._registry(root).load(workflow.workflow.package_digest)
+        field_labels = {
+            name: schema["title"]
+            for name, schema in package.output_schema.get("properties", {}).items()
+            if isinstance(schema, dict) and isinstance(schema.get("title"), str)
+        }
+        return {
+            "state": workflow.state.value,
+            "resumable": workflow.state in _RUNTIME_STATES,
+            "geocoding_required": (
+                (location := workflow.operations.get("geocoding")) is not None
+                and location.state in _RUNTIME_STATES
+            ),
+            "package_digest": workflow.workflow.package_digest,
+            "field_labels": field_labels,
+            "operations": [
+                {"name": item.operation_id, "state": item.state.value, "error": item.error}
+                for item in workflow.operations.values()
+            ],
+            "observations": [
+                {**item.model_dump(mode="json"), "review_status": app.review.status(item.observation_id).value}
+                for item in app.repository.list_observations(workflow_run_id=run_id)
+            ],
+        }
+
+    def observation(self, project_id: str, run_id: str, observation_id: str) -> dict[str, Any]:
+        app = self.application(self.project(project_id))
+        context = app.repository.get_observation_context(observation_id)
+        if context.workflow_run_id != identifier(run_id):
+            raise KeyError("Observation is not in this run.")
+        item = app.repository.get_observation(observation_id)
+        lineage = app.repository.reconstruct_lineage(observation_id)
+        evidence = []
+        for fragment_id in lineage.evidence_fragment_ids:
+            fragment = app.repository.get_fragment(fragment_id)
+            artifact = app.repository.get_artifact(fragment.artifact_id)
+            evidence.append({
+                **fragment.model_dump(mode="json"), "source_uri": artifact.source_uri,
+                "media_type": artifact.media_type,
+            })
+        return {
+            "observation": item.model_dump(mode="json"),
+            "quote_required": app.review.quote_requirement(item) is not None,
+            "status": app.review.status(observation_id).value,
+            "history": [event.model_dump(mode="json") for event in app.review.history(observation_id)],
+            "lineage": asdict(lineage),
+            "evidence": evidence,
+            "validation": [record.model_dump(mode="json") for record in app.repository.validations_for(observation_id)],
+        }
+
+    def original_source(
+        self, project_id: str, run_id: str, observation_id: str, artifact_id: str,
+    ) -> tuple[str, bytes]:
+        record = self.observation(project_id, run_id, observation_id)
+        if artifact_id not in record["lineage"]["artifact_ids"]:
+            raise KeyError("Source not linked to this observation.")
+        app = self.application(self.project(project_id))
+        artifact = app.repository.get_artifact(artifact_id)
+        media = (artifact.media_type or "").partition(";")[0]
+        extension = mimetypes.guess_extension(media) or ".bin"
+        return artifact_id + extension, app.artifacts.read_bytes(artifact_id)
+
+    def review(self, project_id: str, run_id: str, observation_id: str, payload: dict[str, Any]) -> None:
+        app = self.application(self.project(project_id))
+        context = app.repository.get_observation_context(observation_id)
+        if context.workflow_run_id != identifier(run_id):
+            raise KeyError("Observation is not in this run.")
+        action = payload["action"]
+        reviewer = {"reviewer_id": payload["actor"], "rationale": payload["rationale"]}
+        actions = {"accept": app.review.accept, "reject": app.review.reject, "defer": app.review.defer}
+        if action in actions:
+            actions[action](observation_id, **reviewer)
+        elif action == "correct":
+            original = app.repository.get_observation(observation_id)
+            data = original.model_dump()
+            data.update(observation_id=f"correction-{uuid4().hex}", value=payload["value"])
+            if "unit" in payload:
+                data["unit"] = payload["unit"] or None
+            if "quote" in payload:
+                data["extensions"]["supporting_quote"] = payload["quote"]
+            app.review.correct(observation_id, corrected_observation=Observation.model_validate(data), **reviewer)
+        else:
+            raise ValueError("Choose a valid review decision.")

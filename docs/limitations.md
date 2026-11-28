@@ -17,6 +17,8 @@
 - Direct HTTP retrieval requires an explicit hostname allowlist and a bounded authorized request. It preserves response bytes for research and source review. Interactive sites and sources blocked by publisher rules require another approved acquisition path.
 - Direct HTTP passes the declared charset to the strict document decoder. Text in a charset outside the decoder's supported set still fails explicitly.
 - Typed research policy proposals remain tentative. Mock-backed tests cover assembly and supervised quote enforcement. Live policy generation and scientific fitness remain unverified.
+- Browser onboarding suggests pairs from filenames and asks for roles when they are ambiguous. Supporting document excerpts are bounded, and parse warnings appear in the project tab. Use the legacy workbench or CLI for existing Streamlit projects, specialist diagnostics, and collection-level resume.
+- Demonstration-driven output schemas retain the historical CSV fields. Downstream documents can guide requirements and surface format conflicts for review. Arbitrary changes to historical output schemas require separate package revision.
 - Collection byte limits apply to evidence accepted from providers. Individual providers control their own network transfer limits.
 - Exact quote verification checks passage presence and optional literal values in stored fragments. Numeric checks use plain decimal notation, and scientific interpretation remains the responsibility of validation and review.
 - Spatial follow-up uses the approved WGS84 cell bounds as a provider-readable search label. Without a project-supplied place-name ontology or an approved geocoder, coordinate-bounds queries may retrieve fewer useful narrative sources than named geographic queries.

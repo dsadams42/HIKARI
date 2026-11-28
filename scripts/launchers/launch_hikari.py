@@ -28,6 +28,7 @@ class LauncherConfig:
     dry_run: bool = False
     skip_update: bool = False
     skip_browser: bool = False
+    legacy_workbench: bool = False
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> LauncherConfig:
@@ -47,6 +48,7 @@ class LauncherConfig:
             dry_run=_enabled(environment.get("HIKARI_LAUNCHER_DRY_RUN")),
             skip_update=_enabled(environment.get("HIKARI_SKIP_CODEX_UPDATE")),
             skip_browser=_enabled(environment.get("HIKARI_SKIP_BROWSER")),
+            legacy_workbench=_enabled(environment.get("HIKARI_LEGACY_WORKBENCH")),
         )
 
 
@@ -163,20 +165,24 @@ def run_launcher(
     if sync.returncode != 0:
         raise LauncherError("HIKARI dependency synchronization failed")
 
-    headless = "true" if config.skip_browser else "false"
     dependencies.output(f"Starting HIKARI at http://127.0.0.1:{config.port}.")
-    return dependencies.run(
-        (
-            uv,
-            "run",
-            "streamlit",
-            "run",
+    if config.legacy_workbench:
+        headless = "true" if config.skip_browser else "false"
+        command = (
+            uv, "run", "streamlit", "run",
             str(project_root / "src" / "hikari" / "workbench" / "app.py"),
             "--server.address=127.0.0.1",
             f"--server.port={config.port}",
             f"--server.headless={headless}",
         )
-    ).returncode
+    else:
+        command = (
+            uv, "run", "python", "-m", "hikari.workbench.browser.server",
+            "--port", str(config.port),
+        )
+        if config.skip_browser:
+            command += ("--no-browser",)
+    return dependencies.run(command).returncode
 
 
 def _refresh_path(platform_name: str) -> None:

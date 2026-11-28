@@ -250,17 +250,19 @@ non-scientific diagnostic: it writes no observation and is not scientific valida
 Launch the local operator workbench:
 
 ```powershell
-uv run streamlit run src/hikari/workbench/app.py `
-  --server.address=127.0.0.1 `
-  --server.port=8501
+uv run python -m hikari.workbench.browser.server --port 8501
 ```
 
-Then open `http://127.0.0.1:8501`. See [`docs/operator_runbook.md`](docs/operator_runbook.md) for the tested onboarding, adaptation, execution, review, export, recovery, and diagnostics workflow.
+Use **Get started** to drop historical examples, downstream requirements, and supporting
+documents onto one page. **Build my workflow** opens a saved project tab with its draft,
+approval controls, task inputs, run history, and evidence review. See the
+[operator runbook](docs/operator_runbook.md) for the browser and legacy workflows.
 
 Launcher behavior can be adjusted before startup with:
 
 - `HIKARI_SKIP_CODEX_UPDATE=1` — skip the update question.
 - `HIKARI_SKIP_BROWSER=1` — start without opening a browser.
+- `HIKARI_LEGACY_WORKBENCH=1` — open the previous Streamlit workbench.
 - `HIKARI_WORKBENCH_PORT=<1024-65535>` — select another localhost port.
 - `HIKARI_LAUNCHER_DRY_RUN=1` — print the planned startup without installation,
   authentication, updates, synchronization, browser launch, or server startup.

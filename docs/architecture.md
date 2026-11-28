@@ -186,6 +186,12 @@ byte-exact webpage snapshot. Firecrawl remains a distinct provider and experimen
 
 ## Dependency posture
 
+The default local browser workbench uses Starlette and Uvicorn with separate HTML, CSS, and
+JavaScript assets. Its SQLite job records track browser-requested builds and runs separately
+from HIKARI's scientific state. The workbench uses the project package to render the task form
+and uses the existing initialization, lifecycle, collection, evidence, and export services.
+The server binds to loopback and checks allowed host names and request origins before mutation.
+
 The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, pypdf, Pint, Shapely, pyproj, and the locally installed Codex CLI. The orchestration layer is custom. Shapely package metadata declares BSD-3-Clause and pyproj declares MIT; they provide the native vector geometry and CRS operations respectively. Codex native search uses the existing authenticated CLI and does not require a Firecrawl key. Firecrawl v2 remains an optional credential-gated HTTP provider rather than a required runtime dependency. No external agent framework or graph database is required.
 
 ## Multilingual evidence processing

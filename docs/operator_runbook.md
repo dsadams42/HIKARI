@@ -19,10 +19,34 @@ official platform installer. It then verifies `codex login status`; an unauthent
 sent through the interactive `codex login` flow. Existing Codex installations are not changed
 silently: the launcher displays the version and asks before running `codex update`.
 
-After authentication, the launcher synchronizes Python 3.12 dependencies, starts Streamlit at
-`http://127.0.0.1:8501`, and opens the default browser. Closing the launcher terminal stops the
-local server. The launcher does not approve external transfer of scientific materials; those
-authorizations remain explicit per HIKARI operation.
+After authentication, the launcher synchronizes Python 3.12 dependencies, starts the browser
+workbench at `http://127.0.0.1:8501`, and opens the default browser. Closing the launcher
+terminal stops the local server. Authorize any external transfer of scientific materials
+within the workbench for each operation.
+
+### Upload-first browser workbench
+
+1. Open **Get started** and name the project. Drop the earlier JSON task instructions and the
+   corresponding CSV outputs into the drop zone. The browser suggests pairs by matching
+   filenames. Use the same pair name on both files, or reassign an item to **Downstream
+   requirements** or **Supporting context**. Provide an objective to start without examples.
+2. Include downstream import templates, methods, or data dictionaries to explain what the
+   collected data must support. The workbench preserves original uploads and prepares bounded
+   excerpts. Check the parsing notes for incomplete or omitted excerpts.
+3. Authorize processing and click **Build my workflow**. The named project tab tracks the build
+   and can reopen on refresh. Inspect the output fields, rules and open questions. Record
+   clarifications or build a revised draft with feedback before approving a version.
+4. Choose an evidence source under **New scientific task**, fill in the project-specific fields,
+   and launch a supervised run. Use **Run history** to inspect results, review observations
+   against their sources, and prepare a status-separated export and provenance file.
+
+To start the browser workbench manually, run
+`uv run python -m hikari.workbench.browser.server --port 8501`. Add `--no-browser` for terminal
+startup. Existing Streamlit projects and specialist pages remain available via the legacy
+launcher option below. The new browser workbench stores its own project metadata alongside the
+existing local project workspace. You can recover a saved scientific workflow through **Run
+history** when it has a resumable state. If interruption happened before it was saved, start
+another run. Collection-level recovery remains available through the CLI.
 
 If macOS blocks the downloaded repository script, open **System Settings → Privacy & Security**
 and approve the local script, or run `chmod +x "Launch HIKARI.command"` once. The macOS launcher
@@ -42,9 +66,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1
 Run these commands and use their current output as release evidence. Historical counts in
 the completion ledgers identify the exact checkpoint at which they were recorded.
 
-## 2. Start the workbench
+## 2. Start the legacy Streamlit workbench
 
-This manual command is the fallback when the guided launcher is intentionally bypassed:
+The numbered legacy instructions below use the Streamlit view for existing projects and
+specialist capabilities. Run this command when bypassing the legacy launcher option:
 
 ```powershell
 uv run streamlit run src/hikari/workbench/app.py `
@@ -67,9 +92,10 @@ Set these environment variables before opening the launcher when needed:
 | Variable | Effect |
 | --- | --- |
 | `HIKARI_SKIP_CODEX_UPDATE=1` | Do not ask whether to run `codex update`. |
-| `HIKARI_SKIP_BROWSER=1` | Start Streamlit without opening the default browser. |
+| `HIKARI_SKIP_BROWSER=1` | Start without opening the default browser. |
 | `HIKARI_WORKBENCH_PORT=8502` | Bind to another localhost port from 1024 through 65535. |
 | `HIKARI_LAUNCHER_DRY_RUN=1` | Print the planned launch without downloads, login, updates, synchronization, browser, or server. |
+| `HIKARI_LEGACY_WORKBENCH=1` | Start the previous Streamlit interface for existing projects and specialist views. Its first-run email prompt is disabled. |
 
 An unavailable network may prevent first-time prerequisite installation. If a Codex update fails
 but the existing executable still passes its version check, the launcher warns and continues.

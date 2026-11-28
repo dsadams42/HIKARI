@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HIKARI · Research workbench</title>
+  <link rel="icon" href="/assets/emblem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="#start"><img src="/assets/emblem.svg" alt="" width="34" height="34"><strong>HIKARI</strong></a>
+    <span class="masthead-note">Research workbench</span>
+  </header>
+  <nav id="tabs" aria-label="Workspace" class="tabs"></nav>
+  <main>
+    <div id="notice" role="alert" hidden></div>
+    <section id="start" class="view">
+      <div class="hero">
+        <h1>Build a scientific workflow</h1>
+        <p>Show HIKARI how your project works or describe the information you’re trying to collect.</p>
+      </div>
+      <div class="columns">
+        <form id="onboard" class="panel form">
+          <label>Project name <input name="name" required maxlength="100" placeholder="Regional monitoring inventory"></label>
+          <div id="drop" class="drop">
+            <strong>Drop project files here</strong>
+            <span>Past task examples, downstream requirements, and supporting documents</span>
+            <label class="button secondary file-button">Browse files
+              <input id="files" type="file" multiple accept=".json,.csv,.tsv,.txt,.md,.pdf,.html,.htm,.xls,.xlsx">
+            </label>
+          </div>
+          <div id="uploads" class="uploads"></div>
+          <label>What information are you trying to collect?
+            <textarea name="objective" rows="3" maxlength="4000" placeholder="Describe the information and how you plan to use it. Required when starting without examples."></textarea>
+          </label>
+          <details><summary>Add context</summary>
+            <label>Anything else HIKARI should know?
+              <textarea name="context" rows="3" maxlength="4000"></textarea>
+            </label>
+          </details>
+          <label class="check"><input type="checkbox" name="authorized" required> I authorize sending approved project summaries and excerpts to Codex to propose a workflow.</label>
+          <button type="submit">Build my workflow</button>
+        </form>
+        <aside class="panel upload-guide">
+          <h2>What to bring</h2>
+          <dl>
+            <dt>Historical examples</dt>
+            <dd>Pair a previous task’s JSON instructions with its CSV results. Matching names such as <code>north-input.json</code> and <code>north-output.csv</code> help HIKARI suggest pairs.</dd>
+            <dt>Downstream requirements</dt>
+            <dd>Include a data dictionary, import template, methods document, or file your next system already accepts.</dd>
+            <dt>Supporting context</dt>
+            <dd>Add source documents, review notes, or a description of what you’ll do with the results.</dd>
+          </dl>
+          <p class="muted">Up to 30 files, 8 MiB each and 25 MiB per upload.</p>
+        </aside>
+      </div>
+    </section>
+    <section id="about" class="view" hidden>
+      <div class="hero"><h1>About HIKARI</h1>
+        <p>Harness for Inductive Knowledge Adaptation and Reconfigurable Intelligence</p>
+        <p>Generalized by design. Specialized through learning.</p>
+      </div>
+      <div class="panel about-copy">
+        <h2>From scientific intent to evidence-backed data</h2>
+        <p>HIKARI proposes a reusable workflow from your examples or research objective. Review its interpretation, answer open questions, and run the approved workflow on new evidence.</p>
+        <p>When a run finds a value, you can inspect its source, review the observation, and export records with their provenance.</p>
+        <a class="button" href="#start">Get started</a>
+      </div>
+    </section>
+    <section id="project" class="view" hidden>
+      <div class="hero project-heading"><h1 id="project-name">Project</h1><p id="project-objective"></p></div>
+      <div id="job-status" class="job-status" role="status" hidden></div>
+      <div id="project-body"></div>
+    </section>
+  </main>
+</body>
+</html>
