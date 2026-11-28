@@ -12,6 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeLedger, KnowledgeOrigin
+from hikari.adaptation.research_policies import DemonstrationResearchPolicyProposal
 from hikari.backends.base import ReasoningBackend
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES, KNOWN_CAPABILITIES
 from hikari.core.capability_registry import CapabilityRegistry
@@ -21,6 +22,7 @@ from hikari.demonstrations.profiling import JsonProfile, TableProfile, compare_j
 from hikari.projects.loader import package_digest
 from hikari.projects.models import CapabilityGap, ConditionalRequirement, KnowledgeRule, KnowledgeStatus, LanguagePolicy, ProjectPackage, TaskVariable, UnresolvedKnowledge
 from hikari.multilingual.models import LanguageTag
+from hikari.validation.models import ScientificValidationPolicy
 from hikari.coverage.models import (
     CoverageObjective,
     SpatialCoveragePolicy,
@@ -136,6 +138,7 @@ class AdaptationProposal(AdaptationModel):
     required_capabilities: tuple[KnownCapabilityId, ...] = Field(min_length=1)
     language_policy: ProposedLanguagePolicy | None = None
     spatial_policy: ProposedSpatialCoveragePolicy | None = None
+    research_policies: DemonstrationResearchPolicyProposal | None = None
     additional_capability_gaps: tuple[ProposedCapabilityGap, ...]
 
 
@@ -409,6 +412,9 @@ class SinglePassAdapter:
                 "Cite demonstration identifiers for every induced assertion.",
                 "Do not treat historical outputs as independently validated ground truth.",
                 "Return unresolved ambiguity instead of inventing scientific policy.",
+                "Propose research_policies only where useful for the demonstrated task. "
+                "Use exact output field names and cite supplied demonstration IDs. "
+                "Search probes are hypotheses, and location lookups need operator authorization.",
             ),
             budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0, timeout_seconds=120),
         )
@@ -489,6 +495,27 @@ class SinglePassAdapter:
                 authoritative=False,
                 project_package_versions=("0.1.0",),
             ))
+        output_schema = _output_schema(collection)
+        research_policies = proposal.research_policies
+        policy_capabilities: tuple[str, ...] = ()
+        if research_policies is not None:
+            research_policies.validate_attributes(output_schema["properties"])
+            support = tuple(dict.fromkeys(research_policies.supporting_demonstration_ids))
+            if unknown := set(support) - demo_ids:
+                raise ValueError("research policy cites unknown demonstrations: " + ", ".join(sorted(unknown)))
+            policy_capabilities = research_policies.required_capabilities()
+            assertions.append(research_policies.assertion(
+                origin=(
+                    KnowledgeOrigin.CROSS_DEMONSTRATION_ABSTRACTION if support
+                    else KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS
+                ),
+                package_version="0.1.0",
+                demonstration_ids=support,
+                context_artifact_ids=(
+                    (collection.supplementary_context.artifact_id,)
+                    if collection.supplementary_context else ()
+                ),
+            ))
         ledger = KnowledgeLedger(project_id=collection.project_id, assertions=tuple(assertions))
         variable_paths = set(comparison.variable_values) | set(
             comparison.intermittently_present
@@ -522,6 +549,7 @@ class SinglePassAdapter:
                 (
                     *proposal.required_capabilities,
                     *language_capabilities,
+                    *policy_capabilities,
                     *(
                         ("spatial_coverage_planning", "coverage_assessment")
                         if spatial_policy is not None
@@ -534,7 +562,11 @@ class SinglePassAdapter:
         known_gaps = tuple(CapabilityGap(
             capability_id=item.capability_id,
             requirement=f"Project adaptation requested {item.capability_id}.",
-            reason=item.reason,
+            reason=(
+                "Configure an authorized geocoding provider for supervised execution."
+                if item.capability_id == "geocoding" and research_policies is not None
+                and research_policies.location_resolution_policy is not None else item.reason
+            ),
             known_capability=item.known_capability,
         ) for item in self.capabilities.gaps_for(requested))
         unknown_gaps = tuple(CapabilityGap(
@@ -559,20 +591,43 @@ class SinglePassAdapter:
             issue_id=_identifier("unresolved", item.question), question=item.question,
             competing_hypotheses=item.competing_hypotheses, requested_evidence=item.requested_evidence,
         ) for item in proposal.unresolved_requirements)
+        coverage_required = "coverage_assessment" in policy_capabilities
+        evidence_alternatives = (
+            research_policies.entity_evidence_alternatives if research_policies else ()
+        )
         package = ProjectPackage(
             package_version="0.1.0", project_id=collection.project_id, name=project_name,
             objective=proposal.scientific_objective, required_capabilities=required,
             ontology={"entity_types": list(proposal.entity_types), "attributes": [item.model_dump(mode="json") for item in proposal.attribute_definitions]},
-            output_schema=_output_schema(collection), knowledge_rules=rules, agents=(agent,),
+            output_schema=output_schema, knowledge_rules=rules, agents=(agent,),
             workflow={"mode": "controlled-supplied-evidence", "steps": ["bind_task_variables", *language_capabilities, "evidence_extraction", "human_review"], "output_state": "requires_review"},
             unresolved=unresolved, demonstration_ids=tuple(sorted(demo_ids)),
-            project_invariants=tuple(item.assertion_id for item in assertions if item.status is not KnowledgeStatus.UNRESOLVED),
+            project_invariants=tuple(
+                item.assertion_id for item in assertions
+                if item.status is not KnowledgeStatus.UNRESOLVED and item.category != "research-policy"
+            ),
             task_variables=variables, conditional_requirements=conditionals,
             knowledge_ledger_refs=tuple(item.assertion_id for item in assertions), capability_gaps=gaps,
             language_policy=language_policy,
+            validation_policy=(
+                ScientificValidationPolicy(
+                    policy_id="learned-source-validation", version="0.1.0",
+                    quote_requirements=research_policies.quote_requirements,
+                )
+                if research_policies and research_policies.quote_requirements else None
+            ),
+            search_probe_policy=research_policies.search_probe_policy if research_policies else None,
+            location_resolution_policy=research_policies.location_resolution_policy if research_policies else None,
             coverage_objective=(
-                CoverageObjective(spatial_policy=spatial_policy)
-                if spatial_policy is not None
+                CoverageObjective(
+                    spatial_policy=spatial_policy,
+                    required_attributes=(
+                        tuple(output_schema["required"]) if coverage_required and not evidence_alternatives else ()
+                    ),
+                    minimum_supported_observations=int(coverage_required and not evidence_alternatives),
+                    entity_evidence_alternatives=evidence_alternatives,
+                )
+                if spatial_policy is not None or coverage_required
                 else None
             ),
             extensions={"adaptation_collection_id": collection.collection_id, "scientific_outputs_require_human_approval": True},

@@ -1,5 +1,12 @@
 # HIKARI Development Log
 
+## 2026-11-28 — Provisional research policy proposals
+
+- Added typed quote, search probe, entity evidence, and geocoding proposals to demonstration-driven and objective-driven onboarding.
+- Preserved selected policies and both sets of provisional ledger assertions in hybrid onboarding.
+- Preserved HTTP charset metadata through document archival and parsing.
+- Verified package approval and quote enforcement together with a deterministic reasoning fixture.
+
 ## 2026-11-28 — Reusable evidence acquisition and review
 
 - Added authorized direct retrieval for known public URLs and archived source inputs for local workflows.

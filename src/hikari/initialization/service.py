@@ -12,6 +12,7 @@ from hikari.adaptation.ledger import (
     KnowledgeLedger,
     KnowledgeOrigin,
 )
+from hikari.adaptation.research_policies import ResearchPolicyProposal
 from hikari.adaptation.single_pass import (
     AdaptationReport,
     SinglePassAdapter,
@@ -278,8 +279,33 @@ def _hybrid_package(
     )
     extensions["initialization"] = initialization
     required_fields = tuple(adaptation.output_schema.get("required", ()))
-    package = formulation.model_copy(
-        update={
+    validation_policy = formulation.validation_policy
+    if adaptation.validation_policy and adaptation.validation_policy.quote_requirements:
+        if validation_policy is not None:
+            validation_policy = validation_policy.model_copy(update={
+                "quote_requirements": adaptation.validation_policy.quote_requirements,
+            })
+        else:
+            validation_policy = adaptation.validation_policy
+    quote_requirements = validation_policy.quote_requirements if validation_policy else ()
+    alternatives = (
+        (adaptation.coverage_objective and adaptation.coverage_objective.entity_evidence_alternatives)
+        or (formulation.coverage_objective and formulation.coverage_objective.entity_evidence_alternatives)
+        or ()
+    )
+    search_policy = adaptation.search_probe_policy or formulation.search_probe_policy
+    location_policy = adaptation.location_resolution_policy or formulation.location_resolution_policy
+    if quote_requirements or alternatives or search_policy or location_policy:
+        ResearchPolicyProposal(
+            rationale="Combined research policy for hybrid onboarding.",
+            quote_requirements=quote_requirements,
+            entity_evidence_alternatives=alternatives,
+            search_probe_policy=search_policy,
+            location_resolution_policy=location_policy,
+        ).validate_attributes(adaptation.output_schema.get("properties", {}))
+    package = ProjectPackage.model_validate(
+        {
+            **formulation.model_dump(),
             "package_version": "0.1.0-hybrid",
             "required_capabilities": required,
             "ontology": {
@@ -299,9 +325,13 @@ def _hybrid_package(
             "conditional_requirements": conditionals,
             "knowledge_ledger_refs": tuple(item.assertion_id for item in assertions),
             "capability_gaps": gaps,
+            "validation_policy": validation_policy,
+            "search_probe_policy": search_policy,
+            "location_resolution_policy": location_policy,
             "coverage_objective": CoverageObjective(
-                required_attributes=required_fields,
-                minimum_supported_observations=len(required_fields),
+                required_attributes=required_fields if not alternatives else (),
+                minimum_supported_observations=len(required_fields) if not alternatives else 0,
+                entity_evidence_alternatives=alternatives,
             ),
             "extensions": extensions,
         }

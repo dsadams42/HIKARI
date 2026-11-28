@@ -149,8 +149,21 @@ def test_hybrid_initialization_retains_objective_and_demonstration_knowledge(
 
     def backend(request: ReasoningRequest) -> dict[str, object]:
         if request.request_id.startswith("formulation-"):
-            return _formulation()
-        return _adaptation([item.demonstration_id for item in collection.demonstrations])
+            return _formulation() | {
+                "research_policies": {
+                    "rationale": "Try an institutional catalog for discovery.",
+                    "search_probe_policy": {"query_templates": ["{terminology} catalog"]},
+                },
+            }
+        demo_ids = [item.demonstration_id for item in collection.demonstrations]
+        return _adaptation(demo_ids) | {
+            "research_policies": {
+                "rationale": "Verify the dataset name in a cited passage.",
+                "supporting_demonstration_ids": demo_ids,
+                "quote_requirements": [{"attribute_id": "dataset_name"}],
+                "entity_evidence_alternatives": [["dataset_name", "source_url"]],
+            },
+        }
 
     reasoning = MockReasoningBackend(backend)
     service = ProjectInitializationService(
@@ -176,3 +189,9 @@ def test_hybrid_initialization_retains_objective_and_demonstration_knowledge(
     )
     assert outcome.package.extensions["initialization"]["mode"] == "hybrid"
     assert outcome.package.output_schema["properties"]["dataset_name"] == {"type": "string"}
+    assert outcome.package.search_probe_policy.query_templates == ("{terminology} catalog",)
+    assert outcome.package.validation_policy.quote_requirements[0].attribute_id == "dataset_name"
+    assert outcome.package.coverage_objective.entity_evidence_alternatives == (
+        ("dataset_name", "source_url"),
+    )
+    assert len([item for item in outcome.ledger.assertions if item.category == "research-policy"]) == 2

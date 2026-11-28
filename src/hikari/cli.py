@@ -457,7 +457,7 @@ def _document_report(ingested: IngestedDocument, store: ArtifactStore) -> dict[s
             "warnings": list(parsed.warnings),
         },
     }
-    if ingested.artifact.media_type == "application/pdf":
+    if (ingested.artifact.media_type or "").partition(";")[0] == "application/pdf":
         layout = extract_pdf_layout(
             ingested.artifact,
             store.read_bytes(ingested.artifact.artifact_id),

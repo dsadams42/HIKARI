@@ -6,13 +6,19 @@ from pathlib import Path
 import pytest
 
 from hikari.adaptation.single_pass import AdaptationError, AdaptationProposal, SinglePassAdapter, _identifier
+from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.mock import MockReasoningBackend
+from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
 from hikari.core.capability_registry import default_capability_registry
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.demonstrations.models import DatasetPartition
 from hikari.projects.models import KnowledgeStatus
 from hikari.coverage.models import SpatialPolicyStatus
+from hikari.persistence.database import Database
+from hikari.projects.lifecycle import InvalidPackageTransition, PackageLifecycleRegistry
+from hikari.review.models import InvalidReviewTransition
 
 
 def _write_collection(root: Path) -> None:
@@ -165,6 +171,103 @@ def test_adaptation_emits_supported_multilingual_policy_without_provider_paths(
     serialized = outcome.package.model_dump_json()
     assert "model_path" not in serialized
     assert "executable_path" not in serialized
+
+
+def test_adaptation_assembles_provisional_research_policies(tmp_path: Path) -> None:
+    source = tmp_path / "demonstrations"
+    _write_collection(source)
+    collection = ingest_collection(source, tmp_path / "ingested")
+    demo_id = collection.demonstrations[0].demonstration_id
+    proposal = _proposal([demo_id])
+    proposal["research_policies"] = {
+        "rationale": "Station evidence may require follow-up and location review.",
+        "supporting_demonstration_ids": [demo_id],
+        "quote_requirements": [{"attribute_id": "temperature_c", "require_literal_value": True}],
+        "entity_evidence_alternatives": [["station", "temperature_c"], ["region", "temperature_c"]],
+        "search_probe_policy": {"query_templates": ["{terminology} {geography} archive"]},
+        "location_resolution_policy": {
+            "query_attribute": "station", "scope": {"country_code": "US"}, "max_lookups": 2,
+        },
+    }
+    outcome = SinglePassAdapter(
+        MockReasoningBackend(proposal), default_capability_registry()
+    ).adapt(collection, project_name="Station research")
+
+    package = outcome.package
+    assert package.validation_policy.quote_requirements[0].require_literal_value
+    assert package.coverage_objective.entity_evidence_alternatives == (
+        ("station", "temperature_c"), ("region", "temperature_c"),
+    )
+    assert package.search_probe_policy.query_templates == ("{terminology} {geography} archive",)
+    assert package.location_resolution_policy.max_lookups == 2
+    assert {"information_discovery", "information_acquisition", "coverage_assessment",
+            "geocoding"} <= set(package.required_capabilities)
+    assert any(gap.capability_id == "geocoding" for gap in outcome.report.capability_gaps)
+    assertion = next(item for item in outcome.ledger.assertions if item.category == "research-policy")
+    assert assertion.status is KnowledgeStatus.TENTATIVELY_INFERRED
+    assert assertion.supporting_demonstration_ids == (demo_id,)
+    assert assertion.confirmation_required and not assertion.authoritative
+    assert assertion.assertion_id in package.knowledge_ledger_refs
+
+    proposal["research_policies"]["supporting_demonstration_ids"] = ["withheld-demo"]
+    with pytest.raises(AdaptationError, match="unknown demonstrations"):
+        SinglePassAdapter(
+            MockReasoningBackend(proposal), default_capability_registry()
+        ).adapt(collection, project_name="Station research")
+
+
+def test_learned_quote_policy_requires_package_approval_and_gates_review(tmp_path: Path) -> None:
+    source = tmp_path / "demonstrations"
+    _write_collection(source)
+    collection = ingest_collection(source, tmp_path / "ingested")
+    demo_id = collection.demonstrations[0].demonstration_id
+    proposal = _proposal([demo_id])
+    proposal["research_policies"] = {
+        "rationale": "Verify the temperature against the cited report.",
+        "supporting_demonstration_ids": [demo_id],
+        "quote_requirements": [{"attribute_id": "temperature_c", "require_literal_value": True}],
+    }
+    package = SinglePassAdapter(
+        MockReasoningBackend(proposal), default_capability_registry()
+    ).adapt(collection, project_name="Station research").package
+
+    def extract(request):
+        return {"observations": [{
+            "observation_id": "station-observation",
+            "entity_id": "station", "entity_type": "station", "entity_label": "Station",
+            "attribute_id": "temperature_c", "value_json": "12.5", "unit": "degree_Celsius",
+            "evidence_fragment_ids": [request.context["evidence_fragments"][0]["fragment_id"]],
+            "missing_reason": "", "conflict_group": "", "geographic_context_json": "{}",
+            "supporting_quote": "Station reported 99 Celsius.",
+        }]}
+
+    registry = PackageLifecycleRegistry(Database(tmp_path / "lifecycle.sqlite3"))
+    application = ResearchApplication(
+        tmp_path / "execution", extraction_backend=MockReasoningBackend(extract),
+        lifecycle_registry=registry,
+    )
+    digest = registry.register(package).package_digest
+    with pytest.raises(InvalidPackageTransition, match="cannot select"):
+        registry.select_for_execution(digest, actor="reviewer")
+    registry.validate(digest, actor="reviewer", rationale="Inspect proposed quote policy.")
+    registry.mark_executable(
+        digest, available_capabilities=set(IMPLEMENTED_CAPABILITIES),
+        actor="reviewer", rationale="Required capabilities are available.",
+    )
+    registry.approve(digest, actor="reviewer", rationale="Approve supervised experiment.")
+    registry.select_for_execution(digest, actor="reviewer")
+    application.execute_local(
+        registry.load(digest),
+        ScientificTask(task_id="new-station", objective="Check the station temperature.",
+                       parameters={"region": "east"}),
+        (EvidenceInput(source_uri="synthetic:station-report", media_type="text/plain",
+                       content=b"Station reported 12.5 Celsius."),),
+        run_id="approved-station-run", approval=ExecutionApproval.APPROVED,
+    )
+    (record,) = application.repository.validations_for("station-observation")
+    assert not record.technical_valid
+    with pytest.raises(InvalidReviewTransition, match="supporting quote"):
+        application.review.accept("station-observation", reviewer_id="reviewer", rationale="Review.")
 
 
 def test_adaptation_preserves_explicit_spatial_policy_and_surfaces_gaps(

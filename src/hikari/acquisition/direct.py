@@ -257,7 +257,10 @@ class DirectHttpAcquisitionProvider(AcquisitionProvider):
             raise AcquisitionNotFound(f"direct HTTP returned status {response.status_code}")
         if not 200 <= response.status_code < 300 or response.status_code == 206:
             raise AcquisitionProviderError(f"direct HTTP returned status {response.status_code}")
-        media_type = response.headers.get("content-type", "").partition(";")[0].strip().lower()
+        media_type, separator, parameters = response.headers.get("content-type", "").partition(";")
+        media_type = media_type.strip().lower() or "application/octet-stream"
+        if separator and parameters.strip():
+            media_type = f"{media_type}; {parameters.strip()}"
         metadata = {"final_url": url, "status_code": response.status_code}
         if encoding := response.headers.get("content-encoding"):
             metadata["content_encoding"] = encoding
@@ -266,7 +269,7 @@ class DirectHttpAcquisitionProvider(AcquisitionProvider):
             uri=request.uri,
             mode=AcquisitionMode.LIVE,
             provider=_PROVIDER,
-            media_type=media_type or "application/octet-stream",
+            media_type=media_type,
             content=response.content,
             content_hash=hashlib.sha256(response.content).hexdigest(),
             provider_metadata=metadata,

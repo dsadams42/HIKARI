@@ -9,6 +9,9 @@ This document tracks implementation status against the foundational [research br
 - [x] Persist candidate-only location decisions from an explicitly configured workflow.
 - [x] Resume collection from recorded search attempts and target the missing attributes of an acceptable evidence group.
 - [x] Verify citation resolution and evaluator-owned source support in comparative scoring.
+- [x] Preserve declared text encodings in direct-download evidence.
+- [x] Generate and validate provisional research policies in demonstration, objective, and hybrid onboarding with mock-backed regression tests.
+- [ ] Verify structured research policy generation with bounded live Codex reasoning on approved synthetic inputs.
 
 ## Current sprint: foundational execution substrate
 

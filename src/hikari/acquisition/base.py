@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -72,7 +72,7 @@ class BudgetTracker:
         return max(0, maximum - self.bytes)
 
     @contextmanager
-    def limit_bytes(self, remaining: int) -> Iterator[None]:
+    def limit_bytes(self, remaining: int) -> Generator[None]:
         """Apply an additional bound for one caller without replacing provider policy."""
         if remaining < 0:
             raise ValueError("remaining acquisition bytes cannot be negative")

@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from hikari.adaptation.research_policies import ResearchPolicyProposal
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.multilingual.models import LanguageTag
 from hikari.coverage.models import SpatialCoveragePolicyProposal
@@ -132,6 +133,7 @@ class FormulationProposal(FormulationModel):
     required_capabilities: tuple[str, ...] = Field(min_length=1)
     language_policy: ProposedLanguagePolicy | None = None
     spatial_policy: SpatialCoveragePolicyProposal | None = None
+    research_policies: ResearchPolicyProposal | None = None
     additional_capability_requirements: tuple[AdditionalCapabilityRequirement, ...] = ()
 
 

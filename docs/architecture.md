@@ -234,6 +234,12 @@ provider cascade stops on authorization denial.
 
 ### Source verification and repeated discovery
 
+Adaptation and formulation share a typed proposal for exact quotations, entity evidence
+alternatives, search probes, and location assessment. Trusted assembly checks output
+attributes and adds capability dependencies before assembling the candidate package.
+The knowledge ledger preserves model-proposed configuration and rationale as tentative.
+The lifecycle and provider boundaries govern supervised execution and external transfers.
+
 Direct HTTP retrieval archives the exact response from an explicitly allowed public host
 and reuses the document parsers and artifact store. Quote checks compare a submitted
 excerpt and an optional literal value against cited original fragments. They run as part

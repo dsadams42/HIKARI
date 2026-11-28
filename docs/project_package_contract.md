@@ -49,6 +49,20 @@ The single-pass adapter produces a strict intermediate proposal. Trusted HIKARI 
 
 New policies are optional. Existing packages keep their previous digest and default behavior.
 
+Demonstration-driven adaptation and objective-driven formulation can propose these settings
+through an optional typed `research_policies` response. HIKARI checks the referenced
+output attributes, derives required capabilities, and records the proposed configuration
+and rationale in a tentative knowledge-ledger assertion. Demonstration references must
+identify supplied adaptation examples. Formulation proposals link to the scientist's
+objective. Hybrid onboarding retains proposals from both paths in the ledger and prefers
+the demonstration-derived configuration when both paths propose the same policy type.
+Selected policies must refer to fields in the hybrid package's historical output schema.
+
+Review the proposed policies before approving the package for supervised experimentation.
+Approval leaves each assertion's epistemic status intact. Geocoding still requires a
+configured provider, an operator authorization, and a lookup budget. Search probes use
+the separately selected acquisition provider and its authorization and budgets.
+
 Packages may only declare identifiers from HIKARI's controlled foundational-capability vocabulary, and agents may only reference capabilities declared by their package. At execution time, the engine separately rejects an agent capability that is known but not yet implemented by that runtime. Packages declare a contract version and an independent project-package version. They receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
 
 Declarative rules cannot contain Python, shell commands, or arbitrary expressions. The trusted rule engine supports explicit type, unit, date, category, text, and identifier normalization; missing-value coalescing; allowlisted arithmetic; weighted combinations; and aggregations. It uses Pint for dimensional validation and retains package-declared output-unit labels, input values, units, assumptions, evidence fragments, rule version, and observation dependencies. Missing inputs do not produce a value. Dimensional mismatches and division by zero fail explicitly. Pint 0.26.x is used under its BSD-3-Clause license; see the [official package record](https://pypi.org/project/Pint/).

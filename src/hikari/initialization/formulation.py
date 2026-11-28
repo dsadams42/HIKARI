@@ -130,6 +130,9 @@ class ProjectFormulationService:
                 "Separate the scientific objective from candidate methodology.",
                 "Provide alternatives when scientific intent does not identify one method.",
                 "A conservative provisional policy may support only supervised experiments.",
+                "Propose research_policies only where useful for the objective. Use exact "
+                "proposed attribute IDs. Search probes are hypotheses, and location lookups "
+                "need operator authorization.",
             ),
             budget=ExecutionBudget(
                 max_reasoning_calls=1,
@@ -231,11 +234,18 @@ class ProjectFormulationService:
             if language_policy is not None
             else ()
         )
+        research_policies = proposal.research_policies
+        output_properties = {
+            item.attribute_id: {"type": item.json_type} for item in proposal.attributes
+        }
+        if research_policies is not None:
+            research_policies.validate_attributes(output_properties)
         requested = tuple(
             dict.fromkeys(
                 (
                     *proposal.required_capabilities,
                     *language_capabilities,
+                    *(research_policies.required_capabilities() if research_policies else ()),
                     *(
                         ("spatial_coverage_planning", "coverage_assessment")
                         if spatial_policy is not None
@@ -260,7 +270,11 @@ class ProjectFormulationService:
             CapabilityGap(
                 capability_id=item.capability_id,
                 requirement=f"Proposed methodology requires {item.capability_id}.",
-                reason=item.reason,
+                reason=(
+                    "Configure an authorized geocoding provider for supervised execution."
+                    if item.capability_id == "geocoding" and research_policies is not None
+                    and research_policies.location_resolution_policy is not None else item.reason
+                ),
                 known_capability=item.known_capability,
             )
             for item in self.capabilities.gaps_for(requested)
@@ -289,6 +303,12 @@ class ProjectFormulationService:
         gaps = _unique_gaps((*registry_gaps, *unknown_requested, *additional_gaps))
 
         assertions = self._assertions(request, proposal)
+        if research_policies is not None:
+            assertions += (research_policies.assertion(
+                origin=KnowledgeOrigin.MODEL_PRIOR_HYPOTHESIS,
+                package_version="0.1.0-provisional",
+                objective_assertion_id=assertions[0].assertion_id,
+            ),)
         ledger = KnowledgeLedger(
             ledger_version="0.2.0",
             project_id=request.project_id,
@@ -316,10 +336,7 @@ class ProjectFormulationService:
         output_schema = {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
-            "properties": {
-                item.attribute_id: {"type": item.json_type}
-                for item in proposal.attributes
-            },
+            "properties": output_properties,
             "required": [
                 item.attribute_id for item in proposal.attributes if item.required
             ],
@@ -416,10 +433,13 @@ class ProjectFormulationService:
             knowledge_ledger_refs=tuple(item.assertion_id for item in assertions),
             capability_gaps=gaps,
             language_policy=language_policy,
+            search_probe_policy=research_policies.search_probe_policy if research_policies else None,
+            location_resolution_policy=research_policies.location_resolution_policy if research_policies else None,
             validation_policy=ScientificValidationPolicy(
                 policy_id="provisional-supervised-validation",
                 version="0.1.0",
                 semantic_validation_required=True,
+                quote_requirements=research_policies.quote_requirements if research_policies else (),
             ),
             coverage_objective=CoverageObjective(
                 required_attributes=tuple(
@@ -429,6 +449,7 @@ class ProjectFormulationService:
                     item.required for item in proposal.attributes
                 ),
                 spatial_policy=spatial_policy,
+                entity_evidence_alternatives=research_policies.entity_evidence_alternatives if research_policies else (),
             ),
             extensions={
                 "initialization": {

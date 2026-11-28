@@ -120,6 +120,30 @@ def _request() -> ProjectInitializationRequest:
     )
 
 
+@pytest.mark.parametrize("attribute_id", ("prevalence-value", "unknown-field"))
+def test_formulation_validates_proposed_research_policy_attributes(attribute_id: str) -> None:
+    proposal = _proposal()
+    proposal["research_policies"] = {
+        "rationale": "Review reported prevalence against an original passage.",
+        "quote_requirements": [{"attribute_id": attribute_id}],
+        "entity_evidence_alternatives": [["material-category"]],
+    }
+    service = ProjectFormulationService(
+        MockReasoningBackend(proposal), default_capability_registry()
+    )
+    if attribute_id == "unknown-field":
+        with pytest.raises(FormulationError, match="unknown-field"):
+            service.formulate(_request())
+        return
+    outcome = service.formulate(_request())
+    assert outcome.package.validation_policy.quote_requirements[0].attribute_id == attribute_id
+    assert outcome.package.coverage_objective.entity_evidence_alternatives == (("material-category",),)
+    assertion = next(item for item in outcome.ledger.assertions if item.category == "research-policy")
+    assert assertion.origin is KnowledgeOrigin.MODEL_PRIOR_HYPOTHESIS
+    assert assertion.status is KnowledgeStatus.TENTATIVELY_INFERRED
+    assert not assertion.authoritative
+
+
 def test_objective_formulation_builds_provisional_executable_package_and_ledger(
     tmp_path: Path,
 ) -> None:
