@@ -14,6 +14,9 @@ from hikari.review.models import (
     ReviewEvent,
     ReviewStatus,
 )
+from hikari.validation.models import QuoteRequirement
+from hikari.validation.quotes import verify_quote
+from hikari.workflow.store import WorkflowStore
 
 
 _TERMINAL = {
@@ -24,8 +27,28 @@ _TERMINAL = {
 
 
 class ReviewService:
-    def __init__(self, repository: ScientificRepository) -> None:
+    def __init__(
+        self, repository: ScientificRepository, *, workflow_store: WorkflowStore | None = None
+    ) -> None:
         self.repository = repository
+        self.workflow_store = workflow_store or WorkflowStore(repository.database)
+
+    def quote_requirement(self, observation: Observation) -> QuoteRequirement | None:
+        context = self.repository.get_observation_context(observation.observation_id)
+        try:
+            run = self.workflow_store.get_run(context.workflow_run_id)
+        except KeyError:
+            return None  # Repository-only observations have no compiled package policy.
+        return next(
+            (
+                QuoteRequirement.model_validate(item)
+                for operation in run.workflow.operations
+                if operation.capability_id == "scientific_validation"
+                for item in operation.configuration.get("quote_requirements", ())
+                if item["attribute_id"] == observation.attribute_id
+            ),
+            None,
+        )
 
     def status(self, observation_id: str) -> ReviewStatus:
         self.repository.get_observation(observation_id)
@@ -170,6 +193,21 @@ class ReviewService:
             )
         if previous is ReviewStatus.DEFERRED and action is ReviewAction.DEFER:
             raise InvalidReviewTransition("observation is already deferred")
+        if action is ReviewAction.ACCEPT:
+            observation = self.repository.get_observation(observation_id)
+            requirement = self.quote_requirement(observation)
+            if requirement is not None:
+                quote_check = verify_quote(
+                    observation.extensions.get("supporting_quote"),
+                    (self.repository.get_fragment(fragment_id)
+                     for fragment_id in observation.evidence_fragment_ids),
+                    require_literal_value=requirement.require_literal_value,
+                    value=observation.value,
+                )
+                if not quote_check.matched:
+                    raise InvalidReviewTransition(
+                        "The package requires a verified supporting quote before acceptance."
+                    )
         return previous
 
     @staticmethod

@@ -7,6 +7,7 @@
 - Do not incorporate project-specific scientific assumptions into the generalized framework.
 - Do not claim experimental results or implemented capabilities that have not been demonstrated.
 - Preserve the project identity and visual design established during initialization.
+- For browser workbench development, start with the [interface handoff](docs/browser_workbench_handoff.md) and its OASIS implementation references.
 - Treat [`docs/research_brief.md`](docs/research_brief.md) as the governing technical specification and [`PLANS.md`](PLANS.md) as the living execution plan.
 - During Phase II, also treat [`docs/phase_ii_specification.md`](docs/phase_ii_specification.md) as the governing immediate-development specification; it supplements rather than replaces the original brief.
 - During Phase III, treat [`docs/phase_iii_specification.md`](docs/phase_iii_specification.md) as the governing implementation specification and [`docs/phase_iii_completion_ledger.json`](docs/phase_iii_completion_ledger.json) as the machine-readable evidence record.

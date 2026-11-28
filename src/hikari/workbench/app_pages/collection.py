@@ -15,6 +15,7 @@ from hikari.collection.models import CollectionBudget, CollectionRun
 from hikari.collection.service import CollectionCoordinator
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.discovery.service import DiscoveryObjective
+from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.workbench.shared import (
@@ -158,6 +159,16 @@ with st.form("scientific_task", border=True):
         key="collection_authorize_codex_web",
         disabled=mode != "Codex web",
     )
+    location_policy = active_package.location_resolution_policy
+    if location_policy is not None:
+        authorize_geocoding = st.checkbox(
+            "I authorize sending this task’s source-backed location queries to Nominatim.",
+            key="collection_authorize_geocoding",
+        )
+        geocoding_user_agent = st.text_input(
+            "Geocoding User-Agent", key="collection_geocoding_user_agent",
+            help="Identify this application and provide an operator contact.",
+        )
     run = st.form_submit_button(
         "Launch supervised task",
         type="primary",
@@ -183,9 +194,21 @@ if run:
             authorized=authorized,
             model=model or None,
         )
+        geocoding_provider = None
+        if location_policy is not None:
+            if not authorize_geocoding or not geocoding_user_agent.strip():
+                raise ValueError("the package requires geocoding authorization and an identifying User-Agent")
+            geocoding_provider = NominatimProvider(
+                NominatimConfig(
+                    user_agent=geocoding_user_agent.strip(),
+                    external_transfer_authorized=True,
+                ),
+                cache_root=root / "execution" / "geocoding-cache",
+            )
         application = ResearchApplication(
             root / "execution",
             extraction_backend=backend,
+            geocoding_provider=geocoding_provider,
             lifecycle_registry=lifecycle,
         )
         task = ScientificTask(
@@ -258,7 +281,10 @@ if run:
                         max_rounds=int(max_rounds),
                         max_follow_up_objectives=5,
                         max_reasoning_calls=int(max_rounds) * 5,
-                        max_tool_calls=0,
+                        max_tool_calls=(
+                            int(max_rounds) * location_policy.max_lookups
+                            if location_policy is not None else 0
+                        ),
                         max_acquisition_requests=10,
                         max_acquisition_results=20,
                         max_acquisition_bytes=2_000_000,
@@ -266,7 +292,13 @@ if run:
                 )
                 st.session_state.last_collection_id = collection_result.collection_id
                 if collection_result.rounds:
-                    st.session_state.last_run_id = collection_result.rounds[-1].workflow_run_id
+                    last_scientific_run = next(
+                        (item.workflow_run_id for item in reversed(collection_result.rounds)
+                         if item.workflow_run_id is not None),
+                        None,
+                    )
+                    if last_scientific_run is not None:
+                        st.session_state.last_run_id = last_scientific_run
                 result = collection_result
             else:
                 evidence = tuple(

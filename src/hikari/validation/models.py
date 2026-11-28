@@ -39,6 +39,21 @@ class ValueConstraint(ScientificValidationModel):
         return self
 
 
+class QuoteRequirement(ScientificValidationModel):
+    attribute_id: str = Field(min_length=1)
+    require_literal_value: bool = False
+
+
+class QuoteCheck(ScientificValidationModel):
+    quote_fragment_ids: tuple[str, ...] = ()
+    quoted_excerpt: str | None = None
+    literal_value_found: bool | None = None
+
+    @property
+    def matched(self) -> bool:
+        return bool(self.quote_fragment_ids) and self.literal_value_found is not False
+
+
 class ScientificValidationPolicy(ScientificValidationModel):
     policy_id: str = Field(pattern=IDENTIFIER_PATTERN)
     version: str = Field(pattern=r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
@@ -46,6 +61,14 @@ class ScientificValidationPolicy(ScientificValidationModel):
     minimum_evidence_fragments: int = Field(default=1, ge=0)
     semantic_validation_required: bool = True
     constraints: tuple[ValueConstraint, ...] = ()
+    quote_requirements: tuple[QuoteRequirement, ...] = ()
+
+    @model_validator(mode="after")
+    def unique_quote_requirements(self) -> ScientificValidationPolicy:
+        attributes = {item.attribute_id for item in self.quote_requirements}
+        if len(attributes) != len(self.quote_requirements):
+            raise ValueError("quote requirements must be unique per attribute")
+        return self
 
 
 class ValidationDisposition(str, Enum):
@@ -64,6 +87,7 @@ class TechnicalValidationReport(ScientificValidationModel):
     errors: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
     checked_constraint_ids: tuple[str, ...] = ()
+    quote_check: QuoteCheck | None = None
 
     @model_validator(mode="after")
     def invalid_has_errors(self) -> TechnicalValidationReport:
@@ -99,6 +123,8 @@ class ObservationValidationResult(ScientificValidationModel):
 __all__ = [
     "ConstraintStatus",
     "ObservationValidationResult",
+    "QuoteCheck",
+    "QuoteRequirement",
     "ScientificValidationPolicy",
     "ScientificValidationReport",
     "TechnicalValidationReport",

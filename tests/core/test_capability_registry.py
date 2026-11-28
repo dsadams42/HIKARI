@@ -17,6 +17,7 @@ def test_registry_reports_executable_multilingual_capabilities() -> None:
     assert registry.get("scientific_validation").status is CapabilityStatus.IMPLEMENTED
     assert registry.get("coverage_assessment").supported_operations == (
         "assess",
+        "assess_entity_readiness",
         "target_follow_up",
     )
     spatial = registry.get("spatial_coverage_planning")
@@ -53,6 +54,8 @@ def test_registry_reports_geocoding_as_provider_bounded_capability() -> None:
         "reverse_geocode",
         "rank_candidates",
         "cache_lookup",
+        "assess_location",
+        "provider_fallback",
     )
     assert any("authoriz" in item.lower() for item in geocoding.limitations)
 

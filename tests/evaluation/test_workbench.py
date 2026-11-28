@@ -86,6 +86,8 @@ def test_metrics_jointly_report_correctness_coverage_evidence_abstention_and_cos
         matching,
         predictions=predictions,
         reference_count=len(references),
+        exposed_fragment_ids={"f-1"},
+        reference_evidence={0: {"f-1"}},
         expected_abstention_keys={("s-3",)},
         actual_abstention_keys={("s-3",)},
         reasoning_calls=3,

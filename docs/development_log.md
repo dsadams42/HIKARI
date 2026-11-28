@@ -1,5 +1,14 @@
 # HIKARI Development Log
 
+## 2026-11-28 — Reusable evidence acquisition and review
+
+- Added authorized direct retrieval for known public URLs and archived source inputs for local workflows.
+- Added exact quote and optional literal-value checks with package-governed human acceptance.
+- Added review-only location assessment, a provider cascade, and a compiled operation for packages with an explicit location scope.
+- Added resumable search-attempt history and alternative evidence requirements for entity coverage.
+- Kept the existing Nominatim provider, parsers, Codex search, entity resolver, and tabular exporter as the shared implementations.
+- Fixed comparative scoring to reject unknown citations and use evaluator-owned support annotations. Reports count support left unassessed.
+
 ## 2026-11-26 — General document intelligence and geocoding tools
 
 - Added strict multilingual-safe text decoding and bounded CSV/TSV/semicolon parsing, Calamine-backed `.xls`/`.xlsx`/`.xlsm`/`.xlsb`/`.ods` ingestion, positioned PDF words, and heuristic ruled-table candidates.

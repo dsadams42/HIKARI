@@ -131,6 +131,7 @@ def main() -> int:
             {
                 "station_id": "station-clear",
                 "temperature_c": 21.0,
+                "evidence_fragment_ids": ["fragment-clear"],
             },
         ),
         matching=MatchingConfig(

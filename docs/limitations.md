@@ -13,7 +13,10 @@
 - Coverage objectives are package declarations, not proof of scientific completeness. The persistent replay loop performs bounded multi-round gap follow-up, but source ranking and stopping policies remain experimental. Spatial completeness means only that the package-declared grid thresholds were met; it does not establish statistical representativeness, scientific validity, source authority, lack of spatial bias, or exhaustive areal coverage.
 - The spatial coverage planner does not support antimeridian-crossing or polar study areas, raster/terrain analysis, network routing, dynamic administrative boundaries, or probabilistic sampling designs. Geocoding is now a separate provider-bounded candidate-generation tool, not an implicit coverage operation.
 - Nominatim forward/reverse geocoding is deterministic-tested with injected transport, caching, authorization, host validation, sensitive-query rejection, and public-service rate limiting. It is not live-verified, is unsuitable for autocomplete or systematic bulk work, and never establishes scientific location truth without review.
-- Geocoding is currently an experimental operator tool, not a compiled learned-package workflow operation. Adaptation therefore reports it as a capability gap when a project requires it.
+- Compiled geocoding requires an explicit package policy, a configured operator provider, and a lookup budget. Candidate coordinates remain separate from reviewed observations. Adaptation reports a gap when these inputs are unavailable.
+- Direct HTTP retrieval requires an explicit hostname allowlist and a bounded authorized request. It preserves response bytes for research and source review. Interactive sites and sources blocked by publisher rules require another approved acquisition path.
+- Collection byte limits apply to evidence accepted from providers. Individual providers control their own network transfer limits.
+- Exact quote verification checks passage presence and optional literal values in stored fragments. Numeric checks use plain decimal notation, and scientific interpretation remains the responsibility of validation and review.
 - Spatial follow-up uses the approved WGS84 cell bounds as a provider-readable search label. Without a project-supplied place-name ontology or an approved geocoder, coordinate-bounds queries may retrieve fewer useful narrative sources than named geographic queries.
 - Objective-driven formulation proposes executable methodology but does not validate scientific fitness for use. Clarification and supervised review remain mandatory where meaning or downstream use is unresolved.
 - Reviewed-pilot bootstrapping currently emits a flat entity-attribute CSV and rejects multiple accepted values for one entity/attribute.
@@ -48,6 +51,7 @@
 - Synthetic integration success does not establish cross-project generalization, real-world source discovery quality, or noninferiority to OASIS.
 - Historical outputs may contain errors and are not automatically ground truth. Independent scientific adjudication remains necessary.
 - Source relevance, publisher preference, and search rank do not establish scientific authority or correctness.
+- A resolvable comparison citation establishes traceability. Claim support needs evaluator-owned evidence annotations. Reports count observations left unassessed when those annotations are absent.
 - The public-data rehearsal was reviewed by the development agent, not an independent domain scientist. It demonstrates integration and abstention behavior, not independent scientific validity.
 
 ## Security boundary

@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from hikari.acquisition.base import AcquisitionError, AcquisitionProvider
+from hikari.acquisition.base import (
+    AcquisitionBudgetExceeded,
+    AcquisitionError,
+    AcquisitionProvider,
+)
 from hikari.application.services import ResearchApplication
 from hikari.collection.models import (
     TERMINAL_COLLECTION_STATES,
@@ -15,18 +19,22 @@ from hikari.collection.models import (
 )
 from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.core.contracts import ExecutionBudget
 from hikari.coverage.models import CoverageGap, CoverageRecord, CoverageReport
 from hikari.coverage.service import CoverageService
 from hikari.coverage.spatial import SpatialCoveragePlanner
 from hikari.discovery.service import (
+    DiscoveryAcquisitionError,
+    DiscoveryNoSources,
     DiscoveryObjective,
     SpatialDiscoveryTarget,
     spatial_bounds_label,
 )
-from hikari.projects.loader import package_digest
+from hikari.projects.loader import package_content_digest, package_document
 from hikari.projects.models import ProjectPackage
 from hikari.resolution.models import Coordinate, SpatialStatus
 from hikari.validation.models import ValidationDisposition
+from hikari.workflow.models import WorkflowState
 
 
 class CollectionCoordinator:
@@ -55,12 +63,14 @@ class CollectionCoordinator:
     ) -> CollectionRun:
         if package.coverage_objective is None:
             raise ValueError("repeated collection requires a project coverage objective")
+        self._validate_location_provider(package)
         self._validate_spatial_objective(package, objective)
+        content = package_document(package)
         run = CollectionRun(
             collection_id=collection_id,
             project_id=package.project_id,
-            package_digest=package_digest(package),
-            package_content=package.model_dump(mode="json"),
+            package_digest=package_content_digest(content),
+            package_content=content,
             task=task,
             discovery_objective=objective,
             approval=approval,
@@ -80,8 +90,16 @@ class CollectionCoordinator:
         if run.state in TERMINAL_COLLECTION_STATES:
             return run
         package = ProjectPackage.model_validate(run.package_content)
+        self._validate_location_provider(package)
         self._validate_spatial_objective(package, run.discovery_objective)
         return self._advance(run, package, provider, max_rounds_per_call)
+
+    def _validate_location_provider(self, package: ProjectPackage) -> None:
+        if (
+            package.location_resolution_policy is not None
+            and self.application.geocoding_provider is None
+        ):
+            raise ValueError("This package requires an authorized geocoding provider.")
 
     @staticmethod
     def _validate_spatial_objective(
@@ -136,8 +154,11 @@ class CollectionCoordinator:
             update={"state": CollectionRunState.RUNNING, "updated_at": _now()}
         )
         self.store.save(current)
+        requires_geocoding = package.location_resolution_policy is not None
         for _ in range(permitted):
-            if not self._has_budget_for_round(current):
+            if not self._has_budget_for_round(
+                current, requires_geocoding=requires_geocoding
+            ):
                 return self._stop(
                     current,
                     CollectionRunState.BUDGET_EXHAUSTED,
@@ -157,6 +178,23 @@ class CollectionCoordinator:
             before_requests = provider.budget.requests
             before_results = provider.budget.results
             before_bytes = provider.budget.bytes
+            prior_probes = tuple(
+                probe for item in current.rounds for probe in item.search_probes
+            )
+            prior_acquired_uris = tuple(
+                uri for item in current.rounds for uri in item.acquired_source_uris
+            )
+            execution_budget = (
+                ExecutionBudget(
+                    max_reasoning_calls=(
+                        current.budget.max_reasoning_calls - current.reasoning_calls
+                    ),
+                    max_tool_calls=current.budget.max_tool_calls - current.tool_calls,
+                )
+                if requires_geocoding
+                else None
+            )
+            acquisition_error: AcquisitionError | None = None
             try:
                 outcome = self.application.execute_discovery(
                     package,
@@ -165,8 +203,33 @@ class CollectionCoordinator:
                     objective=objective,
                     run_id=workflow_run_id,
                     approval=current.approval,
+                    budget=execution_budget,
+                    prior_probes=prior_probes,
+                    prior_acquired_uris=prior_acquired_uris,
+                    max_acquisition_requests=(
+                        current.budget.max_acquisition_requests
+                        - current.acquisition_requests
+                    ),
+                    max_acquisition_results=(
+                        current.budget.max_acquisition_results
+                        - current.acquisition_results
+                    ),
+                    max_acquisition_bytes=(
+                        current.budget.max_acquisition_bytes - current.acquisition_bytes
+                    ),
                 )
+                discovery = outcome.discovery
+                execution = outcome.execution
+            except DiscoveryNoSources as exc:
+                discovery = exc.result
+                execution = None
+            except DiscoveryAcquisitionError as exc:
+                discovery = exc.result
+                execution = None
+                acquisition_error = exc.cause
             except AcquisitionError as exc:
+                if package.search_probe_policy is not None:
+                    return self._stop_acquisition_failure(current, exc)
                 return self._stop(
                     current,
                     CollectionRunState.BUDGET_EXHAUSTED,
@@ -180,51 +243,72 @@ class CollectionCoordinator:
                     "workflow_failure",
                     error=str(exc),
                 )
-            workflow = outcome.execution.workflow
-            observation_ids = tuple(
-                item.observation_id
-                for item in self.application.repository.list_observations(
-                    workflow_run_id=workflow_run_id
+            workflow = execution.workflow if execution is not None else None
+            coverage_run_ids = tuple(
+                item.workflow_run_id
+                for item in current.rounds
+                if item.workflow_run_id is not None
+            )
+            observation_ids = ()
+            if workflow is not None:
+                coverage_run_ids += (workflow_run_id,)
+                observation_ids = tuple(
+                    item.observation_id
+                    for item in self.application.repository.list_observations(
+                        workflow_run_id=workflow_run_id
+                    )
                 )
-            )
-            report = self._coverage_for_run_ids(
-                package,
-                tuple(item.workflow_run_id for item in current.rounds)
-                + (workflow_run_id,),
-            )
+            report = self._coverage_for_run_ids(package, coverage_run_ids)
             collection_round = CollectionRound(
                 round_number=round_number,
-                workflow_run_id=workflow_run_id,
+                workflow_run_id=workflow_run_id if workflow is not None else None,
                 task_id=round_task.task_id,
                 objective=objective,
                 targeted_gap_ids=tuple(item.gap_id for item in targeted),
-                queries=outcome.discovery.queries,
-                acquired_source_uris=tuple(
-                    item.uri for item in outcome.discovery.selected
+                queries=discovery.queries,
+                search_probes=discovery.search_probes,
+                acquired_source_uris=(
+                    tuple(item.uri for item in discovery.selected)
+                    if execution is not None
+                    else ()
                 ),
-                artifact_ids=outcome.execution.artifact_ids,
+                artifact_ids=execution.artifact_ids if execution is not None else (),
                 observation_ids=observation_ids,
                 coverage_report=report,
-                workflow_state=workflow.state,
-                reasoning_calls=workflow.reasoning_calls,
-                tool_calls=workflow.tool_calls,
+                workflow_state=(
+                    workflow.state if workflow is not None else WorkflowState.SKIPPED
+                ),
+                reasoning_calls=workflow.reasoning_calls if workflow is not None else 0,
+                tool_calls=workflow.tool_calls if workflow is not None else 0,
                 acquisition_requests=provider.budget.requests - before_requests,
                 acquisition_results=provider.budget.results - before_results,
                 acquisition_bytes=provider.budget.bytes - before_bytes,
             )
-            next_gaps = self._select_follow_up_gaps(
-                report,
-                current.budget.max_follow_up_objectives
-                - current.follow_up_objectives_used
-                - len(targeted),
+            prior_observation_ids = {
+                identifier
+                for item in current.rounds
+                for identifier in item.observation_ids
+            }
+            no_new_information = workflow is None or (
+                round_number > 1 and not (set(observation_ids) - prior_observation_ids)
             )
+            continue_probing = no_new_information and discovery.has_untried_probes
+            follow_up_objectives_used = current.follow_up_objectives_used
+            next_gap_ids = current.next_gap_ids
+            if not continue_probing:
+                follow_up_objectives_used += len(targeted)
+                next_gaps = self._select_follow_up_gaps(
+                    report,
+                    current.budget.max_follow_up_objectives - follow_up_objectives_used,
+                )
+                next_gap_ids = tuple(item.gap_id for item in next_gaps)
             updated = {
                 "rounds": current.rounds + (collection_round,),
-                "next_gap_ids": tuple(item.gap_id for item in next_gaps),
-                "follow_up_objectives_used": current.follow_up_objectives_used
-                + len(targeted),
-                "reasoning_calls": current.reasoning_calls + workflow.reasoning_calls,
-                "tool_calls": current.tool_calls + workflow.tool_calls,
+                "next_gap_ids": next_gap_ids,
+                "follow_up_objectives_used": follow_up_objectives_used,
+                "reasoning_calls": current.reasoning_calls
+                + collection_round.reasoning_calls,
+                "tool_calls": current.tool_calls + collection_round.tool_calls,
                 "acquisition_requests": current.acquisition_requests
                 + collection_round.acquisition_requests,
                 "acquisition_results": current.acquisition_results
@@ -234,27 +318,33 @@ class CollectionCoordinator:
                 "updated_at": _now(),
             }
             current = current.model_copy(update=updated)
+            if acquisition_error is not None:
+                return self._stop_acquisition_failure(current, acquisition_error)
             self.store.save(current)
+            if (
+                requires_geocoding
+                and collection_round.workflow_state is WorkflowState.BUDGET_EXHAUSTED
+            ):
+                return self._stop(
+                    current,
+                    CollectionRunState.BUDGET_EXHAUSTED,
+                    "execution_budget_exhausted",
+                )
             if report.satisfied:
                 return self._stop(
                     current,
                     CollectionRunState.COMPLETED,
                     "objective_satisfied",
                 )
-            prior_observation_ids = {
-                identifier
-                for item in current.rounds[:-1]
-                for identifier in item.observation_ids
-            }
-            if round_number > 1 and not (
-                set(observation_ids) - prior_observation_ids
-            ):
+            if continue_probing:
+                continue
+            if no_new_information:
                 return self._stop(
                     current,
                     CollectionRunState.NO_NEW_INFORMATION,
                     "no_new_information",
                 )
-            if not next_gaps:
+            if not next_gap_ids:
                 return self._stop(
                     current,
                     CollectionRunState.REQUIRES_HUMAN_INPUT,
@@ -276,10 +366,13 @@ class CollectionCoordinator:
         self.store.save(paused)
         return paused
 
-    def _has_budget_for_round(self, run: CollectionRun) -> bool:
+    def _has_budget_for_round(
+        self, run: CollectionRun, *, requires_geocoding: bool
+    ) -> bool:
+        required_tool_calls = 1 if requires_geocoding else 0
         return (
             run.reasoning_calls < run.budget.max_reasoning_calls
-            and run.tool_calls <= run.budget.max_tool_calls
+            and run.tool_calls + required_tool_calls <= run.budget.max_tool_calls
             and run.acquisition_requests + 2 <= run.budget.max_acquisition_requests
             and run.acquisition_results < run.budget.max_acquisition_results
             and run.acquisition_bytes < run.budget.max_acquisition_bytes
@@ -459,6 +552,23 @@ class CollectionCoordinator:
         )
         self.store.save(stopped)
         return stopped
+
+    def _stop_acquisition_failure(
+        self, run: CollectionRun, error: AcquisitionError
+    ) -> CollectionRun:
+        if isinstance(error, AcquisitionBudgetExceeded):
+            return self._stop(
+                run,
+                CollectionRunState.BUDGET_EXHAUSTED,
+                "acquisition_budget_exhausted",
+                error=str(error),
+            )
+        return self._stop(
+            run,
+            CollectionRunState.FAILED,
+            "acquisition_provider_failure",
+            error=str(error),
+        )
 
 
 def _context_value(context: dict[str, object], *keys: str) -> str | None:

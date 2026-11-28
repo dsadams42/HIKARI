@@ -9,10 +9,12 @@ import mimetypes
 import shutil
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 from hikari.acquisition.base import AcquisitionProvider
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
-from hikari.acquisition.models import AcquisitionBudget
+from hikari.acquisition.direct import DirectHttpAcquisitionProvider, DirectHttpConfig
+from hikari.acquisition.models import AcquisitionBudget, RetrievalRequest
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.single_pass import SinglePassAdapter
 from hikari.application.services import EvidenceInput, ResearchApplication
@@ -26,7 +28,7 @@ from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.discovery.service import DiscoveryObjective
-from hikari.evidence.ingestion import DocumentIngestor
+from hikari.evidence.ingestion import DocumentIngestor, IngestedDocument
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.pdf_layout import PdfLayoutPolicy, extract_pdf_layout
 from hikari.evidence.store import ArtifactStore
@@ -59,13 +61,15 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--workspace", type=Path, required=True)
     run.add_argument("--package", type=Path, required=True)
     run.add_argument("--task", type=Path, required=True)
-    run.add_argument("--evidence", type=Path, action="append", required=True)
+    run.add_argument("--evidence", type=Path, action="append", default=[])
+    run.add_argument("--evidence-artifact", action="append", default=[])
     run.add_argument("--run-id", required=True)
     run.add_argument("--model")
     run.add_argument("--timeout-seconds", type=float, default=180.0)
     run.add_argument("--authorize-external-transfer", action="store_true")
     run.add_argument("--max-operations", type=int)
     _translation_arguments(run)
+    _workflow_geocoding_arguments(run)
 
     resume = commands.add_parser("resume", help="resume a persisted scientific workflow")
     resume.add_argument("--workspace", type=Path, required=True)
@@ -76,6 +80,7 @@ def _parser() -> argparse.ArgumentParser:
     resume.add_argument("--authorize-external-transfer", action="store_true")
     resume.add_argument("--max-operations", type=int)
     _translation_arguments(resume)
+    _workflow_geocoding_arguments(resume)
 
     status = commands.add_parser("status", help="inspect a persisted workflow")
     status.add_argument("--workspace", type=Path, required=True)
@@ -167,6 +172,12 @@ def _parser() -> argparse.ArgumentParser:
     document_inspect.add_argument("--media-type")
     document_inspect.add_argument("--ocr", action="store_true")
     document_inspect.add_argument("--ocr-language", action="append", default=[])
+    document_fetch = document_commands.add_parser("fetch", help="archive a known public source")
+    document_fetch.add_argument("--workspace", type=Path, required=True)
+    document_fetch.add_argument("--url", required=True)
+    document_fetch.add_argument("--allowed-domain", action="append", required=True)
+    document_fetch.add_argument("--authorize-external-transfer", action="store_true")
+    document_fetch.add_argument("--user-agent", default="hikari-science/0.1")
 
     geocode = commands.add_parser(
         "geocode", help="run review-only forward or reverse geocoding diagnostics"
@@ -233,6 +244,12 @@ def _collection_arguments(
     parser.add_argument("--timeout-seconds", type=float, default=180.0)
     parser.add_argument("--authorize-external-transfer", action="store_true")
     _translation_arguments(parser)
+    _workflow_geocoding_arguments(parser)
+
+
+def _workflow_geocoding_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--authorize-geocoding-transfer", action="store_true")
+    parser.add_argument("--geocoding-user-agent")
 
 
 def _model_store(arguments: argparse.Namespace) -> ModelStore:
@@ -381,6 +398,47 @@ def _inspect_document(arguments: argparse.Namespace) -> dict[str, object]:
             else None
         ),
     )
+    return _document_report(ingested, store)
+
+
+def _fetch_document(
+    arguments: argparse.Namespace, provider: AcquisitionProvider | None
+) -> dict[str, object]:
+    if not arguments.authorize_external_transfer:
+        raise ValueError("direct HTTP retrieval requires explicit transfer authorization")
+    workspace = arguments.workspace.resolve()
+    config = DirectHttpConfig(
+        user_agent=arguments.user_agent,
+        allowed_domains=tuple(arguments.allowed_domain),
+        external_transfer_authorized=True,
+    )
+    provider = provider or DirectHttpAcquisitionProvider(
+        config,
+        cache_root=workspace / "direct-http-cache",
+        budget=AcquisitionBudget(max_requests=1, max_results=1, max_bytes=config.max_bytes),
+    )
+    source = provider.retrieve(RetrievalRequest(
+        request_id=f"direct-{uuid4().hex}",
+        uri=arguments.url,
+    ))
+    store = ArtifactStore(workspace / "document-store")
+    ingested = DocumentIngestor(store).ingest_bytes(
+        source.content,
+        source_uri=source.uri,
+        artifact_type=ArtifactType.DOCUMENT,
+        media_type=source.media_type,
+        metadata={
+            "execution_mode": source.mode.value,
+            "provider": source.provider,
+            "provider_metadata": source.provider_metadata,
+            "retrieved_at": source.retrieved_at.isoformat(),
+            "retrieval_content_hash": source.content_hash,
+        },
+    )
+    return _document_report(ingested, store)
+
+
+def _document_report(ingested: IngestedDocument, store: ArtifactStore) -> dict[str, object]:
     parsed = ingested.parse_result
     payload: dict[str, object] = {
         "artifact": {
@@ -399,7 +457,7 @@ def _inspect_document(arguments: argparse.Namespace) -> dict[str, object]:
             "warnings": list(parsed.warnings),
         },
     }
-    if media_type == "application/pdf":
+    if ingested.artifact.media_type == "application/pdf":
         layout = extract_pdf_layout(
             ingested.artifact,
             store.read_bytes(ingested.artifact.artifact_id),
@@ -425,6 +483,46 @@ def _geocoding_provider(arguments: argparse.Namespace) -> GeocodingProvider:
     )
 
 
+def _workflow_geocoder(
+    arguments: argparse.Namespace, provider: GeocodingProvider | None
+) -> GeocodingProvider | None:
+    if not arguments.authorize_geocoding_transfer:
+        return None
+    if provider is not None:
+        return provider
+    if not arguments.geocoding_user_agent:
+        raise ValueError("geocoding authorization requires --geocoding-user-agent")
+    return NominatimProvider(
+        NominatimConfig(
+            user_agent=arguments.geocoding_user_agent, external_transfer_authorized=True,
+        ),
+        cache_root=arguments.workspace.resolve() / "geocoding-cache",
+    )
+
+
+def _archived_evidence(workspace: Path, identifiers: list[str]) -> tuple[EvidenceInput, ...]:
+    if not identifiers:
+        return ()
+    store = ArtifactStore(workspace.resolve() / "document-store")
+    evidence: list[EvidenceInput] = []
+    for identifier in identifiers:
+        artifact = store.get(identifier)
+        if not artifact.media_type:
+            raise ValueError(f"document artifact has no media type: {identifier}")
+        content = store.read_bytes(identifier)
+        if hashlib.sha256(content).hexdigest() != artifact.content_hash:
+            raise ValueError(f"document artifact content hash mismatch: {identifier}")
+        evidence.append(EvidenceInput(
+            source_uri=artifact.source_uri,
+            media_type=artifact.media_type,
+            content=content,
+            publisher=artifact.publisher,
+            language=artifact.language,
+            metadata={**artifact.metadata, "archived_artifact_id": identifier},
+        ))
+    return tuple(evidence)
+
+
 def _geocode_request_id(operation: str, value: str) -> str:
     return "geocode-" + hashlib.sha256(f"{operation}:{value}".encode()).hexdigest()[:20]
 
@@ -435,6 +533,7 @@ def main(
     reasoning_backend: ReasoningBackend | None = None,
     translation_provider: TranslationProvider | None = None,
     geocoding_provider: GeocodingProvider | None = None,
+    direct_http_provider: AcquisitionProvider | None = None,
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
@@ -465,11 +564,12 @@ def main(
                     )
                     payload = provider.reverse(request).model_dump(mode="json")
         elif arguments.command == "documents":
-            payload = (
-                _document_status()
-                if arguments.documents_command == "status"
-                else _inspect_document(arguments)
-            )
+            if arguments.documents_command == "status":
+                payload = _document_status()
+            elif arguments.documents_command == "fetch":
+                payload = _fetch_document(arguments, direct_http_provider)
+            else:
+                payload = _inspect_document(arguments)
         elif arguments.command == "models":
             store = _model_store(arguments)
             if arguments.models_command == "register":
@@ -678,13 +778,15 @@ def main(
                 arguments.workspace,
                 extraction_backend=backend,
                 lifecycle_registry=lifecycle,
+                geocoding_provider=_workflow_geocoder(arguments, geocoding_provider),
                 language_detector=multilingual[0] if multilingual else None,
                 translation_provider=multilingual[1] if multilingual else None,
             )
             result = application.execute_local(
                 package,
                 _task(arguments.task),
-                tuple(_evidence(path) for path in arguments.evidence),
+                tuple(_evidence(path) for path in arguments.evidence)
+                + _archived_evidence(arguments.workspace, arguments.evidence_artifact),
                 run_id=arguments.run_id,
                 approval=ExecutionApproval.APPROVED,
                 max_operations=arguments.max_operations,
@@ -703,6 +805,7 @@ def main(
             application = ResearchApplication(
                 arguments.workspace,
                 extraction_backend=backend,
+                geocoding_provider=_workflow_geocoder(arguments, geocoding_provider),
                 language_detector=multilingual[0] if multilingual else None,
                 translation_provider=multilingual[1] if multilingual else None,
             )
@@ -748,6 +851,7 @@ def main(
             application = ResearchApplication(
                 workspace,
                 extraction_backend=backend,
+                geocoding_provider=_workflow_geocoder(arguments, geocoding_provider),
                 lifecycle_registry=PackageLifecycleRegistry(
                     Database(workspace / "lifecycle.sqlite3")
                 ),

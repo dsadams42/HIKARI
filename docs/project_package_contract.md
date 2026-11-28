@@ -28,6 +28,27 @@ Supported rule states additionally include `experimentally_supported` and `contr
 
 The single-pass adapter produces a strict intermediate proposal. Trusted HIKARI code, rather than the reasoning model, derives and validates the executable package. Known but unimplemented requirements can remain declared while agent execution is limited to implemented capabilities; both conditions are visible in the adaptation report. Unknown requirements become capability gaps and cannot be smuggled into the controlled capability vocabulary.
 
+## Reusable collection and review policies
+
+- `search_probe_policy.query_templates` accepts ordered query templates with the
+  placeholders `{terminology}`, `{geography}`, `{temporal}`, and `{attributes}`.
+  Declare `information_discovery` and `information_acquisition` to use this policy.
+  Collection rounds persist completed queries, including those that yield no usable source.
+- `coverage_objective.entity_evidence_alternatives` accepts alternative lists of required
+  attributes. Each entity needs one complete list. The existing evidence and source-family
+  thresholds apply to the supported records for each attribute. When no list is complete,
+  follow-up targets the missing attributes of the closest one. Package order breaks ties.
+- `validation_policy.quote_requirements` accepts entries with `attribute_id` and an optional
+  `require_literal_value` flag. Declare `scientific_validation` to use this policy. A human
+  can review the exact original excerpt before acceptance. Quote-only mode supports values
+  normalized from a different source representation.
+- `location_resolution_policy` takes `query_attribute`, `scope`, and `max_lookups` (1 to 10).
+  Declare `geocoding`, `evidence_extraction`, and `scientific_validation`. Scope can include
+  country code, locality, locality aliases, postal code, entity name, and minimum precision.
+  The operator supplies an authorized provider. Candidate assessments remain in review.
+
+New policies are optional. Existing packages keep their previous digest and default behavior.
+
 Packages may only declare identifiers from HIKARI's controlled foundational-capability vocabulary, and agents may only reference capabilities declared by their package. At execution time, the engine separately rejects an agent capability that is known but not yet implemented by that runtime. Packages declare a contract version and an independent project-package version. They receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
 
 Declarative rules cannot contain Python, shell commands, or arbitrary expressions. The trusted rule engine supports explicit type, unit, date, category, text, and identifier normalization; missing-value coalescing; allowlisted arithmetic; weighted combinations; and aggregations. It uses Pint for dimensional validation and retains package-declared output-unit labels, input values, units, assumptions, evidence fragments, rule version, and observation dependencies. Missing inputs do not produce a value. Dimensional mismatches and division by zero fail explicitly. Pint 0.26.x is used under its BSD-3-Clause license; see the [official package record](https://pypi.org/project/Pint/).

@@ -336,6 +336,20 @@ Ordinary launch includes spreadsheet and PDF-layout dependencies. OCR is optiona
 `uv sync --extra ocr` plus a separately installed Tesseract executable. OCR never replaces the
 original artifact.
 
+Archive a known public source with an explicit hostname allowlist:
+
+```powershell
+uv run hikari documents fetch --workspace .\runs\workbench `
+  --url "https://example.org/report.pdf" --allowed-domain example.org `
+  --authorize-external-transfer
+```
+
+Pass the returned `artifact_id` to `run-local --evidence-artifact <artifact-id>` from the
+same workspace. The saved artifact preserves the response bytes and retrieval metadata.
+Each fetch creates a fresh snapshot. Reuse an artifact ID to run against the same bytes again.
+Quote-required attributes show the submitted excerpt and the validation result in Evidence
+Review. A reviewer can correct the excerpt and review the replacement observation.
+
 Run one explicitly authorized, review-only geocoding lookup:
 
 ```powershell
@@ -349,6 +363,14 @@ uv run hikari geocode forward `
 Use `geocode reverse --latitude <value> --longitude <value>` for reverse lookup. Public
 Nominatim is cached and limited to one request per second. It must not be used for autocomplete
 or bulk/systematic geocoding; every result remains a candidate requiring review.
+
+For an approved package with `location_resolution_policy`, the workbench asks for
+geocoding authorization when launching a task. The CLI options
+`--authorize-geocoding-transfer --geocoding-user-agent "HIKARI/0.1 contact=you@example.org"`
+apply to `run-local`, `resume`, `run-collection`, and `resume-collection`. Set a positive
+`--max-tool-calls` for CLI collection runs that use geocoding. The workflow looks up
+validated location text and stores the resulting assessments alongside the source observation
+for review.
 
 ## 12. Common failures and recovery
 

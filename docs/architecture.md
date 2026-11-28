@@ -226,6 +226,29 @@ and reverse requests produce reviewable WGS84 candidates with provider identifie
 and ambiguity state. The Nominatim adapter owns HTTPS/host checks and public-service limits;
 project reasoning cannot change the endpoint, authorize transfer, or promote a candidate.
 
+An approved package can bind a validated text attribute to a bounded forward-geocoding
+operation after scientific validation. The application uses the configured provider and records
+candidate scope assessments, provider provenance, and review status in the existing resolution
+repository. Candidate coordinates remain separate from observation coordinates. An optional
+provider cascade stops on authorization denial.
+
+### Source verification and repeated discovery
+
+Direct HTTP retrieval archives the exact response from an explicitly allowed public host
+and reuses the document parsers and artifact store. Quote checks compare a submitted
+excerpt and an optional literal value against cited original fragments. They run as part
+of deterministic scientific validation and enforce the package's acceptance requirements.
+
+Project-authored query templates make discovery attempts visible in collection status.
+The coordinator persists completed probes and consumed budgets even when a later provider
+operation fails, and resumes eligible collections with unattempted queries. An optional
+entity coverage policy describes alternative groups of supported attributes. Coverage
+assessment sends gaps from the closest group to the existing follow-up objective builder.
+
+The comparison evaluator checks citations against each treatment's evidence and uses
+evaluator-owned reference annotations for claim support. Reference annotations stay outside
+the treatment request. Reports identify observations whose support remains unassessed.
+
 Deterministic fake providers verify orchestration without claiming language quality. The local
 int8 model was opt-in verified on 2026-11-26 for Spanish, Russian, and Arabic to English plus
 English to French. All smoke-case preservation checks passed; this does not establish semantic

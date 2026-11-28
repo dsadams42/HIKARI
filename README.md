@@ -166,8 +166,14 @@ adapter is Nominatim. Public lookups require explicit authorization and an ident
 User-Agent, are cached, limited to at most one request per second, and preserve OpenStreetMap
 attribution. Results are derived candidates and are never silently promoted to authoritative
 coordinates or administrative regions. No live Nominatim request has yet been verified.
-The operator tool is currently registered as experimental: learned packages surface geocoding
-as a capability gap until package policy, persistence, and workflow orchestration are connected.
+An explicitly configured package can assess source-backed place queries against its location
+scope and persist the results for review. The operator authorizes each workflow's geocoding
+separately. Packages without a location policy or an available provider surface a capability gap.
+
+Projects can also archive a known public URL, require exact supporting quotes for selected
+attributes, keep a search history across collection rounds, and declare alternative sets of
+supported attributes that complete an entity. These tools reuse the existing evidence store,
+parsers, discovery providers, and collection coordinator.
 
 Multilingual evidence processing is an explicit optional capability. HIKARI identifies
 source language locally, preserves the original fragment as the citation authority, creates
@@ -222,7 +228,7 @@ platform support is claimed.
 The manual setup and validation path remains available:
 
 ```powershell
-uv sync --python 3.12 --extra dev
+uv sync --python 3.12 --extra dev --extra documents --extra multilingual
 uv run pytest
 uv run python -m hikari.demo --output-root runs --run-id synthetic-environmental
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/verify-project.ps1

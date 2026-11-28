@@ -60,7 +60,7 @@ class ValidationRecord(PersistenceModel):
 
 class ResolutionRecord(PersistenceModel):
     resolution_id: str = Field(min_length=1)
-    resolution_type: str = Field(pattern=r"^(entity|spatial)$")
+    resolution_type: str = Field(pattern=r"^(entity|spatial|geocoding)$")
     target_id: str = Field(min_length=1)
     decision: dict[str, Any]
     context: ScientificRecordContext

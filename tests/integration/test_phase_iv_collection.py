@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from hikari.acquisition.models import AcquisitionBudget
+import pytest
+
+from hikari.acquisition.base import AcquisitionProviderError
+from hikari.acquisition.models import AcquisitionBudget, SearchRequest, SearchResponse
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.services import ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
@@ -12,9 +15,16 @@ from hikari.collection.service import CollectionCoordinator
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import AgentDefinition, ReasoningRequest
 from hikari.coverage.models import CoverageObjective
-from hikari.discovery.service import DiscoveryObjective
+from hikari.discovery.service import DiscoveryObjective, SearchProbePolicy
+from hikari.geocoding.models import (
+    ForwardGeocodeRequest,
+    GeocodeDisposition,
+    GeocodeResponse,
+)
+from hikari.projects.loader import package_content_digest
 from hikari.projects.models import ProjectPackage
 from hikari.validation.models import ScientificValidationPolicy
+from hikari.workflow.models import WorkflowState
 
 
 def _package() -> ProjectPackage:
@@ -68,6 +78,49 @@ def _package() -> ProjectPackage:
     )
 
 
+def _probe_package(policy: SearchProbePolicy) -> ProjectPackage:
+    package = _package()
+    return ProjectPackage.model_validate(
+        {
+            **package.model_dump(),
+            "required_capabilities": package.required_capabilities
+            + ("information_discovery", "information_acquisition"),
+            "search_probe_policy": policy,
+        }
+    )
+
+
+def _location_package() -> ProjectPackage:
+    package = _package()
+    return ProjectPackage.model_validate(
+        {
+            **package.model_dump(),
+            "required_capabilities": (*package.required_capabilities, "geocoding"),
+            "location_resolution_policy": {
+                "query_attribute": "address",
+                "scope": {"country_code": "us"},
+                "max_lookups": 2,
+            },
+        }
+    )
+
+
+class _RecordingGeocoder:
+    def __init__(self) -> None:
+        self.queries: list[str] = []
+
+    def forward(self, request: ForwardGeocodeRequest) -> GeocodeResponse:
+        self.queries.append(request.query)
+        return GeocodeResponse(
+            request_id=request.request_id,
+            provider_id="test-geocoder",
+            candidates=(),
+            disposition=GeocodeDisposition.NO_MATCH,
+            attribution="Synthetic provider",
+            license="test",
+        )
+
+
 def _backend(request: ReasoningRequest) -> dict[str, object]:
     fragments = request.context["evidence_fragments"]
     assert isinstance(fragments, list)
@@ -102,6 +155,23 @@ def _backend(request: ReasoningRequest) -> dict[str, object]:
     return {"observations": observations}
 
 
+def _location_backend(request: ReasoningRequest) -> dict[str, object]:
+    response = _backend(request)
+    observations = response["observations"]
+    assert isinstance(observations, list)
+    if observations and observations[0]["attribute_id"] == "nitrogen":
+        for index, address in enumerate(("17 River Road", "22 Beach Road"), start=1):
+            observations.append({
+                **observations[0],
+                "observation_id": f"obs-address-{index}",
+                "entity_id": f"location-{index}",
+                "attribute_id": "address",
+                "value_json": json.dumps(address),
+                "unit": "",
+            })
+    return response
+
+
 def _corpus(path: Path, *, follow_up_has_information: bool = True) -> Path:
     follow_up_content = (
         "Station 1 reported Phosphorus 0.4 mg/L."
@@ -130,7 +200,7 @@ def _corpus(path: Path, *, follow_up_has_information: bool = True) -> Path:
         "documents": {
             "https://official.synthetic/round-one": {
                 "media_type": "text/plain",
-                "content": "Station 1 reported Nitrogen 3 mg/L.",
+                "content": "Station 1 reported Nitrogen 3 mg/L. Sites: 17 River Road and 22 Beach Road.",
             },
             "https://official.synthetic/round-two": {
                 "media_type": "text/plain",
@@ -235,6 +305,8 @@ def test_collection_resumes_after_one_round_without_repeating_completed_work(
     )
     assert first.state is CollectionRunState.PARTIALLY_COMPLETED
     assert len(first.rounds) == 1
+    assert package_content_digest(first.package_content) == first.package_digest
+    assert "search_probe_policy" not in first.package_content
 
     reopened_application = ResearchApplication(
         workspace,
@@ -298,3 +370,368 @@ def test_collection_reports_budget_and_no_new_information_stops(tmp_path: Path) 
     assert budget_limited.stop_reason == "maximum_rounds_reached"
     assert no_new.state is CollectionRunState.NO_NEW_INFORMATION
     assert no_new.stop_reason == "no_new_information"
+
+
+def test_collection_reloads_probe_history_and_skips_the_completed_query(
+    tmp_path: Path,
+) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    payload = json.loads(corpus.read_text(encoding="utf-8"))
+    (first_candidate,) = payload["searches"]["nitrogen official report"]
+    follow_up_candidates = payload["searches"][
+        "nitrogen phosphorus station-1 official report"
+    ]
+    payload["searches"]["north archive"] = [first_candidate, *follow_up_candidates]
+    follow_up_candidates.insert(0, first_candidate)
+    follow_up_candidates.append(
+        {"uri": "https://official.synthetic/noise", "title": "Unrelated material"}
+    )
+    corpus.write_text(json.dumps(payload), encoding="utf-8")
+    workspace = tmp_path / "workspace"
+    provider = _provider(corpus, tmp_path / "cache")
+    policy = SearchProbePolicy(
+        query_templates=("{geography} archive", "{terminology} official report")
+    )
+    package = _probe_package(policy)
+    first_application = ResearchApplication(
+        workspace,
+        extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    first = CollectionCoordinator(first_application).start(
+        package,
+        _task(),
+        provider=provider,
+        objective=_objective().model_copy(
+            update={"geographic_constraints": ("north",), "max_queries": 1}
+        ),
+        collection_id="collection-probe-history",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(
+            max_rounds=3,
+            max_follow_up_objectives=3,
+            max_reasoning_calls=6,
+            max_tool_calls=0,
+            max_acquisition_results=4,
+        ),
+        max_rounds_per_call=1,
+    )
+    assert first.state is CollectionRunState.PARTIALLY_COMPLETED
+    assert first.rounds[0].search_probes[0].query == "north archive"
+    assert first.rounds[0].search_probes[0].outcome == "relevant_candidates"
+
+    reopened_application = ResearchApplication(
+        workspace,
+        extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    coordinator = CollectionCoordinator(reopened_application)
+    assert coordinator.store.get(first.collection_id).rounds == first.rounds
+    completed = coordinator.resume(
+        first.collection_id,
+        provider=_provider(corpus, tmp_path / "cache"),
+    )
+
+    assert completed.state is CollectionRunState.COMPLETED
+    assert completed.acquisition_results == 4
+    assert completed.rounds[1].queries == (
+        "nitrogen phosphorus station-1 official report",
+    )
+    assert completed.rounds[1].search_probes[0].new_candidate_uris == (
+        "https://official.synthetic/round-two",
+    )
+    assert completed.rounds[1].search_probes[0].duplicate_uris == (
+        "https://official.synthetic/round-one",
+    )
+    assert completed.rounds[1].acquired_source_uris == (
+        "https://official.synthetic/round-two",
+    )
+    assert [
+        event.request_parameters["query"]
+        for event in provider.cache.events()
+        if event.operation == "search"
+    ] == ["north archive", "nitrogen phosphorus station-1 official report"]
+    assert [
+        event.request_parameters["uri"]
+        for event in provider.cache.events()
+        if event.operation == "retrieve"
+    ] == ["https://official.synthetic/round-one", "https://official.synthetic/round-two"]
+
+
+def test_collection_records_probes_even_when_no_evidence_is_selected(tmp_path: Path) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    application = ResearchApplication(
+        tmp_path / "workspace",
+        extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    coordinator = CollectionCoordinator(application)
+    policy = SearchProbePolicy(query_templates=("{terminology} archive",))
+    package = _probe_package(policy)
+
+    result = coordinator.start(
+        package,
+        _task(),
+        provider=_provider(corpus, tmp_path / "cache"),
+        objective=_objective(),
+        collection_id="collection-empty-probes",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(
+            max_rounds=3,
+            max_follow_up_objectives=3,
+            max_reasoning_calls=6,
+            max_tool_calls=0,
+        ),
+    )
+
+    assert result.state is CollectionRunState.NO_NEW_INFORMATION
+    assert result.acquisition_requests == 1
+    assert result.rounds[0].workflow_state is WorkflowState.SKIPPED
+    assert result.rounds[0].search_probes[0].outcome == "empty"
+    assert not result.rounds[0].acquired_source_uris
+    assert coordinator.store.get(result.collection_id) == result
+
+
+def test_collection_resumes_untried_variants_of_an_unproductive_objective(
+    tmp_path: Path,
+) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    provider = _provider(corpus, tmp_path / "cache")
+    workspace = tmp_path / "workspace"
+    package = _probe_package(
+        SearchProbePolicy(
+            query_templates=("{terminology} archive", "{terminology} official report")
+        )
+    )
+    application = ResearchApplication(
+        workspace,
+        extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    first = CollectionCoordinator(application).start(
+        package,
+        _task(),
+        provider=provider,
+        objective=_objective().model_copy(update={"max_queries": 1}),
+        collection_id="collection-untried-probes",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(
+            max_rounds=2,
+            max_follow_up_objectives=0,
+            max_reasoning_calls=6,
+            max_tool_calls=0,
+        ),
+        max_rounds_per_call=1,
+    )
+    assert first.state is CollectionRunState.PARTIALLY_COMPLETED
+    assert first.rounds[0].workflow_run_id is None
+
+    reopened = ResearchApplication(
+        workspace,
+        extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    result = CollectionCoordinator(reopened).resume(
+        first.collection_id, provider=provider
+    )
+
+    assert result.rounds[1].objective == result.rounds[0].objective
+    assert result.rounds[1].queries == ("nitrogen official report",)
+    assert result.rounds[1].acquired_source_uris == (
+        "https://official.synthetic/round-one",
+    )
+    assert result.follow_up_objectives_used == 0
+
+
+@pytest.mark.parametrize("tool_budget", (0, 1))
+def test_collection_limits_location_lookups_across_rounds(
+    tmp_path: Path, tool_budget: int
+) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    provider = _provider(corpus, tmp_path / "cache")
+    geocoder = _RecordingGeocoder()
+    app = ResearchApplication(
+        tmp_path / "workspace",
+        extraction_backend=MockReasoningBackend(_location_backend),
+        geocoding_provider=geocoder,
+        allow_unregistered_experimental=True,
+    )
+    run = CollectionCoordinator(app).start(
+        _location_package(),
+        _task(),
+        provider=provider,
+        objective=_objective(),
+        collection_id="collection-location-budget",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(
+            max_rounds=3,
+            max_follow_up_objectives=3,
+            max_reasoning_calls=6,
+            max_tool_calls=tool_budget,
+        ),
+    )
+
+    assert run.state is CollectionRunState.BUDGET_EXHAUSTED
+    assert run.tool_calls == len(geocoder.queries) == tool_budget
+    assert len(run.rounds) == tool_budget
+    assert provider.budget.requests == 2 * tool_budget
+
+
+def test_collection_can_resume_after_geocoding_provider_is_reauthorized(
+    tmp_path: Path,
+) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    provider = _provider(corpus, tmp_path / "cache")
+    workspace = tmp_path / "workspace"
+    geocoder = _RecordingGeocoder()
+    unauthorized = CollectionCoordinator(
+        ResearchApplication(
+            workspace,
+            extraction_backend=MockReasoningBackend(_location_backend),
+            allow_unregistered_experimental=True,
+        )
+    )
+    authorized = CollectionCoordinator(
+        ResearchApplication(
+            workspace,
+            extraction_backend=MockReasoningBackend(_location_backend),
+            geocoding_provider=geocoder,
+            allow_unregistered_experimental=True,
+        )
+    )
+    start_options = {
+        "provider": provider,
+        "objective": _objective(),
+        "collection_id": "collection-location-authorization",
+        "approval": ExecutionApproval.EXPERIMENTAL,
+        "budget": CollectionBudget(
+            max_rounds=3,
+            max_follow_up_objectives=3,
+            max_reasoning_calls=6,
+            max_tool_calls=3,
+        ),
+        "max_rounds_per_call": 1,
+    }
+
+    with pytest.raises(ValueError, match="authorized geocoding provider"):
+        unauthorized.start(_location_package(), _task(), **start_options)
+    with pytest.raises(KeyError):
+        unauthorized.store.get("collection-location-authorization")
+    assert provider.budget.requests == 0
+
+    first = authorized.start(_location_package(), _task(), **start_options)
+    assert first.state is CollectionRunState.PARTIALLY_COMPLETED
+    with pytest.raises(ValueError, match="authorized geocoding provider"):
+        unauthorized.resume(first.collection_id, provider=provider)
+    assert unauthorized.store.get(first.collection_id) == first
+    assert provider.budget.requests == 2
+
+    final = authorized.resume(first.collection_id, provider=provider)
+    assert final.state is CollectionRunState.COMPLETED
+
+
+@pytest.mark.parametrize("failure_operation", ("search", "retrieve"))
+def test_probe_collection_records_work_before_a_provider_failure(
+    tmp_path: Path, failure_operation: str,
+) -> None:
+    class SecondSearchFails(ReplayAcquisitionProvider):
+        def search(self, request: SearchRequest) -> SearchResponse:
+            if request.query == "nitrogen archive":
+                self.budget.begin_request()
+                raise AcquisitionProviderError("Synthetic search failure")
+            return super().search(request)
+
+    corpus = _corpus(tmp_path / "corpus.json")
+    if failure_operation == "search":
+        provider = SecondSearchFails(
+            corpus,
+            cache_root=tmp_path / "cache",
+            budget=AcquisitionBudget(max_requests=12, max_results=12, max_bytes=100_000),
+        )
+    else:
+        provider = _provider(corpus, tmp_path / "cache")
+        provider.fixture["errors"] = {
+            "https://official.synthetic/round-one": "Synthetic retrieval failure"
+        }
+    app = ResearchApplication(
+        tmp_path / "workspace",
+        extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    coordinator = CollectionCoordinator(app)
+    run = coordinator.start(
+        _probe_package(SearchProbePolicy(
+            query_templates=("{terminology} official report", "{terminology} archive"),
+        )),
+        _task(),
+        provider=provider,
+        objective=_objective(),
+        collection_id="collection-probe-failure",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(
+            max_rounds=2, max_follow_up_objectives=2, max_reasoning_calls=3, max_tool_calls=0,
+        ),
+    )
+
+    assert run.state is CollectionRunState.FAILED
+    assert run.stop_reason == "acquisition_provider_failure"
+    (record,) = run.rounds
+    assert record.workflow_run_id is None
+    assert record.search_probes[0].outcome == "relevant_candidates"
+    assert record.search_probes[1].outcome == (
+        "provider_failure" if failure_operation == "search" else "empty"
+    )
+    assert record.acquisition_requests == run.acquisition_requests == (
+        2 if failure_operation == "search" else 3
+    )
+    assert record.acquisition_results == run.acquisition_results == 1
+    assert record.acquired_source_uris == ()
+    assert coordinator.store.get(run.collection_id) == run
+
+
+def test_probe_collection_reopen_enforces_remaining_byte_budget(tmp_path: Path) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    contents = json.loads(corpus.read_text(encoding="utf-8"))["documents"]
+    first_bytes = len(contents["https://official.synthetic/round-one"]["content"].encode())
+    second_bytes = len(contents["https://official.synthetic/round-two"]["content"].encode())
+    workspace = tmp_path / "workspace"
+    application = ResearchApplication(
+        workspace,
+        extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    first = CollectionCoordinator(application).start(
+        _probe_package(SearchProbePolicy(query_templates=("{terminology} official report",))),
+        _task(),
+        provider=_provider(corpus, tmp_path / "cache"),
+        objective=_objective(),
+        collection_id="collection-probe-bytes",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(
+            max_rounds=2,
+            max_follow_up_objectives=2,
+            max_reasoning_calls=4,
+            max_tool_calls=0,
+            max_acquisition_bytes=first_bytes + second_bytes - 1,
+        ),
+        max_rounds_per_call=1,
+    )
+    assert first.state is CollectionRunState.PARTIALLY_COMPLETED
+
+    reopened = ResearchApplication(
+        workspace,
+        extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    provider = _provider(corpus, tmp_path / "cache")
+    stopped = CollectionCoordinator(reopened).resume(first.collection_id, provider=provider)
+
+    assert stopped.state is CollectionRunState.BUDGET_EXHAUSTED
+    assert stopped.stop_reason == "acquisition_budget_exhausted"
+    assert stopped.acquisition_bytes == first_bytes
+    assert stopped.acquisition_requests == 4
+    record = stopped.rounds[1]
+    assert record.search_probes[0].outcome == "relevant_candidates"
+    assert record.workflow_run_id is None
+    assert record.acquired_source_uris == ()
+    assert provider.budget.bytes == 0

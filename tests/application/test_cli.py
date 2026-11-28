@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from hikari.backends.mock import MockReasoningBackend
 from hikari.cli import _parser, main
 from hikari.core.contracts import AgentDefinition
@@ -18,6 +20,8 @@ from hikari.collection.models import (
 from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.discovery.service import DiscoveryObjective
+from hikari.evidence.models import ArtifactType
+from hikari.evidence.store import ArtifactStore
 from hikari.resolution.models import Coordinate, Polygon
 from hikari.workflow.models import WorkflowState
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
@@ -96,8 +100,9 @@ def _approve_package(workspace: Path, package_path: Path) -> None:
     registry.select_for_execution(descriptor.package_digest, actor="test")
 
 
+@pytest.mark.parametrize("use_archive", [False, True])
 def test_cli_runs_and_inspects_integrated_local_workflow(
-    tmp_path: Path, capsys
+    tmp_path: Path, capsys, use_archive: bool
 ) -> None:  # type: ignore[no-untyped-def]
     package_path = tmp_path / "package.json"
     task_path = tmp_path / "task.json"
@@ -118,6 +123,16 @@ def test_cli_runs_and_inspects_integrated_local_workflow(
     evidence_path.write_text(
         "Synthetic station 1 reported 12 degrees Celsius.", encoding="utf-8"
     )
+    if use_archive:
+        artifact = ArtifactStore(workspace / "document-store").put_bytes(
+            evidence_path.read_bytes(),
+            source_uri="https://example.org/measurements",
+            artifact_type=ArtifactType.DOCUMENT,
+            media_type="text/plain",
+        )
+        evidence_arguments = ["--evidence-artifact", artifact.artifact_id]
+    else:
+        evidence_arguments = ["--evidence", str(evidence_path)]
 
     def response(request):  # type: ignore[no-untyped-def]
         fragment_id = request.context["evidence_fragments"][0]["fragment_id"]
@@ -148,8 +163,7 @@ def test_cli_runs_and_inspects_integrated_local_workflow(
             str(package_path),
             "--task",
             str(task_path),
-            "--evidence",
-            str(evidence_path),
+            *evidence_arguments,
             "--run-id",
             "cli-integrated-run",
         ],

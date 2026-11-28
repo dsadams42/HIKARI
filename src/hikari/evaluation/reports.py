@@ -23,6 +23,8 @@ _LABELS = {
     ExperimentTreatment.T5_EXPLICIT_RULE_REFERENCE: "T5 explicit-rule reference",
 }
 
+_SCORING_VERSION = 2
+
 
 def write_evaluation_report(
     destination: Path,
@@ -36,6 +38,7 @@ def write_evaluation_report(
     destination.mkdir(parents=True, exist_ok=True)
     payload = {
         "experiment_id": experiment_id,
+        "scoring_version": _SCORING_VERSION,
         "partition": partition,
         "treatments": {
             treatment.value: {
@@ -55,16 +58,27 @@ def write_evaluation_report(
         f"# Evaluation: {experiment_id}",
         "",
         f"Partition: `{partition}`",
+        f"Scoring version {_SCORING_VERSION}",
         "",
-        "| Treatment | Record correctness | Reference coverage | Correct coverage | Provenance | Reasoning calls |",
-        "|---|---:|---:|---:|---:|---:|",
+        "| Treatment | Record correctness | Reference coverage | Correct coverage | Provenance | Unsupported rate | Support unassessed | Reasoning calls |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for treatment, metrics in treatment_results.items():
+        support_unassessed = metrics.support_unassessed_records
         lines.append(
             f"| {_LABELS[treatment]} | {metrics.record_correctness:.3f} | "
             f"{metrics.reference_coverage:.3f} | {metrics.correct_coverage:.3f} | "
-            f"{metrics.provenance_completeness:.3f} | {metrics.reasoning_calls} |"
+            f"{metrics.provenance_completeness:.3f} | "
+            f"{metrics.unsupported_observation_rate:.3f} | "
+            f"{support_unassessed if support_unassessed is not None else '—'} | "
+            f"{metrics.reasoning_calls} |"
         )
+    lines.extend([
+        "",
+        "Provenance counts records whose citations all resolve to exposed evidence. "
+        "Unsupported rate counts records with invalid citations or failed evaluator checks. "
+        "Support unassessed counts records with resolvable citations and no evaluator annotation.",
+    ])
     if limitations:
         lines.extend(["", "## Limitations", ""])
         lines.extend(f"- {limitation}" for limitation in limitations)

@@ -20,6 +20,17 @@ Planned stages separately evaluate evidence-to-output extraction, multi-evidence
 
 Order- and runtime-identifier-independent record matching now supports project-defined composite keys, field comparisons, and numerical tolerances. Duplicate keys fail rather than being paired arbitrarily. Implemented metrics include field and record correctness, reference coverage, correct coverage, provenance completeness, unsupported-output rate, abstention agreement, reasoning calls, tool calls, and runtime. Machine-readable JSON and human-readable Markdown reports associate results with treatments, dataset partitions, and package digests. Scientific comparability and noninferiority margins must still be defined before final benchmarking.
 
+Provenance completeness is the share of predicted records with a nonempty citation array
+where every ID uniquely resolves to evidence supplied to that treatment. Evaluator-owned
+reference records can declare the required supporting fragments in `evidence_fragment_ids`.
+For an annotated reference, support requires a correct record and all required citations.
+The unsupported rate counts invalid citations and failed evaluator checks across all
+predicted records. The report counts records with resolvable citations and no evaluator
+annotation as support unassessed. Treatment-generated support flags play no role in scoring.
+Comparison matching reserves citation IDs and support flags for evidence assessment.
+Every annotated fragment must be available to at least one treatment. The report records
+scoring version 2 so these metrics can be identified alongside historical results.
+
 ### Acquisition-provider experiment
 
 Codex native web search and Firecrawl are separate acquisition treatments. The provider
@@ -73,6 +84,7 @@ quality scores; no independent scientist adjudicated the proposed methodology.
 An actual bounded Codex T1/T2/T3/T5 run on a deliberately small environmental measurement
 task produced one correct supported temperature and one appropriate abstention in every
 treatment. Record correctness, field correctness, correct coverage, provenance completeness,
-and abstention agreement were all 1.0; unsupported-output rate was 0.0. The result shows the
+and abstention agreement were all 1.0; unsupported-output rate was 0.0 under the original scorer.
+The result shows the
 evaluation and reasoning path function, but the task was not discriminating: learned-package
 adaptation provided no measured improvement over schema-only or raw-demonstration execution.

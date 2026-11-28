@@ -212,6 +212,18 @@ class CoverageObjective(CoverageModel):
     derivation_components: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     minimum_supported_observations: int = Field(default=0, ge=0)
     spatial_policy: SpatialCoveragePolicy | None = None
+    entity_evidence_alternatives: tuple[tuple[str, ...], ...] = ()
+
+    @model_validator(mode="after")
+    def valid_entity_evidence_alternatives(self) -> CoverageObjective:
+        if any(
+            not alternative
+            or any(not attribute.strip() for attribute in alternative)
+            or len(set(alternative)) != len(alternative)
+            for alternative in self.entity_evidence_alternatives
+        ):
+            raise ValueError("entity evidence alternatives require distinct, nonempty attributes")
+        return self
 
 
 class CoverageRecord(CoverageModel):
@@ -234,6 +246,7 @@ class CoverageRecord(CoverageModel):
 
 class CoverageGapKind(str, Enum):
     MISSING_ENTITY_ATTRIBUTE = "missing_entity_attribute"
+    MISSING_ENTITY_EVIDENCE = "missing_entity_evidence"
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"
     INSUFFICIENT_SOURCE_DIVERSITY = "insufficient_source_diversity"
     MISSING_GEOGRAPHY = "missing_geography"

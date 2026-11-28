@@ -36,6 +36,10 @@ class TransportResponse(BaseModel):
 Transport = Callable[[str, dict[str, str], dict[str, str], float], TransportResponse]
 
 
+class _NominatimPolicyDenied(GeocodingDenied, GeocodingProviderError):
+    """Preserve the provider-error contract while identifying a policy denial."""
+
+
 class NominatimConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     endpoint: str = "https://nominatim.openstreetmap.org"
@@ -153,7 +157,9 @@ class NominatimProvider:
         )
         final = urllib.parse.urlparse(response.final_url)
         if final.scheme != "https" or final.hostname != self._host:
-            raise GeocodingProviderError("Nominatim response host is not approved")
+            raise _NominatimPolicyDenied("Nominatim response host is not approved")
+        if response.status in (401, 403):
+            raise _NominatimPolicyDenied(f"Nominatim returned HTTP {response.status}")
         if response.status != 200:
             raise GeocodingProviderError(f"Nominatim returned HTTP {response.status}")
         if len(response.body) > self.config.max_response_bytes:

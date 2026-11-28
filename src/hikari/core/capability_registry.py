@@ -117,8 +117,8 @@ _PURPOSES = {
 
 _OPERATIONS = {
     "task_planning": ("compile_workflow", "bind_task_variables"),
-    "information_discovery": ("plan_queries", "rank_sources"),
-    "information_acquisition": ("local", "replay", "live"),
+    "information_discovery": ("plan_queries", "rank_sources", "track_search_attempts"),
+    "information_acquisition": ("local", "replay", "live", "direct_retrieve"),
     "document_parsing": (
         "parse_text",
         "parse_html",
@@ -141,6 +141,8 @@ _OPERATIONS = {
         "reverse_geocode",
         "rank_candidates",
         "cache_lookup",
+        "assess_location",
+        "provider_fallback",
     ),
     "spatial_coverage_planning": (
         "generate_cells",
@@ -148,8 +150,8 @@ _OPERATIONS = {
         "measure_coverage",
         "rank_spatial_gaps",
     ),
-    "scientific_validation": ("technical", "semantic", "abstain"),
-    "coverage_assessment": ("assess", "target_follow_up"),
+    "scientific_validation": ("technical", "verify_quote", "semantic", "abstain"),
+    "coverage_assessment": ("assess", "assess_entity_readiness", "target_follow_up"),
 }
 
 _LIMITATIONS = {

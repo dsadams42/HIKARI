@@ -141,12 +141,14 @@ resolutions = tuple(
     )
     if item.target_id in {observation_id, observation.entity_id}
     or item.decision.get("chosen_entity_id") == observation.entity_id
+    or item.decision.get("entity_id") == observation.entity_id
 )
 if resolutions:
     st.subheader("Entity and spatial resolution", icon=":material/location_searching:")
     for resolution in resolutions:
         st.json(resolution.model_dump(mode="json"), expanded=False)
 
+quote_required = application.review.quote_requirement(observation) is not None
 with st.form("review_decision", border=True):
     action = st.segmented_control(
         "Decision", ["Accept", "Reject", "Correct", "Defer"], default="Defer"
@@ -166,6 +168,13 @@ with st.form("review_decision", border=True):
         key="review_corrected_unit",
         disabled=action != "Correct",
     )
+    if quote_required:
+        corrected_quote = st.text_area(
+            "Corrected supporting quote",
+            value=observation.extensions.get("supporting_quote") or "",
+            key="review_corrected_quote",
+            disabled=action != "Correct",
+        )
     decide = st.form_submit_button(
         "Record immutable review decision",
         type="primary",
@@ -182,6 +191,14 @@ if decide:
                     "observation_id": f"{observation_id}-correction-{uuid.uuid4().hex[:10]}",
                     "value": json.loads(corrected_value),
                     "unit": corrected_unit or None,
+                    "extensions": {
+                        **observation.extensions,
+                        **(
+                            {"supporting_quote": corrected_quote}
+                            if quote_required
+                            else {}
+                        ),
+                    },
                 }
             )
             event = application.review.correct(

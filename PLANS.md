@@ -2,6 +2,14 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Reusable acquisition and review tools
+
+- [x] Archive authorized direct HTTP retrievals and use them as controlled evidence inputs.
+- [x] Verify exact quotations and optional literal values against cited fragments.
+- [x] Persist candidate-only location decisions from an explicitly configured workflow.
+- [x] Resume collection from recorded search attempts and target the missing attributes of an acceptable evidence group.
+- [x] Verify citation resolution and evaluator-owned source support in comparative scoring.
+
 ## Current sprint: foundational execution substrate
 
 - [x] Establish HIKARI identity, branding, independent repository, and static documentation.

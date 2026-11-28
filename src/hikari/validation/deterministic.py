@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from pint import UndefinedUnitError, UnitRegistry
 
 from hikari.evidence.models import EvidenceFragment, Observation
+from hikari.validation.quotes import verify_quote
 from hikari.validation.models import (
     ConstraintStatus,
     ScientificValidationPolicy,
@@ -25,14 +26,33 @@ class DeterministicObservationValidator:
         policy: ScientificValidationPolicy,
         fragments: Iterable[EvidenceFragment],
     ) -> TechnicalValidationReport:
-        available = {fragment.fragment_id for fragment in fragments}
+        fragment_by_id = {fragment.fragment_id: fragment for fragment in fragments}
         errors = [
             f"Referenced evidence fragment does not exist: {identifier}"
             for identifier in observation.evidence_fragment_ids
-            if identifier not in available
+            if identifier not in fragment_by_id
         ]
         warnings: list[str] = []
         checked: list[str] = []
+        quote_check = None
+        for requirement in policy.quote_requirements:
+            if requirement.attribute_id != observation.attribute_id or observation.value is None:
+                continue
+            quote_check = verify_quote(
+                observation.extensions.get("supporting_quote"),
+                (
+                    fragment_by_id[identifier]
+                    for identifier in observation.evidence_fragment_ids
+                    if identifier in fragment_by_id
+                ),
+                require_literal_value=requirement.require_literal_value,
+                value=observation.value,
+            )
+            if not quote_check.quote_fragment_ids:
+                errors.append("Required exact supporting quote was not found in cited fragments.")
+            elif quote_check.literal_value_found is False:
+                errors.append("Required literal observation value was not found in its quote.")
+            break
         for constraint in policy.constraints:
             if constraint.attribute_id != observation.attribute_id:
                 continue
@@ -52,6 +72,7 @@ class DeterministicObservationValidator:
             errors=tuple(errors),
             warnings=tuple(warnings),
             checked_constraint_ids=tuple(checked),
+            quote_check=quote_check,
         )
 
     def _constraint_violations(

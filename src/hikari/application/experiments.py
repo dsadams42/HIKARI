@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from hikari.evaluation.matching import MatchingConfig, match_records
-from hikari.evaluation.metrics import EvaluationMetrics, calculate_metrics
+from hikari.evaluation.metrics import EvaluationMetrics, calculate_metrics, citation_fragment_ids
 from hikari.evaluation.reports import write_evaluation_report
 from hikari.evaluation.treatments import (
     ExperimentTreatment,
@@ -27,6 +28,14 @@ class ComparativeExperimentResult(BaseModel):
     report_json: str
     report_markdown: str
     treatment_runs_json: str
+
+
+def _exposed_fragment_ids(spec: TreatmentSpec) -> frozenset[str]:
+    counts = Counter(
+        identifier for fragment in spec.evidence
+        if isinstance(identifier := fragment.get("fragment_id"), str) and identifier.strip()
+    )
+    return frozenset(identifier for identifier, count in counts.items() if count == 1)
 
 
 class ComparativeExperimentService:
@@ -48,10 +57,34 @@ class ComparativeExperimentService:
     ) -> ComparativeExperimentResult:
         if partition == "adaptation":
             raise ValueError("adaptation records are not independent evaluation tasks")
+        matched_fields = set(matching.key_fields) | (
+            set(matching.evaluated_fields) - set(matching.ignored_fields)
+        )
+        reserved_fields = matched_fields & {"evidence_fragment_ids", "supported"}
+        if reserved_fields:
+            raise ValueError(
+                "Evidence metadata cannot be used for comparison record matching: "
+                + ", ".join(sorted(reserved_fields))
+            )
         runner = TreatmentRunner()
+        evidence_by_spec = tuple(_exposed_fragment_ids(spec) for spec in specs)
+        exposed_anywhere = frozenset().union(*evidence_by_spec)
+        reference_evidence: dict[int, frozenset[str]] = {}
+        for index, reference in enumerate(references):
+            if "evidence_fragment_ids" not in reference:
+                continue
+            identifiers = citation_fragment_ids(reference["evidence_fragment_ids"])
+            if not identifiers:
+                raise ValueError(f"reference {index} requires nonempty evidence fragment IDs")
+            if unknown := identifiers - exposed_anywhere:
+                raise ValueError(
+                    f"reference {index} cites evidence unavailable to every treatment: "
+                    + ", ".join(sorted(unknown))
+                )
+            reference_evidence[index] = identifiers
         metrics: dict[ExperimentTreatment, EvaluationMetrics] = {}
         runs = {}
-        for spec in specs:
+        for spec, exposed_fragment_ids in zip(specs, evidence_by_spec, strict=True):
             try:
                 executor = executors[spec.treatment]
             except KeyError as exc:
@@ -65,6 +98,8 @@ class ComparativeExperimentService:
                 matched,
                 predictions=run.output.records,
                 reference_count=len(references),
+                exposed_fragment_ids=exposed_fragment_ids,
+                reference_evidence=reference_evidence,
                 expected_abstention_keys=expected_abstention_keys,
                 actual_abstention_keys=set(run.output.abstention_keys),
                 reasoning_calls=run.output.reasoning_calls,

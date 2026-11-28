@@ -13,6 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from hikari.core.contracts import AgentDefinition, IDENTIFIER_PATTERN
 from hikari.core.capabilities import KNOWN_CAPABILITIES
 from hikari.coverage.models import CoverageObjective
+from hikari.discovery.service import SearchProbePolicy
+from hikari.geocoding.assessment import LocationScope
 from hikari.resolution.models import EntityCandidate, Polygon
 from hikari.transformations.models import DeclarativeRule
 from hikari.validation.models import ScientificValidationPolicy
@@ -153,6 +155,12 @@ class CapabilityGap(ProjectModel):
     known_capability: bool
 
 
+class LocationResolutionPolicy(ProjectModel):
+    query_attribute: str = Field(min_length=1)
+    scope: LocationScope
+    max_lookups: int = Field(default=1, ge=1, le=10)
+
+
 class ProjectPackage(ProjectModel):
     """Externalized scientific knowledge consumed by the generalized runtime."""
 
@@ -180,6 +188,8 @@ class ProjectPackage(ProjectModel):
     entity_resolution_candidates: tuple[EntityCandidate, ...] = ()
     spatial_regions: tuple[Polygon, ...] = ()
     language_policy: LanguagePolicy | None = None
+    location_resolution_policy: LocationResolutionPolicy | None = None
+    search_probe_policy: SearchProbePolicy | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -207,6 +217,23 @@ class ProjectPackage(ProjectModel):
                     + ", ".join(sorted(missing_language_capabilities))
                 )
         declared = set(self.required_capabilities)
+        if self.location_resolution_policy is not None and not {
+            "geocoding", "evidence_extraction", "scientific_validation"
+        } <= declared:
+            raise ValueError(
+                "location resolution policy requires geocoding, evidence extraction, "
+                "and scientific validation"
+            )
+        if self.search_probe_policy is not None and not {
+            "information_discovery", "information_acquisition"
+        } <= declared:
+            raise ValueError("search probe policy requires discovery and acquisition")
+        if (
+            self.validation_policy is not None
+            and self.validation_policy.quote_requirements
+            and "scientific_validation" not in declared
+        ):
+            raise ValueError("quote requirements require scientific validation")
         for agent in self.agents:
             unknown = set(agent.capabilities) - declared
             if unknown:

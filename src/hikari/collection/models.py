@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.coverage.models import CoverageReport
-from hikari.discovery.service import DiscoveryObjective
+from hikari.discovery.service import DiscoveryObjective, SearchProbeAttempt
 from hikari.workflow.models import WorkflowState
 
 
@@ -53,11 +53,12 @@ class CollectionBudget(CollectionModel):
 
 class CollectionRound(CollectionModel):
     round_number: int = Field(gt=0)
-    workflow_run_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    workflow_run_id: str | None = Field(pattern=IDENTIFIER_PATTERN)
     task_id: str = Field(pattern=IDENTIFIER_PATTERN)
     objective: DiscoveryObjective
     targeted_gap_ids: tuple[str, ...] = ()
     queries: tuple[str, ...]
+    search_probes: tuple[SearchProbeAttempt, ...] = ()
     acquired_source_uris: tuple[str, ...]
     artifact_ids: tuple[str, ...]
     observation_ids: tuple[str, ...]

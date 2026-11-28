@@ -31,7 +31,22 @@ def load_project_package(path: Path) -> ProjectPackage:
 def package_digest(package: ProjectPackage) -> str:
     """Return a stable SHA-256 digest of all executable package content."""
 
-    return package_content_digest(package.model_dump(mode="json"))
+    return package_content_digest(package_document(package))
+
+
+def package_document(package: ProjectPackage) -> dict[str, Any]:
+    """Serialize optional new policy only when present, preserving legacy digests."""
+    document = package.model_dump(mode="json")
+    for field in ("location_resolution_policy", "search_probe_policy"):
+        if document[field] is None:
+            del document[field]
+    validation = document["validation_policy"]
+    if validation is not None and not validation["quote_requirements"]:
+        del validation["quote_requirements"]
+    coverage = document["coverage_objective"]
+    if coverage is not None and not coverage["entity_evidence_alternatives"]:
+        del coverage["entity_evidence_alternatives"]
+    return document
 
 
 def package_content_digest(content: dict[str, Any]) -> str:

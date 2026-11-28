@@ -3,9 +3,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
-from hikari.discovery.service import DiscoveryObjective, ScientificDiscoveryService
+from hikari.discovery.service import (
+    DiscoveryObjective,
+    ScientificDiscoveryService,
+    SearchProbePolicy,
+)
 
 
 def _provider(tmp_path: Path) -> ReplayAcquisitionProvider:
@@ -119,3 +125,97 @@ def test_discovery_refines_empty_query_and_deduplicates_sources(tmp_path: Path) 
     )
     assert len(result.ranked_candidates) == 1
     assert result.duplicate_uris == ("https://data.example/elevation",)
+    assert result.search_probes == ()
+
+
+def test_configured_probes_continue_and_record_productivity(tmp_path: Path) -> None:
+    provider = _provider(tmp_path)
+    objective = DiscoveryObjective(
+        scientific_need="Find northern monitoring data.",
+        terminology=("nitrogen", "monitoring"),
+        geographic_constraints=("north",),
+        temporal_constraints=("2025",),
+        required_attributes=("measurement",),
+        max_queries=4,
+        max_selected_sources=1,
+    )
+    official_query = "nitrogen monitoring north official report"
+    official_candidate = provider.fixture["searches"][official_query][0]
+    provider.fixture["searches"] = {
+        official_query: [official_candidate],
+        "nitrogen monitoring north 2025": [official_candidate],
+        "2025 measurement": [
+            {"uri": "https://noise.example/unrelated", "title": "Unrelated page"}
+        ],
+    }
+    result = ScientificDiscoveryService(provider).discover(
+        objective,
+        probe_policy=SearchProbePolicy(
+            query_templates=(
+                "{terminology} {geography} official report",
+                " {terminology}  {geography} official report ",
+                "{terminology} {geography} {temporal}",
+                "{temporal} {attributes}",
+                "{attributes} dataset",
+                "{geography} archive",
+            )
+        ),
+    )
+
+    assert result.queries == (
+        official_query,
+        "nitrogen monitoring north 2025",
+        "2025 measurement",
+        "measurement dataset",
+    )
+    assert [attempt.outcome for attempt in result.search_probes] == [
+        "relevant_candidates",
+        "duplicate_only",
+        "no_relevant_candidates",
+        "empty",
+    ]
+    uri = "https://official.example/north-nitrogen"
+    assert result.search_probes[0].relevant_candidate_uris == (uri,)
+    assert result.search_probes[1].duplicate_uris == (uri,)
+    assert result.duplicate_uris == (uri,)
+    assert tuple(source.uri for source in result.selected) == (uri,)
+    assert provider.budget.requests == 4
+
+
+@pytest.mark.parametrize(
+    "template",
+    (
+        "{terminology[0]}",
+        "{geography.__class__}",
+        "{temporal!r}",
+        "{attributes:}",
+        "{}",
+    ),
+)
+def test_probe_template_rejects_python_format_expressions(template: str) -> None:
+    with pytest.raises(ValueError, match="unsupported placeholder"):
+        SearchProbePolicy(query_templates=(template,))
+
+
+def test_search_probes_reserve_requested_capacity_to_acquire_evidence(tmp_path: Path) -> None:
+    provider = _provider(tmp_path)
+    service = ScientificDiscoveryService(provider)
+    result = service.discover(
+        DiscoveryObjective(
+            scientific_need="Find northern monitoring data.",
+            terminology=("nitrogen", "monitoring"),
+            geographic_constraints=("north",),
+        ),
+        probe_policy=SearchProbePolicy(
+            query_templates=(
+                "{terminology} {geography} official report",
+                "{terminology} archive",
+            )
+        ),
+        max_acquisition_requests=2,
+    )
+
+    assert result.queries == ("nitrogen monitoring north official report",)
+    assert len(result.selected) == 1
+    assert service.acquire_selected(result)[0].uri == "https://official.example/north-nitrogen"
+    assert provider.budget.requests == 2

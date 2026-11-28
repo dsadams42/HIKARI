@@ -141,7 +141,9 @@ if st.button(
                 (supported,), reasoning_calls=0
             ),
         },
-        references=({"entity_id": "synthetic-station-1", "value": 4.0},),
+        references=({
+            "entity_id": "synthetic-station-1", "value": 4.0, "evidence_fragment_ids": ["f-1"],
+        },),
         matching=MatchingConfig(
             key_fields=("entity_id",),
             evaluated_fields=("value",),

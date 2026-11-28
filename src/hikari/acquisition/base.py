@@ -6,6 +6,9 @@ import hashlib
 import json
 import os
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +48,7 @@ class BudgetTracker:
         self.requests = 0
         self.results = 0
         self.bytes = 0
+        self._byte_cap: ContextVar[int | None] = ContextVar("acquisition_byte_cap", default=None)
 
     def begin_request(self) -> None:
         if self.requests >= self.budget.max_requests:
@@ -57,9 +61,26 @@ class BudgetTracker:
         self.results += count
 
     def add_bytes(self, count: int) -> None:
-        if self.bytes + count > self.budget.max_bytes:
+        if count > self.remaining_bytes:
             raise AcquisitionBudgetExceeded("acquisition byte budget exhausted")
         self.bytes += count
+
+    @property
+    def remaining_bytes(self) -> int:
+        cap = self._byte_cap.get()
+        maximum = self.budget.max_bytes if cap is None else min(cap, self.budget.max_bytes)
+        return max(0, maximum - self.bytes)
+
+    @contextmanager
+    def limit_bytes(self, remaining: int) -> Iterator[None]:
+        """Apply an additional bound for one caller without replacing provider policy."""
+        if remaining < 0:
+            raise ValueError("remaining acquisition bytes cannot be negative")
+        token = self._byte_cap.set(self.bytes + min(remaining, self.remaining_bytes))
+        try:
+            yield
+        finally:
+            self._byte_cap.reset(token)
 
 
 class AcquisitionCache:

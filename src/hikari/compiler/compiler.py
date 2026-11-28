@@ -42,6 +42,7 @@ _RUNTIME_CAPABILITY_ORDER = (
     "deterministic_transformation",
     "evidence_synthesis",
     "scientific_validation",
+    "geocoding",
     "spatial_coverage_planning",
     "coverage_assessment",
 )
@@ -197,7 +198,10 @@ class ProjectExecutionCompiler:
         )
         actual_budget = budget or ExecutionBudget(
             max_reasoning_calls=max(1, expected_reasoning_calls),
-            max_tool_calls=0,
+            max_tool_calls=(
+                package.location_resolution_policy.max_lookups
+                if package.location_resolution_policy is not None else 0
+            ),
             max_retries=0,
         )
         operations = _build_operations(package, steps, actual_budget)
@@ -366,6 +370,7 @@ def _build_operations(
     operations: list[WorkflowOperation] = []
     previous: str | None = None
     for step in steps:
+        geocoding_policy = package.location_resolution_policy if step == "geocoding" else None
         operation_id = step.replace("_", "-")
         if step == "task_binding":
             kind = OperationKind.SYSTEM
@@ -391,6 +396,19 @@ def _build_operations(
                 agent_id=agent_id,
                 configuration={
                     "package_workflow_step": step,
+                    **(
+                        {"quote_requirements": [
+                            item.model_dump(mode="json")
+                            for item in package.validation_policy.quote_requirements
+                        ]}
+                        if step == "scientific_validation"
+                        and package.validation_policy is not None
+                        and package.validation_policy.quote_requirements else {}
+                    ),
+                    **(
+                        {"location_resolution_policy": geocoding_policy.model_dump(mode="json")}
+                        if geocoding_policy is not None else {}
+                    ),
                     **(
                         {
                             "spatial_policy": (
@@ -430,7 +448,10 @@ def _build_operations(
                         max_reasoning_calls=max(
                             1, _expected_reasoning_calls(package, step)
                         ),
-                        max_tool_calls=0,
+                        max_tool_calls=(
+                            min(geocoding_policy.max_lookups, workflow_budget.max_tool_calls)
+                            if geocoding_policy is not None else 0
+                        ),
                         max_retries=workflow_budget.max_retries,
                         timeout_seconds=workflow_budget.timeout_seconds,
                     )
@@ -438,7 +459,7 @@ def _build_operations(
                     else ExecutionBudget()
                 ),
                 expected_reasoning_calls=_expected_reasoning_calls(package, step),
-                expected_tool_calls=0,
+                expected_tool_calls=int(geocoding_policy is not None),
                 retryable=kind is OperationKind.CAPABILITY,
                 requires_human_input=kind is OperationKind.HUMAN_GATE,
             )

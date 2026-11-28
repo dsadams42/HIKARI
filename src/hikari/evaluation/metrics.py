@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Set
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,6 +19,7 @@ class EvaluationMetrics(BaseModel):
     correct_coverage: float = Field(ge=0, le=1)
     provenance_completeness: float = Field(ge=0, le=1)
     unsupported_observation_rate: float = Field(ge=0, le=1)
+    support_unassessed_records: int | None = Field(default=None, ge=0)
     appropriate_abstention: float | None = Field(default=None, ge=0, le=1)
     matched_records: int = Field(ge=0)
     reference_records: int = Field(ge=0)
@@ -32,6 +34,8 @@ def calculate_metrics(
     *,
     predictions: list[dict[str, Any]] | tuple[dict[str, Any], ...],
     reference_count: int,
+    exposed_fragment_ids: Set[str] = frozenset(),
+    reference_evidence: Mapping[int, Set[str]] | None = None,
     expected_abstention_keys: set[tuple[Any, ...]] | None = None,
     actual_abstention_keys: set[tuple[Any, ...]] | None = None,
     reasoning_calls: int = 0,
@@ -43,10 +47,20 @@ def calculate_metrics(
     fields = [field for match in matching.matches for field in match.fields]
     correct_fields = sum(field.correct for field in fields)
     prediction_count = len(predictions)
-    with_provenance = sum(
-        bool(prediction.get("evidence_fragment_ids")) for prediction in predictions
-    )
-    unsupported = sum(prediction.get("supported") is False for prediction in predictions)
+    with_provenance = unsupported = support_unassessed = 0
+    reference_evidence = reference_evidence or {}
+    matches_by_prediction = {match.prediction_index: match for match in matching.matches}
+    for index, prediction in enumerate(predictions):
+        citations = citation_fragment_ids(prediction.get("evidence_fragment_ids"))
+        if not citations or not citations <= exposed_fragment_ids:
+            unsupported += 1
+            continue
+        with_provenance += 1
+        match = matches_by_prediction.get(index)
+        if match is None or (expected := reference_evidence.get(match.reference_index)) is None:
+            support_unassessed += 1
+        elif not match.record_correct or not expected <= citations:
+            unsupported += 1
     abstention = _abstention_score(
         expected_abstention_keys, actual_abstention_keys
     )
@@ -57,6 +71,7 @@ def calculate_metrics(
         correct_coverage=correct_records / reference_count if reference_count else 0,
         provenance_completeness=with_provenance / prediction_count if prediction_count else 0,
         unsupported_observation_rate=unsupported / prediction_count if prediction_count else 0,
+        support_unassessed_records=support_unassessed,
         appropriate_abstention=abstention,
         matched_records=matched,
         reference_records=reference_count,
@@ -65,6 +80,15 @@ def calculate_metrics(
         tool_calls=tool_calls,
         runtime_seconds=runtime_seconds,
     )
+
+
+def citation_fragment_ids(value: object) -> frozenset[str]:
+    """Read a complete citation array or return an empty set for invalid input."""
+    if not isinstance(value, (list, tuple)) or not all(
+        isinstance(identifier, str) and identifier.strip() for identifier in value
+    ):
+        return frozenset()
+    return frozenset(value)
 
 
 def _abstention_score(
@@ -78,4 +102,4 @@ def _abstention_score(
     return len(expected & actual) / len(union) if union else 1.0
 
 
-__all__ = ["EvaluationMetrics", "calculate_metrics"]
+__all__ = ["EvaluationMetrics", "calculate_metrics", "citation_fragment_ids"]

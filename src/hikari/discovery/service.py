@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import re
+from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from hikari.acquisition.base import AcquisitionProvider
+from hikari.acquisition.base import (
+    AcquisitionBudgetExceeded,
+    AcquisitionError,
+    AcquisitionProvider,
+)
 from hikari.acquisition.models import (
     RetrievalRequest,
     RetrievedArtifact,
@@ -44,6 +49,43 @@ class DiscoveryObjective(DiscoveryModel):
     max_selected_sources: int = Field(default=5, ge=1, le=20)
 
 
+_QUERY_PLACEHOLDER = re.compile(r"\{(terminology|geography|temporal|attributes)\}")
+
+
+class SearchProbePolicy(DiscoveryModel):
+    """Ordered project-authored search variants for each discovery objective."""
+
+    query_templates: tuple[Annotated[str, Field(min_length=1, max_length=500)], ...] = (
+        Field(min_length=1, max_length=10)
+    )
+
+    @field_validator("query_templates")
+    @classmethod
+    def validate_placeholders(cls, templates: tuple[str, ...]) -> tuple[str, ...]:
+        for template in templates:
+            if not template.strip():
+                raise ValueError("search probe template must contain query text")
+            if re.search(r"[{}]", _QUERY_PLACEHOLDER.sub("", template)):
+                raise ValueError("search probe template contains an unsupported placeholder")
+        return templates
+
+
+class SearchProbeAttempt(DiscoveryModel):
+    query: str = Field(min_length=1, max_length=500)
+    outcome: Literal[
+        "empty",
+        "duplicate_only",
+        "no_relevant_candidates",
+        "relevant_candidates",
+        "budget_exhausted",
+        "provider_failure",
+    ]
+    candidate_count: int = Field(ge=0)
+    new_candidate_uris: tuple[str, ...]
+    duplicate_uris: tuple[str, ...]
+    relevant_candidate_uris: tuple[str, ...]
+
+
 class RankedSource(DiscoveryModel):
     uri: str
     title: str
@@ -60,6 +102,25 @@ class DiscoveryResult(DiscoveryModel):
     ranked_candidates: tuple[RankedSource, ...]
     selected: tuple[RankedSource, ...]
     duplicate_uris: tuple[str, ...]
+    search_probes: tuple[SearchProbeAttempt, ...] = ()
+    has_untried_probes: bool = False
+
+
+class DiscoveryNoSources(ValueError):
+    """Discovery completed and its search history can be recorded without evidence."""
+
+    def __init__(self, result: DiscoveryResult) -> None:
+        super().__init__("scientific discovery found no evidence worth acquiring")
+        self.result = result
+
+
+class DiscoveryAcquisitionError(AcquisitionError):
+    """Preserve probe history when a search or retrieval cannot finish."""
+
+    def __init__(self, result: DiscoveryResult, cause: AcquisitionError) -> None:
+        super().__init__(str(cause))
+        self.result = result
+        self.cause = cause
 
 
 def spatial_bounds_label(
@@ -78,62 +139,167 @@ class ScientificDiscoveryService:
     def __init__(self, provider: AcquisitionProvider) -> None:
         self.provider = provider
 
-    def discover(self, objective: DiscoveryObjective) -> DiscoveryResult:
-        queries = self._queries(objective)
+    def discover(
+        self,
+        objective: DiscoveryObjective,
+        *,
+        probe_policy: SearchProbePolicy | None = None,
+        prior_probes: tuple[SearchProbeAttempt, ...] = (),
+        prior_acquired_uris: tuple[str, ...] = (),
+        max_acquisition_requests: int | None = None,
+        max_acquisition_results: int | None = None,
+    ) -> DiscoveryResult:
+        queries = (
+            self._queries(objective)
+            if probe_policy is None
+            else self._probe_queries(objective, probe_policy, prior_probes)
+        )
+        max_queries = objective.max_queries
+        max_selected_sources = objective.max_selected_sources
+        request_capacity = None
+        result_capacity = None
+        if probe_policy is not None and queries:
+            tracker = self.provider.budget
+            request_capacity = tracker.budget.max_requests - tracker.requests
+            if max_acquisition_requests is not None:
+                request_capacity = min(request_capacity, max_acquisition_requests)
+            if request_capacity < 2:
+                raise AcquisitionBudgetExceeded(
+                    "scientific discovery requires budget for search and retrieval"
+                )
+            result_capacity = tracker.budget.max_results - tracker.results
+            if max_acquisition_results is not None:
+                result_capacity = min(result_capacity, max_acquisition_results)
+            if result_capacity <= 0:
+                raise AcquisitionBudgetExceeded("acquisition result budget exhausted")
+            max_queries = min(max_queries, request_capacity - 1)
         used_queries: list[str] = []
-        candidates: list[SearchCandidate] = []
-        for index, query in enumerate(queries[: objective.max_queries], start=1):
+        search_probes: list[SearchProbeAttempt] = []
+        search_error: AcquisitionError | None = None
+        unique: dict[str, RankedSource] = {}
+        duplicates: set[str] = set()
+        seen_uris = set(prior_acquired_uris) if probe_policy is not None else set()
+        for index, query in enumerate(queries[:max_queries], start=1):
+            limit = max(objective.max_selected_sources * 3, 5)
+            if result_capacity is not None:
+                limit = min(limit, result_capacity)
+                if limit <= 0:
+                    break
             used_queries.append(query)
-            response = self.provider.search(
-                SearchRequest(
-                    request_id=f"discovery-search-{index}",
+            try:
+                response = self.provider.search(
+                    SearchRequest(
+                        request_id=f"discovery-search-{index}",
+                        query=query,
+                        limit=limit,
+                    )
+                )
+            except AcquisitionError as exc:
+                if probe_policy is None:
+                    raise
+                search_error = exc
+                search_probes.append(
+                    SearchProbeAttempt(
+                        query=query,
+                        outcome=(
+                            "budget_exhausted"
+                            if isinstance(exc, AcquisitionBudgetExceeded)
+                            else "provider_failure"
+                        ),
+                        candidate_count=0,
+                        new_candidate_uris=(),
+                        duplicate_uris=(),
+                        relevant_candidate_uris=(),
+                    )
+                )
+                break
+            if result_capacity is not None:
+                result_capacity -= len(response.candidates)
+            new_sources: list[RankedSource] = []
+            probe_duplicates: set[str] = set()
+            for candidate in response.candidates:
+                if candidate.uri in seen_uris:
+                    probe_duplicates.add(candidate.uri)
+                    continue
+                seen_uris.add(candidate.uri)
+                ranked_source = self._rank(candidate, objective)
+                unique[candidate.uri] = ranked_source
+                new_sources.append(ranked_source)
+            duplicates.update(probe_duplicates)
+            if probe_policy is None:
+                if response.candidates:
+                    break
+                continue
+            relevant_uris = tuple(
+                source.uri for source in new_sources if source.relevance_score > 0
+            )
+            if not response.candidates:
+                outcome = "empty"
+            elif not new_sources:
+                outcome = "duplicate_only"
+            elif not relevant_uris:
+                outcome = "no_relevant_candidates"
+            else:
+                outcome = "relevant_candidates"
+            search_probes.append(
+                SearchProbeAttempt(
                     query=query,
-                    limit=max(objective.max_selected_sources * 3, 5),
+                    outcome=outcome,
+                    candidate_count=len(response.candidates),
+                    new_candidate_uris=tuple(source.uri for source in new_sources),
+                    duplicate_uris=tuple(sorted(probe_duplicates)),
+                    relevant_candidate_uris=relevant_uris,
                 )
             )
-            candidates.extend(response.candidates)
-            if response.candidates:
-                break
-        unique: dict[str, SearchCandidate] = {}
-        duplicates: list[str] = []
-        for candidate in candidates:
-            if candidate.uri in unique:
-                duplicates.append(candidate.uri)
-            else:
-                unique[candidate.uri] = candidate
         ranked = tuple(
             sorted(
-                (self._rank(candidate, objective) for candidate in unique.values()),
+                unique.values(),
                 key=lambda item: (-item.relevance_score, -item.authority_score, item.uri),
             )
         )
+        if request_capacity is not None:
+            max_selected_sources = min(
+                max_selected_sources, request_capacity - len(used_queries)
+            )
         selected = tuple(
             candidate
             for candidate in ranked
             if candidate.relevance_score > 0
-        )[: objective.max_selected_sources]
-        return DiscoveryResult(
+        )[:max_selected_sources]
+        result = DiscoveryResult(
             objective=objective,
             queries=tuple(used_queries),
             ranked_candidates=ranked,
             selected=selected,
-            duplicate_uris=tuple(sorted(set(duplicates))),
+            duplicate_uris=tuple(sorted(duplicates)),
+            search_probes=tuple(search_probes),
+            has_untried_probes=(
+                probe_policy is not None and len(used_queries) < len(queries)
+            ),
         )
+        if search_error is not None:
+            raise DiscoveryAcquisitionError(result, search_error) from search_error
+        return result
 
     def acquire_selected(
         self, result: DiscoveryResult
     ) -> tuple[RetrievedArtifact, ...]:
-        return tuple(
-            self.provider.retrieve(
-                RetrievalRequest(
-                    request_id=f"discovery-retrieve-{index}", uri=source.uri
+        try:
+            return tuple(
+                self.provider.retrieve(
+                    RetrievalRequest(
+                        request_id=f"discovery-retrieve-{index}", uri=source.uri
+                    )
                 )
+                for index, source in enumerate(result.selected, start=1)
             )
-            for index, source in enumerate(result.selected, start=1)
-        )
+        except AcquisitionError as exc:
+            if not result.search_probes:
+                raise
+            raise DiscoveryAcquisitionError(result, exc) from exc
 
     @staticmethod
-    def _queries(objective: DiscoveryObjective) -> tuple[str, ...]:
+    def _geography(objective: DiscoveryObjective) -> tuple[str, ...]:
         geographic_constraints = list(objective.geographic_constraints)
         if (
             objective.spatial_target is not None
@@ -142,8 +308,12 @@ class ScientificDiscoveryService:
             not in geographic_constraints
         ):
             geographic_constraints.append(objective.spatial_target.geographic_label)
+        return tuple(geographic_constraints)
+
+    @classmethod
+    def _queries(cls, objective: DiscoveryObjective) -> tuple[str, ...]:
         core = " ".join(
-            (*objective.terminology, *geographic_constraints)
+            (*objective.terminology, *cls._geography(objective))
         ).strip()
         values = [f"{core} official report".strip(), core]
         if objective.temporal_constraints:
@@ -151,6 +321,29 @@ class ScientificDiscoveryService:
                 1, f"{core} {' '.join(objective.temporal_constraints)}".strip()
             )
         return tuple(dict.fromkeys(value for value in values if value))
+
+    @classmethod
+    def _probe_queries(
+        cls,
+        objective: DiscoveryObjective,
+        policy: SearchProbePolicy,
+        prior_probes: tuple[SearchProbeAttempt, ...],
+    ) -> tuple[str, ...]:
+        terms = {
+            "terminology": " ".join(objective.terminology),
+            "geography": " ".join(cls._geography(objective)),
+            "temporal": " ".join(objective.temporal_constraints),
+            "attributes": " ".join(objective.required_attributes),
+        }
+        seen = {probe.query for probe in prior_probes}
+        queries: list[str] = []
+        for template in policy.query_templates:
+            rendered = _QUERY_PLACEHOLDER.sub(lambda match: terms[match[1]], template)
+            query = " ".join(rendered.split())
+            if query and query not in seen:
+                queries.append(query)
+                seen.add(query)
+        return tuple(queries)
 
     @staticmethod
     def _rank(
@@ -200,10 +393,14 @@ class ScientificDiscoveryService:
 
 
 __all__ = [
+    "DiscoveryAcquisitionError",
+    "DiscoveryNoSources",
     "DiscoveryObjective",
     "DiscoveryResult",
     "RankedSource",
     "ScientificDiscoveryService",
+    "SearchProbeAttempt",
+    "SearchProbePolicy",
     "SpatialDiscoveryTarget",
     "spatial_bounds_label",
 ]

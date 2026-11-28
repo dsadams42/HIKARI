@@ -193,9 +193,12 @@ if packages:
                     descriptor.package_digest, actor=actor, rationale=rationale
                 )
             if descriptor.state is PackageState.VALIDATED:
+                available_capabilities = set(IMPLEMENTED_CAPABILITIES)
+                if package.location_resolution_policy is not None:
+                    available_capabilities.add("geocoding")
                 descriptor = lifecycle.mark_executable(
                     descriptor.package_digest,
-                    available_capabilities=set(IMPLEMENTED_CAPABILITIES),
+                    available_capabilities=available_capabilities,
                     actor=actor,
                     rationale=rationale,
                 )

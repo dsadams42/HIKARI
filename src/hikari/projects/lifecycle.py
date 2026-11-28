@@ -16,6 +16,7 @@ from hikari.projects.loader import (
     compare_packages,
     package_content_digest,
     package_digest,
+    package_document,
 )
 from hikari.projects.models import KnowledgeStatus, ProjectPackage
 
@@ -196,7 +197,7 @@ class PackageLifecycleRegistry:
                     package.contract_version,
                     parent_digest,
                     PackageState.CANDIDATE.value,
-                    package.model_dump_json(),
+                    json.dumps(package_document(package)),
                     now.isoformat(),
                 ),
             )

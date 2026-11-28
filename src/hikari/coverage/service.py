@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable
 
 from hikari.coverage.models import (
@@ -54,6 +54,8 @@ class CoverageService:
                     attribute=attribute,
                 )
             )
+        if objective.entity_evidence_alternatives:
+            gaps.extend(_entity_evidence_gaps(objective, records))
         for record in supported:
             if record.conflicting:
                 gaps.append(
@@ -288,6 +290,65 @@ class GapDrivenCollectionLoop:
             iterations_completed=len(iterations),
             stop_reason=reason,
         )
+
+
+def _entity_evidence_gaps(
+    objective: CoverageObjective, records: tuple[CoverageRecord, ...]
+) -> list[CoverageGap]:
+    entities = set(objective.required_entities) or {record.entity_id for record in records}
+    if not entities:
+        return [
+            _gap(
+                CoverageGapKind.MISSING_ENTITY_EVIDENCE,
+                90,
+                "entity-discovery",
+                "No entity is available for evidence completion.",
+                "Discover an entity and collect supporting evidence for it.",
+            )
+        ]
+
+    fragments_by_pair: dict[tuple[str, str], set[str]] = defaultdict(set)
+    families_by_pair: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for record in records:
+        if (
+            record.supported
+            and not record.conflicting
+            and record.review_status not in {"rejected", "corrected", "deferred"}
+        ):
+            pair = (record.entity_id, record.attribute_id)
+            fragments_by_pair[pair].update(record.evidence_fragment_ids)
+            families_by_pair[pair].update(record.source_family_ids)
+
+    gaps: list[CoverageGap] = []
+    for entity in sorted(entities):
+        supported = {
+            attribute
+            for (entity_id, attribute), fragments in fragments_by_pair.items()
+            if entity_id == entity
+            and len(fragments) >= objective.minimum_evidence_fragments
+            and len(families_by_pair[(entity_id, attribute)])
+            >= objective.minimum_source_families_per_attribute
+        }
+        missing = min(
+            (
+                tuple(attribute for attribute in alternative if attribute not in supported)
+                for alternative in objective.entity_evidence_alternatives
+            ),
+            key=len,
+        )
+        for attribute in missing:
+            gaps.append(
+                _gap(
+                    CoverageGapKind.MISSING_ENTITY_EVIDENCE,
+                    90,
+                    f"{entity}:{attribute}",
+                    f"More evidence for {attribute} is needed to complete {entity}.",
+                    f"Find supporting evidence for {attribute} on {entity}.",
+                    entity=entity,
+                    attribute=attribute,
+                )
+            )
+    return gaps
 
 
 def _gap(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from copy import deepcopy
 from enum import Enum
 from typing import Any
 from uuid import uuid4
@@ -87,7 +88,7 @@ class TreatmentRunner:
         request: dict[str, object] = {
             "treatment": spec.treatment.value,
             "task": spec.task,
-            "evidence": list(spec.evidence),
+            "evidence": [deepcopy(fragment) for fragment in spec.evidence],
             "output_schema": spec.output_schema,
             "budget": spec.budget.model_dump(mode="json"),
         }
