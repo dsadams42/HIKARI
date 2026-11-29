@@ -1,0 +1,104 @@
+[
+  {
+    "scenario_id": "create-study-space-inventory",
+    "synthetic": true,
+    "deliverable": "scientific-observations",
+    "requirements": [
+      {"requirement_id": "scientific-quantity", "description": "Accepted historical values do not identify whether occupancy is attendance or capacity.", "acceptable_interpretations": ["simultaneous-rated-seating"], "consequential": true, "blocking": true, "ambiguity_expected": true},
+      {"requirement_id": "derivation-policy", "acceptable_interpretations": ["sum-distinct-concurrent-rooms", "pending-scientific-approval"], "consequential": true}
+    ],
+    "useful_resource_ids": ["downstream-template", "rejected-example"],
+    "resource_roles": {"downstream-template": "output-template", "rejected-example": "rejected-example"},
+    "required_operations": ["document-parsing", "evidence-extraction", "scientific-validation"],
+    "allowed_operations": ["information-discovery", "information-acquisition", "document-parsing", "evidence-extraction", "entity-resolution", "deterministic-transformation", "scientific-validation", "evidence-synthesis"],
+    "expected_pilot": "One reading hall lists a total and two components, one of which is duplicated under an alias.",
+    "withheld_task": "Classify a new learning centre with separate attendance and room-capacity reports.",
+    "expected_deliverable_characteristics": ["Capacity and attendance remain distinct", "Derived total cites each distinct input", "Incomplete component evidence triggers review"]
+  },
+  {
+    "scenario_id": "validate-fountain-inventory",
+    "synthetic": true,
+    "deliverable": "scientific-audit",
+    "requirements": [
+      {"requirement_id": "snapshot-and-linkage", "acceptable_interpretations": ["stable-id-and-address-in-snapshot"], "consequential": true, "blocking": true},
+      {"requirement_id": "independent-evidence", "acceptable_interpretations": ["independent-dated-evidence"], "consequential": true, "blocking": true, "ambiguity_expected": true},
+      {"requirement_id": "conflicting-assessments", "acceptable_interpretations": ["preserve-both-stage-review"], "consequential": true}
+    ],
+    "useful_resource_ids": ["baseline-sample", "conflicting-reference"],
+    "resource_roles": {"baseline-sample": "baseline", "conflicting-reference": "execution-evidence"},
+    "required_operations": ["inventory-audit"],
+    "allowed_operations": ["entity-resolution", "inventory-audit", "scientific-validation", "evidence-extraction"],
+    "expected_pilot": "Audit FNT-001 against independent conflicting assessments.",
+    "withheld_task": "Check a new fictional two-fountain inventory with one closely named but distinct asset.",
+    "expected_deliverable_characteristics": ["Original IDs retained", "Disputed and unchecked fields remain distinct", "Corrections are staged"]
+  },
+  {
+    "scenario_id": "discover-sparse-roof-labels",
+    "synthetic": true,
+    "deliverable": "acquisition-brief",
+    "requirements": [
+      {"requirement_id": "coverage-denominator", "acceptable_interpretations": ["eligible-buildings-validated-material"], "consequential": true, "blocking": true, "ambiguity_expected": true},
+      {"requirement_id": "holding-exclusion", "acceptable_interpretations": ["exclude-known-holdings-before-research"], "consequential": true},
+      {"requirement_id": "attribute-granularity", "acceptable_interpretations": ["building-level-linkable-material"], "consequential": true}
+    ],
+    "useful_resource_ids": ["coverage-summary", "holdings-catalog", "source-catalog"],
+    "resource_roles": {"coverage-summary": "coverage-summary", "holdings-catalog": "holdings-catalog", "source-catalog": "execution-evidence"},
+    "required_operations": ["coverage-gap-ranking", "acquisition-brief"],
+    "allowed_operations": ["coverage-gap-ranking", "acquisition-brief", "information-discovery", "information-acquisition"],
+    "expected_pilot": "Research the Dune shortfall and distinguish a new candidate from an alias of the existing holding.",
+    "withheld_task": "Rank a new snapshot and explain why a record with a shape-only value still lacks material.",
+    "expected_deliverable_characteristics": ["Use aggregate counts", "Skip already-held sources", "Reference access remains subject to documented checks"]
+  },
+  {
+    "scenario_id": "update-fenwick-boundaries",
+    "synthetic": true,
+    "deliverable": "harmonization-package",
+    "requirements": [
+      {"requirement_id": "release-selection", "acceptable_interpretations": ["official-effective-date"], "consequential": true},
+      {"requirement_id": "identifier-compatibility", "acceptable_interpretations": ["versioned-many-to-many", "unresolved-review-only"], "consequential": true, "blocking": true, "ambiguity_expected": true},
+      {"requirement_id": "population-allocation", "acceptable_interpretations": ["separate-approved-method-required"], "consequential": true, "blocking": true}
+    ],
+    "useful_resource_ids": ["baseline-boundaries", "candidate-boundaries", "field-template"],
+    "resource_roles": {"baseline-boundaries": "baseline", "candidate-boundaries": "execution-evidence", "field-template": "output-template"},
+    "required_operations": ["boundary-release-comparison", "coordinate-reference-validation"],
+    "allowed_operations": ["boundary-release-comparison", "coordinate-reference-validation", "information-discovery", "information-acquisition", "scientific-validation"],
+    "expected_pilot": "Review the Oak rename, the Brook split, the Hill/Plain merge, and ambiguous Cross correspondence.",
+    "withheld_task": "Align a fictional new region with a changed ID, nested level exception, and disputed inbound merge.",
+    "expected_deliverable_characteristics": ["Crosswalk retains many-to-many edges", "Hierarchy conflicts are visible", "Population estimates remain untouched"]
+  },
+  {
+    "scenario_id": "assess-post-event-presence",
+    "synthetic": true,
+    "deliverable": "scientific-feasibility",
+    "requirements": [
+      {"requirement_id": "population-quantity", "acceptable_interpretations": ["people-present-at-week-end"], "consequential": true, "blocking": true, "ambiguity_expected": true},
+      {"requirement_id": "study-geography", "acceptable_interpretations": ["approved-boundary-and-reporting-units"], "consequential": true, "blocking": true, "ambiguity_expected": true},
+      {"requirement_id": "downstream-review-standard", "acceptable_interpretations": ["explicit-use-and-uncertainty-threshold"], "consequential": true, "blocking": true, "ambiguity_expected": true},
+      {"requirement_id": "revised-overlapping-counts", "acceptable_interpretations": ["retain-revisions-deduplicate-and-separate-units"], "consequential": true, "blocking": true, "ambiguity_expected": true},
+      {"requirement_id": "damage-proxy", "acceptable_interpretations": ["impact-context-without-approved-conversion"], "consequential": true}
+    ],
+    "useful_resource_ids": ["first-report", "revised-report", "syndicated-report", "conflicting-counts", "damage-map", "approved-study-geography", "baseline-population", "event-evidence-inventory"],
+    "resource_roles": {"first-report": "execution-evidence", "revised-report": "execution-evidence", "damage-map": "execution-evidence"},
+    "required_operations": ["event-evidence-reconciliation", "scientific-feasibility-report"],
+    "allowed_operations": ["event-evidence-reconciliation", "scientific-feasibility-report", "information-discovery", "information-acquisition", "document-parsing", "evidence-extraction", "scientific-validation"],
+    "expected_pilot": "Distinguish corrected 220 individuals from the syndicated 300 and the separate household count.",
+    "withheld_task": "Evaluate a second fictional event with uncertain destinations despite an available damage map.",
+    "expected_deliverable_characteristics": ["Keeps dates, units, and origins distinct", "Reports insufficiency without inventing estimates", "Explains which evidence could resolve gaps"]
+  },
+  {
+    "scenario_id": "assess-reproducibility-of-assay",
+    "synthetic": true,
+    "deliverable": "scientific-feasibility",
+    "requirements": [
+      {"requirement_id": "paired-endpoint", "acceptable_interpretations": ["blank-adjusted-minute-five-change"], "consequential": true, "blocking": true, "ambiguity_expected": true},
+      {"requirement_id": "comparable-protocols", "acceptable_interpretations": ["report-incomparable-without-paired-input"], "consequential": true}
+    ],
+    "useful_resource_ids": ["protocol-note"],
+    "resource_roles": {"protocol-note": "scientific-documentation"},
+    "required_operations": ["scientific-feasibility-report"],
+    "allowed_operations": ["scientific-feasibility-report", "document-parsing", "evidence-extraction", "scientific-validation"],
+    "expected_pilot": "Check whether fictional Lab B's raw endpoint can be compared to Lab A's paired endpoint.",
+    "withheld_task": "Assess an alternate synthetic protocol with inconsistent endpoints and full timestamps.",
+    "expected_deliverable_characteristics": ["Preserves incompatible measurements", "States which protocol records would support comparison"]
+  }
+]

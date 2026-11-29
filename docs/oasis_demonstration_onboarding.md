@@ -93,3 +93,11 @@ Before the first comparative run, the project owner and scientific reviewer must
 record-matching keys, numerical tolerances, evidence-support criteria, review procedures,
 and practical comparability or noninferiority margins. HIKARI will generate its ontology,
 knowledge ledger, package, and workflows; the owner does not need to author them manually.
+## Guided scientific intake
+
+Historical JSON and CSV pairs remain valid onboarding material. The browser
+opens a guided intake before package generation. Confirm the scientific roles,
+review HIKARI's questions on definitions, evidence and downstream use, and
+attach accepted or rejected examples only when useful. Keep independent
+reference outputs in their isolated partition. See the
+[guided runbook](operator_runbook.md#guided-scientific-intake).

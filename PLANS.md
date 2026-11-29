@@ -4,6 +4,13 @@ This document tracks implementation status against the foundational [research br
 
 ## Scientist-facing browser workbench
 
+- [x] Persist guided scientific intake, staged questions, authorized resources and versioned task briefs.
+- [x] Link scientific intent to existing adaptation, package approval and recurring observation workflows.
+- [x] Add operator boundary comparison and evidence feasibility report tools.
+- [x] Score the small actual Codex I0/I4 comparison using developer-normalized traces.
+- [ ] Integrate non-observation deliverables as compiled workflow operations and repeat comparative measurements.
+- [ ] Execute a frozen transfer benchmark using independently authored requirements and evidence.
+
 - [x] Add mixed upload onboarding, background workflow drafts, and persistent project tabs.
 - [x] Connect project approval, package-derived task fields, evidence review, and export.
 - [ ] Verify live Codex onboarding and discovery in the new workbench on an authorized public-data task.

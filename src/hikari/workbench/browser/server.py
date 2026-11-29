@@ -21,6 +21,12 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
 from hikari.compiler.models import ScientificTask
+from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
+from hikari.acquisition.models import AcquisitionBudget
+from hikari.acquisition.replay import ReplayAcquisitionProvider
+from hikari.initialization.elicitation_cli import session_view
+from hikari.initialization.elicitation_models import Deliverable, IntakeInput, IntakeResource, ProjectConventions, ScientistResponse
+from hikari.initialization.exploration import explore_intake
 from hikari.initialization.models import ClarificationResponse
 from hikari.workbench.browser.jobs import Jobs
 from hikari.workbench.browser.materials import (
@@ -82,6 +88,35 @@ class ApprovalRequest(WireModel):
     digest: str = Field(pattern=r"^[a-f0-9]{64}$")
     actor: str = Field(min_length=1, max_length=100)
     rationale: str = Field(min_length=1, max_length=2000)
+    pilot: bool = False
+
+
+class GuidedProjectRequest(WireModel):
+    name: str = Field(min_length=1, max_length=100)
+    request_id: UUID
+    intent: IntakeInput
+
+
+class IntakeReasoningRequest(WireModel):
+    authorized: Literal[True]
+    revision: int = Field(ge=1)
+    acknowledge_pilot_assumptions: bool = False
+
+
+class IntakeRevisionRequest(WireModel):
+    objective: str = Field(max_length=4000)
+    downstream_use: str = Field(max_length=2500)
+    context: str = Field(max_length=7000)
+    allow_live_evidence: bool | None = None
+    desired_deliverables: tuple[Deliverable, ...] | None = Field(default=None, max_length=7)
+
+
+class IntakeExploreRequest(WireModel):
+    query: str = Field(min_length=1, max_length=500)
+    revision: int = Field(ge=1)
+    mode: Literal["replay", "codex-web"]
+    authorized: bool = False
+    allowed_domains: tuple[str, ...] = Field(default=(), max_length=10)
 
 
 class ClarifyRequest(WireModel):
@@ -188,8 +223,14 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
     def job_store(request: Request) -> Jobs:
         return request.app.state.jobs
 
+    def scoped(request: Request, project_id: str) -> Workspace:
+        return workspace.scoped(project_id, request.query_params.get("workflow"))
+
+    def job_scope(request: Request, project_id: str) -> str:
+        return f"{project_id}:{identifier(workflow)}" if (workflow := request.query_params.get("workflow")) else project_id
+
     def ensure_idle(request: Request, project_id: str) -> None:
-        if any(item["state"] in {"queued", "running"} for item in job_store(request).for_project(project_id)):
+        if any(item["state"] in {"queued", "running"} for item in job_store(request).for_project(job_scope(request, project_id))):
             raise ValueError("Wait for the active project job to finish.")
 
     async def home(_: Request) -> Response:
@@ -226,13 +267,145 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
     async def detail(request: Request) -> Response:
         project_id = request.path_params["project_id"]
-        return JSONResponse({**workspace.details(project_id), "jobs": job_store(request).for_project(project_id)})
+        engine = workspace.intake(project_id)
+        sessions = engine.sessions(project_id)
+        workflow_id = request.query_params.get("workflow")
+        current = next((item for item in sessions if item.intent.workflow_id == workflow_id), None)
+        return JSONResponse({
+            **scoped(request, project_id).details(project_id),
+            "jobs": job_store(request).for_project(job_scope(request, project_id)),
+            "intakes": [{"session_id": item.session_id, "workflow_id": item.intent.workflow_id,
+                         "objective": item.intent.objective} for item in sessions],
+            "intake": session_view(engine, current) if current else None,
+            "project_conventions": engine.conventions(project_id).model_dump(mode="json"),
+        })
 
     async def job_status(request: Request) -> Response:
-        return JSONResponse(job_store(request).get(request.path_params["project_id"], request.path_params["job_id"]))
+        return JSONResponse(job_store(request).get(
+            job_scope(request, request.path_params["project_id"]), request.path_params["job_id"],
+        ))
+
+    async def guided_project(request: Request) -> Response:
+        payload = GuidedProjectRequest.model_validate(await request.json())
+        project_id = f"project-{payload.request_id.hex}"
+        intent = payload.intent.model_copy(update={"project_id": project_id})
+        try:
+            workspace.create(project_id, name=payload.name, objective=intent.objective, context="", uploads=())
+        except FileExistsError:
+            workspace.project(project_id)
+        engine = workspace.intake(project_id)
+        session = next((item for item in engine.sessions(project_id) if item.intent.workflow_id == intent.workflow_id), None)
+        return JSONResponse(session_view(engine, session or workspace.start_intake(intent)), status_code=201)
+
+    async def new_intake(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        intent = IntakeInput.model_validate({**await request.json(), "project_id": project_id})
+        session = workspace.start_intake(intent)
+        return JSONResponse(session_view(workspace.intake(project_id), session), status_code=201)
+
+    async def confirm_conventions(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        engine = workspace.intake(project_id)
+        proposed = ProjectConventions.model_validate(await request.json())
+        return JSONResponse(engine.confirm_conventions(project_id, proposed).model_dump(mode="json"))
+
+    async def intake_action(request: Request) -> Response:
+        project_id, session_id, action = (request.path_params[key] for key in ("project_id", "session_id", "action"))
+        engine = workspace.intake(project_id)
+        session = engine.load(session_id)
+        scope = f"{project_id}:{session.intent.workflow_id}"
+        jobs = job_store(request)
+        if any(job["state"] in {"running", "queued"} for job in jobs.for_project(scope)):
+            raise ValueError("Wait for the workflow’s current operation to finish.")
+        if action in {"advance", "build"}:
+            payload = IntakeReasoningRequest.model_validate(await request.json())
+            if payload.revision != session.revision:
+                raise ValueError("Review the latest intake revision before proceeding.")
+            job_id = f"intake-{uuid4().hex}"
+
+            def process(progress: Any) -> dict[str, Any]:
+                if action == "advance":
+                    progress("Interpreting the scientific task")
+                    updated = workspace.intake(project_id, live=True).advance(session_id, authorized=payload.authorized)
+                    return {"revision": updated.revision, "readiness": updated.readiness}
+                return workspace.build_intake(
+                    project_id, session_id, job_id,
+                    acknowledge_pilot_assumptions=payload.acknowledge_pilot_assumptions, progress=progress,
+                )
+
+            return JSONResponse(jobs.submit(scope, job_id, f"intake-{action}", process), status_code=202)
+        if action == "explore":
+            async with request.form(max_files=1, max_fields=1, max_part_size=8192) as form:
+                metadata = form.get("metadata")
+                if not isinstance(metadata, str):
+                    raise ValueError("Specify a query and its evidence source.")
+                explore = IntakeExploreRequest.model_validate_json(metadata)
+                upload = form.get("files")
+                if explore.revision != session.revision:
+                    raise ValueError("Review the latest intake revision before proceeding.")
+                live = explore.mode == "codex-web"
+                if live and (upload is not None or not (
+                    explore.authorized and session.intent.allow_live_evidence and explore.allowed_domains
+                )):
+                    raise ValueError("Authorize live exploration and choose approved public domains.")
+                if not live and not isinstance(upload, UploadFile):
+                    raise ValueError("Supply a JSON replay corpus.")
+                content = await upload.read(MAX_FILE_BYTES + 1) if isinstance(upload, UploadFile) else None
+                if content is not None and not 0 < len(content) <= MAX_FILE_BYTES:
+                    raise ValueError("Replay corpus must be between 1 byte and 8 MiB.")
+            job_id = f"explore-{uuid4().hex}"
+
+            def search(progress: Any) -> dict[str, Any]:
+                progress("Exploring evidence availability")
+                directory = engine.root / "exploration" / job_id
+                directory.mkdir(parents=True, exist_ok=False)
+                budget = AcquisitionBudget(max_requests=3, max_results=3, max_bytes=1_048_576)
+                if content is None:
+                    provider = CodexWebSearchProvider(
+                        CodexWebConfig(external_transfer_authorized=True, allowed_domains=explore.allowed_domains,
+                                       timeout_seconds=45),
+                        cache_root=directory / "cache", budget=budget,
+                    )
+                else:
+                    corpus = directory / "replay.json"
+                    corpus.write_bytes(content)
+                    provider = ReplayAcquisitionProvider(corpus, cache_root=directory / "cache", budget=budget)
+                return explore_intake(
+                    engine, session_id, query=explore.query, provider=provider, authorized=explore.authorized,
+                )
+
+            return JSONResponse(jobs.submit(scope, job_id, "intake-explore", search), status_code=202)
+        if action == "attach":
+            async with request.form(max_files=1, max_fields=1, max_part_size=16_000) as form:
+                metadata = form.get("metadata")
+                upload = form.get("files")
+                if not isinstance(metadata, str) or not isinstance(upload, UploadFile):
+                    raise ValueError("Provide a resource and its scientific role.")
+                resource = IntakeResource.model_validate_json(metadata)
+                if resource.name != (upload.filename or ""):
+                    raise ValueError("The resource name must match the uploaded file.")
+                session = engine.attach(session_id, resource, await upload.read(MAX_FILE_BYTES + 1))
+        elif action == "classify":
+            payload = await request.json()
+            resource = IntakeResource.model_validate(payload["metadata"])
+            session = engine.classify(session_id, payload["resource_id"], resource.roles, transfer_allowed=resource.transfer_allowed)
+        elif action == "respond":
+            session = engine.respond(session_id, ScientistResponse.model_validate(await request.json()))
+        elif action == "revise":
+            update = IntakeRevisionRequest.model_validate(await request.json())
+            session = engine.revise(session_id, **update.model_dump())
+        elif action == "recover":
+            session = engine.recover(session_id)
+        elif action == "adopt-conventions":
+            session = engine.adopt_conventions(session_id)
+        else:
+            raise KeyError("Intake action not found.")
+        return JSONResponse(session_view(engine, session))
 
     async def revise(request: Request) -> Response:
         project_id = request.path_params["project_id"]
+        if request.query_params.get("workflow"):
+            raise ValueError("Revise the guided intake to change this workflow.")
         workspace.project(project_id)
         payload = RevisionRequest.model_validate(await request.json())
         job_id = f"build-{uuid4().hex}"
@@ -246,7 +419,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         project_id = request.path_params["project_id"]
         payload = ClarifyRequest.model_validate(await request.json())
         ensure_idle(request, project_id)
-        digest = workspace.clarify(
+        digest = scoped(request, project_id).clarify(
             project_id, payload.digest,
             ClarificationResponse(question_id=payload.question_id, response=payload.response,
                                   responder_id=payload.actor),
@@ -257,14 +430,15 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         project_id = request.path_params["project_id"]
         payload = ApprovalRequest.model_validate(await request.json())
         ensure_idle(request, project_id)
-        workspace.approve(project_id, payload.digest, payload.actor, payload.rationale)
+        scoped(request, project_id).approve(project_id, payload.digest, payload.actor, payload.rationale, pilot=payload.pilot)
         return JSONResponse({"digest": payload.digest})
 
     async def run(request: Request) -> Response:
         project_id = request.path_params["project_id"]
         metadata, uploads = await _multipart(request, RunRequest)
         assert isinstance(metadata, RunRequest)
-        workspace.project(project_id)
+        target = scoped(request, project_id)
+        target.project(project_id)
         if metadata.mode == "local" and not uploads:
             raise ValueError("Add a source document for the local run.")
         if metadata.mode == "replay" and (
@@ -278,8 +452,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         run_id = f"run-{metadata.request_id.hex}"
         task = ScientificTask(task_id=run_id, objective=metadata.objective, parameters=metadata.parameters)
         job = job_store(request).submit(
-            project_id, run_id, "run",
-            lambda progress: workspace.run(
+            job_scope(request, project_id), run_id, "run",
+            lambda progress: target.run(
                 project_id, run_id, task=task, digest=metadata.digest,
                 mode=metadata.mode, uploads=uploads, terminology=metadata.terminology,
                 allowed_domains=metadata.allowed_domains, geocoding_contact=metadata.geocoding_contact,
@@ -290,35 +464,38 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
     async def resume(request: Request) -> Response:
         project_id, run_id = (request.path_params[key] for key in ("project_id", "run_id"))
-        workspace.project(project_id)
+        target = scoped(request, project_id)
+        target.project(project_id)
         identifier(run_id)
         payload = ResumeRequest.model_validate(await request.json())
         if payload.geocoding_contact and not payload.geocoding_authorized:
             raise ValueError("Authorize the external geocoding transfer before continuing.")
         job = job_store(request).submit(
-            project_id, f"resume-{uuid4().hex}", "resume",
-            lambda progress: workspace.resume(project_id, run_id, payload.geocoding_contact),
+            job_scope(request, project_id), f"resume-{uuid4().hex}", "resume",
+            lambda progress: target.resume(project_id, run_id, payload.geocoding_contact),
         )
         return JSONResponse(job, status_code=202)
 
     async def results(request: Request) -> Response:
-        return JSONResponse(workspace.results(request.path_params["project_id"], request.path_params["run_id"]))
+        project_id = request.path_params["project_id"]
+        return JSONResponse(scoped(request, project_id).results(project_id, request.path_params["run_id"]))
 
     async def observation(request: Request) -> Response:
         arguments = [request.path_params[key] for key in ("project_id", "run_id", "observation_id")]
+        target = scoped(request, arguments[0])
         if request.method == "POST":
             payload = ReviewRequest.model_validate(await request.json())
             if payload.action == "correct" and "value" not in payload.model_fields_set:
                 raise ValueError("Corrections require a revised value.")
             ensure_idle(request, arguments[0])
-            workspace.review(*arguments, payload.model_dump(exclude_unset=True))
-        return JSONResponse(workspace.observation(*arguments))
+            target.review(*arguments, payload.model_dump(exclude_unset=True))
+        return JSONResponse(target.observation(*arguments))
 
     async def source(request: Request) -> Response:
         project_id, run_id, observation_id, artifact_id = (
             request.path_params[key] for key in ("project_id", "run_id", "observation_id", "artifact_id")
         )
-        filename, content = workspace.original_source(project_id, run_id, observation_id, artifact_id)
+        filename, content = scoped(request, project_id).original_source(project_id, run_id, observation_id, artifact_id)
         return Response(
             content, media_type="application/octet-stream",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
@@ -326,11 +503,12 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
     async def export(request: Request) -> Response:
         project_id, run_id = (request.path_params[key] for key in ("project_id", "run_id"))
-        root = workspace.project(project_id)
+        target = scoped(request, project_id)
+        root = target.project(project_id)
         identifier(run_id)
         ensure_idle(request, project_id)
         export_id = f"export-{uuid4().hex}"
-        manifest = workspace.application(root).export(root / "browser-exports" / export_id, workflow_run_id=run_id)
+        manifest = target.application(root).export(root / "browser-exports" / export_id, workflow_run_id=run_id)
         return JSONResponse({
             "counts": manifest.counts,
             "downloads": {
@@ -340,7 +518,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         })
 
     async def download(request: Request) -> Response:
-        root = workspace.project(request.path_params["project_id"])
+        project_id = request.path_params["project_id"]
+        root = scoped(request, project_id).project(project_id)
         export_id = identifier(request.path_params["export_id"])
         name = request.path_params["filename"]
         if not re.fullmatch(r"(?:(?:draft|accepted|rejected|corrected|unresolved)\.(?:csv|json)|provenance\.json)", name):
@@ -370,7 +549,11 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route("/", home),
             Route("/assets/{asset}", assets),
             Route("/api/projects", projects, methods=["GET", "POST"]),
+            Route("/api/intake-projects", guided_project, methods=["POST"]),
             Route(project, detail),
+            Route(project + "/intakes", new_intake, methods=["POST"]),
+            Route(project + "/conventions", confirm_conventions, methods=["POST"]),
+            Route(project + "/intakes/{session_id}/{action}", intake_action, methods=["POST"]),
             Route(project + "/jobs/{job_id}", job_status),
             Route(project + "/revision", revise, methods=["POST"]),
             Route(project + "/clarify", clarify, methods=["POST"]),

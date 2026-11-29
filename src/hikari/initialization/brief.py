@@ -1,0 +1,181 @@
+"""Link a reviewed intake brief to existing adaptation and package contracts."""
+
+from __future__ import annotations
+
+import hashlib
+from typing import TYPE_CHECKING, Any
+
+from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeOrigin, KnowledgeRevision
+from hikari.adaptation.single_pass import _redact_text
+from hikari.core.capability_registry import CapabilityStatus, default_capability_registry
+from hikari.initialization.elicitation_models import ScientificTaskBrief
+from hikari.projects.models import CapabilityGap, KnowledgeRule, KnowledgeStatus, ProjectPackage
+
+if TYPE_CHECKING:
+    from hikari.initialization.service import InitializationOutcome
+
+
+def validate_task_brief(brief: ScientificTaskBrief, project_id: str) -> None:
+    if brief.intent.project_id != project_id:
+        raise ValueError("The task brief belongs to a different project.")
+    if brief.readiness != "ready_for_candidate" or any(
+        item.stage == "before_candidate" and item.severity in {"blocking", "external_dependency"}
+        for item in brief.unresolved
+    ):
+        raise ValueError("Resolve consequential issues and reassess the intake before building a candidate.")
+    if any(item.severity == "pilot_compatible" for item in brief.unresolved) and (
+        not brief.pilot_assumptions_acknowledged
+        or any(not item.provisional_assumption for item in brief.unresolved if item.severity == "pilot_compatible")
+    ):
+        raise ValueError("A scientist must acknowledge explicitly documented conservative pilot assumptions.")
+
+
+def _redact(value: Any) -> Any:
+    if isinstance(value, str):
+        return _redact_text(value)
+    if isinstance(value, dict):
+        return {key: _redact(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_redact(item) for item in value]
+    return value
+
+
+def task_brief_context(brief: ScientificTaskBrief) -> dict[str, Any]:
+    payload = brief.model_dump(mode="json")
+    payload["resources"] = [
+        resource.model_dump(mode="json") for resource in brief.resources
+        if resource.resource.transfer_allowed and resource.resource.roles
+        and not set(resource.resource.roles) & {"development_reference", "holdout_reference", "operational_config"}
+    ]
+    return _redact(payload)
+
+
+def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) -> InitializationOutcome:
+    package = outcome.package
+    digest = hashlib.sha256(brief.model_dump_json().encode()).hexdigest()
+    brief_ref = f"{brief.session_id}:{brief.revision}:{digest}"
+    intake_knowledge = [
+        KnowledgeAssertion(
+            assertion_id="convention-" + hashlib.sha256(
+                f"{package.project_id}:{brief.project_conventions.version}:{item.convention_id}".encode()
+            ).hexdigest()[:20],
+            category="shared-scientific-convention", description=_redact_text(item.statement),
+            origin=KnowledgeOrigin.EXPLICIT_USER_REQUIREMENT, status=KnowledgeStatus.HUMAN_CONFIRMED,
+            scope={"convention_id": item.convention_id, "project_conventions_version": brief.project_conventions.version,
+                   "actor": brief.project_conventions.confirmed_by},
+            authoritative=True, confirmation_required=False, task_brief_refs=(brief_ref,),
+            project_package_versions=(package.package_version,),
+        ) for item in brief.project_conventions.rules
+    ]
+    grouped: dict[str, list] = {}
+    for response in brief.responses:
+        if response.disposition in {"confirm", "correct"}:
+            grouped.setdefault(response.issue_id, []).append(response)
+    for issue_id, history in grouped.items():
+        item = history[-1]
+        rule_id = "intake-" + hashlib.sha256(f"{brief.session_id}:{issue_id}".encode()).hexdigest()[:20]
+        intake_knowledge.append(KnowledgeAssertion(
+            assertion_id=rule_id, category="scientific-clarification",
+            description=_redact_text(item.text), origin=KnowledgeOrigin.CLARIFICATION_RESPONSE,
+            status=KnowledgeStatus.HUMAN_CONFIRMED, authoritative=True, confirmation_required=False,
+            scope={"workflow_id": brief.intent.workflow_id, "question_id": issue_id, "actor": item.actor},
+            supporting_context_artifact_ids=(item.resource_id,) if item.resource_id else (),
+            revision_history=tuple(KnowledgeRevision(
+                revision=index, description=_redact_text(response.text), status=KnowledgeStatus.HUMAN_CONFIRMED,
+            ) for index, response in enumerate(history, 1)),
+            project_package_versions=(package.package_version,), task_brief_refs=(brief_ref,),
+        ))
+    for item in brief.assessment.requirements:
+        rule_id = "intake-" + hashlib.sha256(f"{brief.session_id}:requirement:{item.requirement_id}".encode()).hexdigest()[:20]
+        intake_knowledge.append(KnowledgeAssertion(
+            assertion_id=rule_id, category=item.knowledge_type, description=_redact_text(item.statement),
+            origin={
+                "resource_interpretation": KnowledgeOrigin.RESOURCE_INTERPRETATION,
+                "demonstration_induction": KnowledgeOrigin.EVIDENCE_OUTPUT_INDUCTION,
+                "objective": KnowledgeOrigin.EXPLICIT_SCIENTIFIC_OBJECTIVE,
+                "model_proposal": KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS,
+            }[item.origin],
+            status=KnowledgeStatus.TENTATIVELY_INFERRED, scope={
+                "workflow_id": brief.intent.workflow_id, "dimension": item.dimension.value,
+                "scope": item.scope, "condition": _redact_text(item.condition) if item.condition else None,
+            },
+            supporting_context_artifact_ids=item.supporting_refs,
+            project_package_versions=(package.package_version,), task_brief_refs=(brief_ref,),
+        ))
+    for issue in brief.unresolved:
+        if issue.severity == "pilot_compatible" and issue.provisional_assumption:
+            rule_id = "intake-" + hashlib.sha256(f"{brief.session_id}:pilot:{issue.issue_id}".encode()).hexdigest()[:20]
+            intake_knowledge.append(KnowledgeAssertion(
+                assertion_id=rule_id, category=issue.knowledge_type, description=_redact_text(issue.provisional_assumption),
+                origin=KnowledgeOrigin.PROVISIONAL_PILOT_ASSUMPTION,
+                status=KnowledgeStatus.TENTATIVELY_INFERRED, scope={"workflow_id": brief.intent.workflow_id},
+                project_package_versions=(package.package_version,), task_brief_refs=(brief_ref,),
+            ))
+    assertions = (*outcome.ledger.assertions, *intake_knowledge)
+    rules = (*package.knowledge_rules, *(KnowledgeRule(
+        rule_id=item.assertion_id, category=item.category, statement=item.description, status=item.status,
+    ) for item in intake_knowledge if item.authoritative))
+    gaps = {item.capability_id: item for item in package.capability_gaps}
+    requested = set(brief.assessment.operations)
+    definitions = {item.capability_id: item for item in default_capability_registry().definitions()}
+    for operation in sorted(requested - set(package.required_capabilities)):
+        gaps.setdefault(operation, CapabilityGap(
+            capability_id=operation,
+            requirement="Operation identified in scientific intake.",
+            reason="The generated package does not supply this operation as a compiled capability.",
+            known_capability=operation in definitions,
+        ))
+    operator_operations = {
+        "scientific_audit": "inventory_audit", "acquisition_brief": "inventory_acquisition_brief",
+        "harmonization_package": "boundary_release_comparison", "feasibility_assessment": "evidence_feasibility_assessment",
+    }
+    for deliverable in sorted(set(brief.assessment.deliverables) - {"observations", "evidence_bundle"}):
+        capability_id = f"deliverable_{deliverable}"
+        gaps.setdefault(capability_id, CapabilityGap(
+            capability_id=capability_id, requirement=f"Produce the {deliverable} deliverable.",
+            reason="The package executor exports observations. This deliverable needs an explicit operator tool or an execution adapter.",
+            known_capability=deliverable in operator_operations,
+        ))
+    handoff_ids = requested | {
+        operator_operations[deliverable] for deliverable in brief.assessment.deliverables
+        if deliverable in operator_operations
+    }
+    handoffs = [
+        {"capability_id": capability_id, "purpose": definitions[capability_id].purpose,
+         "command": definitions[capability_id].supported_operations[0]}
+        for capability_id in sorted(handoff_ids & definitions.keys())
+        if definitions[capability_id].status is CapabilityStatus.OPERATOR_ONLY
+    ]
+    extensions = {**package.extensions, "scientific_intent": {
+        "session_id": brief.session_id, "revision": brief.revision, "brief_sha256": digest,
+        "workflow_id": brief.intent.workflow_id, "deliverables": list(brief.assessment.deliverables),
+        "project_conventions_version": brief.project_conventions.version,
+        "acceptance_checks": [_redact_text(item) for item in brief.assessment.acceptance_checks],
+        "completion_criteria": [_redact_text(item) for item in brief.assessment.completion_criteria],
+        "evidence_modes": list(brief.evidence_access_defaults),
+        "pilot_only": any(
+            item.severity == "pilot_compatible" or (
+                item.stage == "before_recurring" and item.severity in {"blocking", "external_dependency"}
+            ) for item in brief.unresolved
+        ),
+        "blocking_before_pilot": [
+            item.issue_id for item in brief.unresolved
+            if item.stage == "before_pilot" and item.severity in {"blocking", "external_dependency"}
+        ],
+        "intake_capability_gaps": sorted(gaps),
+        "operator_handoffs": handoffs,
+    }}
+    linked = ProjectPackage.model_validate({
+        **package.model_dump(), "knowledge_rules": rules, "extensions": extensions,
+        "capability_gaps": tuple(gaps.values()),
+        "knowledge_ledger_refs": tuple(dict.fromkeys((*package.knowledge_ledger_refs, *(item.assertion_id for item in assertions)))),
+    })
+    return outcome.model_copy(update={
+        "package": linked, "ledger": outcome.ledger.model_copy(update={"assertions": assertions}),
+        "formulation_report": outcome.formulation_report.model_copy(update={
+            "capability_gaps": tuple(gaps.values()),
+            "executable_with_current_capabilities": not gaps,
+            "safe_for_supervised_pilot": outcome.formulation_report.safe_for_supervised_pilot and not gaps
+                and not extensions["scientific_intent"]["blocking_before_pilot"],
+        }) if outcome.formulation_report else None,
+    })

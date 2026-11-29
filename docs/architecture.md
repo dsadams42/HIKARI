@@ -48,6 +48,15 @@ holdings and endpoint-probe JSON shapes, with no runtime dependency on another
 project. The coverage summary is the boundary for large warehouses. Package
 execution and the browser workbench currently use their existing entry points.
 
+## Scientific intent and guided intake
+
+`Elicitation` persists versioned intent, resources, assessments and scientist
+responses in SQLite. A `ScientificTaskBrief` enters the existing initialization
+service and links to the resulting package and knowledge ledger. The compiler
+keeps responsibility for executable capabilities. The browser maintains
+separate workflow scopes and versioned shared project conventions. See the
+[scientific intent architecture and capability audit](scientific_intent.md).
+
 ## Implemented Phase II adaptation path
 
 ```text

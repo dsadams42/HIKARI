@@ -31,7 +31,7 @@ from hikari.projects.models import KnowledgeStatus, ProjectPackage, TaskVariable
 
 _MISSING = object()
 _SYSTEM_STEPS = {"bind_task_variables", "task_binding", "human_review"}
-_PRE_WORKFLOW_STEPS = {"information_discovery", "information_acquisition"}
+_PRE_WORKFLOW_STEPS = {"information_discovery", "information_acquisition", "document_parsing"}
 _RUNTIME_CAPABILITY_ORDER = (
     "task_planning",
     "language_identification",
@@ -106,6 +106,21 @@ class ProjectExecutionCompiler:
             warnings.append(
                 "Non-blocking unresolved scientific requirements require human review."
             )
+        intake = package.extensions.get("scientific_intent")
+        if isinstance(intake, dict):
+            pending_capabilities = intake.get("intake_capability_gaps", [])
+            if not isinstance(pending_capabilities, list) or not all(isinstance(item, str) for item in pending_capabilities):
+                errors.append("The scientific intent capability-gap list is invalid.")
+            else:
+                errors.extend(
+                    f"The approved runtime cannot deliver the required intake operation: {gap}" for gap in pending_capabilities
+                )
+            if task.objective != package.objective:
+                errors.append("Revise the guided workflow before changing its scientific objective.")
+            if intake.get("blocking_before_pilot"):
+                errors.append("Resolve the scientific requirements marked as blocking before pilot execution.")
+            if intake.get("pilot_only") and approval is ExecutionApproval.APPROVED:
+                errors.append("The scientific intent contains provisional assumptions and is restricted to experimental pilots.")
 
         active: list[str] = []
         enforced: list[str] = []
@@ -332,7 +347,7 @@ def _workflow_steps(
     unsupported_satisfied = satisfied - _PRE_WORKFLOW_STEPS
     if unsupported_satisfied:
         errors.append(
-            "Only discovery and acquisition may be externally satisfied: "
+            "Only discovery, acquisition, and document parsing may be externally satisfied: "
             + ", ".join(sorted(unsupported_satisfied))
         )
     missing_external = (

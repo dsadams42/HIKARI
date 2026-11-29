@@ -94,6 +94,103 @@ These are CLI operations. Use a bounded sample for audits and an aggregate expor
 coverage work across a large inventory. Direct S3 queries, spatial joining of acquired
 data to the inventory, and orchestrated bulk acquisition require separate integration.
 
+## Guided scientific intake
+
+Open **Get started**, name the project and describe what you need to produce or
+decide. Add downstream use and context if you know them. Optional uploads can be
+historical pairs, a baseline, a template, evidence or another scientific role.
+Use **Start guided intake** to save the project locally. Open the workflow and
+authorize **Assess scientific intent** when ready to submit its approved
+scientific description and resource excerpts to Codex.
+
+Review HIKARI's understanding. Answer consequential questions, confirm
+interpretations, or explain why a question falls outside the task. Add a
+requested file under its scientific role. Use an aggregate or sample when it
+satisfies the request. Isolated reference files stay out of reasoning. An
+unclassified or local-only resource needs classification and transfer approval
+before model use. Reassess when new information changes the task.
+
+Use **Explore evidence availability** with a replay corpus or a separately
+authorized public query if live evidence is enabled. Captures enter the intake
+as local-only exploratory resources. Review and explicitly authorize selected
+excerpts before another model call.
+
+Inspect preflight and select **Build my workflow** when the intake is ready.
+Review the candidate and any new scientific blockers from formulation. Use
+**Approve this workflow** to choose a bounded pilot or approve a suitable
+package for recurring supervised runs. Pilots use one local or replay round.
+Existing evidence and review views
+show draft output and support correction, acceptance, and export. Add another
+workflow from **Workflows** to maintain separate versions under the same project.
+Set shared conventions in the same panel and explicitly adopt a new version
+before rebuilding an existing workflow.
+
+### CLI guided intake
+
+Save a minimal `intent.json` such as:
+
+```json
+{
+  "project_id": "stations",
+  "workflow_id": "daily-measurements",
+  "objective": "Extract explicitly stated daily mean air temperature from local station reports.",
+  "downstream_use": "Join reviewed measurements to the station register."
+}
+```
+
+```powershell
+$intake = uv run hikari intake --workspace runs/intake start --intent intent.json | ConvertFrom-Json
+$session = $intake.session_id
+uv run hikari intake --workspace runs/intake advance $session --authorize-external-transfer
+uv run hikari intake --workspace runs/intake show $session
+uv run hikari intake --workspace runs/intake history $session
+```
+
+Save a response as JSON with `issue_id`, `disposition` and optional `text`,
+`actor` and `resource_id`. A `confirm` or `correct` response records a scientific
+decision. An `answer` provides context for interpretation. To attach a file,
+provide a metadata JSON with `name`, `roles` and `transfer_allowed`. Historical
+files use `historical_input` and `historical_output` with the same `pair` name.
+
+```powershell
+uv run hikari intake --workspace runs/intake respond $session --metadata response.json
+uv run hikari intake --workspace runs/intake attach $session --metadata resource.json --file source.txt
+uv run hikari intake --workspace runs/intake advance $session --authorize-external-transfer
+uv run hikari intake --workspace runs/intake brief $session
+uv run hikari intake --workspace runs/intake build $session --project-name Stations --output runs/candidate --authorize-external-transfer
+uv run hikari intake --workspace runs/stations/daily-measurements approve --package runs/candidate/project-package.json --actor scientist --rationale 'Reviewed scientific scope and evidence requirements'
+```
+
+Use a fresh output directory for a build. To record a provisional pilot, add
+`--acknowledge-pilot-assumptions` to the build and `--pilot` to approval and
+`run-local`. For CLI recurring runs, use one execution workspace per workflow.
+The task JSON uses the exact approved package objective with the declared
+task parameters. For interrupted intake use `recover`; the interrupted call
+still counts toward the budget. For replay exploration use:
+
+```powershell
+uv run hikari intake --workspace runs/intake explore $session --query 'public station reports' --replay-corpus replay.json
+```
+
+### Operator deliverables
+
+The boundaries and feasibility tools are separately callable. The browser and
+compiler expose packages requiring these operations as capability gaps.
+
+```powershell
+uv run hikari inventory boundaries --baseline old.geojson --candidate new.geojson --policy comparison.json --output boundary-report.json
+uv run hikari inventory feasibility --policy prerequisites.json --evidence dated-claims.json --output feasibility-report.json
+```
+
+Boundary policy names baseline/candidate releases and the stable ID property,
+with optional name, parent, level, dates and candidate-to-baseline field mappings.
+The report preserves both input hashes and contains a staged GeoJSON layer,
+candidate many-to-many correspondence and issues. Feasibility policy describes
+the publication cutoff, observation window, areas, required quantities and units,
+and optional methods. Evidence holds dated source claims and dataset metadata.
+Add `--workspace` to cross-check citations in an existing scientific store.
+An insufficient finding is a supported report outcome.
+
 ## 1. Install and verify
 
 ### Guided startup
@@ -123,7 +220,8 @@ within the workbench for each operation.
 2. Include downstream import templates, methods, or data dictionaries to explain what the
    collected data must support. The workbench preserves original uploads and prepares bounded
    excerpts. Check the parsing notes for incomplete or omitted excerpts.
-3. Authorize processing and click **Build my workflow**. The named project tab tracks the build
+3. Start guided intake, review the interpretation, and authorize processing for **Build my workflow**.
+   The named project tab tracks the build
    and can reopen on refresh. Inspect the output fields, rules and open questions. Record
    clarifications or build a revised draft with feedback before approving a version.
 4. Choose an evidence source under **New scientific task**, fill in the project-specific fields,

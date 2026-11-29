@@ -2,6 +2,16 @@
 
 ## Implemented but intentionally narrow
 
+- Guided intake persists questions, resource assessments and workflow versions.
+  Exact-equivalent deduplication and stage guards backstop model judgments.
+  Paraphrased questions and inferred scientific conflicts still need review.
+- Audit, acquisition briefs, boundary comparison and feasibility reporting have
+  operator contracts. Automatic execution of these reports from a compiled
+  guided package is unavailable. The compiler surfaces that gap before launch.
+- The controlled actual Codex I0/I4 event comparison is a single fictional
+  case with unequal disclosures and scripted feedback. Independent scientific
+  effectiveness, scientist workload and frozen benchmark transfer remain unknown.
+
 - Inventory auditing is a CLI comparison against a selected, reviewed reference run.
   Its checks preserve IDs and resolve citations. Independent evidence selection and
   ambiguous identifier mappings still require an operator.

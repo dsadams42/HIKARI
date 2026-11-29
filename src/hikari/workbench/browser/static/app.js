@@ -14,9 +14,12 @@ const notice = (message = "") => {
 const panels = ["start", "about", "project"];
 const activeStates = new Set(["queued", "running"]);
 const labelize = (key) => key.replace(/[_-]/g, " ");
-const route = () => location.hash.slice(1) || "start";
+const route = () => location.hash.slice(1).split("/")[0] || "start";
+const workflowRoute = () => location.hash.slice(1).split("/")[1] || "";
 const projectUrl = (id) => "/api/projects/" + encodeURIComponent(id);
 const runUrl = (id, run) => projectUrl(id) + "/runs/" + encodeURIComponent(run);
+const scopeUrl = (url, workflow = workflowRoute()) =>
+  workflow && url.startsWith("/api/projects/") ? url + "?workflow=" + encodeURIComponent(workflow) : url;
 const files = [];
 let projects = [];
 let project = null;
@@ -36,7 +39,7 @@ async function api(url, data) {
       options.body = JSON.stringify(data);
     }
   }
-  const response = await fetch(url, options);
+  const response = await fetch(scopeUrl(url), options);
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
     throw new Error(problem.error || problem.detail || "Workstation request failed (" + response.status + ").");
@@ -122,7 +125,19 @@ const ROLE_OPTIONS = [
   ["", "Choose a role"], ["input", "Historical task instructions"],
   ["output", "Historical results"], ["downstream", "Downstream requirements"],
   ["context", "Supporting context"],
+  ["data_dictionary", "Data dictionary"], ["output_template", "Output template"],
+  ["baseline", "Baseline dataset or release"], ["inventory", "Inventory to check"],
+  ["coverage_summary", "Coverage summary"], ["holdings", "Existing holdings"],
+  ["execution_evidence", "Execution evidence"], ["geographic_reference", "Geographic reference"],
+  ["scientific_policy", "Scientific policy"], ["reviewed_example", "Reviewed example"],
+  ["rejected_example", "Rejected example"], ["correction", "Correction"],
+  ["exploratory_evidence", "Exploratory evidence"],
+  ["development_reference", "Development reference (isolated)"],
+  ["holdout_reference", "Withheld reference (isolated)"],
+  ["operational_config", "Operational configuration (isolated)"],
 ];
+const intakeRole = (role) => ({input: "historical_input", output: "historical_output",
+  downstream: "output_template"}[role] || role);
 function fileStem(name) {
   return name.toLowerCase().replace(/\.(json|csv)$/, "")
     .replace(/[-_. ]+(input|task|config|prompt|output|results|result)$/, "");
@@ -146,8 +161,7 @@ function renderUploads() {
     const row = element("div", "", {className: "upload-row"});
     const role = select("Use as", ROLE_OPTIONS);
     role.input.value = item.role;
-    role.input.required = true;
-    const pair = field("Pair name", {value: item.pair, maxLength: 100});
+    const pair = field("Pair name", {value: item.pair, maxLength: 80});
     const syncPair = () => {
       const paired = ["input", "output"].includes(item.role);
       pair.wrapper.hidden = !paired;
@@ -196,19 +210,30 @@ drop.addEventListener("drop", (event) => {
 submit(byId("onboard"), async () => {
   const form = byId("onboard");
   const data = new FormData(form);
-  const payload = {
-    request_id: initialRequest, name: data.get("name"), objective: data.get("objective"),
-    context: data.get("context"), authorized: data.has("authorized"),
-    files: files.map(({role, pair}) => ({role, pair})),
+  const hasPairs = files.some(({role}) => role === "input" || role === "output");
+  const intent = {
+    project_id: "pending", workflow_id: "workflow-1", objective: data.get("objective"),
+    downstream_use: data.get("downstream"), context: data.get("context"),
+    starting_points: data.get("starting") ? [data.get("starting")] : [],
+    mode: hasPairs ? (data.get("objective").trim() ? "hybrid" : "demonstration_driven") : "objective_driven",
   };
-  const response = await api("/api/projects", multipart(payload, files.map(({file}) => file)));
-  const item = {id: response.project_id, name: payload.name};
+  const response = await api("/api/intake-projects", {name: data.get("name"), request_id: initialRequest, intent});
+  const item = {id: response.intent.project_id, name: data.get("name")};
   if (!projects.some(({id}) => id === item.id)) projects.push(item);
+  const endpoint = projectUrl(item.id) + "/intakes/" + response.session_id + "/attach";
+  const alreadyAttached = new Set(response.resources.map((resource) => resource.resource.name));
+  for (const {file, role, pair} of files) {
+    if (alreadyAttached.has(file.name)) continue;
+    await api(endpoint, multipart({
+      name: file.name, roles: role ? [intakeRole(role)] : [], pair,
+      transfer_allowed: data.has("authorized"),
+    }, [file]));
+  }
   initialRequest = crypto.randomUUID();
   form.reset();
   files.length = 0;
   renderUploads();
-  location.hash = item.id;
+  location.hash = item.id + "/" + intent.workflow_id;
 });
 
 function showJob(job) {
@@ -254,11 +279,18 @@ function approval(current) {
   const form = element("form", "", {className: "form"});
   const actor = field("Reviewer name or identifier", {required: true, maxLength: 100});
   const rationale = field("Approval rationale", {tag: "textarea", rows: 2, required: true});
-  const button = element("button", "Approve for supervised runs", {type: "submit"});
-  form.append(actor.wrapper, rationale.wrapper, button);
+  const isGuided = !!current.intake;
+  const provisional = current.candidate.package.extensions?.scientific_intent?.pilot_only === true;
+  const pilotApproved = current.active?.state === "approved_for_bounded_pilot";
+  const options = [];
+  if (isGuided && !pilotApproved) options.push(["pilot", "Approve a bounded supervised pilot"]);
+  if (!provisional) options.push(["recurring", "Approve supervised recurring runs"]);
+  const scope = select("Approval scope", options);
+  form.append(actor.wrapper, rationale.wrapper, scope.wrapper, element("button", "Record approval", {type: "submit"}));
   submit(form, async () => {
     await api(projectUrl(current.id) + "/approve", {
       digest: current.candidate_digest, actor: actor.input.value, rationale: rationale.input.value,
+      pilot: scope.input.value === "pilot",
     });
     await openProject(current.id);
   });
@@ -301,13 +333,15 @@ function workflowPanel(current, busy) {
     const work = panel("Workflow draft", element("p", busy
       ? "Your draft will appear here once the build finishes."
       : "There is no saved draft yet."));
-    if (!busy) work.append(revision(current));
+    if (!busy && !current.intake) work.append(revision(current));
     return work;
   }
   const {package: pkg, ledger, formulation_report: report, adaptation_report: adaptation} = current.candidate;
   const approved = current.active?.package_digest === current.candidate_digest;
+  const pilotApproved = approved && current.active?.state === "approved_for_bounded_pilot";
   const work = panel(approved ? "Approved workflow" : "Here’s the workflow I propose.",
-    element("span", (approved ? "Approved for supervised runs" : "Draft for review") + " · v" + pkg.package_version, {className: "tag"}),
+    element("span", (pilotApproved ? "Approved for bounded pilot" : approved ? "Approved for supervised runs" : "Draft for review")
+      + " · v" + pkg.package_version, {className: "tag"}),
     element("p", adaptation?.project_summary || report?.project_summary || pkg.objective));
   const fieldNames = Object.keys(pkg.output_schema.properties || {});
   if (fieldNames.length) work.append(element("h3", "Expected output"), list(fieldNames.map(labelize)));
@@ -318,19 +352,280 @@ function workflowPanel(current, busy) {
   const questions = new Map((report?.clarification_questions || []).map((item) => [item.question_id, item]));
   for (const item of pkg.unresolved) {
     const question = questions.get(item.issue_id);
-    work.append(question && !busy ? clarify(current, question) : element("p", item.question));
+    work.append(question && !busy && !current.intake ? clarify(current, question) : element("p", item.question));
   }
   if (pkg.capability_gaps.length) work.append(disclosure("Capability requirements",
     list(pkg.capability_gaps.map((item) => labelize(item.capability_id) + " — " + item.reason))));
+  const handoffs = pkg.extensions?.scientific_intent?.operator_handoffs || [];
+  if (handoffs.length) work.append(disclosure("Available operator tools",
+    list(handoffs.map((item) => item.purpose + " · hikari " + item.command))));
   work.append(disclosure("Rules, sources and package details",
     list(ledger.assertions.map((item) => labelize(item.status) + " · " + item.description)),
     disclosure("Full knowledge ledger", code(ledger)),
     disclosure("Project package", code(pkg))));
   if (!busy) {
-    work.append(revision(current));
-    if (!approved) work.append(disclosure("Approve this workflow", approval(current)));
+    if (!current.intake) work.append(revision(current));
+    if ((!approved || (pilotApproved && !pkg.extensions?.scientific_intent?.pilot_only)) &&
+        !pkg.extensions?.scientific_intent?.intake_capability_gaps?.length) {
+      work.append(disclosure("Approve this workflow", approval(current)));
+    }
   }
   return work;
+}
+
+const intakeUrl = (current, action) =>
+  projectUrl(current.id) + "/intakes/" + encodeURIComponent(current.intake.session_id) + "/" + action;
+
+function workflowPicker(current) {
+  const links = element("div", "", {className: "toolbar"});
+  for (const item of current.intakes || []) {
+    const link = element("a", labelize(item.workflow_id), {
+      href: "#" + current.id + "/" + item.workflow_id, className: "button secondary",
+      title: item.objective,
+    });
+    if (item.workflow_id === workflowRoute()) link.setAttribute("aria-current", "page");
+    links.append(link);
+  }
+  const form = element("form", "", {className: "form"});
+  const name = field("Workflow name", {required: true, maxLength: 75});
+  const objective = field("What are you trying to produce or decide?", {tag: "textarea", rows: 2, required: true});
+  const downstream = field("How will you use the result?", {maxLength: 2500});
+  form.append(name.wrapper, objective.wrapper, downstream.wrapper, element("button", "Start intake"));
+  submit(form, async () => {
+    const workflow = name.input.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const data = await api(projectUrl(current.id) + "/intakes", {
+      workflow_id: /^[a-z][a-z0-9-]+$/.test(workflow) ? workflow : "workflow-" + workflow,
+      objective: objective.input.value, downstream_use: downstream.input.value,
+    });
+    location.hash = current.id + "/" + data.intent.workflow_id;
+  });
+  const rules = current.project_conventions;
+  const shared = element("form", "", {className: "form"});
+  const statements = field("One shared rule per line", {tag: "textarea", rows: 3,
+    value: rules.rules.map((item) => item.statement).join("\n")});
+  const actor = field("Your identifier", {required: true, maxLength: 100});
+  const reason = field("Why should these rules apply across workflows?", {required: true, maxLength: 2500});
+  shared.append(element("p", "New workflows inherit this version. Existing workflows can explicitly adopt it."),
+    statements.wrapper, actor.wrapper, reason.wrapper, element("button", "Confirm shared rules"));
+  submit(shared, async () => {
+    await api(projectUrl(current.id) + "/conventions", {
+      version: rules.version, confirmed_by: actor.input.value, rationale: reason.input.value,
+      rules: statements.input.value.split("\n").map((line) => line.trim()).filter(Boolean)
+        .map((statement, index) => ({convention_id: "rule-" + (index + 1), statement})),
+    });
+    await openProject(current.id);
+  });
+  return panel("Workflows", links, disclosure("Describe another workflow", form),
+    disclosure("Shared project rules · v" + rules.version, shared));
+}
+
+function intakeQuestion(current, question, disabled = false) {
+  const form = element("form", "", {className: "form"});
+  const disposition = select("How would you like to respond?", [
+    ["confirm", "Confirm a scientific decision"], ["answer", "Provide information for interpretation"],
+    ["correct", "Correct the interpretation"], ["resource", "Point to a supplied resource"],
+    ["defer", "Defer"], ["unknown", "I do not know yet"], ["out_of_scope", "This is outside the task"],
+  ]);
+  const text = field("Scientific response", {tag: "textarea", rows: 2, maxLength: 4000});
+  const available = current.intake.resources.filter((item) => item.resource.roles.length &&
+    !item.resource.roles.some((role) => ["holdout_reference", "development_reference", "operational_config"].includes(role)));
+  const resource = select("Supplied resource", [["", "Select a resource"], ...available.map((item) =>
+    [item.resource_id, item.resource.name])]);
+  disposition.input.onchange = () => { resource.wrapper.hidden = disposition.input.value !== "resource"; };
+  disposition.input.onchange();
+  form.append(element("p", question.why), list(question.alternatives.map(
+    (item) => item.interpretation + " — " + item.consequence
+  )));
+  if (question.provisional_assumption) form.append(element("p", "Pilot assumption: " + question.provisional_assumption));
+  for (const proposal of current.intake.assessment?.proposed_resolutions || []) {
+    if (proposal.issue_id !== question.issue_id) continue;
+    form.append(element("p", "A supplied resource suggests: " + proposal.proposed_answer),
+      element("blockquote", proposal.supporting_excerpt));
+  }
+  if (!disabled) {
+    form.append(disposition.wrapper, text.wrapper, resource.wrapper, element("button", "Save response"));
+    submit(form, async () => {
+      await api(intakeUrl(current, "respond"), {
+        issue_id: question.issue_id, disposition: disposition.input.value, text: text.input.value,
+        resource_id: disposition.input.value === "resource" ? resource.input.value || null : null,
+      });
+      await openProject(current.id);
+    });
+  }
+  return disclosure(question.question + (question.severity === "blocking" ? " · required" : ""), form);
+}
+
+function intakeUpload(current, requested = null) {
+  const form = element("form", "", {className: "form"});
+  const file = field("File", {type: "file", required: true});
+  const roles = requested ? requested.roles.map((role) => [role, labelize(role)]) : ROLE_OPTIONS;
+  const roleChoice = select("Scientific role", roles.filter(([role]) => role !== "input" && role !== "output").concat(
+    !requested ? [["historical_input", "Historical task instructions"], ["historical_output", "Historical results"]] : []
+  ));
+  const pair = field("Historical pair name", {maxLength: 80});
+  const authorized = check("Allow a bounded excerpt from this resource when I authorize Codex.");
+  const togglePair = () => { pair.wrapper.hidden = !roleChoice.input.value.startsWith("historical_"); };
+  roleChoice.input.onchange = togglePair;
+  togglePair();
+  form.append(file.wrapper, roleChoice.wrapper, pair.wrapper, authorized.wrapper, element("button", "Attach resource"));
+  submit(form, async () => {
+    const item = file.input.files[0];
+    await api(intakeUrl(current, "attach"), multipart({
+      name: item.name, roles: roleChoice.input.value ? [intakeRole(roleChoice.input.value)] : [],
+      pair: pair.input.value, request_id: requested?.request_id ?? null, transfer_allowed: authorized.input.checked,
+    }, [item]));
+    await openProject(current.id);
+  });
+  return form;
+}
+
+function explorationForm(current) {
+  const form = element("form", "", {className: "form"});
+  const query = field("Search query you have reviewed", {maxLength: 500, required: true});
+  const modes = [["replay", "Use a replay corpus"]];
+  if (current.intake.intent.allow_live_evidence) modes.push(["codex-web", "Use Codex web search"]);
+  const mode = select("Evidence source", modes);
+  const fixture = field("Replay corpus", {type: "file", required: true, accept: ".json"});
+  const domains = field("Approved public domains", {placeholder: "example.org"});
+  const authorization = check("I authorize sending this public search query to Codex.");
+  const synchronize = () => {
+    const live = mode.input.value === "codex-web";
+    fixture.wrapper.hidden = live;
+    fixture.input.required = !live;
+    domains.wrapper.hidden = authorization.wrapper.hidden = !live;
+    domains.input.required = authorization.input.required = live;
+  };
+  mode.input.onchange = synchronize;
+  synchronize();
+  form.append(mode.wrapper, query.wrapper, fixture.wrapper, domains.wrapper,
+    authorization.wrapper, element("button", "Explore evidence"));
+  submit(form, async () => {
+    const live = mode.input.value === "codex-web";
+    await api(intakeUrl(current, "explore"), multipart({
+      revision: current.intake.revision, query: query.input.value, mode: mode.input.value,
+      authorized: authorization.input.checked,
+      allowed_domains: live ? domains.input.value.split(",").map((item) => item.trim()).filter(Boolean) : [],
+    }, live ? [] : fixture.input.files));
+    await openProject(current.id);
+  });
+  return form;
+}
+
+function intakePanel(current, busy) {
+  const state = current.intake;
+  const section = panel("Guided intake", element("p", state.assessment?.understanding || state.intent.objective ||
+    "When you are ready, interpret your historical examples."),
+    element("span", labelize(state.readiness) + " · Revision " + state.revision, {className: "tag"}));
+  if (state.last_error) section.append(element("p", "Previous call: " + labelize(state.last_error)));
+  if (state.last_warnings?.length) section.append(list(state.last_warnings));
+  if (state.assessment) {
+    section.append(list(state.assessment.deliverables.map(labelize)));
+    if (state.assessment.requirements.length) section.append(disclosure("Scientific requirements",
+      list(state.assessment.requirements.map((item) => labelize(item.origin) + " · " + item.statement))));
+    if (state.assessment.exploratory_objective) section.append(disclosure("Suggested exploratory search",
+      element("p", state.assessment.exploratory_objective)));
+    section.append(disclosure("Preflight",
+      list(state.assessment.acceptance_checks),
+      list(state.assessment.completion_criteria || []),
+      list(state.assessment.variable_parameters || []),
+      list(state.capability_gaps.map((item) => "Capability gap: " + labelize(item))),
+      element("p", "A scientist reviews pilot results. Live provider access requires separate authorization.")));
+  }
+  for (const question of state.questions) section.append(intakeQuestion(current, question, busy));
+  const shown = new Set(state.questions.map((question) => question.issue_id));
+  if (state.unresolved.some((item) => !shown.has(item.issue_id))) section.append(disclosure("Other unresolved decisions",
+    ...state.unresolved.filter((item) => !shown.has(item.issue_id)).map((item) => intakeQuestion(current, item, busy))));
+  for (const request of state.next_resource_requests) section.append(disclosure(request.description,
+    element("p", request.reason), element("p", "Minimum scope: " + request.minimum_scope),
+    list([...request.formats, ...request.alternatives, ...(request.access_constraints ? [request.access_constraints] : [])]),
+    ...(busy ? [] : [intakeUpload(current, request)])));
+
+  for (const item of state.resources) {
+    const {name, roles, transfer_allowed: allowed} = item.resource;
+    const isolated = roles.some((role) => ["holdout_reference", "development_reference", "operational_config"].includes(role));
+    const entry = disclosure(name, element("p", isolated ? "Isolated from reasoning" :
+      (roles.map(labelize).join(", ") || "Needs a scientific role") + (allowed ? " · eligible for transfer" : " · local only")));
+    if (!busy && !isolated) {
+      const form = element("form", "", {className: "form"});
+      const choice = select("Confirm scientific role", ROLE_OPTIONS.filter(([role]) =>
+        !["holdout_reference", "development_reference", "operational_config"].includes(role)));
+      choice.input.value = ({historical_input: "input", historical_output: "output"}[roles[0]]) || roles[0] || "";
+      const auth = check("Allow excerpts from this resource when I authorize Codex.");
+      auth.input.checked = allowed;
+      form.append(choice.wrapper, auth.wrapper, element("button", "Save resource role"));
+      submit(form, async () => {
+        await api(intakeUrl(current, "classify"), {resource_id: item.resource_id,
+          metadata: {name, roles: choice.input.value ? [intakeRole(choice.input.value)] : [],
+            transfer_allowed: auth.input.checked}});
+        await openProject(current.id);
+      });
+      entry.append(form);
+    }
+    section.append(entry);
+  }
+  if (!busy) {
+    if (current.project_conventions.version !== state.project_conventions.version) {
+      const adopt = element("button", "Adopt updated shared project rules", {type: "button"});
+      adopt.onclick = async () => {
+        try { await api(intakeUrl(current, "adopt-conventions"), {}); await openProject(current.id); }
+        catch (error) { notice(error.message); }
+      };
+      section.append(adopt);
+    }
+    section.append(disclosure("Attach another resource", intakeUpload(current)));
+    section.append(disclosure("Explore evidence availability", explorationForm(current)));
+    const edit = element("form", "", {className: "form"});
+    const objective = field("What are you trying to produce or decide?", {tag: "textarea", rows: 3, value: state.intent.objective});
+    const downstream = field("Downstream use", {value: state.intent.downstream_use});
+    const context = field("Anything else HIKARI should know?", {tag: "textarea", rows: 3, value: state.intent.context});
+    const liveEvidence = check("Allow live evidence as an option for this workflow. Each run still requires separate authorization.");
+    liveEvidence.input.checked = state.intent.allow_live_evidence;
+    const outputs = element("fieldset");
+    outputs.append(element("legend", "Choose the intended deliverables (optional)"));
+    const types = ["observations", "scientific_audit", "acquisition_brief", "harmonization_package",
+      "feasibility_assessment", "evidence_bundle", "other"].map((id) => {
+      const option = check(labelize(id));
+      option.input.checked = state.intent.desired_deliverables.includes(id);
+      outputs.append(option.wrapper);
+      return {id, selected: option.input};
+    });
+    edit.append(objective.wrapper, downstream.wrapper, context.wrapper, outputs, liveEvidence.wrapper,
+      element("button", "Save corrected intent"));
+    submit(edit, async () => {
+      await api(intakeUrl(current, "revise"), {
+        objective: objective.input.value, downstream_use: downstream.input.value, context: context.input.value,
+        allow_live_evidence: liveEvidence.input.checked,
+        desired_deliverables: types.filter((item) => item.selected.checked).map((item) => item.id),
+      });
+      await openProject(current.id);
+    });
+    section.append(disclosure("Correct the intent or add context", edit));
+    const action = state.pending_call ? "recover" : state.readiness === "ready_for_candidate" ? "build" :
+      state.input_changed && state.readiness !== "budget_exhausted" ? "advance" : "";
+    if (action) {
+      const form = element("form", "", {className: "form"});
+      const auth = check("I authorize sending this objective, responses, and selected resource excerpts to Codex.");
+      auth.input.required = action !== "recover";
+      const assume = check("I acknowledge the documented provisional assumptions for a supervised pilot.");
+      const hasAssumptions = state.unresolved.some((item) => item.severity === "pilot_compatible");
+      if (action !== "recover") form.append(auth.wrapper);
+      if (action === "build" && hasAssumptions) { assume.input.required = true; form.append(assume.wrapper); }
+      form.append(element("button", {recover: "Recover interrupted intake", advance: "Assess scientific intent",
+        build: "Build my workflow"}[action]));
+      submit(form, async () => {
+        await api(intakeUrl(current, action), action === "recover" ? {} : {
+          authorized: auth.input.checked, revision: state.revision, acknowledge_pilot_assumptions: assume.input.checked,
+        });
+        await openProject(current.id);
+      });
+      section.append(form);
+    }
+  }
+  if (state.responses.length) section.append(disclosure("Scientific responses",
+    list(state.responses.map((item) => labelize(item.disposition) + " · " + (item.text || labelize(item.issue_id))))));
+  section.append(disclosure("Intake history", list(state.history.map((item) =>
+    item.revision + " · " + labelize(item.event)))));
+  return section;
 }
 
 function setParameter(target, dotPath, value) {
@@ -349,7 +644,9 @@ function setParameter(target, dotPath, value) {
 function runForm(current) {
   const pkg = current.active_package;
   const form = element("form", "", {className: "form"});
-  const objective = field("Scientific task", {tag: "textarea", rows: 2, required: true, value: pkg.objective});
+  const guided = pkg.extensions?.scientific_intent;
+  const pilot = current.active?.state === "approved_for_bounded_pilot" || guided?.pilot_only === true;
+  const objective = field("Scientific task", {tag: "textarea", rows: 2, required: true, value: pkg.objective, readOnly: !!guided});
   form.append(objective.wrapper);
   const parameters = pkg.task_variables.map((variable) => {
     const numeric = ["number", "integer"].includes(variable.data_type);
@@ -366,6 +663,9 @@ function runForm(current) {
     return {variable, input: input.input};
   });
   const mode = select("Evidence source", [["local", "Upload local evidence"], ["replay", "Replay corpus"], ["codex-web", "Codex web search"]]);
+  if (pilot || (guided && !guided.evidence_modes?.includes("codex-web"))) {
+    mode.input.querySelector("[value='codex-web']").remove();
+  }
   const evidence = field("Source files", {type: "file", multiple: true, required: true,
     accept: ".txt,.md,.csv,.tsv,.json,.html,.htm,.pdf,.xls,.xlsx"});
   const terms = field("Search terms", {placeholder: "sensor, precipitation"});
@@ -374,7 +674,7 @@ function runForm(current) {
   const web = check("I authorize sending this task’s search terms to Codex web search.");
   const geocoding = check("I authorize sending source-backed place queries to Nominatim.");
   const contact = field("Geocoding User-Agent", {placeholder: "HIKARI/0.1 contact=researcher@example.org", required: true});
-  const rounds = field("Maximum collection rounds", {type: "number", min: "1", max: "4", value: "2"});
+  const rounds = field("Maximum collection rounds", {type: "number", min: "1", max: pilot ? "1" : "4", value: pilot ? "1" : "2"});
   form.append(mode.wrapper, evidence.wrapper, terms.wrapper, domains.wrapper, rounds.wrapper, auth.wrapper, web.wrapper);
   if (pkg.location_resolution_policy) form.append(geocoding.wrapper, contact.wrapper);
   const onMode = () => {
@@ -392,7 +692,7 @@ function runForm(current) {
   };
   mode.input.onchange = onMode;
   onMode();
-  form.append(element("button", "Start supervised run"));
+  form.append(element("button", pilot ? "Start supervised pilot" : "Start supervised run"));
   const split = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
   const suggested = pkg.extensions?.initialization?.search_terminology;
   if (Array.isArray(suggested)) terms.input.value = suggested.join(", ");
@@ -512,7 +812,7 @@ async function displayRun(current, runId, busy, target) {
         try {
           const result = await api(runUrl(current.id, runId) + "/export", {});
           downloads.replaceChildren(...Object.entries(result.downloads).map(([key, url]) =>
-            element("a", labelize(key), {href: url, download: ""})));
+            element("a", labelize(key), {href: scopeUrl(url), download: ""})));
         } catch (error) { notice(error.message); }
         finally { exportButton.disabled = false; }
       };
@@ -533,7 +833,7 @@ async function inspectObservation(current, runId, id, busy, target, refresh) {
     citation.append(element("p", item.source_uri + " · " + item.fragment_id),
       element("blockquote", item.content),
       disclosure("Source location", code(item.location)),
-      element("a", "Download original source", {href: url + "/sources/" + encodeURIComponent(item.artifact_id), download: ""}));
+      element("a", "Download original source", {href: scopeUrl(url + "/sources/" + encodeURIComponent(item.artifact_id)), download: ""}));
     target.append(citation);
   }
   target.append(disclosure("Validation, lineage and review history", code({
@@ -572,11 +872,12 @@ async function inspectObservation(current, runId, id, busy, target, refresh) {
 }
 
 async function openProject(id) {
+  const selectedWorkflow = workflowRoute();
   const data = await api(projectUrl(id));
-  if (route() !== id) return;
+  if (route() !== id || workflowRoute() !== selectedWorkflow) return;
   project = data;
   byId("project-name").textContent = data.name;
-  byId("project-objective").textContent = data.objective || data.candidate?.package.objective || "";
+  byId("project-objective").textContent = data.intake?.intent?.objective || data.objective || data.candidate?.package.objective || "";
   const last = data.jobs[0];
   const busy = last && activeStates.has(last.state);
   showJob(busy || ["failed", "interrupted"].includes(last?.state) ? last : null);
@@ -587,7 +888,9 @@ async function openProject(id) {
   if (data.active_package && !busy) primary.append(panel("New scientific task",
     element("p", "Runs use approved workflow v" + data.active_package.package_version, {className: "muted"}),
     runForm(data)));
-  primary.append(workflowPanel(data, busy));
+  if (data.intake) primary.append(intakePanel(data, busy));
+  if (data.candidate || busy || (!data.intake && !data.intakes.length)) primary.append(workflowPanel(data, busy));
+  secondary.append(workflowPicker(data));
   const names = data.uploads.map((item) => item.name + " · " +
     (ROLE_OPTIONS.find(([key]) => key === item.role)?.[1] || item.role) + (item.pair ? " · " + item.pair : ""));
   if (names.length) {

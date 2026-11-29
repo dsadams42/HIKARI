@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "component": "Scientific Intent and Knowledge Elicitation",
+  "baseline": "722369a",
+  "verification": {"pytest_passed": 611, "pytest_opt_in_skipped": 11, "project_checks_passed": 103, "type_check": "passed", "browser_javascript_check": "passed"},
+  "gates": [
+    {"id": "SIE01", "status": "implemented", "deliverable": "Architecture audit and five-scenario capability matrix", "evidence": "docs/scientific_intent.md"},
+    {"id": "SIE02", "status": "integration_tested", "deliverable": "Versioned intent, ambiguity, decisions, resource roles, project conventions and task briefs", "evidence": "tests/initialization/test_elicitation.py"},
+    {"id": "SIE03", "status": "experimentally_demonstrated", "deliverable": "Bounded adaptive reasoning with ordinal question ordering, staged blockers and explicit confirmation", "evidence": "Developer-scored actual Codex I0/I4 fictional event traces", "remaining": ["Re-run after prompt and staging changes with a preregistered question rubric"]},
+    {"id": "SIE04", "status": "integration_tested", "deliverable": "Bounded excerpts, deterministic profiles, isolated reference roles and optional replay exploration", "evidence": "tests/initialization/test_elicitation.py", "remaining": ["Verify live guided exploration with approved public publisher sources"]},
+    {"id": "SIE05", "status": "experimentally_demonstrated", "deliverable": "Guided task brief enters existing formulation and adaptation services, package and ledger retain scope and provenance", "evidence": ["tests/workbench/test_browser_workspace.py", "runs/scientific-intent-verification-2026-11-28/project-package.json"], "remaining": ["Run independently reviewed demonstration and hybrid trials"]},
+    {"id": "SIE06", "status": "integration_tested", "deliverable": "Observation execution plus typed local operator report tools", "evidence": ["tests/application/test_inventory_tools.py", "tests/application/test_boundary_release_comparison.py", "tests/application/test_evidence_feasibility.py"], "remaining": ["Compile non-observation report operations into reusable automated pipelines"]},
+    {"id": "SIE07", "status": "integration_tested", "deliverable": "Browser and CLI intake, versioned candidate, approval, review, and recurring observation execution", "evidence": "tests/workbench/test_browser_workspace.py"},
+    {"id": "SIE08", "status": "integration_tested", "deliverable": "Fictional portfolio and scoped operator fixtures", "evidence": ["benchmarks/synthetic/elicitation/README.md", "runs/scientific-intent-verification-2026-11-28/temperature-observation.json", "runs/scientific-intent-verification-2026-11-28/boundary-report.json", "runs/scientific-intent-verification-2026-11-28/feasibility-report.json"], "remaining": ["Execute all five as live repeated studies"]},
+    {"id": "SIE09", "status": "experimentally_demonstrated", "deliverable": "I0/I4 actual fictional comparison", "evidence": "docs/scientific_intent.md#controlled-evaluation-and-limits", "limitations": ["Single developer-scored case", "Unequal amount of information by design", "No independent adjudication or downstream execution in the comparison"]},
+    {"id": "SIE10", "status": "prepared", "deliverable": "Separate author-created assay case and evaluation rubric", "remaining": ["Freeze a version and evaluate an unfamiliar independently authored case"]}
+  ],
+  "external_inputs_needed": ["Independent scientist adjudication", "Independently authored frozen-transfer materials", "Authorized real project demonstrations and live or restricted data permissions"]
+}

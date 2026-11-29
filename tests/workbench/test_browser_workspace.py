@@ -67,6 +67,36 @@ def test_workbench_restart_surfaces_interrupted_job(tmp_path: Path) -> None:
 
 def synthetic_backend(exposed):
     def respond(request):
+        if "-round-" in request.request_id:
+            return {
+                "understanding": "Read a station temperature with a citation.",
+                "deliverables": ["observations"], "operations": ["evidence_extraction"],
+                "requirements": [{
+                    "requirement_id": "temperature-kind", "dimension": "scientific_semantics",
+                    "knowledge_type": "semantic", "statement": "Extract a reported value.",
+                    "origin": "model_proposal", "scope": "workflow",
+                }], "issues": [], "resource_requests": [],
+                "acceptance_checks": ["Report only supported measurements."],
+            }
+        if request.request_id.startswith("formulation-"):
+            assert request.context["scientific_task_brief"]["assessment"]["deliverables"] == ["observations"]
+            return {
+                "project_summary": "Read a station temperature.",
+                "scientific_objectives": ["Collect explicitly reported temperature."],
+                "target_entities": [{"entity_type": "station", "description": "Monitoring station."}],
+                "attributes": [{"attribute_id": "temperature", "description": "Temperature in C.",
+                                "json_type": "number", "unit": "C", "required": True}],
+                "task_variables": [{"variable_id": "region", "input_path": "region", "description": "Station region.",
+                                    "data_type": "string"}],
+                "source_categories": ["Field reports"], "search_terminology": ["temperature"],
+                "evidence_requirements": ["Cite the original report."],
+                "validation_requirements": ["Review the numeric value in context."],
+                "methodology_alternatives": [
+                    {"alternative_id": "direct", "description": "Extract directly.", "tradeoffs": ["Precise source scope."]},
+                    {"alternative_id": "unresolved", "description": "Abstain when uncertain.", "tradeoffs": ["Reduced coverage."]},
+                ],
+                "required_capabilities": ["evidence_extraction"],
+            }
         if request.request_id.startswith("adapt-"):
             exposed.append(request.context)
             return {
@@ -159,9 +189,101 @@ def _finished(send, url: str) -> dict:
     pytest.fail("Browser job did not finish")
 
 
+def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser_api) -> None:
+    send, _ = browser_api
+    status, intake = send("POST", "/api/intake-projects", data={
+        "name": "Stations", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "daily-readings", "objective": "Collect station readings.",
+                   "downstream_use": "Join on the station code."},
+    })
+    assert status == 201, intake
+    project_id = intake["intent"]["project_id"]
+    prefix = f"/api/projects/{project_id}"
+    workflow = "?workflow=daily-readings"
+    action = prefix + "/intakes/" + intake["session_id"]
+    status, _ = send("POST", action + "/advance", data={"revision": intake["revision"], "authorized": False})
+    assert status == 400
+    status, job = send("POST", action + "/advance", data={"revision": intake["revision"], "authorized": True})
+    assert status == 202, job
+    _finished(send, prefix + "/jobs/" + job["id"] + workflow)
+    _, state = send("GET", prefix + workflow)
+    assert state["intake"]["readiness"] == "ready_for_candidate"
+    status, job = send("POST", action + "/build", data={"revision": state["intake"]["revision"], "authorized": True})
+    assert status == 202, job
+    _finished(send, prefix + "/jobs/" + job["id"] + workflow)
+    _, state = send("GET", prefix + workflow)
+    package = state["candidate"]["package"]
+    assert package["extensions"]["scientific_intent"]["workflow_id"] == "daily-readings"
+    proposal = next(item for item in state["candidate"]["ledger"]["assertions"]
+                    if item["description"] == "Extract a reported value.")
+    assert proposal["status"] == "tentatively_inferred"
+    assert proposal["assertion_id"] not in {item["rule_id"] for item in package["knowledge_rules"]}
+    status, response = send("POST", prefix + "/approve" + workflow, data={
+        "digest": state["candidate_digest"], "actor": "reader", "rationale": "Confirmed bounded extraction.",
+        "pilot": True,
+    })
+    assert status == 200, response
+    assert send("GET", prefix + workflow)[1]["active"]["state"] == "approved_for_bounded_pilot"
+    status, sibling = send("POST", prefix + "/intakes", data={
+        "workflow_id": "station-audit", "objective": "Check an existing station register against source evidence.",
+    })
+    assert status == 201, sibling
+    other = send("GET", prefix + "?workflow=station-audit")[1]
+    assert other["active_package"] is None
+    assert len(other["intakes"]) == 2
+    status, job = send("POST", prefix + "/runs" + workflow, data={
+        "request_id": str(uuid4()), "digest": state["candidate_digest"], "authorized": True,
+        "objective": package["objective"], "parameters": {"region": "east"}, "rounds": 1,
+    }, files=[("unseen-station.txt", b"Fictional station A reported 12 C.")])
+    assert status == 202, job
+    completed = _finished(send, prefix + "/jobs/" + job["id"] + workflow)
+    assert completed["result"]["state"] == "requires_human_input"
+    result = send("GET", prefix + "/runs/" + job["id"] + workflow)[1]
+    assert result["observations"][0]["review_status"] == "draft"
+    status, review = send("POST", prefix + "/runs/" + job["id"] + "/observations/measurement" + workflow, data={
+        "action": "accept", "actor": "reader", "rationale": "Verified the fictional pilot source.",
+    })
+    assert status == 200, review
+    status, response = send("POST", prefix + "/approve" + workflow, data={
+        "digest": state["candidate_digest"], "actor": "reader", "rationale": "Approved after reviewing the pilot.",
+    })
+    assert status == 200, response
+    assert send("GET", prefix + workflow)[1]["active"]["state"] == "approved_for_supervised_experimentation"
+
+
+@pytest.mark.parametrize("objective", ["", "Collect cited field measurements."])
+def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: str) -> None:
+    from hikari.initialization.elicitation import Elicitation, IntakeInput
+    from hikari.initialization.elicitation_models import IntakeResource
+    from hikari.initialization.guided import build_guided_workflow
+    from hikari.initialization.models import OnboardingMode
+
+    observed = []
+    backend = synthetic_backend(observed)
+    engine = Elicitation(tmp_path / "intake", backend)
+    mode = OnboardingMode.HYBRID if objective else OnboardingMode.DEMONSTRATION_DRIVEN
+    session = engine.start(IntakeInput(
+        project_id="station-project", workflow_id="readings", objective=objective, mode=mode,
+    ))
+    for name, role, content in (
+        ("earlier.json", "historical_input", b'{"region": "fictional"}'),
+        ("records.csv", "historical_output", b"temperature\n12\n"),
+    ):
+        session = engine.attach(session.session_id, IntakeResource.model_validate({
+            "name": name, "roles": [role], "pair": "earlier", "transfer_allowed": True,
+        }), content)
+    engine.advance(session.session_id, authorized=True)
+    outcome, brief = build_guided_workflow(
+        engine, session.session_id, project_name="Fictional project", authorized=True,
+        acknowledge_pilot_assumptions=False, output=tmp_path / "candidate", backend=backend,
+    )
+    assert outcome.mode == mode and outcome.package.demonstration_ids
+    assert observed[0]["scientific_task_brief"]["session_id"] == brief.session_id
+
+
 def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None:
     send, exposed = browser_api
-    assert b"Build my workflow" in send("GET", "/")[1]
+    assert b"Start guided intake" in send("GET", "/")[1]
     upload = [
         ("north-input.json", b'{"region":"north"}'),
         ("north-output.csv", b"temperature\n12\n"),

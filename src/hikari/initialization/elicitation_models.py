@@ -1,0 +1,282 @@
+"""Typed scientific intent, intake history, and adaptation handoff."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.initialization.models import OnboardingMode
+
+
+Id = Annotated[str, Field(pattern=IDENTIFIER_PATTERN, max_length=100)]
+Text = Annotated[str, Field(min_length=1, max_length=2500)]
+Role = Literal[
+    "historical_input", "historical_output", "context", "data_dictionary", "output_template",
+    "baseline", "inventory", "coverage_summary", "holdings", "execution_evidence",
+    "geographic_reference", "scientific_policy", "reviewed_example", "rejected_example",
+    "correction", "exploratory_evidence", "development_reference", "holdout_reference", "operational_config",
+]
+ISOLATED_ROLES = {"development_reference", "holdout_reference", "operational_config"}
+Deliverable = Literal[
+    "observations", "scientific_audit", "acquisition_brief", "harmonization_package",
+    "feasibility_assessment", "evidence_bundle", "other",
+]
+
+
+class IntakeModel(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True, hide_input_in_errors=True)
+
+
+class Dimension(StrEnum):
+    OBJECTIVE = "scientific_objective"
+    DOWNSTREAM = "downstream_use"
+    DELIVERABLE = "intended_deliverable"
+    UNIT = "unit_of_analysis"
+    SEMANTICS = "scientific_semantics"
+    SCOPE = "scientific_scope"
+    BASELINE = "baseline"
+    EVIDENCE = "evidence_requirements"
+    METHOD = "scientific_methodology"
+    UNCERTAINTY = "uncertainty"
+    COMPATIBILITY = "downstream_compatibility"
+    ACCEPTANCE = "acceptance_criteria"
+    COMPLETION = "completion_criteria"
+    GENERALIZATION = "generalization"
+    GOVERNANCE = "governance"
+
+
+KnowledgeType = Literal["semantic", "methodological", "epistemic"]
+Severity = Literal["blocking", "pilot_compatible", "nonessential", "capability_gap", "external_dependency"]
+
+
+class IntakeLimits(IntakeModel):
+    max_reasoning_calls: int = Field(default=6, ge=1, le=12)
+    max_resources: int = Field(default=12, ge=1, le=24)
+    max_questions_per_round: int = Field(default=3, ge=1, le=5)
+    max_resource_requests_per_round: int = Field(default=2, ge=1, le=4)
+    timeout_seconds: int = Field(default=150, ge=15, le=180)
+
+
+class IntakeInput(IntakeModel):
+    project_id: Id
+    workflow_id: Id
+    objective: str = Field(default="", max_length=4000)
+    downstream_use: str = Field(default="", max_length=2500)
+    context: str = Field(default="", max_length=7000)
+    starting_points: tuple[Literal["create", "validate", "discover", "update", "assess", "other"], ...] = Field(
+        default=(), max_length=6,
+    )
+    desired_deliverables: tuple[Deliverable, ...] = Field(default=(), max_length=7)
+    mode: OnboardingMode = OnboardingMode.OBJECTIVE_DRIVEN
+    allow_live_evidence: bool = False
+    limits: IntakeLimits = Field(default_factory=IntakeLimits)
+
+    @model_validator(mode="after")
+    def requires_intent(self) -> IntakeInput:
+        if not self.objective and self.mode == OnboardingMode.OBJECTIVE_DRIVEN:
+            raise ValueError("Describe the scientific objective or start with historical examples.")
+        if len(set(self.desired_deliverables)) != len(self.desired_deliverables):
+            raise ValueError("Choose each intended deliverable once.")
+        return self
+
+
+class IntakeResource(IntakeModel):
+    name: str = Field(min_length=1, max_length=180)
+    roles: tuple[Role, ...] = Field(default=(), max_length=8)
+    request_id: Id | None = None
+    pair: str = Field(default="", max_length=80)
+    transfer_allowed: bool = False
+
+    @model_validator(mode="after")
+    def isolated_roles_are_exclusive(self) -> IntakeResource:
+        if set(self.roles) & ISOLATED_ROLES and len(set(self.roles)) > 1:
+            raise ValueError("Keep evaluation and operational resources separate from scientific intake materials.")
+        if len(self.roles) != len(set(self.roles)):
+            raise ValueError("Resource roles must be unique.")
+        return self
+
+
+class ResourceRecord(IntakeModel):
+    resource_id: Id
+    resource: IntakeResource
+    sha256: str = Field(pattern="^[a-f0-9]{64}$")
+    byte_count: int = Field(gt=0)
+
+
+class Interpretation(IntakeModel):
+    interpretation: Text
+    consequence: Text
+    supporting_refs: tuple[Id, ...] = Field(default=(), max_length=8)
+    contradictory_refs: tuple[Id, ...] = Field(default=(), max_length=8)
+
+
+class ScientificIssue(IntakeModel):
+    issue_id: Id
+    dimension: Dimension
+    knowledge_type: KnowledgeType
+    requirement: Text
+    question: Text
+    why: Text
+    alternatives: tuple[Interpretation, ...] = Field(min_length=2, max_length=5)
+    severity: Severity
+    stage: Literal["before_candidate", "before_pilot", "before_recurring", "after_result"] = "before_candidate"
+    impact: int = Field(ge=1, le=100)
+    provisional_assumption: Text | None = None
+    resolution_mechanisms: tuple[Literal["ask", "inspect_resource", "explore", "scientist_review"], ...] = ()
+
+
+class ResourceRequest(IntakeModel):
+    request_id: Id
+    roles: tuple[Role, ...] = Field(min_length=1, max_length=5)
+    description: Text
+    reason: Text
+    minimum_scope: Text
+    related_issue_ids: tuple[Id, ...] = Field(default=(), max_length=8)
+    formats: tuple[Text, ...] = Field(default=(), max_length=6)
+    alternatives: tuple[Text, ...] = Field(default=(), max_length=4)
+    sample_sufficient: bool = True
+    access_constraints: Text | None = None
+
+
+class RequirementAssessment(IntakeModel):
+    requirement_id: Id
+    dimension: Dimension
+    knowledge_type: KnowledgeType
+    statement: Text
+    origin: Literal["objective", "resource_interpretation", "demonstration_induction", "model_proposal"]
+    scope: Literal["project", "workflow", "task"]
+    supporting_refs: tuple[Id, ...] = Field(default=(), max_length=8)
+    condition: Text | None = None
+
+
+class ResolutionCandidate(IntakeModel):
+    issue_id: Id
+    resource_id: Id
+    proposed_answer: Text
+    supporting_excerpt: Text
+
+
+class Understanding(IntakeModel):
+    understanding: Text
+    deliverables: tuple[Deliverable, ...] = Field(max_length=8)
+    operations: tuple[Id, ...] = Field(max_length=16)
+    requirements: tuple[RequirementAssessment, ...] = Field(max_length=24)
+    issues: tuple[ScientificIssue, ...] = Field(max_length=16)
+    resource_requests: tuple[ResourceRequest, ...] = Field(max_length=12)
+    acceptance_checks: tuple[Text, ...] = Field(max_length=12)
+    unit_of_analysis: Text | None = None
+    variable_parameters: tuple[Text, ...] = Field(default=(), max_length=12)
+    completion_criteria: tuple[Text, ...] = Field(default=(), max_length=12)
+    exploratory_objective: Text | None = None
+    proposed_resolutions: tuple[ResolutionCandidate, ...] = Field(default=(), max_length=12)
+
+    @model_validator(mode="after")
+    def unique_ids(self) -> Understanding:
+        for identifiers in (
+            [item.issue_id for item in self.issues], [item.requirement_id for item in self.requirements],
+            [item.request_id for item in self.resource_requests], list(self.operations), list(self.deliverables),
+        ):
+            if len(identifiers) != len(set(identifiers)):
+                raise ValueError("Assessment contains repeated identifiers or selections.")
+        return self
+
+
+class ScientistResponse(IntakeModel):
+    issue_id: Id
+    disposition: Literal["confirm", "answer", "correct", "resource", "defer", "unknown", "out_of_scope"]
+    text: str = Field(default="", max_length=4000)
+    resource_id: Id | None = None
+    actor: Id = "scientist"
+
+    @model_validator(mode="after")
+    def check_response(self) -> ScientistResponse:
+        if self.disposition in {"confirm", "answer", "correct", "out_of_scope"} and not self.text:
+            raise ValueError("Enter a scientific interpretation or correction.")
+        if self.disposition == "resource" and self.resource_id is None:
+            raise ValueError("Select a resource for the response.")
+        return self
+
+
+class ProjectConvention(IntakeModel):
+    convention_id: Id
+    statement: Text
+
+
+class ProjectConventions(IntakeModel):
+    version: int = Field(default=0, ge=0)
+    confirmed_by: Id = "scientist"
+    rationale: str = Field(default="", max_length=2500)
+    rules: tuple[ProjectConvention, ...] = Field(default=(), max_length=24)
+
+    @model_validator(mode="after")
+    def check_conventions(self) -> ProjectConventions:
+        if len({item.convention_id for item in self.rules}) != len(self.rules):
+            raise ValueError("Project convention identifiers must be unique.")
+        if self.rules and not self.rationale:
+            raise ValueError("Record why these project conventions should persist.")
+        return self
+
+
+class ScientificTaskBrief(IntakeModel):
+    schema_version: Literal["1.0.0"] = "1.0.0"
+    session_id: Id
+    revision: int = Field(ge=1)
+    intent: IntakeInput
+    assessment: Understanding
+    unresolved: tuple[ScientificIssue, ...]
+    responses: tuple[ScientistResponse, ...]
+    resources: tuple[ResourceRecord, ...]
+    capability_gaps: tuple[str, ...]
+    project_conventions: ProjectConventions = Field(default_factory=ProjectConventions)
+    readiness: Literal["awaiting_scientist", "ready_for_candidate", "budget_exhausted", "needs_interpretation"]
+    pilot_assumptions_acknowledged: bool = False
+    evidence_access_defaults: tuple[str, ...] = ("local", "replay")
+    review_required: Literal[True] = True
+
+
+class IntakeSession(IntakeModel):
+    session_id: Id
+    revision: int = 1
+    intent: IntakeInput
+    assessment: Understanding | None = None
+    unresolved: tuple[ScientificIssue, ...] = ()
+    responses: tuple[ScientistResponse, ...] = ()
+    resources: tuple[ResourceRecord, ...] = ()
+    capability_gaps: tuple[str, ...] = ()
+    project_conventions: ProjectConventions = Field(default_factory=ProjectConventions)
+    reasoning_calls: int = 0
+    pending_call: int | None = None
+    input_changed: bool = True
+    last_backend: str | None = None
+    last_backend_version: str | None = None
+    last_usage: dict[str, int | None] | None = None
+    last_error: str | None = None
+    last_warnings: tuple[str, ...] = ()
+
+    @property
+    def blockers(self) -> tuple[ScientificIssue, ...]:
+        return tuple(issue for issue in self.unresolved if issue.stage == "before_candidate"
+                     and issue.severity in {"blocking", "external_dependency"})
+
+    @property
+    def questions(self) -> tuple[ScientificIssue, ...]:
+        seen = {item.issue_id for item in self.responses}
+        ordered = sorted(
+            (item for item in self.unresolved if item.issue_id not in seen
+             and item.severity not in {"capability_gap", "nonessential"} and item.stage != "after_result"),
+            key=lambda item: (item.severity not in {"blocking", "external_dependency"}, -item.impact, item.issue_id),
+        )
+        return tuple(ordered[:self.intent.limits.max_questions_per_round])
+
+    @property
+    def readiness(self) -> Literal["awaiting_scientist", "ready_for_candidate", "budget_exhausted", "needs_interpretation"]:
+        if not self.input_changed and self.assessment and self.assessment.deliverables and not self.blockers:
+            return "ready_for_candidate"
+        if self.reasoning_calls >= self.intent.limits.max_reasoning_calls:
+            return "budget_exhausted"
+        if not self.input_changed and self.assessment:
+            return "awaiting_scientist"
+        return "needs_interpretation"

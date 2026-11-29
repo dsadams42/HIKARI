@@ -1,5 +1,21 @@
 # HIKARI Development Log
 
+## 2026-11-28 — Scientific intent and knowledge elicitation
+
+- Added durable guided intake, stage-aware scientific decisions, shared
+  conventions, resource typing, a task brief, and explicit capability checks.
+- Connected the existing formulation and adaptation services to the brief and
+  added guided CLI and browser entry points. Browser integration covers
+  independent workflow selection and a recurring observation run.
+- Added local vector boundary comparison and dated-evidence feasibility reports.
+- Executed actual Codex I0/I4 fictional event traces. The guided trace used a
+  scripted clarification and a requested report. It cleared one rubric blocker
+  and required an extra reasoning call. Findings and limitations are in the
+  [scientific intent report](scientific_intent.md).
+- Preserved a cited 12 °C draft in a live fictional station rehearsal. The
+  local run reached the human review gate. Example artifacts were copied into
+  the ignored `runs/scientific-intent-verification-2026-11-28/` directory.
+
 ## 2026-11-28 — Inventory audits and coverage-directed discovery
 
 - Added an evidence-backed inventory comparison against a saved, reviewed HIKARI run.

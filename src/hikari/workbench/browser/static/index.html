@@ -19,29 +19,37 @@
     <section id="start" class="view">
       <div class="hero">
         <h1>Build a scientific workflow</h1>
-        <p>Show HIKARI how your project works or describe the information you’re trying to collect.</p>
+        <p>Describe the scientific work. HIKARI will identify decisions and materials that affect the result.</p>
       </div>
       <div class="columns">
         <form id="onboard" class="panel form">
           <label>Project name <input name="name" required maxlength="100" placeholder="Regional monitoring inventory"></label>
+          <label>What are you trying to produce or decide, and how will you use the result?
+            <textarea name="objective" rows="3" maxlength="4000" placeholder="For example, compare two boundary releases so existing records can still be joined."></textarea>
+          </label>
+          <label>Downstream use <input name="downstream" maxlength="2500" placeholder="Optional"></label>
+          <label>A starting point (optional)
+            <select name="starting"><option value="">Describe the task in your own words</option>
+              <option value="create">Create structured data</option><option value="validate">Check an existing dataset</option>
+              <option value="discover">Find data to fill gaps</option><option value="update">Update to a new release</option>
+              <option value="assess">Assess feasibility</option><option value="other">Other scientific work</option>
+            </select>
+          </label>
           <div id="drop" class="drop">
             <strong>Drop project files here</strong>
             <span>Past task examples, downstream requirements, and supporting documents</span>
             <label class="button secondary file-button">Browse files
-              <input id="files" type="file" multiple accept=".json,.csv,.tsv,.txt,.md,.pdf,.html,.htm,.xls,.xlsx">
+              <input id="files" type="file" multiple accept=".json,.geojson,.csv,.tsv,.txt,.md,.pdf,.html,.htm,.xls,.xlsx">
             </label>
           </div>
           <div id="uploads" class="uploads"></div>
-          <label>What information are you trying to collect?
-            <textarea name="objective" rows="3" maxlength="4000" placeholder="Describe the information and how you plan to use it. Required when starting without examples."></textarea>
-          </label>
           <details><summary>Add context</summary>
             <label>Anything else HIKARI should know?
               <textarea name="context" rows="3" maxlength="4000"></textarea>
             </label>
           </details>
-          <label class="check"><input type="checkbox" name="authorized" required> I authorize sending approved project summaries and excerpts to Codex to propose a workflow.</label>
-          <button type="submit">Build my workflow</button>
+          <label class="check"><input type="checkbox" name="authorized"> Mark the selected files as eligible for Codex excerpts when I authorize a reasoning step.</label>
+          <button type="submit">Start guided intake</button>
         </form>
         <aside class="panel upload-guide">
           <h2>What to bring</h2>
@@ -53,7 +61,7 @@
             <dt>Supporting context</dt>
             <dd>Add source documents, review notes, or a description of what you’ll do with the results.</dd>
           </dl>
-          <p class="muted">Up to 30 files, 8 MiB each and 25 MiB per upload.</p>
+          <p class="muted">Bring a representative sample. Guided intake accepts up to 12 files by default, up to 8 MiB each.</p>
         </aside>
       </div>
     </section>

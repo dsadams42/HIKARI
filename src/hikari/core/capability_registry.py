@@ -24,6 +24,7 @@ class CapabilityStatus(str, Enum):
     EXPERIMENTAL = "experimental"
     PROPOSED = "proposed"
     UNAVAILABLE = "unavailable"
+    OPERATOR_ONLY = "operator_only"
 
 
 class CapabilityDefinition(CapabilityModel):
@@ -186,6 +187,14 @@ _LIMITATIONS = {
     ),
 }
 
+_OPERATOR_CAPABILITIES = {
+    "inventory_audit": ("Compare inventory fields against accepted observations", "inventory audit"),
+    "inventory_coverage_planning": ("Prioritize gaps using exported eligible and labeled counts", "inventory plan"),
+    "inventory_acquisition_brief": ("Research one measured gap and preserve source and access records", "inventory brief"),
+    "boundary_release_comparison": ("Compare two bounded WGS84 GeoJSON releases and stage a crosswalk", "inventory boundaries"),
+    "evidence_feasibility_assessment": ("Assess explicit methodological prerequisites against dated evidence", "inventory feasibility"),
+}
+
 
 def default_capability_registry() -> CapabilityRegistry:
     definitions = []
@@ -215,4 +224,13 @@ def default_capability_registry() -> CapabilityRegistry:
                 ),
             )
         )
+    definitions.extend(
+        CapabilityDefinition(
+            capability_id=capability_id, purpose=purpose, status=CapabilityStatus.OPERATOR_ONLY,
+            supported_operations=(command,),
+            limitations=("The operator can run this tool under its own validated input contract. The workflow compiler cannot invoke it.",),
+            validation_requirements=("Preserve inputs and review resulting findings before scientific use.",),
+        )
+        for capability_id, (purpose, command) in _OPERATOR_CAPABILITIES.items()
+    )
     return CapabilityRegistry(definitions)

@@ -29,6 +29,7 @@ class PackageState(str, Enum):
     CANDIDATE = "candidate"
     VALIDATED = "validated"
     EXECUTABLE = "executable"
+    APPROVED_PILOT = "approved_for_bounded_pilot"
     APPROVED_SUPERVISED = "approved_for_supervised_experimentation"
     SUPERSEDED = "superseded"
     REJECTED = "rejected"
@@ -133,9 +134,11 @@ _TRANSITIONS = {
     PackageState.CANDIDATE: {PackageState.VALIDATED, PackageState.REJECTED},
     PackageState.VALIDATED: {PackageState.EXECUTABLE, PackageState.REJECTED},
     PackageState.EXECUTABLE: {
+        PackageState.APPROVED_PILOT,
         PackageState.APPROVED_SUPERVISED,
         PackageState.REJECTED,
     },
+    PackageState.APPROVED_PILOT: {PackageState.APPROVED_SUPERVISED, PackageState.SUPERSEDED},
     PackageState.APPROVED_SUPERVISED: {
         PackageState.FROZEN_EVALUATION,
         PackageState.SUPERSEDED,
@@ -243,6 +246,9 @@ class PackageLifecycleRegistry:
             rationale=rationale,
         )
 
+    def approve_pilot(self, digest: str, *, actor: str, rationale: str) -> PackageDescriptor:
+        return self._transition(digest, PackageState.APPROVED_PILOT, actor=actor, rationale=rationale)
+
     def reject(self, digest: str, *, actor: str, rationale: str) -> PackageDescriptor:
         return self._transition(
             digest, PackageState.REJECTED, actor=actor, rationale=rationale
@@ -275,6 +281,7 @@ class PackageLifecycleRegistry:
     ) -> PackageDescriptor:
         descriptor = self.describe(digest)
         selectable = {
+            PackageState.APPROVED_PILOT,
             PackageState.APPROVED_SUPERVISED,
             PackageState.FROZEN_EVALUATION,
             PackageState.SUPERSEDED,

@@ -12,10 +12,14 @@ from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.inventory.audit import AuditPolicy, audit_inventory
+from hikari.inventory.boundaries import BoundaryPolicy, compare_boundary_releases
 from hikari.inventory.brief import build_acquisition_brief
 from hikari.inventory.catalog import load_catalog
 from hikari.inventory.coverage import CoveragePlan, plan_coverage
+from hikari.inventory.feasibility import assess_feasibility
 from hikari.inventory.tables import read_json
+from hikari.persistence.database import Database
+from hikari.persistence.repository import ScientificRepository
 
 
 def add_inventory_commands(parser: argparse.ArgumentParser) -> None:
@@ -46,6 +50,13 @@ def add_inventory_commands(parser: argparse.ArgumentParser) -> None:
     brief.add_argument("--source-export", type=Path, action="append", default=[])
     brief.add_argument("--holdings", type=Path)
     brief.add_argument("--probe-output", type=Path, action="append", default=[])
+    boundary = commands.add_parser("boundaries", help="compare two vector boundary releases")
+    for option in ("baseline", "candidate", "policy", "output"):
+        boundary.add_argument(f"--{option}", required=True, type=Path)
+    feasibility = commands.add_parser("feasibility", help="assess proposed methods against dated evidence")
+    for option in ("policy", "evidence", "output"):
+        feasibility.add_argument(f"--{option}", required=True, type=Path)
+    feasibility.add_argument("--workspace", type=Path)
 
 
 def _run_brief(args: argparse.Namespace) -> dict[str, Any]:
@@ -90,6 +101,20 @@ def run_inventory(args: argparse.Namespace) -> dict[str, Any]:
         report["policy_sha256"] = digest
     elif args.inventory_command == "plan":
         report = plan_coverage(args.coverage, limit=args.limit).model_dump(mode="json")
+    elif args.inventory_command == "boundaries":
+        policy, digest = read_json(args.policy)
+        report = compare_boundary_releases(
+            args.baseline, args.candidate, BoundaryPolicy.model_validate(policy),
+        ).model_dump(mode="json")
+        report["policy_sha256"] = digest
+    elif args.inventory_command == "feasibility":
+        repository = None
+        if args.workspace:
+            database = args.workspace / "hikari.sqlite3"
+            if not database.is_file():
+                raise ValueError("Supply an existing scientific run workspace.")
+            repository = ScientificRepository(Database(database))
+        report = assess_feasibility(args.policy, args.evidence, repository=repository).model_dump(mode="json")
     else:
         report = _run_brief(args)
     with args.output.open("x", encoding="utf-8") as stream:

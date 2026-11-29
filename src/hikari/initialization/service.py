@@ -23,6 +23,8 @@ from hikari.initialization.formulation import (
     FormulationReport,
     ProjectFormulationService,
 )
+from hikari.initialization.brief import link_task_brief, task_brief_context, validate_task_brief
+from hikari.initialization.elicitation_models import ScientificTaskBrief
 from hikari.initialization.models import (
     ClarificationResponse,
     OnboardingMode,
@@ -63,9 +65,20 @@ class ProjectInitializationService:
         *,
         collection: DemonstrationCollection | None = None,
         supporting_materials: tuple[dict[str, Any], ...] = (),
+        scientific_task_brief: ScientificTaskBrief | None = None,
+    ) -> InitializationOutcome:
+        if scientific_task_brief is not None:
+            validate_task_brief(scientific_task_brief, request.project_id)
+        context = task_brief_context(scientific_task_brief) if scientific_task_brief else None
+        outcome = self._initialize(request, collection, supporting_materials, context)
+        return link_task_brief(outcome, scientific_task_brief) if scientific_task_brief else outcome
+
+    def _initialize(
+        self, request: ProjectInitializationRequest, collection: DemonstrationCollection | None,
+        supporting_materials: tuple[dict[str, Any], ...], context: dict[str, Any] | None,
     ) -> InitializationOutcome:
         if request.mode is OnboardingMode.DEMONSTRATION_DRIVEN:
-            adaptation = self._adapt(request, collection)
+            adaptation = self._adapt(request, collection, context)
             return InitializationOutcome(
                 mode=request.mode,
                 package=adaptation.package,
@@ -75,16 +88,16 @@ class ProjectInitializationService:
         if self.formulation_service is None:
             raise ValueError("objective-driven initialization requires a formulation service")
         formulation = self.formulation_service.formulate(
-            request, supporting_materials=supporting_materials
+            request, supporting_materials=supporting_materials, scientific_task_brief=context,
         )
-        if request.mode is OnboardingMode.OBJECTIVE_DRIVEN:
+        if request.mode is OnboardingMode.OBJECTIVE_DRIVEN or collection is None:
             return InitializationOutcome(
                 mode=request.mode,
                 package=formulation.package,
                 ledger=formulation.ledger,
                 formulation_report=formulation.report,
             )
-        adaptation = self._adapt(request, collection)
+        adaptation = self._adapt(request, collection, context)
         package, ledger = _hybrid_package(
             formulation.package,
             formulation.ledger,
@@ -225,6 +238,7 @@ class ProjectInitializationService:
         self,
         request: ProjectInitializationRequest,
         collection: DemonstrationCollection | None,
+        scientific_task_brief: dict[str, Any] | None = None,
     ):  # type: ignore[no-untyped-def]
         if self.demonstration_adapter is None:
             raise ValueError("demonstration-driven initialization requires an adapter")
@@ -233,7 +247,7 @@ class ProjectInitializationService:
         if request.demonstration_collection_id != collection.collection_id:
             raise ValueError("initialization request does not reference the supplied collection")
         return self.demonstration_adapter.adapt(
-            collection, project_name=request.project_name
+            collection, project_name=request.project_name, scientific_task_brief=scientific_task_brief,
         )
 
 

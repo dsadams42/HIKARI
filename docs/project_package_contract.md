@@ -166,3 +166,13 @@ An explicit active-package selection controls new supervised runs. Rollback chan
 ## Deferred contract features
 
 Package directories split across ontology, discovery, extraction, derivation, validation, workflow, and ledger files are deferred until the adaptation loop demonstrates a need. Cryptographic signatures, enterprise identity-backed approval, scientific appropriateness adjudication of mathematically valid rules, and iterative adaptation-history selection are not yet implemented.
+# Guided scientific-intent packages
+
+Guided packages carry `extensions.scientific_intent` with the intake-session
+ID, reviewed revision and brief SHA-256, workflow ID, shared project conventions
+version, deliverable, acceptance checks, evidence modes, and execution gaps.
+Packages keep the existing version and digest contracts. Confirmed scientist
+decisions become scoped knowledge rules linked to the ledger. Proposals remain
+inspectable there. The compiler enforces the approved objective, task variable
+contract, pre-pilot blockers and pilot-only restrictions. See the
+[scientific intent contract](scientific_intent.md).

@@ -33,6 +33,9 @@ class KnowledgeOrigin(str, Enum):
     EXPERIMENTAL_REFINEMENT = "experimental_refinement"
     DEVELOPMENT_SET_EXPERIMENTAL_SUPPORT = "development_set_experimental_support"
     INDEPENDENT_SCIENTIFIC_EVALUATION = "independent_scientific_evaluation"
+    CLARIFICATION_RESPONSE = "clarification_response"
+    RESOURCE_INTERPRETATION = "resource_interpretation"
+    PROVISIONAL_PILOT_ASSUMPTION = "provisional_pilot_assumption"
 
 
 class KnowledgeRevision(LedgerModel):
@@ -59,6 +62,7 @@ class KnowledgeAssertion(LedgerModel):
     authoritative: bool = False
     revision_history: tuple[KnowledgeRevision, ...] = ()
     project_package_versions: tuple[str, ...] = ()
+    task_brief_refs: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def validate_epistemic_boundary(self) -> KnowledgeAssertion:
@@ -79,6 +83,8 @@ class KnowledgeAssertion(LedgerModel):
             KnowledgeOrigin.MODEL_PRIOR_HYPOTHESIS,
             KnowledgeOrigin.EXPLORATORY_EVIDENCE_INFORMED_PROPOSAL,
             KnowledgeOrigin.UNREVIEWED_PILOT_OBSERVATION,
+            KnowledgeOrigin.RESOURCE_INTERPRETATION,
+            KnowledgeOrigin.PROVISIONAL_PILOT_ASSUMPTION,
         }
         if (
             self.authoritative

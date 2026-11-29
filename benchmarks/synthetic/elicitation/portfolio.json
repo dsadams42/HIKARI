@@ -1,0 +1,89 @@
+[
+  {
+    "scenario_id": "create-study-space-inventory",
+    "synthetic": true,
+    "fixed_questionnaire_item_ids": ["quantity-answer", "downstream-template"],
+    "items": [
+      {"item_id": "goal", "kind": "objective", "content": "Create structured records of study-space occupancy for public learning sites, using published documents, for our regional planning table."},
+      {"item_id": "demonstration-north", "kind": "demonstration", "content": "Historical input JSON {\"region\":\"North Quill\",\"site_type\":\"reading room\"}. Historical output CSV: site_id,occupancy,unit,source\nNQ-01,64,people,north-annual-report."},
+      {"item_id": "demonstration-south", "kind": "demonstration", "content": "Historical input JSON {\"region\":\"South Quill\",\"site_type\":\"learning commons\"}. Historical output CSV: site_id,occupancy,unit,source\nSQ-06,32,people,south-facility-guide."},
+      {"item_id": "quantity-answer", "kind": "answer", "content": "Our planning table uses simultaneous rated seating capacity. Keep attendance measured over a day separate."},
+      {"item_id": "derivation-answer", "kind": "answer", "content": "Sum room seats only when the source establishes that the rooms are distinct and simultaneously available."},
+      {"item_id": "downstream-template", "kind": "resource", "content": "site_id,site_type,region,capacity_people,as_of_year,calculation_method,citation"},
+      {"item_id": "rejected-example", "kind": "resource", "content": "We rejected a sum of two counts for the same main room, even though two floor plans use different labels for it."},
+      {"item_id": "brand-guide", "kind": "resource", "content": "Headings in community posters use a large condensed typeface."},
+      {"item_id": "reviewed-example", "kind": "reviewed_pilot", "content": "Synthetic pilot review: separate rooms A and B were listed with 18 and 22 seats. The reviewer accepted 40 people as simultaneous capacity and rejected the alternative 135 daily visits."}
+    ]
+  },
+  {
+    "scenario_id": "validate-fountain-inventory",
+    "synthetic": true,
+    "fixed_questionnaire_item_ids": ["reference-answer", "baseline-sample"],
+    "items": [
+      {"item_id": "goal", "kind": "objective", "content": "Audit whether the recorded accessibility and operating-season fields in our fictional park fountain inventory are supported. We need field-level corrections for review."},
+      {"item_id": "context", "kind": "context", "content": "The inventory records fixed drinking fountains in public gardens on the fictional island of Fenwick."},
+      {"item_id": "baseline-sample", "kind": "resource", "content": "fountain_id,accessible,season,release\nFNT-001,true,summer,2026.1\nFNT-002,false,all-year,2026.1"},
+      {"item_id": "reference-answer", "kind": "answer", "content": "Accept dated park commissioning records or independently documented field checks. A mirrored copy of the park inventory does not qualify."},
+      {"item_id": "comparison-answer", "kind": "answer", "content": "Use the fountain ID and park address. Compare the same operating year, retain unresolved conflicts, and stage supported corrections for review."},
+      {"item_id": "conflicting-reference", "kind": "resource", "content": "The 2026 fictional commissioning record says FNT-001 meets accessibility criteria. The 2026 volunteer checklist says the approach surface blocks wheelchair access. Neither report explains the discrepancy."},
+      {"item_id": "garden-calendar", "kind": "resource", "content": "Spring border planting starts in late March."}
+    ]
+  },
+  {
+    "scenario_id": "discover-sparse-roof-labels",
+    "synthetic": true,
+    "fixed_questionnaire_item_ids": ["coverage-summary", "coverage-answer"],
+    "items": [
+      {"item_id": "goal", "kind": "objective", "content": "Find candidate sources for missing roof-material labels, prioritizing the largest actionable gaps in our fictional building inventory."},
+      {"item_id": "context", "kind": "context", "content": "The building inventory contains millions of records. We need a documented handoff for a separate acquisition team."},
+      {"item_id": "coverage-summary", "kind": "resource", "content": "dataset_version,area_id,area_label,attribute,total_eligible,labeled,target_coverage\nfictional-v1,dune,Dune County,roof material,800000,200000,0.8\nfictional-v1,reed,Reed County,roof material,90000,81000,0.9"},
+      {"item_id": "holdings-catalog", "kind": "resource", "content": "The approved holdings list includes the fictional Dune Home Survey. Treat catalog URI https://dune.example/roof-survey and its trailing-slash alias as already held."},
+      {"item_id": "coverage-answer", "kind": "answer", "content": "Eligible means a building in the study extent. Labeled means a validated roof-material category rather than a predicted category or roof shape."},
+      {"item_id": "join-answer", "kind": "answer", "content": "Prefer building-level records with documented join keys or source geometry. District percentages are useful context only."},
+      {"item_id": "source-catalog", "kind": "resource", "content": "A fictional contractor archive advertises roofing materials and a download link. The landing page does not establish license terms, successful access, or per-building resolution."},
+      {"item_id": "survey-colors", "kind": "resource", "content": "An unrelated report discusses roof paint colors by census tract."}
+    ]
+  },
+  {
+    "scenario_id": "update-fenwick-boundaries",
+    "synthetic": true,
+    "fixed_questionnaire_item_ids": ["compatibility-answer", "baseline-boundaries"],
+    "items": [
+      {"item_id": "goal", "kind": "objective", "content": "Prepare a new fictional administrative boundary release for the same downstream population tables and explain what changed."},
+      {"item_id": "context", "kind": "context", "content": "Apply this workflow to the synthetic island of Fenwick. The population tables join twice, by level-two boundary code and level-one parent."},
+      {"item_id": "compatibility-answer", "kind": "answer", "content": "Stage candidate boundary IDs, retain versioned mappings to all baseline IDs, and flag hierarchy disagreements. Never allocate population without a separately approved method."},
+      {"item_id": "release-answer", "kind": "answer", "content": "Prefer the designated official release by effective date. Record publication date separately."},
+      {"item_id": "baseline-boundaries", "kind": "resource", "content": "Release 2025. Level-two unit A01 Oak has parent AA and occupies [0,0,1,1]. A02 Brook (AA) occupies [1,0,3,1]. A03 Hill (BB) and A04 Plain (BB) occupy [3,0,4,1] and [4,0,5,1]. A05 Cross (AA) occupies [5,0,7,1]. Geographic envelopes are synthetic, with square bounds in X/Y order."},
+      {"item_id": "candidate-boundaries", "kind": "resource", "content": "Release 2026. Candidate A01 Oak Green (AA) retains [0,0,1,1]. Brook East B91 and Brook West B92 split A02 at X=2, with parent AA. H99 Hill Plain merges A03 and A04 and claims parent ZZ, absent from the release. C03 Crossland (AA) overlaps A05 while C04 Outer Cross reports the same source name and partial overlap; publisher has yet to establish correspondence."},
+      {"item_id": "field-template", "kind": "resource", "content": "Downstream extract requires unit_id, parent_id, administrative_level, effective_date, and release_id."},
+      {"item_id": "cartography-palette", "kind": "resource", "content": "Map posters use green and blue."}
+    ]
+  },
+  {
+    "scenario_id": "assess-post-event-presence",
+    "synthetic": true,
+    "fixed_questionnaire_item_ids": ["quantity-answer", "revised-report"],
+    "items": [
+      {"item_id": "goal", "kind": "objective", "content": "Assess whether we can update population following the fictional Ember Flood in Delta Vale during the week ending October 4. A report may be sufficient."},
+      {"item_id": "quantity-answer", "kind": "answer", "content": "We're evaluating the population physically present at week end, including temporary departures and arrivals when supported. Usual residents and potentially exposed people are separate quantities."},
+      {"item_id": "method-answer", "kind": "answer", "content": "We need zone-level movement evidence and an identified pre-event baseline. Report feasibility even if a numerical update cannot be supported."},
+      {"item_id": "first-report", "kind": "resource", "content": "Fictional report dated Oct 2: 300 people departed East Bank on Oct 1 and Oct 2. Destinations were unreported."},
+      {"item_id": "revised-report", "kind": "resource", "content": "Fictional report published Oct 5: correction to the Oct 2 bulletin. The 300 was an initial estimate; corrected Oct 1–2 departures were 220 individuals. Oct 3–4 destination counts are unavailable."},
+      {"item_id": "syndicated-report", "kind": "resource", "content": "Fictional media digest dated Oct 4 repeats the initial 300 figures and cites the Oct 2 bulletin."},
+      {"item_id": "conflicting-counts", "kind": "resource", "content": "A different fictional bulletin says 245 East Bank departures on Oct 1–2 without an independent method; a shelter lists 40 households from a geographic area overlapping East Bank. This is a household count, with no size conversion given."},
+      {"item_id": "damage-map", "kind": "resource", "content": "Fictional damage map describes 85 potentially affected rooftops and partial western coverage. The dataset has no independently validated relationship between roof damage and population departures."},
+      {"item_id": "volunteer-schedule", "kind": "resource", "content": "Volunteer training times for next summer."}
+    ]
+  },
+  {
+    "scenario_id": "assess-reproducibility-of-assay",
+    "synthetic": true,
+    "fixed_questionnaire_item_ids": ["endpoint-answer", "protocol-note"],
+    "items": [
+      {"item_id": "goal", "kind": "objective", "content": "Find out whether three fictional laboratory teams can compare a low-temperature pigment assay for a reproducibility memo."},
+      {"item_id": "endpoint-answer", "kind": "answer", "content": "The endpoint is change from each paired blank at minute 5. A raw endpoint value and a change over time are different measurements."},
+      {"item_id": "protocol-note", "kind": "resource", "content": "Lab A records paired blanks. Lab B reports raw minute-5 readings only. Lab C read at minute 6 and did not record blank readings."},
+      {"item_id": "label-template", "kind": "resource", "content": "Inventory cabinet labels identify fictional sample trays."}
+    ]
+  }
+]

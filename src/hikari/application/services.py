@@ -281,7 +281,9 @@ class ResearchApplication:
             task,
             approval=approval,
             budget=budget,
-            externally_satisfied_capabilities=externally_satisfied_capabilities,
+            externally_satisfied_capabilities=tuple(dict.fromkeys((
+                *externally_satisfied_capabilities, "document_parsing",
+            ))),
             package_digest_override=authorized_digest,
         )
         if compilation.workflow is None:
@@ -401,6 +403,10 @@ class ResearchApplication:
         selected = self.lifecycle_registry.load(descriptor.package_digest)
         if selected != package:
             raise ValueError("project package is not the lifecycle-selected active version")
+        if descriptor.state is PackageState.APPROVED_PILOT:
+            if requested is not ExecutionApproval.EXPERIMENTAL:
+                raise ValueError("This package is approved for bounded pilots only.")
+            return requested, descriptor.package_digest
         if descriptor.state not in {
             PackageState.APPROVED_SUPERVISED,
             PackageState.FROZEN_EVALUATION,
@@ -408,6 +414,8 @@ class ResearchApplication:
             raise ValueError(
                 f"active project package is not approved for execution: {descriptor.state.value}"
             )
+        if requested is ExecutionApproval.EXPERIMENTAL and package.extensions.get("scientific_intent", {}).get("pilot_only"):
+            return requested, descriptor.package_digest
         if requested is not ExecutionApproval.APPROVED:
             raise ValueError("lifecycle-governed execution requires approved authorization")
         return ExecutionApproval.APPROVED, descriptor.package_digest

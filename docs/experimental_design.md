@@ -88,3 +88,12 @@ and abstention agreement were all 1.0; unsupported-output rate was 0.0 under the
 The result shows the
 evaluation and reasoning path function, but the task was not discriminating: learned-package
 adaptation provided no measured improvement over schema-only or raw-demonstration execution.
+# Scientific intent treatments
+
+I0 objective, I1 demonstrations, I2 objective and demonstrations, I3 fixed
+questionnaire, I4 guided intake, and I5 guided intake with reviewed pilots describe
+information and elicitation treatments. Keep these separate from execution
+treatments. Record exposure by treatment and score consequential ambiguity and
+burden together. Reserve evaluator references outside runtime contexts. The
+[synthetic portfolio and scoring commands](../benchmarks/synthetic/elicitation/README.md)
+cover the initial I0/I4 comparison and its limitations.

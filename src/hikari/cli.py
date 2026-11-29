@@ -33,6 +33,7 @@ from hikari.evidence.models import ArtifactType
 from hikari.evidence.pdf_layout import PdfLayoutPolicy, extract_pdf_layout
 from hikari.evidence.store import ArtifactStore
 from hikari.initialization.formulation import ProjectFormulationService
+from hikari.initialization.elicitation_cli import add_intake_cli, run_intake_cli
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import ProjectInitializationService
 from hikari.inventory.cli import add_inventory_commands, run_inventory
@@ -60,11 +61,13 @@ def _parser() -> argparse.ArgumentParser:
 
     inventory = commands.add_parser("inventory", help="audit records and research inventory gaps")
     add_inventory_commands(inventory)
+    add_intake_cli(commands.add_parser("intake", help="clarify intent and build scientific workflow packages"))
 
     run = commands.add_parser("run-local", help="execute a supervised local-evidence task")
     run.add_argument("--workspace", type=Path, required=True)
     run.add_argument("--package", type=Path, required=True)
     run.add_argument("--task", type=Path, required=True)
+    run.add_argument("--pilot", action="store_true", help="run an explicitly approved provisional local pilot")
     run.add_argument("--evidence", type=Path, action="append", default=[])
     run.add_argument("--evidence-artifact", action="append", default=[])
     run.add_argument("--run-id", required=True)
@@ -543,6 +546,8 @@ def main(
     try:
         if arguments.command == "inventory":
             payload = run_inventory(arguments)
+        elif arguments.command == "intake":
+            payload = run_intake_cli(arguments, reasoning_backend)
         elif arguments.command == "geocode":
             if arguments.geocode_command == "status":
                 from hikari.workbench.viewmodels import geocoding_diagnostics
@@ -794,7 +799,7 @@ def main(
                 tuple(_evidence(path) for path in arguments.evidence)
                 + _archived_evidence(arguments.workspace, arguments.evidence_artifact),
                 run_id=arguments.run_id,
-                approval=ExecutionApproval.APPROVED,
+                approval=ExecutionApproval.EXPERIMENTAL if arguments.pilot else ExecutionApproval.APPROVED,
                 max_operations=arguments.max_operations,
             )
             payload = result.model_dump(mode="json")

@@ -21,12 +21,14 @@ from hikari.backends.base import ReasoningBackend
 from hikari.collection.models import CollectionBudget
 from hikari.collection.service import CollectionCoordinator
 from hikari.compiler.models import ExecutionApproval, ScientificTask
-from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
 from hikari.core.capability_registry import default_capability_registry
 from hikari.core.contracts import ExecutionBudget
 from hikari.discovery.service import DiscoveryObjective
 from hikari.evidence.models import Observation
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
+from hikari.initialization.elicitation import Elicitation
+from hikari.initialization.elicitation_models import IntakeInput, IntakeSession
+from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import ClarificationResponse, OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
@@ -83,6 +85,55 @@ class Workspace:
             metadata = _read_json(path)
             output.append({"id": path.parent.name, "name": metadata["name"]})
         return output
+
+    def scoped(self, project_id: str, workflow_id: str | None) -> Workspace:
+        if not workflow_id:
+            return self
+        parent = self.project(project_id)
+        path = parent / "guided-workflows" / identifier(workflow_id)
+        if path.resolve() != path or not (path / "projects" / project_id / "browser-project.json").is_file():
+            raise KeyError("Workflow not found.")
+        return Workspace(path, self.backend_factory)
+
+    def intake(self, project_id: str, *, live: bool = False) -> Elicitation:
+        root = self.project(project_id)
+        return Elicitation(root / "intake", self.backend_factory(root) if live else None)
+
+    def start_intake(self, intent: IntakeInput) -> IntakeSession:
+        parent = self.project(intent.project_id)
+        engine = self.intake(intent.project_id)
+        if any(item.intent.workflow_id == intent.workflow_id for item in engine.sessions(intent.project_id)):
+            raise ValueError("A workflow with this identifier already exists.")
+        path = parent / "guided-workflows" / identifier(intent.workflow_id)
+        if path.resolve() != path:
+            raise ValueError("Invalid workflow storage path.")
+        child = Workspace(path, self.backend_factory)
+        if not (path / "projects" / intent.project_id / "browser-project.json").is_file():
+            name = _read_json(parent / "browser-project.json")["name"]
+            child.create(intent.project_id, name=name, objective=intent.objective, context="", uploads=())
+        return engine.start(intent)
+
+    def build_intake(
+        self, project_id: str, session_id: str, job_id: str, *, acknowledge_pilot_assumptions: bool,
+        progress: Callable[[str], None],
+    ) -> dict[str, Any]:
+        engine = self.intake(project_id)
+        session = engine.load(session_id)
+        child = self.scoped(project_id, session.intent.workflow_id)
+        root = child.project(project_id)
+        previous = self._current(root)
+        previous_intake = previous.package.extensions.get("scientific_intent", {}) if previous else {}
+        if previous is not None and previous_intake.get("revision") == session.revision:
+            return {"digest": package_digest(previous.package), "version": previous.package.package_version}
+        progress("Formulating a candidate from the reviewed brief")
+        outcome, _ = build_guided_workflow(
+            engine, session_id, project_name=_read_json(root / "browser-project.json")["name"],
+            authorized=True, acknowledge_pilot_assumptions=acknowledge_pilot_assumptions,
+            output=root / "browser-builds" / identifier(job_id), backend=self.backend_factory(root),
+        )
+        if previous is not None:
+            outcome = outcome.model_copy(update={"parent_package_digest": package_digest(previous.package)})
+        return {"digest": child._save_candidate(root, outcome), "version": outcome.package.package_version}
 
     def create(
         self, project_id: str, *, name: str, objective: str, context: str, uploads: tuple[Upload, ...],
@@ -224,33 +275,19 @@ class Workspace:
         candidate = self._current(root)
         if candidate is None or package_digest(candidate.package) != digest:
             raise ValueError("Refresh the project and answer the current workflow draft.")
+        if candidate.package.extensions.get("scientific_intent"):
+            raise ValueError("Reassess the guided intake and build a linked revision to clarify this workflow.")
         revised = ProjectInitializationService().revise_with_clarifications(candidate, (response,))
         return self._save_candidate(root, revised)
 
-    def approve(self, project_id: str, digest: str, actor: str, rationale: str) -> None:
+    def approve(self, project_id: str, digest: str, actor: str, rationale: str, *, pilot: bool = False) -> None:
         if not actor.strip() or not rationale.strip():
             raise ValueError("Approval requires your reviewer name and rationale.")
         root = self.project(project_id)
         candidate = self._current(root)
         if candidate is None or package_digest(candidate.package) != digest:
             raise ValueError("Refresh the project and review the current workflow draft.")
-        package = candidate.package
-        if package.extensions.get("blocking_unresolved_issue_ids"):
-            raise ValueError("Answer the scientific questions marked as required before approval.")
-        registry = self._registry(root)
-        state = registry.describe(digest)
-        if state.state is PackageState.CANDIDATE:
-            state = registry.validate(digest, actor=actor, rationale=rationale)
-        if state.state is PackageState.VALIDATED:
-            available = set(IMPLEMENTED_CAPABILITIES)
-            if package.location_resolution_policy is not None:
-                available.add("geocoding")  # The run still requires separate provider authorization.
-            state = registry.mark_executable(
-                digest, available_capabilities=available, actor=actor, rationale=rationale,
-            )
-        if state.state is PackageState.EXECUTABLE:
-            registry.approve(digest, actor=actor, rationale=rationale)
-        registry.select_for_execution(digest, actor=actor, rationale=rationale)
+        approve_workflow_candidate(self._registry(root), candidate.package, actor=actor, rationale=rationale, pilot=pilot)
 
     def application(self, root: Path, *, live: bool = False, geocoding_contact: str = "") -> ResearchApplication:
         geocoder = (
@@ -276,8 +313,18 @@ class Workspace:
         root = self.project(project_id)
         registry = self._registry(root)
         package = registry.load(digest)
-        if registry.active(project_id).package_digest != digest:
+        active = registry.active(project_id)
+        if active.package_digest != digest:
             raise ValueError("Select the approved workflow version before running.")
+        if package.extensions.get("scientific_intent") and task.objective != package.objective:
+            raise ValueError("Revise the guided workflow to change its scientific objective.")
+        intent_config = package.extensions.get("scientific_intent", {})
+        if intent_config and mode not in intent_config.get("evidence_modes", ["local", "replay"]):
+            raise ValueError("This scientific workflow does not permit the requested evidence mode.")
+        pilot_only = active.state is PackageState.APPROVED_PILOT or intent_config.get("pilot_only", False)
+        if pilot_only and (mode == "codex-web" or rounds > 1 or geocoding_contact):
+            raise ValueError("This provisional pilot uses local or replay evidence and at most one collection round.")
+        approval = ExecutionApproval.EXPERIMENTAL if pilot_only else ExecutionApproval.APPROVED
         app = self.application(root, live=True, geocoding_contact=geocoding_contact)
         lookups = package.location_resolution_policy.max_lookups if package.location_resolution_policy else 0
         if mode == "local":
@@ -289,7 +336,7 @@ class Workspace:
                         source_uri=f"upload:{item.filename}", media_type=upload_media_type(item.filename),
                         content=item.content, metadata={"operator_uploaded": True, "filename": item.filename},
                     ) for item in uploads
-                ), run_id=run_id, approval=ExecutionApproval.APPROVED,
+                ), run_id=run_id, approval=approval,
                 budget=ExecutionBudget(max_reasoning_calls=12, max_tool_calls=lookups),
                 externally_satisfied_capabilities=satisfied,
             )
@@ -320,13 +367,13 @@ class Workspace:
         if package.coverage_objective is None:
             result = app.execute_discovery(
                 package, task, provider=provider, objective=objective, run_id=run_id,
-                approval=ExecutionApproval.APPROVED,
+                approval=approval,
                 budget=ExecutionBudget(max_reasoning_calls=12, max_tool_calls=lookups),
             )
             return {"state": result.execution.workflow.state.value, "workflow_run_ids": [run_id]}
         collection = CollectionCoordinator(app).start(
             package, task, provider=provider, objective=objective, collection_id=run_id,
-            approval=ExecutionApproval.APPROVED,
+            approval=approval,
             budget=CollectionBudget(max_rounds=rounds, max_follow_up_objectives=4,
                                     max_reasoning_calls=12, max_tool_calls=rounds * lookups,
                                     max_acquisition_requests=10, max_acquisition_results=20,

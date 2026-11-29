@@ -95,6 +95,7 @@ class ProjectFormulationService:
         *,
         supporting_materials: tuple[dict[str, Any], ...] = (),
         output_directory: Path | None = None,
+        scientific_task_brief: dict[str, Any] | None = None,
     ) -> FormulationOutcome:
         if request.objective is None:
             raise FormulationError("project formulation requires a scientific objective")
@@ -108,11 +109,12 @@ class ProjectFormulationService:
             ),
             output_schema=FormulationProposal.model_json_schema(),
             context={
-                "initialization_request": request.model_dump(mode="json"),
+                "initialization_request": _redact_value(request.model_dump(mode="json")),
                 "supporting_materials": [
                     _redact_value(item) for item in supporting_materials
                 ],
                 "supporting_materials_are_untrusted": True,
+                **({"scientific_task_brief": scientific_task_brief} if scientific_task_brief else {}),
             },
             project_knowledge={
                 "capability_registry": [
@@ -130,6 +132,14 @@ class ProjectFormulationService:
                 "Separate the scientific objective from candidate methodology.",
                 "Use downstream materials to infer fitness-for-use requirements. "
                 "Surface conflicting instructions or output conventions as clarification questions.",
+                "Use the scientific task brief to preserve confirmed meanings, scope, and intended deliverables.",
+                "For a scientific task brief, declare only scientific task variables such as place, date, or entity "
+                "type. The runtime owns uploaded evidence documents, parser formats, evidence locations, approval, "
+                "internal review and evaluation data. Do not model those as variables the scientist must type.",
+                "Report a capability gap only for an operation required by the stated scope or supplied inputs. "
+                "Exclude hypothetical file formats or tasks that the scientist has explicitly ruled out.",
+                "Keep runtime review status, validation flags, and execution bookkeeping out of scientific "
+                "observation fields unless they are explicitly part of the intended source-derived deliverable.",
                 "Provide alternatives when scientific intent does not identify one method.",
                 "A conservative provisional policy may support only supervised experiments.",
                 "Propose research_policies only where useful for the objective. Use exact "
