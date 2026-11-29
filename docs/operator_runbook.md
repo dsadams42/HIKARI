@@ -115,7 +115,11 @@ authorized public query if live evidence is enabled. Captures enter the intake
 as local-only exploratory resources. Review and explicitly authorize selected
 excerpts before another model call.
 
-Inspect preflight and select **Build my workflow** when the intake is ready.
+Choose **Check workflow feasibility** after intent assessment. Review the ordered
+steps, required inputs, and whether each step runs in HIKARI or needs an
+operator. Resolve blocking findings or follow the listed operator handoff.
+Select **Build my workflow** when the check supports a compiled pilot. Changes
+to intent, resources, or shared conventions require a fresh check.
 Review the candidate and any new scientific blockers from formulation. Use
 **Approve this workflow** to choose a bounded pilot or approve a suitable
 package for recurring supervised runs. Pilots use one local or replay round.
@@ -156,6 +160,7 @@ files use `historical_input` and `historical_output` with the same `pair` name.
 uv run hikari intake --workspace runs/intake respond $session --metadata response.json
 uv run hikari intake --workspace runs/intake attach $session --metadata resource.json --file source.txt
 uv run hikari intake --workspace runs/intake advance $session --authorize-external-transfer
+uv run hikari intake --workspace runs/intake feasibility $session --authorize-external-transfer
 uv run hikari intake --workspace runs/intake brief $session
 uv run hikari intake --workspace runs/intake build $session --project-name Stations --output runs/candidate --authorize-external-transfer
 uv run hikari intake --workspace runs/stations/daily-measurements approve --package runs/candidate/project-package.json --actor scientist --rationale 'Reviewed scientific scope and evidence requirements'
@@ -220,7 +225,8 @@ within the workbench for each operation.
 2. Include downstream import templates, methods, or data dictionaries to explain what the
    collected data must support. The workbench preserves original uploads and prepares bounded
    excerpts. Check the parsing notes for incomplete or omitted excerpts.
-3. Start guided intake, review the interpretation, and authorize processing for **Build my workflow**.
+3. Start guided intake, review the interpretation, and run **Check workflow feasibility**.
+   For a supported compiled pilot, authorize processing for **Build my workflow**.
    The named project tab tracks the build
    and can reopen on refresh. Inspect the output fields, rules and open questions. Record
    clarifications or build a revised draft with feedback before approving a version.

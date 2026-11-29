@@ -67,6 +67,13 @@ def test_workbench_restart_surfaces_interrupted_job(tmp_path: Path) -> None:
 
 def synthetic_backend(exposed):
     def respond(request):
+        if "-feasibility-" in request.request_id:
+            return {"summary": "Read one supplied document.", "evidence_mode": "local", "steps": [
+                {"step_id": "parse", "capability_id": "document_parsing", "purpose": "Parse supplied evidence.",
+                 "depends_on": []},
+                {"step_id": "read", "capability_id": "evidence_extraction", "purpose": "Read a cited measurement.",
+                 "depends_on": ["parse"]},
+            ]}
         if "-round-" in request.request_id:
             return {
                 "understanding": "Read a station temperature with a citation.",
@@ -208,12 +215,20 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     _finished(send, prefix + "/jobs/" + job["id"] + workflow)
     _, state = send("GET", prefix + workflow)
     assert state["intake"]["readiness"] == "ready_for_candidate"
+    status, blocked = send("POST", action + "/build", data={"revision": state["intake"]["revision"], "authorized": True})
+    assert status == 400 and "feasibility" in blocked["error"]
+    status, job = send("POST", action + "/feasibility", data={"revision": state["intake"]["revision"], "authorized": True})
+    assert status == 202, job
+    _finished(send, prefix + "/jobs/" + job["id"] + workflow)
+    _, state = send("GET", prefix + workflow)
+    assert state["intake"]["feasibility"]["verdict"] == "pilot_ready"
     status, job = send("POST", action + "/build", data={"revision": state["intake"]["revision"], "authorized": True})
     assert status == 202, job
     _finished(send, prefix + "/jobs/" + job["id"] + workflow)
     _, state = send("GET", prefix + workflow)
     package = state["candidate"]["package"]
     assert package["extensions"]["scientific_intent"]["workflow_id"] == "daily-readings"
+    assert package["extensions"]["scientific_intent"]["feasibility_basis_sha256"] == state["intake"]["feasibility"]["basis_sha256"]
     proposal = next(item for item in state["candidate"]["ledger"]["assertions"]
                     if item["description"] == "Extract a reported value.")
     assert proposal["status"] == "tentatively_inferred"
@@ -273,6 +288,7 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
             "name": name, "roles": [role], "pair": "earlier", "transfer_allowed": True,
         }), content)
     engine.advance(session.session_id, authorized=True)
+    engine.assess_feasibility(session.session_id, authorized=True)
     outcome, brief = build_guided_workflow(
         engine, session.session_id, project_name="Fictional project", authorized=True,
         acknowledge_pilot_assumptions=False, output=tmp_path / "candidate", backend=backend,

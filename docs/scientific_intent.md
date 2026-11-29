@@ -58,6 +58,26 @@ and declared parameters. A changed scientific objective returns to intake.
 
 ## Five-scenario capability coverage
 
+### Workflow feasibility before building
+
+Guided intake asks the reasoning backend for a small, ordered pilot plan before
+calling package adaptation. The runtime independently checks exact capability
+IDs, real compiler order, typed artifact handoffs, requested deliverables,
+unresolved scientific decisions, and evidence authorization. Reports classify
+the route as pilot-ready, operator-assisted, or blocked. Pilot-ready means the
+planned path is available once its listed prerequisites are satisfied. It does
+not establish data quality, successful acquisition, or scientific fitness.
+Provider, file and policy validation at execution still apply. Existing packages
+and legacy commands that import or execute already-defined packages are unchanged.
+
+An operator-assisted plan can name a working tool such as `hikari inventory
+boundaries` and its required files. It stays available as a handoff instead of
+triggering a compiled build. The report is persisted in the intake history
+and linked to the package by the checked basis digest. A change to intake
+scope, resources, scientific answers, or tool contracts invalidates that check.
+Each intake has a separate bounded feasibility reasoning budget, defaulting to
+three attempts. A check executes no acquisition or scientific operations.
+
 | Scenario | Reused, configured or extended | Available operation | Remaining work |
 | --- | --- | --- | --- |
 | Create observations | Located evidence, extraction, entity resolution, deterministic rules, validation and review | Guided package and recurring controlled execution | Authorized reference comparison and external adjudication |

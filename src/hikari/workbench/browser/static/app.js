@@ -511,11 +511,39 @@ function explorationForm(current) {
   return form;
 }
 
+function feasibilityPanel(report) {
+  const verdict = {
+    pilot_ready: "Ready for a supervised pilot once prerequisites are met",
+    operator_assisted: "Feasible with an operator step",
+    blocked: "Blocked",
+  }[report.verdict];
+  const section = panel("Workflow feasibility", element("p", verdict, {className: "tag"}),
+    element("p", report.proposal.summary),
+    element("p", "Evidence route: " + labelize(report.proposal.evidence_mode)));
+  const steps = element("ol");
+  for (const {step, execution, inputs, outputs, operator_command: command} of report.steps) {
+    const item = element("li");
+    item.append(element("strong", labelize(step.capability_id) + " · " + labelize(execution)),
+      element("p", step.purpose));
+    if (inputs.length) item.append(element("p", "Inputs: " + inputs.map(labelize).join(", ")));
+    if (outputs.length) item.append(element("p", "Outputs: " + outputs.map(labelize).join(", ")));
+    if (step.depends_on.length) item.append(element("p", "Follows: " + step.depends_on.map(labelize).join(", ")));
+    if (command) item.append(element("code", command));
+    steps.append(item);
+  }
+  section.append(steps);
+  if (report.findings.length) section.append(element("h3", "What to resolve or supply"),
+    list(report.findings.map((item) => labelize(item.kind) + " · " + item.message)));
+  section.append(element("p", "This check plans the work and verifies available tools. The pilot still needs separate approval."));
+  return section;
+}
+
 function intakePanel(current, busy) {
   const state = current.intake;
   const section = panel("Guided intake", element("p", state.assessment?.understanding || state.intent.objective ||
     "When you are ready, interpret your historical examples."),
-    element("span", labelize(state.readiness) + " · Revision " + state.revision, {className: "tag"}));
+    element("span", (state.readiness === "ready_for_candidate" ? "Intent assessed" : labelize(state.readiness))
+      + " · Revision " + state.revision, {className: "tag"}));
   if (state.last_error) section.append(element("p", "Previous call: " + labelize(state.last_error)));
   if (state.last_warnings?.length) section.append(list(state.last_warnings));
   if (state.assessment) {
@@ -531,6 +559,9 @@ function intakePanel(current, busy) {
       list(state.capability_gaps.map((item) => "Capability gap: " + labelize(item))),
       element("p", "A scientist reviews pilot results. Live provider access requires separate authorization.")));
   }
+  if (state.feasibility) section.append(feasibilityPanel(state.feasibility));
+  else if (state.feasibility_stale) section.append(element("p",
+    "The intake or available tools changed. Check workflow feasibility again before building."));
   for (const question of state.questions) section.append(intakeQuestion(current, question, busy));
   const shown = new Set(state.questions.map((question) => question.issue_id));
   if (state.unresolved.some((item) => !shown.has(item.issue_id))) section.append(disclosure("Other unresolved decisions",
@@ -600,8 +631,15 @@ function intakePanel(current, busy) {
       await openProject(current.id);
     });
     section.append(disclosure("Correct the intent or add context", edit));
-    const action = state.pending_call ? "recover" : state.readiness === "ready_for_candidate" ? "build" :
-      state.input_changed && state.readiness !== "budget_exhausted" ? "advance" : "";
+    const canCheck = state.assessment && !state.input_changed &&
+      state.feasibility_calls < state.intent.limits.max_feasibility_calls;
+    const canBuild = state.feasibility?.verdict === "pilot_ready" && state.readiness === "ready_for_candidate";
+    const action = state.pending_call ? "recover" : canBuild ? "build" :
+      canCheck ? "feasibility" : state.input_changed && state.readiness !== "budget_exhausted" ? "advance" : "";
+    if (!action && state.assessment && !state.input_changed && !canBuild &&
+        state.feasibility_calls >= state.intent.limits.max_feasibility_calls) {
+      section.append(element("p", "The workflow feasibility reasoning budget is exhausted."));
+    }
     if (action) {
       const form = element("form", "", {className: "form"});
       const auth = check("I authorize sending this objective, responses, and selected resource excerpts to Codex.");
@@ -611,6 +649,7 @@ function intakePanel(current, busy) {
       if (action !== "recover") form.append(auth.wrapper);
       if (action === "build" && hasAssumptions) { assume.input.required = true; form.append(assume.wrapper); }
       form.append(element("button", {recover: "Recover interrupted intake", advance: "Assess scientific intent",
+        feasibility: state.feasibility ? "Recheck workflow feasibility" : "Check workflow feasibility",
         build: "Build my workflow"}[action]));
       submit(form, async () => {
         await api(intakeUrl(current, action), action === "recover" ? {} : {

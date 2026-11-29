@@ -1,5 +1,16 @@
 # HIKARI Development Log
 
+## 2026-11-28 — Pre-build workflow feasibility
+
+- Added a bounded planning call and deterministic checks of available operations,
+  compiler order, artifact handoffs, pilot prerequisites, and deliverable coverage.
+- Connected the persisted check to the guided workbench, CLI, and package handoff.
+  An operator-assisted path retains its concrete handoff. A changed intake or
+  tool contract requires another check before building.
+- A bounded Codex planning call for fictional local GeoJSON releases selected
+  `hikari inventory boundaries` as the operator handoff and flagged the two
+  releases and comparison policy as pilot inputs.
+
 ## 2026-11-28 — Scientific intent and knowledge elicitation
 
 - Added durable guided intake, stage-aware scientific decisions, shared

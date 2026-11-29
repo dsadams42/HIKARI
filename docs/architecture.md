@@ -57,6 +57,11 @@ keeps responsibility for executable capabilities. The browser maintains
 separate workflow scopes and versioned shared project conventions. See the
 [scientific intent architecture and capability audit](scientific_intent.md).
 
+Before a guided build, the tool-free reasoning backend proposes a pilot sequence.
+A deterministic verifier checks it against the compiler order, capability catalog,
+artifact contracts, authorization scope, and the brief's scientific gates.
+Compiled, operator-assisted, and blocked routes use the same saved report.
+
 ## Implemented Phase II adaptation path
 
 ```text

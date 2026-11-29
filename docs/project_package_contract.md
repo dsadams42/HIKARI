@@ -171,6 +171,8 @@ Package directories split across ontology, discovery, extraction, derivation, va
 Guided packages carry `extensions.scientific_intent` with the intake-session
 ID, reviewed revision and brief SHA-256, workflow ID, shared project conventions
 version, deliverable, acceptance checks, evidence modes, and execution gaps.
+New guided packages also record the basis digest of their pre-build feasibility
+report. The exact plan is retained in the saved scientific task brief.
 Packages keep the existing version and digest contracts. Confirmed scientist
 decisions become scoped knowledge rules linked to the ledger. Proposals remain
 inspectable there. The compiler enforces the approved objective, task variable

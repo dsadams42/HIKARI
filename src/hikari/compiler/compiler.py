@@ -31,7 +31,8 @@ from hikari.projects.models import KnowledgeStatus, ProjectPackage, TaskVariable
 
 _MISSING = object()
 _SYSTEM_STEPS = {"bind_task_variables", "task_binding", "human_review"}
-_PRE_WORKFLOW_STEPS = {"information_discovery", "information_acquisition", "document_parsing"}
+PRE_WORKFLOW_CAPABILITY_ORDER = ("information_discovery", "information_acquisition", "document_parsing")
+_PRE_WORKFLOW_STEPS = set(PRE_WORKFLOW_CAPABILITY_ORDER)
 _RUNTIME_CAPABILITY_ORDER = (
     "task_planning",
     "language_identification",
@@ -52,6 +53,11 @@ _AUTHORITATIVE_STATUSES = {
     KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS,
     KnowledgeStatus.EXPERIMENTALLY_SUPPORTED,
 }
+
+
+def workflow_capability_order() -> tuple[str, ...]:
+    """Return the actual application, compiler and review order."""
+    return (*PRE_WORKFLOW_CAPABILITY_ORDER, *_RUNTIME_CAPABILITY_ORDER, "human_review")
 
 
 class ProjectExecutionCompiler:

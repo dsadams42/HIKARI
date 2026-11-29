@@ -317,10 +317,14 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         jobs = job_store(request)
         if any(job["state"] in {"running", "queued"} for job in jobs.for_project(scope)):
             raise ValueError("Wait for the workflow’s current operation to finish.")
-        if action in {"advance", "build"}:
+        if action in {"advance", "feasibility", "build"}:
             payload = IntakeReasoningRequest.model_validate(await request.json())
             if payload.revision != session.revision:
                 raise ValueError("Review the latest intake revision before proceeding.")
+            if action == "build":
+                report = engine.current_feasibility(session)
+                if report is None or report.verdict != "pilot_ready":
+                    raise ValueError("Complete a current workflow feasibility check before building a compiled candidate.")
             job_id = f"intake-{uuid4().hex}"
 
             def process(progress: Any) -> dict[str, Any]:
@@ -328,6 +332,13 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                     progress("Interpreting the scientific task")
                     updated = workspace.intake(project_id, live=True).advance(session_id, authorized=payload.authorized)
                     return {"revision": updated.revision, "readiness": updated.readiness}
+                if action == "feasibility":
+                    progress("Checking the proposed workflow against available tools")
+                    updated = workspace.intake(project_id, live=True).assess_feasibility(
+                        session_id, authorized=payload.authorized,
+                    )
+                    return {"revision": updated.revision,
+                            "feasibility": updated.feasibility.model_dump(mode="json") if updated.feasibility else None}
                 return workspace.build_intake(
                     project_id, session_id, job_id,
                     acknowledge_pilot_assumptions=payload.acknowledge_pilot_assumptions, progress=progress,

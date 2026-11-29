@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeOrigin, KnowledgeRevision
 from hikari.adaptation.single_pass import _redact_text
+from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, workflow_capability_order
 from hikari.core.capability_registry import CapabilityStatus, default_capability_registry
 from hikari.initialization.elicitation_models import ScientificTaskBrief
 from hikari.projects.models import CapabilityGap, KnowledgeRule, KnowledgeStatus, ProjectPackage
@@ -23,6 +24,10 @@ def validate_task_brief(brief: ScientificTaskBrief, project_id: str) -> None:
         for item in brief.unresolved
     ):
         raise ValueError("Resolve consequential issues and reassess the intake before building a candidate.")
+    if brief.feasibility is None:
+        raise ValueError("Run a current workflow feasibility check before building a candidate.")
+    if brief.feasibility.verdict != "pilot_ready":
+        raise ValueError("Resolve the workflow feasibility findings before building a compiled candidate.")
     if any(item.severity == "pilot_compatible" for item in brief.unresolved) and (
         not brief.pilot_assumptions_acknowledged
         or any(not item.provisional_assumption for item in brief.unresolved if item.severity == "pilot_compatible")
@@ -116,7 +121,11 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
         rule_id=item.assertion_id, category=item.category, statement=item.description, status=item.status,
     ) for item in intake_knowledge if item.authoritative))
     gaps = {item.capability_id: item for item in package.capability_gaps}
-    requested = set(brief.assessment.operations)
+    requested = (
+        {item.step.capability_id for item in brief.feasibility.steps}
+        - {*PRE_WORKFLOW_CAPABILITY_ORDER, "human_review"}
+        if brief.feasibility else set(brief.assessment.operations)
+    )
     definitions = {item.capability_id: item for item in default_capability_registry().definitions()}
     for operation in sorted(requested - set(package.required_capabilities)):
         gaps.setdefault(operation, CapabilityGap(
@@ -125,6 +134,21 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
             reason="The generated package does not supply this operation as a compiled capability.",
             known_capability=operation in definitions,
         ))
+    if brief.feasibility:
+        for operation in sorted(set(package.required_capabilities) - set(workflow_capability_order())):
+            gaps.setdefault(operation, CapabilityGap(
+                capability_id=operation,
+                requirement="Operation added during package generation.",
+                reason="The generated package requires an operation without a supported execution path.",
+                known_capability=operation in definitions,
+            ))
+        if brief.feasibility.proposal.evidence_mode == "local" and "information_discovery" in package.required_capabilities:
+            gaps.setdefault("information_discovery", CapabilityGap(
+                capability_id="information_discovery",
+                requirement="Discovery added during package generation.",
+                reason="The verified pilot uses supplied local evidence. Generate a package that preserves that route.",
+                known_capability=True,
+            ))
     operator_operations = {
         "scientific_audit": "inventory_audit", "acquisition_brief": "inventory_acquisition_brief",
         "harmonization_package": "boundary_release_comparison", "feasibility_assessment": "evidence_feasibility_assessment",
@@ -164,6 +188,7 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
         ],
         "intake_capability_gaps": sorted(gaps),
         "operator_handoffs": handoffs,
+        "feasibility_basis_sha256": brief.feasibility.basis_sha256 if brief.feasibility else None,
     }}
     linked = ProjectPackage.model_validate({
         **package.model_dump(), "knowledge_rules": rules, "extensions": extensions,

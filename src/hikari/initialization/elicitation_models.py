@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.initialization.models import OnboardingMode
+from hikari.initialization.workflow_plan_models import WorkflowFeasibilityReport
 
 
 Id = Annotated[str, Field(pattern=IDENTIFIER_PATTERN, max_length=100)]
@@ -54,6 +55,7 @@ Severity = Literal["blocking", "pilot_compatible", "nonessential", "capability_g
 
 class IntakeLimits(IntakeModel):
     max_reasoning_calls: int = Field(default=6, ge=1, le=12)
+    max_feasibility_calls: int = Field(default=3, ge=1, le=8)
     max_resources: int = Field(default=12, ge=1, le=24)
     max_questions_per_round: int = Field(default=3, ge=1, le=5)
     max_resource_requests_per_round: int = Field(default=2, ge=1, le=4)
@@ -235,6 +237,7 @@ class ScientificTaskBrief(IntakeModel):
     pilot_assumptions_acknowledged: bool = False
     evidence_access_defaults: tuple[str, ...] = ("local", "replay")
     review_required: Literal[True] = True
+    feasibility: WorkflowFeasibilityReport | None = None
 
 
 class IntakeSession(IntakeModel):
@@ -248,6 +251,8 @@ class IntakeSession(IntakeModel):
     capability_gaps: tuple[str, ...] = ()
     project_conventions: ProjectConventions = Field(default_factory=ProjectConventions)
     reasoning_calls: int = 0
+    feasibility_calls: int = 0
+    feasibility: WorkflowFeasibilityReport | None = None
     pending_call: int | None = None
     input_changed: bool = True
     last_backend: str | None = None

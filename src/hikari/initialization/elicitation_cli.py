@@ -34,11 +34,11 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
     approve.add_argument("--actor", required=True)
     approve.add_argument("--rationale", required=True)
     approve.add_argument("--pilot", action="store_true")
-    for name in ("show", "history", "recover", "advance", "respond", "attach", "classify", "revise", "brief", "build",
+    for name in ("show", "history", "recover", "advance", "feasibility", "respond", "attach", "classify", "revise", "brief", "build",
                  "adopt-conventions", "explore"):
         command = commands.add_parser(name)
         command.add_argument("session_id")
-        if name in {"advance", "build"}:
+        if name in {"advance", "feasibility", "build"}:
             command.add_argument("--authorize-external-transfer", action="store_true")
         if name in {"brief", "build"}:
             command.add_argument("--acknowledge-pilot-assumptions", action="store_true")
@@ -61,8 +61,11 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
 
 
 def session_view(engine: Elicitation, session: IntakeSession) -> dict[str, Any]:
+    feasibility = engine.current_feasibility(session)
     return {
         **session.model_dump(mode="json"), "readiness": session.readiness,
+        "feasibility": feasibility.model_dump(mode="json") if feasibility else None,
+        "feasibility_stale": session.feasibility is not None and feasibility is None,
         "questions": [item.model_dump(mode="json") for item in session.questions],
         "next_resource_requests": [item.model_dump(mode="json") for item in engine.resource_requests(session)],
         "history": engine.history(session.session_id),
@@ -79,7 +82,7 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
         return {"package_digest": approve_workflow_candidate(
             registry, package, actor=args.actor, rationale=args.rationale, pilot=args.pilot,
         )}
-    if command in {"advance", "build"} and args.authorize_external_transfer and backend is None:
+    if command in {"advance", "feasibility", "build"} and args.authorize_external_transfer and backend is None:
         backend = codex_backend(args.workspace, authorized=True)
     engine = Elicitation(args.workspace, backend)
     if command == "start":
@@ -110,6 +113,8 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
         )
     elif command == "advance":
         session = engine.advance(args.session_id, authorized=args.authorize_external_transfer)
+    elif command == "feasibility":
+        session = engine.assess_feasibility(args.session_id, authorized=args.authorize_external_transfer)
     elif command == "recover":
         session = engine.recover(args.session_id)
     elif command == "respond":

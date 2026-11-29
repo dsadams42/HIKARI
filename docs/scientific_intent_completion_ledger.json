@@ -2,7 +2,8 @@
   "schema_version": "1.0.0",
   "component": "Scientific Intent and Knowledge Elicitation",
   "baseline": "722369a",
-  "verification": {"pytest_passed": 611, "pytest_opt_in_skipped": 11, "project_checks_passed": 103, "type_check": "passed", "browser_javascript_check": "passed"},
+  "verification": {"pytest_passed": 622, "pytest_opt_in_skipped": 11, "project_checks_passed": 103, "type_check": "passed", "browser_javascript_check": "passed"},
+  "workflow_feasibility": {"status": "experimentally_demonstrated", "evidence": ["tests/initialization/test_workflow_feasibility.py", "tests/workbench/test_browser_workspace.py", "runs/workflow-feasibility-verification-2026-11-28/boundary-plan.json"], "scope": "Verified pre-build route for a fictional boundary update; operator tool invocation remains a separate step."},
   "gates": [
     {"id": "SIE01", "status": "implemented", "deliverable": "Architecture audit and five-scenario capability matrix", "evidence": "docs/scientific_intent.md"},
     {"id": "SIE02", "status": "integration_tested", "deliverable": "Versioned intent, ambiguity, decisions, resource roles, project conventions and task briefs", "evidence": "tests/initialization/test_elicitation.py"},
