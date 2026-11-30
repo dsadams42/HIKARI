@@ -809,6 +809,7 @@ function runForm(current) {
   const suggested = pkg.extensions?.initialization?.search_terminology;
   if (Array.isArray(suggested)) terms.input.value = suggested.join(", ");
   let requestId = crypto.randomUUID();
+  const submittedWorkflow = workflowRoute();
   submit(form, async () => {
     const task = Object.create(null);
     for (const {variable, input} of parameters) {
@@ -824,61 +825,120 @@ function runForm(current) {
       authorized: auth.input.checked, web_authorized: web.input.checked,
       geocoding_authorized: geocoding.input.checked, geocoding_contact: pkg.location_resolution_policy ? contact.input.value : "",
     };
-    await api(projectUrl(current.id) + "/runs", multipart(payload, mode.input.value === "codex-web" ? [] : evidence.input.files));
+    const job = await api(projectUrl(current.id) + "/runs", multipart(payload, mode.input.value === "codex-web" ? [] : evidence.input.files));
     requestId = crypto.randomUUID();
-    await openProject(current.id);
+    sessionStorage.setItem(workspaceKey(current, submittedWorkflow), "runs");
+    sessionStorage.setItem(runSelectionKey(current, submittedWorkflow), job.id);
+    if (route() === current.id && workflowRoute() === submittedWorkflow) await openProject(current.id);
   });
   return form;
 }
 
-function historyPanel(current, busy) {
-  const node = panel("Run history");
-  const runs = current.jobs.filter((job) => ["run", "resume"].includes(job.kind));
-  if (!runs.length) node.append(element("p", "Scientific runs will appear here."));
-  const target = element("div");
-  const links = element("div", "", {className: "button-row"});
-  const selectionKey = "hikari-run:" + current.id;
-  const savedRun = sessionStorage.getItem(selectionKey);
-  let restore = null;
-  for (const job of runs) {
-    const date = new Date(job.updated_at).toLocaleString();
-    const caption = labelize(job.result?.state || job.state) + " · " + date;
-    const ids = job.result?.workflow_run_ids || (job.kind === "run" ? [job.id] : []);
-    for (const [index, id] of ids.entries()) {
-      const button = element("button", caption + (ids.length > 1 ? " · round " + (index + 1) : ""),
-        {type: "button", className: "secondary"});
-      const open = () => {
-        sessionStorage.setItem(selectionKey, id);
-        displayRun(current, id, busy, target).catch((error) => {
-          target.replaceChildren(element("p", job.error || error.message));
-        });
-      };
-      button.onclick = open;
-      if (!restore && (id === savedRun || (!savedRun && job === runs[0] && job.result))) restore = open;
-      links.append(button);
-    }
-    if (!ids.length) links.append(element("p", (job.result?.stop_reason || job.error || caption)));
-  }
-  node.append(links, target);
-  if (restore) restore();
+const workspaceKey = (current, workflow = workflowRoute()) => "hikari-workspace:" + current.id + ":" + workflow;
+const runSelectionKey = (current, workflow = workflowRoute()) => "hikari-run:" + current.id + ":" + workflow;
+
+const readableState = (state) => ({
+  requires_human_input: "Needs review", partially_completed: "Partially completed",
+  retryable_failure: "Can retry", terminal_failure: "Failed", budget_exhausted: "Budget exhausted",
+})[state] || labelize(state || "unknown").replace(/^./, (letter) => letter.toUpperCase());
+
+function stateLabel(state) {
+  const node = element("span", readableState(state), {className: "state-label"});
+  node.dataset.state = state;
   return node;
 }
 
+function historyPanel(current, busy) {
+  const node = element("section", "", {className: "run-workbench"});
+  const runs = current.jobs.filter((job) => ["run", "resume"].includes(job.kind));
+  if (!runs.length) {
+    node.append(panel("Run history", element("p", "Scientific runs will appear here.", {className: "muted"})));
+    return node;
+  }
+  const target = element("div", "", {className: "run-detail"});
+  const selectionKey = runSelectionKey(current);
+  const options = new Map();
+  for (const job of runs) {
+    const date = new Date(job.updated_at).toLocaleString();
+    const caption = readableState(job.result?.state || job.state) + " · " + date;
+    const ids = job.result?.workflow_run_ids || (job.kind === "run" ? [job.id] : []);
+    for (const [index, id] of ids.entries()) {
+      if (!options.has(id)) options.set(id, {caption: caption + (ids.length > 1 ? " · round " + (index + 1) : ""), job});
+    }
+    if (!ids.length && (job.result?.stop_reason || job.error)) {
+      node.append(element("p", job.result?.stop_reason || job.error, {className: "run-message"}));
+    }
+  }
+  if (!options.size) return node;
+  const picker = select("Run history", Array.from(options, ([id, entry]) => [id, entry.caption]));
+  picker.wrapper.classList.add("run-picker");
+  const saved = sessionStorage.getItem(selectionKey);
+  picker.input.value = options.has(saved) ? saved : options.keys().next().value;
+  const open = () => {
+    const id = picker.input.value;
+    const {job} = options.get(id);
+    sessionStorage.setItem(selectionKey, id);
+    target.replaceChildren(element("p", "Opening run…", {className: "run-message", role: "status"}));
+    const loading = displayRun(current, id, busy, target);
+    const token = runRenders.get(target);
+    loading.catch((error) => {
+      if (runRenders.get(target) !== token || !target.isConnected) return;
+      const pending = activeStates.has(job.state);
+      target.replaceChildren(panel(current.name, stateLabel(job.state),
+        element("p", pending ? job.stage || "Preparing run…" : job.error || error.message)));
+    });
+  };
+  picker.input.onchange = open;
+  node.append(picker.wrapper, target);
+  open();
+  return node;
+}
+
+function operationRail(operations) {
+  if (!operations.length) return null;
+  const current = operations.find((item) => ["running", "requires_human_input"].includes(item.state))
+    || operations.find((item) => !["completed", "skipped"].includes(item.state));
+  const rail = element("ol", "", {className: "run-stages", tabIndex: 0});
+  rail.setAttribute("aria-label", "Workflow progress");
+  for (const item of operations) {
+    const step = element("li");
+    step.dataset.state = item.state;
+    if (item === current) step.setAttribute("aria-current", "step");
+    step.append(element("strong", readableState(item.name)), element("span", readableState(item.state)));
+    if (item.error) step.append(element("small", item.error, {className: "run-step-error"}));
+    rail.append(step);
+  }
+  return rail;
+}
+
+const runRenders = new WeakMap();
+
 async function displayRun(current, runId, busy, target) {
+  const token = {};
+  runRenders.set(target, token);
   const response = await api(runUrl(current.id, runId));
-  const header = element("h3", "Scientific observations");
-  target.replaceChildren(header, element("p", "Workflow status · " + labelize(response.state)));
-  target.append(disclosure("Workflow activity", list(response.operations.map(
-    (item) => labelize(item.name) + " · " + labelize(item.state) + (item.error ? " · " + item.error : "")
-  ))));
+  if (runRenders.get(target) !== token || !target.isConnected) return;
+  const heading = element("div");
+  heading.append(element("h1", current.name), element("code", runId));
+  const metadata = element("div", "", {className: "run-header-status"});
+  metadata.append(stateLabel(response.state), element("span", "Workflow v" + response.package_version));
+  const header = element("header", "", {className: "run-header"});
+  header.append(heading, metadata);
+  target.replaceChildren(header);
+  const progress = operationRail(response.operations);
+  if (progress) target.append(progress);
   if (response.executed_scientific_rules?.length) {
-    target.append(disclosure("Scientific rules observed in this run", list(
+    const executed = disclosure("Scientific rules observed in this run", list(
       response.executed_scientific_rules.map((item) => item.description + " · " + labelize(item.evidence))
-    )));
+    ));
+    executed.classList.add("run-rules");
+    target.append(executed);
   }
   if (response.awaiting_scientific_review && !busy) {
     if (response.unreviewed_observation_count) {
-      target.append(element("p", "Record a decision for every pending observation to complete scientific review."));
+      const count = response.unreviewed_observation_count;
+      target.append(element("p", count + (count === 1 ? " observation needs a decision." : " observations need a decision."),
+        {className: "run-message", role: "status"}));
     } else {
       const form = element("form", "", {className: "form"});
       const actor = field("Reviewer name or identifier", {required: true});
@@ -890,7 +950,9 @@ async function displayRun(current, runId, busy, target) {
         });
         await displayRun(current, runId, busy, target);
       });
-      target.append(disclosure("Complete scientific review", form));
+      const completion = disclosure("Complete scientific review", form);
+      completion.classList.add("run-message");
+      target.append(completion);
     }
   } else if (response.resumable && !busy) {
     const form = element("form", "", {className: "form"});
@@ -907,73 +969,157 @@ async function displayRun(current, runId, busy, target) {
       });
       await openProject(current.id);
     });
-    target.append(disclosure("Continue this run", form));
+    const continuation = disclosure("Continue this run", form);
+    continuation.classList.add("run-message");
+    target.append(continuation);
   }
-  const fields = response.field_labels || {};
-  const selection = element("section");
-  if (response.observations.length) {
-    const tbody = element("tbody");
-    for (const observation of response.observations) {
-      const button = element("button", "Inspect evidence", {type: "button", className: "secondary"});
-      button.setAttribute("aria-label", "Inspect " + labelize(observation.attribute_id) + " for " + observation.entity_id);
-      button.onclick = () => inspectObservation(current, runId, observation.observation_id, busy, selection,
-        () => displayRun(current, runId, busy, target)).catch((error) => notice(error.message));
-      const row = element("tr");
-      const last = element("td");
-      last.append(button);
-      row.append(element("td", observation.entity_id),
-        element("td", fields[observation.attribute_id] || labelize(observation.attribute_id)),
-        element("td", [JSON.stringify(observation.value), observation.unit].filter(Boolean).join(" ")),
-        element("td", labelize(observation.review_status)), last);
-      tbody.append(row);
-    }
-    const table = element("table");
-    const thead = element("thead");
-    const tr = element("tr");
-    for (const name of ["Entity", "Field", "Value", "Review", "Evidence"]) tr.append(element("th", name, {scope: "col"}));
-    thead.append(tr);
-    table.append(thead, tbody);
-    const wrap = element("div", "", {className: "table-wrap"});
-    wrap.append(table);
-    target.append(wrap, selection);
-    if (!busy) {
-      const exportButton = element("button", "Prepare export", {type: "button", className: "secondary"});
-      const downloads = element("div", "", {className: "button-row"});
-      exportButton.onclick = async () => {
-        exportButton.disabled = true;
-        notice();
-        try {
-          const result = await api(runUrl(current.id, runId) + "/export", {});
-          downloads.replaceChildren(...Object.entries(result.downloads).map(([key, url]) =>
-            element("a", labelize(key), {href: scopeUrl(url), download: ""})));
-        } catch (error) { notice(error.message); }
-        finally { exportButton.disabled = false; }
-      };
-      target.append(exportButton, downloads);
-    }
-  } else target.append(element("p", "This workflow has no saved observations."));
+  showRunObservations(current, runId, response, busy, target);
 }
 
-async function inspectObservation(current, runId, id, busy, target, refresh) {
+function showRunObservations(current, runId, response, busy, target) {
+  const observations = [...response.observations].sort((left, right) =>
+    left.entity_id.localeCompare(right.entity_id, undefined, {numeric: true})
+    || left.attribute_id.localeCompare(right.attribute_id));
+  if (!observations.length) {
+    target.append(panel("Observations", element("p", "This workflow has no saved observations.", {className: "muted"})));
+    return;
+  }
+  const fields = response.field_labels || {};
+  const selection = element("section", "", {className: "panel evidence-inspector", id: "run-inspector", tabIndex: -1});
+  selection.setAttribute("aria-label", "Evidence and review");
+  const selectionKey = "hikari-observation:" + current.id + ":" + workflowRoute() + ":" + runId;
+  const entries = new Map();
+  let selectionVersion = 0;
+  const show = async (id, moveFocus = false) => {
+    const version = ++selectionVersion;
+    sessionStorage.setItem(selectionKey, id);
+    for (const [key, {row, button}] of entries) {
+      row.dataset.selected = String(key === id);
+      button.setAttribute("aria-pressed", String(key === id));
+    }
+    selection.setAttribute("aria-busy", "true");
+    selection.replaceChildren(element("h3", "Evidence and review"), element("p", "Loading evidence…", {role: "status"}));
+    const isCurrent = () => selection.isConnected && version === selectionVersion;
+    try {
+      await inspectObservation(current, runId, id, busy, selection, isCurrent, async (replacement) => {
+        if (replacement) sessionStorage.setItem(selectionKey, replacement);
+        await displayRun(current, runId, busy, target);
+      });
+      if (isCurrent()) {
+        const back = element("button", "Back to observations", {type: "button", className: "secondary inspector-back"});
+        back.onclick = () => {
+          const {button} = entries.get(id);
+          button.focus({preventScroll: true});
+          wrap.scrollIntoView({block: "start"});
+        };
+        selection.prepend(back);
+      }
+      if (isCurrent() && moveFocus && matchMedia("(max-width: 900px)").matches) {
+        selection.focus({preventScroll: true});
+        selection.scrollIntoView({block: "start"});
+      }
+    } catch (error) {
+      if (isCurrent()) selection.replaceChildren(element("h3", "Evidence and review"), element("p", error.message, {role: "alert"}));
+    } finally {
+      if (isCurrent()) selection.removeAttribute("aria-busy");
+    }
+  };
+  const tbody = element("tbody");
+  for (const observation of observations) {
+    const name = fields[observation.attribute_id] || labelize(observation.attribute_id);
+    const button = element("button", "Inspect", {type: "button", className: "secondary"});
+    button.setAttribute("aria-label", "Inspect " + name + " for " + observation.entity_id);
+    button.setAttribute("aria-pressed", "false");
+    button.setAttribute("aria-controls", selection.id);
+    button.onclick = () => show(observation.observation_id, true);
+    const row = element("tr");
+    const review = element("td");
+    review.append(stateLabel(observation.review_status));
+    const action = element("td");
+    action.append(button);
+    const value = typeof observation.value === "string" ? observation.value : JSON.stringify(observation.value);
+    row.append(element("td", observation.entity_id),
+      element("td", name), element("td", [value, observation.unit].filter(Boolean).join(" ")),
+      review, action);
+    entries.set(observation.observation_id, {row, button});
+    tbody.append(row);
+  }
+  const table = element("table", "", {className: "observation-table"});
+  const thead = element("thead");
+  const tr = element("tr");
+  for (const name of ["Entity", "Field", "Value", "Review", "Evidence"]) tr.append(element("th", name, {scope: "col"}));
+  thead.append(tr);
+  table.append(thead, tbody);
+  const wrap = element("div", "", {className: "table-wrap observation-scroll", tabIndex: 0});
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", "Scrollable observations");
+  wrap.append(table);
+  const records = panel("Observations", wrap);
+  records.classList.add("observations-panel");
+  if (!busy) records.append(exportControls(current, runId));
+  const layout = element("div", "", {className: "run-review-layout"});
+  layout.append(records, selection);
+  target.append(layout);
+  const saved = sessionStorage.getItem(selectionKey);
+  show(entries.has(saved) ? saved : observations[0].observation_id);
+}
+
+function exportControls(current, runId) {
+  const controls = element("div", "", {className: "run-export"});
+  const button = element("button", "Prepare export", {type: "button", className: "secondary"});
+  const downloads = element("div", "", {className: "button-row", role: "status"});
+  button.onclick = async () => {
+    button.disabled = true;
+    notice();
+    try {
+      const result = await api(runUrl(current.id, runId) + "/export", {});
+      downloads.replaceChildren(...Object.entries(result.downloads).map(([key, url]) =>
+        element("a", labelize(key), {href: scopeUrl(url), download: ""})));
+    } catch (error) { notice(error.message); }
+    finally { button.disabled = false; }
+  };
+  controls.append(button, downloads);
+  return controls;
+}
+
+async function inspectObservation(current, runId, id, busy, target, isCurrent, refresh) {
   const url = runUrl(current.id, runId) + "/observations/" + encodeURIComponent(id);
   const detail = await api(url);
-  target.replaceChildren(element("h3", labelize(detail.observation.attribute_id) + " · " + detail.status));
+  if (!isCurrent()) return;
+  const heading = element("div", "", {className: "inspector-heading"});
+  heading.append(element("h3", "Evidence and review"), stateLabel(detail.status));
+  target.replaceChildren(heading, element("p",
+    detail.observation.entity_id + " · " + labelize(detail.observation.attribute_id), {className: "inspector-subject"}));
   if (detail.observation.extensions?.supporting_quote) {
-    target.append(element("p", "Submitted supporting quote"), element("blockquote", detail.observation.extensions.supporting_quote));
+    target.append(element("h4", "Supporting quote"), element("blockquote", detail.observation.extensions.supporting_quote));
   }
+  if (!detail.evidence.length) target.append(element("p", "No source citations were saved.", {className: "muted"}));
   for (const item of detail.evidence) {
-    const citation = element("div");
-    citation.append(element("p", item.source_uri + " · " + item.fragment_id),
+    const citation = element("div", "", {className: "inspector-source"});
+    citation.append(element("code", item.source_uri),
       element("blockquote", item.content),
-      disclosure("Source location", code(item.location)),
+      disclosure("Citation location", element("code", item.fragment_id), code(item.location)),
       element("a", "Download original source", {href: scopeUrl(url + "/sources/" + encodeURIComponent(item.artifact_id)), download: ""}));
     target.append(citation);
   }
-  target.append(disclosure("Validation, lineage and review history", code({
+  if (detail.validation.length) {
+    const validation = element("div", "", {className: "inspector-validation"});
+    validation.append(element("h4", "Validation"));
+    for (const entry of detail.validation) {
+      validation.append(stateLabel(entry.scientific_outcome));
+      const messages = new Set([
+        ...(entry.details?.technical?.errors || []), ...(entry.details?.technical?.warnings || []),
+        ...(entry.details?.scientific?.reasons || []),
+      ]);
+      if (messages.size) validation.append(list(messages));
+    }
+    target.append(validation);
+  }
+  target.append(disclosure("Lineage and review history", code({
     validation: detail.validation, lineage: detail.lineage, history: detail.history,
   })));
   if (busy || !["draft", "deferred"].includes(detail.status)) return;
-  const form = element("form", "", {className: "form"});
+  const form = element("form", "", {className: "form inspector-review"});
   const decision = select("Decision", [["accept", "Accept"], ["reject", "Reject"], ["defer", "Defer"], ["correct", "Correct"]]);
   const actor = field("Reviewer identifier", {required: true});
   const rationale = field("Scientific rationale", {tag: "textarea", rows: 2, required: true});
@@ -998,8 +1144,8 @@ async function inspectObservation(current, runId, id, busy, target, refresh) {
       data.unit = unit.input.value;
       if (detail.quote_required) data.quote = quote.input.value;
     }
-    await api(url, data);
-    await refresh();
+    const updated = await api(url, data);
+    if (isCurrent()) await refresh(updated.history?.at(-1)?.replacement_observation_id);
   });
   target.append(form);
 }
@@ -1041,7 +1187,28 @@ async function openProject(id) {
     secondary.append(materials);
   }
   columns.append(primary, secondary);
-  byId("project-body").replaceChildren(columns, historyPanel(data, busy));
+  const history = historyPanel(data, busy);
+  const tabs = element("nav", "", {className: "project-views"});
+  tabs.setAttribute("aria-label", "Project views");
+  const workflowButton = element("button", "Workflow", {type: "button", className: "secondary"});
+  const runsButton = element("button", "Runs", {type: "button", className: "secondary"});
+  columns.id = "workflow-view";
+  history.id = "runs-view";
+  workflowButton.setAttribute("aria-controls", columns.id);
+  runsButton.setAttribute("aria-controls", history.id);
+  const selectView = (view) => {
+    sessionStorage.setItem(workspaceKey(data), view);
+    const showRuns = view === "runs";
+    columns.hidden = showRuns;
+    history.hidden = !showRuns;
+    workflowButton.setAttribute("aria-pressed", String(!showRuns));
+    runsButton.setAttribute("aria-pressed", String(showRuns));
+  };
+  workflowButton.onclick = () => selectView("workflow");
+  runsButton.onclick = () => selectView("runs");
+  selectView(sessionStorage.getItem(workspaceKey(data)) === "runs" ? "runs" : "workflow");
+  tabs.append(workflowButton, runsButton);
+  byId("project-body").replaceChildren(tabs, columns, history);
   byId("project-body").className = "stack";
 }
 

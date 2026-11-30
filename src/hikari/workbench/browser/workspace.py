@@ -463,6 +463,7 @@ class Workspace:
                 and location.state in _RUNTIME_STATES
             ),
             "package_digest": workflow.workflow.package_digest,
+            "package_version": workflow.workflow.package_version,
             "field_labels": field_labels,
             "executed_scientific_rules": [
                 {

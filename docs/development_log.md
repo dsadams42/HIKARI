@@ -1,5 +1,12 @@
 # HIKARI Development Log
 
+## 2026-11-30 — Run and evidence review layout
+
+- Separated workflow setup and runs into project views. Runs show the actual
+  persisted workflow version and operation states above the evidence review.
+- Added a responsive observation table and inspector. Run and observation
+  selection survive reload within the current browser session.
+
 ## 2026-11-30 — Final experimental readiness sprint
 
 - Added bounded executable rule induction and versioned scientific confirmation.

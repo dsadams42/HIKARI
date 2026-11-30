@@ -31,3 +31,10 @@ a role selection. **Build my workflow** creates a named project tab with observa
 Each project tab exposes the proposed workflow, clarification or revision, approval, task
 inputs derived from the active package, run history, and evidence-backed review. Previous
 workflow versions and research records retain their immutable identifiers.
+
+## Run review layout
+
+Project tabs have separate Workflow and Runs views. Runs keeps the historical package version
+and run status visible above the operation rail, observation table, and evidence inspector.
+The inspector sits beside the table on wide screens and below it on narrow screens. The
+browser restores the selected run and observation within the current project and workflow.

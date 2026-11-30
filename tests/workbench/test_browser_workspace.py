@@ -383,7 +383,9 @@ def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None
     assert completed["result"]["state"] == "requires_human_input"
     assert send("GET", prefix)[1]["jobs"][0]["id"] == run["id"]
     run_path = prefix + "/runs/" + run["id"]
-    (row,) = send("GET", run_path)[1]["observations"]
+    snapshot = send("GET", run_path)[1]
+    assert snapshot["package_version"] == "0.1.0"
+    (row,) = snapshot["observations"]
     assert row["review_status"] == "draft"
     decision = {"actor": "reader", "rationale": "Finish the synthetic review."}
     assert send("POST", run_path + "/complete-review", data=decision)[0] == 400
@@ -415,4 +417,5 @@ def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None
     assert revisited["candidate"]["package"]["package_version"] == "0.1.1"
     assert revisited["candidate"]["parent_package_digest"] == project["candidate_digest"]
     assert revisited["active"]["package_digest"] == project["candidate_digest"]
+    assert send("GET", run_path)[1]["package_version"] == "0.1.0"
     assert "Keep missing readings separate from zero." in exposed[-1]["supplementary_context"]
