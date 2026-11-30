@@ -12,8 +12,13 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeLedger, KnowledgeOrigin
+from hikari.adaptation.induced_rules import (
+    ExecutableRuleProposal, ProposedTaskCondition, RULE_PROPOSAL_GUIDANCE,
+    ValidationConstraintProposal, materialize_induced_methods,
+)
 from hikari.adaptation.research_policies import DemonstrationResearchPolicyProposal
 from hikari.backends.base import ReasoningBackend
+from hikari.compiler.conditions import task_type_name
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES, KNOWN_CAPABILITIES
 from hikari.core.capability_registry import CapabilityRegistry
 from hikari.core.contracts import AgentDefinition, ExecutionBudget, ReasoningRequest, ReasoningResult, ReasoningStatus
@@ -56,16 +61,11 @@ class ProposedTaskVariable(AdaptationModel):
     data_type: str = Field(min_length=1)
 
 
-class ProposedConditionClause(AdaptationModel):
-    input_path: str = Field(min_length=1)
-    operator: str = Field(min_length=1)
-    value: str = Field(min_length=1)
-
-
 class ProposedConditionalRequirement(AdaptationModel):
-    condition: tuple[ProposedConditionClause, ...] = Field(min_length=1)
+    condition: tuple[ProposedTaskCondition, ...] = Field(min_length=1)
     requirement: str = Field(min_length=1)
     supporting_demonstration_ids: tuple[str, ...]
+    executable_rule_id: str | None = None
 
 
 class ProposedUnresolvedRequirement(AdaptationModel):
@@ -139,6 +139,8 @@ class AdaptationProposal(AdaptationModel):
     language_policy: ProposedLanguagePolicy | None = None
     spatial_policy: ProposedSpatialCoveragePolicy | None = None
     research_policies: DemonstrationResearchPolicyProposal | None = None
+    executable_rules: tuple[ExecutableRuleProposal, ...] = Field(default=(), max_length=20)
+    scientific_constraints: tuple[ValidationConstraintProposal, ...] = Field(default=(), max_length=30)
     additional_capability_gaps: tuple[ProposedCapabilityGap, ...]
 
 
@@ -424,6 +426,7 @@ class SinglePassAdapter:
                 "Propose research_policies only where useful for the demonstrated task. "
                 "Use exact output field names and cite supplied demonstration IDs. "
                 "Search probes are hypotheses, and location lookups need operator authorization.",
+                RULE_PROPOSAL_GUIDANCE,
             ),
             budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0, timeout_seconds=120),
         )
@@ -525,22 +528,30 @@ class SinglePassAdapter:
                     if collection.supplementary_context else ()
                 ),
             ))
-        ledger = KnowledgeLedger(project_id=collection.project_id, assertions=tuple(assertions))
         variable_paths = set(comparison.variable_values) | set(
             comparison.intermittently_present
         )
         variables = tuple(TaskVariable(
             variable_id=_identifier("variable", item.input_path), input_path=item.input_path,
-            description=item.description, data_type=item.data_type,
+            description=item.description, data_type=task_type_name(item.data_type),
             observed_values=tuple(comparison.variable_values.get(item.input_path, ())),
             required=item.input_path not in comparison.intermittently_present,
         ) for item in proposal.task_variables if item.input_path in variable_paths)
+        induced = materialize_induced_methods(
+            proposal.executable_rules, proposal.scientific_constraints,
+            properties=output_schema["properties"], variables=variables, package_version="0.1.0",
+            demonstration_ids=demo_ids,
+            context_artifact_id=collection.supplementary_context.artifact_id if collection.supplementary_context else None,
+        )
+        assertions.extend(induced.assertions)
+        ledger = KnowledgeLedger(project_id=collection.project_id, assertions=tuple(assertions))
         conditionals = tuple(ConditionalRequirement(
             requirement_id=_identifier("conditional", item.requirement),
             condition={"all": [clause.model_dump(mode="json") for clause in item.condition]},
             requirement=item.requirement,
             status=KnowledgeStatus.SUPPORTED_BY_DEMONSTRATIONS if any(identifier in demo_ids for identifier in item.supporting_demonstration_ids) else KnowledgeStatus.UNRESOLVED,
             supporting_demonstration_ids=tuple(identifier for identifier in item.supporting_demonstration_ids if identifier in demo_ids),
+            executable_rule_id=item.executable_rule_id,
         ) for item in proposal.conditional_requirements)
         language_policy = _adapted_language_policy(proposal.language_policy, demo_ids)
         spatial_policy = _adapted_spatial_policy(
@@ -559,6 +570,7 @@ class SinglePassAdapter:
                     *proposal.required_capabilities,
                     *language_capabilities,
                     *policy_capabilities,
+                    *induced.required_capabilities,
                     *(
                         ("spatial_coverage_planning", "coverage_assessment")
                         if spatial_policy is not None
@@ -584,7 +596,7 @@ class SinglePassAdapter:
             reason=item.reason,
             known_capability=False,
         ) for item in proposal.additional_capability_gaps if item.capability_id not in KNOWN_CAPABILITIES)
-        gaps = known_gaps + unknown_gaps
+        gaps = known_gaps + unknown_gaps + induced.gaps
         agent = AgentDefinition(
             agent_id="learned-evidence-extractor", purpose=proposal.scientific_objective,
             instructions="Apply only explicit and demonstration-supported package knowledge. Use supplied evidence, retain source support, abstain on unresolved policy, and return draft observations requiring human review.",
@@ -599,7 +611,7 @@ class SinglePassAdapter:
         unresolved = tuple(UnresolvedKnowledge(
             issue_id=_identifier("unresolved", item.question), question=item.question,
             competing_hypotheses=item.competing_hypotheses, requested_evidence=item.requested_evidence,
-        ) for item in proposal.unresolved_requirements)
+        ) for item in proposal.unresolved_requirements) + induced.unresolved
         coverage_required = "coverage_assessment" in policy_capabilities
         evidence_alternatives = (
             research_policies.entity_evidence_alternatives if research_policies else ()
@@ -613,17 +625,19 @@ class SinglePassAdapter:
             unresolved=unresolved, demonstration_ids=tuple(sorted(demo_ids)),
             project_invariants=tuple(
                 item.assertion_id for item in assertions
-                if item.status is not KnowledgeStatus.UNRESOLVED and item.category != "research-policy"
+                if item.status is not KnowledgeStatus.UNRESOLVED and item.category not in {"research-policy", "scientific-method"}
             ),
             task_variables=variables, conditional_requirements=conditionals,
             knowledge_ledger_refs=tuple(item.assertion_id for item in assertions), capability_gaps=gaps,
+            declarative_rules=induced.rules, induced_scientific_rules=induced.records,
             language_policy=language_policy,
             validation_policy=(
                 ScientificValidationPolicy(
                     policy_id="learned-source-validation", version="0.1.0",
-                    quote_requirements=research_policies.quote_requirements,
+                    quote_requirements=research_policies.quote_requirements if research_policies else (),
+                    constraints=induced.constraints,
                 )
-                if research_policies and research_policies.quote_requirements else None
+                if induced.constraints or (research_policies and research_policies.quote_requirements) else None
             ),
             search_probe_policy=research_policies.search_probe_policy if research_policies else None,
             location_resolution_policy=research_policies.location_resolution_policy if research_policies else None,

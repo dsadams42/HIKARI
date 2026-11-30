@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from hikari.backends.base import ReasoningBackend
-from hikari.evidence.models import EvidenceFragment, Observation
+from hikari.evidence.models import EvidenceFragment, Observation, SourceArtifact
 from hikari.validation.deterministic import DeterministicObservationValidator
+from hikari.validation.evidence import evidence_shortfall
 from hikari.validation.models import (
     ObservationValidationResult,
     ScientificValidationPolicy,
@@ -29,8 +32,13 @@ class ScientificValidationService:
         observation: Observation,
         policy: ScientificValidationPolicy,
         fragments: tuple[EvidenceFragment, ...],
+        *,
+        source_artifacts: Mapping[str, SourceArtifact] | None = None,
+        task_parameters: Mapping[str, object] | None = None,
     ) -> ObservationValidationResult:
-        technical = self.deterministic.validate(observation, policy, fragments)
+        technical = self.deterministic.validate(
+            observation, policy, fragments, task_parameters=task_parameters
+        )
         if not technical.valid:
             scientific = ScientificValidationReport(
                 disposition=ValidationDisposition.REJECTED_TECHNICAL,
@@ -54,13 +62,17 @@ class ScientificValidationService:
                 reasons=(observation.missing_reason or "Scientific value is missing.",),
             )
             return self._result(observation, policy, technical, scientific)
-        if policy.require_evidence and (
-            len(observation.evidence_fragment_ids) < policy.minimum_evidence_fragments
-        ):
+        cited_ids = set(observation.evidence_fragment_ids)
+        selected_fragments = tuple({
+            fragment.fragment_id: fragment for fragment in fragments
+            if fragment.fragment_id in cited_ids
+        }.values())
+        shortfall = evidence_shortfall(policy, selected_fragments, source_artifacts or {})
+        if shortfall is not None:
             scientific = ScientificValidationReport(
                 disposition=ValidationDisposition.INSUFFICIENT_EVIDENCE,
                 supported=False,
-                reasons=("Required supporting evidence is incomplete.",),
+                reasons=(shortfall,),
             )
             return self._result(observation, policy, technical, scientific)
 
@@ -92,13 +104,9 @@ class ScientificValidationService:
             )
             return self._result(observation, policy, technical, scientific)
 
-        selected_fragments = tuple(
-            fragment
-            for fragment in fragments
-            if fragment.fragment_id in set(observation.evidence_fragment_ids)
-        )
         output, backend_result = assess_semantic_support(
-            self.semantic_backend, observation, policy, selected_fragments
+            self.semantic_backend, observation, policy, selected_fragments,
+            task_parameters=task_parameters,
         )
         if output is None:
             scientific = ScientificValidationReport(
@@ -110,12 +118,22 @@ class ScientificValidationService:
             )
             return self._result(observation, policy, technical, scientific)
 
-        disposition = _semantic_disposition(output, tentative_warning)
+        contradictory = (
+            output["supported"] != (output["outcome"] == "supported")
+            or (output["supported"] and output["misleading"])
+        )
+        disposition = (
+            ValidationDisposition.REQUIRES_HUMAN_REVIEW
+            if contradictory else _semantic_disposition(output, tentative_warning)
+        )
+        reasons = tuple(output["reasons"])
+        if contradictory:
+            reasons = ("Semantic validation returned a contradictory verdict.", *reasons)
         supported = disposition is ValidationDisposition.SUPPORTED_DRAFT
         scientific = ScientificValidationReport(
             disposition=disposition,
             supported=supported,
-            reasons=tuple(output["reasons"]),
+            reasons=reasons,
             semantic_backend_used=True,
             semantic_backend_name=backend_result.backend_name,
             misleading_evidence=bool(output["misleading"]),

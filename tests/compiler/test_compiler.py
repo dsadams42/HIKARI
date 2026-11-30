@@ -20,6 +20,7 @@ from hikari.core.capability_registry import (
 )
 from hikari.core.contracts import AgentDefinition, ExecutionBudget
 from hikari.projects.models import (
+    CapabilityGap,
     ConditionalRequirement,
     KnowledgeStatus,
     ProjectPackage,
@@ -126,6 +127,32 @@ def _registry(*, validation_status: CapabilityStatus = CapabilityStatus.IMPLEMEN
             ),
         ]
     )
+
+
+def test_compile_blocks_required_operation_recorded_only_as_a_gap():
+    package = _package().model_copy(update={"capability_gaps": (CapabilityGap(
+        capability_id="required-unavailable",
+        requirement="A required conversion cannot be expressed.",
+        reason="The runtime has no safe operation for it.",
+        known_capability=False,
+    ),)})
+    result = ProjectExecutionCompiler(_registry()).compile(
+        package, _task(), approval=ExecutionApproval.EXPERIMENTAL
+    )
+    assert not result.report.executable
+    assert result.workflow is None
+    assert [gap.capability_id for gap in result.report.capability_gaps] == ["required-unavailable"]
+
+
+def test_experimental_review_cannot_be_disabled_by_package_configuration():
+    package = _package(extensions={"scientific_outputs_require_human_approval": False}).model_copy(
+        update={"workflow": {"steps": ["evidence_extraction", "scientific_validation"]}}
+    )
+    workflow = ProjectExecutionCompiler(_registry()).compile(
+        package, _task(), approval=ExecutionApproval.EXPERIMENTAL
+    ).workflow
+    assert workflow is not None and workflow.requires_human_review
+    assert workflow.operations[-1].capability_id == "human_review"
 
 
 def _package(
@@ -241,7 +268,8 @@ def test_compiler_binds_nested_required_and_optional_task_variables() -> None:
         "human_review",
     ]
     assert result.workflow.operations[-1].dependencies == ("scientific-validation",)
-    assert result.workflow.enforced_requirement_ids == ("temperature-review",)
+    assert result.active_requirement_ids == ("temperature-review",)
+    assert result.workflow.enforced_requirement_ids == ()
     assert result.workflow.requires_human_review is True
     assert result.workflow.budget.max_reasoning_calls == 3
 

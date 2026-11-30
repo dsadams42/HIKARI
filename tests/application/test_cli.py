@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 from hikari.backends.mock import MockReasoningBackend
-from hikari.cli import _parser, main
+from hikari.application.services import FrozenEvidenceCorpus
+from hikari.cli import _evidence, _parser, main
 from hikari.core.contracts import AgentDefinition
 from hikari.coverage.models import CoverageObjective
 from hikari.coverage.models import CoverageRecord, SpatialCoveragePolicy
@@ -100,15 +101,20 @@ def _approve_package(workspace: Path, package_path: Path) -> None:
     registry.select_for_execution(descriptor.package_digest, actor="test")
 
 
-@pytest.mark.parametrize("use_archive", [False, True])
+@pytest.mark.parametrize("evidence_kind", ["path", "archive", "frozen"])
 def test_cli_runs_and_inspects_integrated_local_workflow(
-    tmp_path: Path, capsys, use_archive: bool
+    tmp_path: Path, capsys, evidence_kind: str
 ) -> None:  # type: ignore[no-untyped-def]
     package_path = tmp_path / "package.json"
     task_path = tmp_path / "task.json"
     evidence_path = tmp_path / "evidence.txt"
     workspace = tmp_path / "workspace"
     _package(package_path)
+    if evidence_kind == "frozen":
+        package = load_project_package(package_path)
+        package_path.write_text(package.model_copy(update={
+            "required_capabilities": (*package.required_capabilities, "information_discovery"),
+        }).model_dump_json())
     _approve_package(workspace, package_path)
     task_path.write_text(
         json.dumps(
@@ -123,7 +129,7 @@ def test_cli_runs_and_inspects_integrated_local_workflow(
     evidence_path.write_text(
         "Synthetic station 1 reported 12 degrees Celsius.", encoding="utf-8"
     )
-    if use_archive:
+    if evidence_kind == "archive":
         artifact = ArtifactStore(workspace / "document-store").put_bytes(
             evidence_path.read_bytes(),
             source_uri="https://example.org/measurements",
@@ -133,6 +139,14 @@ def test_cli_runs_and_inspects_integrated_local_workflow(
         evidence_arguments = ["--evidence-artifact", artifact.artifact_id]
     else:
         evidence_arguments = ["--evidence", str(evidence_path)]
+    if evidence_kind == "frozen":
+        corpus = FrozenEvidenceCorpus.prepare(
+            (_evidence(evidence_path),), preparer="assessor", scope="CLI station case",
+            declaration="Supply the frozen case evidence for discovery and acquisition.",
+        )
+        manifest = tmp_path / "fixed-corpus.json"
+        manifest.write_text(corpus.model_dump_json(), encoding="utf-8")
+        evidence_arguments.extend(["--fixed-evidence-manifest", str(manifest)])
 
     def response(request):  # type: ignore[no-untyped-def]
         fragment_id = request.context["evidence_fragments"][0]["fragment_id"]
@@ -173,6 +187,11 @@ def test_cli_runs_and_inspects_integrated_local_workflow(
 
     assert exit_code == 0
     assert run_output["workflow"]["state"] == "requires_human_input"
+    if evidence_kind == "frozen":
+        fixed_evidence = run_output["fixed_evidence"]
+        assert fixed_evidence["corpus"]["corpus_digest"] == corpus.corpus_digest
+        assert fixed_evidence["task"]["task_id"] == "cli-unseen-task"
+        assert "information_discovery" in fixed_evidence["satisfied_capabilities"]
     assert main(
         [
             "status",

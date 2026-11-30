@@ -239,6 +239,8 @@ class PackageLifecycleRegistry:
         )
 
     def approve(self, digest: str, *, actor: str, rationale: str) -> PackageDescriptor:
+        if self.load(digest).has_provisional_induced_rules:
+            raise InvalidPackageTransition("Confirm induced scientific rules before approving recurring runs.")
         return self._transition(
             digest,
             PackageState.APPROVED_SUPERVISED,
@@ -257,6 +259,8 @@ class PackageLifecycleRegistry:
     def freeze_for_evaluation(
         self, digest: str, *, actor: str, rationale: str
     ) -> PackageDescriptor:
+        if self.load(digest).has_provisional_induced_rules:
+            raise InvalidPackageTransition("Confirm induced scientific rules before freezing a package.")
         return self._transition(
             digest,
             PackageState.FROZEN_EVALUATION,
@@ -290,6 +294,7 @@ class PackageLifecycleRegistry:
             raise InvalidPackageTransition(
                 f"cannot select a {descriptor.state.value} package for execution"
             )
+        _require_bound_capabilities(self.load(digest))
         if not rationale.strip():
             raise ValueError("package selection requires a rationale")
         now = datetime.now(timezone.utc)
@@ -484,6 +489,11 @@ class PackageLifecycleRegistry:
     ) -> PackageDescriptor:
         if not rationale.strip():
             raise ValueError("package state changes require a rationale")
+        if target in {
+            PackageState.EXECUTABLE, PackageState.APPROVED_PILOT,
+            PackageState.APPROVED_SUPERVISED, PackageState.FROZEN_EVALUATION,
+        }:
+            _require_bound_capabilities(self.load(digest))
         with self.database.transaction() as connection:
             row = connection.execute(
                 "SELECT state FROM package_lifecycle_versions WHERE package_digest = ?",
@@ -529,6 +539,15 @@ class PackageLifecycleRegistry:
                 event.occurred_at.isoformat(),
             ),
         )
+
+
+def _require_bound_capabilities(package: ProjectPackage) -> None:
+    missing = sorted({
+        gap.capability_id for gap in package.capability_gaps
+        if gap.capability_id not in package.required_capabilities
+    })
+    if missing:
+        raise ValueError(f"Unresolved required capabilities: {', '.join(missing)}")
 
 
 def _version_key(version: str) -> tuple[int, int, int, int, str]:

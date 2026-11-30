@@ -30,6 +30,10 @@ The single-pass adapter produces a strict intermediate proposal. Trusted HIKARI 
 
 ## Reusable collection and review policies
 
+`induced_scientific_rules` links tentative scientific assertions to an executable `declarative_rules` entry or a validation constraint. Packages with pending scientific confirmation are restricted to experimental pilots. Scientific confirmation creates a new version. Review of an observation remains part of the observation's history. Older packages omit the new empty fields when serialized so their digests remain stable.
+
+A descriptive conditional requirement can carry an evaluated predicate for inspection. The compiler reports it as enforced only when its linked executable rule is present, its condition matches, and the relevant authority requirements are met. Bound conditions use native values compatible with the declared task-variable types.
+
 - `search_probe_policy.query_templates` accepts ordered query templates with the
   placeholders `{terminology}`, `{geography}`, `{temporal}`, and `{attributes}`.
   Declare `information_discovery` and `information_acquisition` to use this policy.

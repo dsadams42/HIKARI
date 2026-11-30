@@ -2,6 +2,16 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Final experimental readiness sprint
+
+The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit findings to implementation, observed results, and remaining freeze conditions. The next study uses an owner-approved development bundle and fixed evidence. Independent references stay with the evaluator.
+
+- [x] Capture actual learned declarative rules and link them to scientific review, compilation, and observation lineage.
+- [x] Reproduce and correct the scoped validation, recurring execution, and guided replay defects.
+- [x] Preserve separate treatment, task and replicate results, including technically invalid outcomes.
+- [ ] Run authorized real demonstration adaptation and confirm the scientific rules needed for the chosen OASIS task family.
+- [ ] Rehearse the fixed evidence entry path with both systems and verify evaluator isolation on the configured study environment.
+
 ## Scientist-facing browser workbench
 
 - [x] Persist guided scientific intake, staged questions, authorized resources and versioned task briefs.

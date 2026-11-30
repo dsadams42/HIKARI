@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime
 from typing import Any
 
@@ -210,9 +210,123 @@ _MULTILINGUAL_SCHEMA = (
 )
 
 
+_EXTRACTION_CHECKPOINT_SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS scientific_extraction_checkpoints (
+        idempotency_key TEXT PRIMARY KEY,
+        result_json TEXT NOT NULL
+    )""",
+)
+
+
+_FIXED_EVIDENCE_SCHEMA = (
+    """CREATE TABLE fixed_evidence_sources (
+        source_key TEXT PRIMARY KEY,
+        artifact_id TEXT NOT NULL UNIQUE REFERENCES source_artifacts(artifact_id)
+    )""",
+    "CREATE INDEX evidence_fragments_by_artifact ON evidence_fragments (artifact_id)",
+)
+
+
 class ScientificTransaction:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self.connection = connection
+
+    def extraction_checkpoint(self, idempotency_key: str) -> dict[str, Any] | None:
+        row = self.connection.execute(
+            "SELECT result_json FROM scientific_extraction_checkpoints WHERE idempotency_key = ?",
+            (idempotency_key,),
+        ).fetchone()
+        return json.loads(row["result_json"]) if row is not None else None
+
+    def add_extraction_checkpoint(
+        self, idempotency_key: str, result: dict[str, Any],
+    ) -> None:
+        self.connection.execute(
+            "INSERT INTO scientific_extraction_checkpoints VALUES (?, ?)",
+            (idempotency_key, _dump_value(result)),
+        )
+
+    def register_package(self, package: PackageRecord) -> str:
+        self.connection.execute(
+            "INSERT OR IGNORE INTO project_packages VALUES (?, ?, ?, ?, ?)",
+            (
+                package.package_digest,
+                package.project_id,
+                package.package_version,
+                _dump_value(package.content),
+                package.created_at.isoformat(),
+            ),
+        )
+        row = self.connection.execute(
+            "SELECT project_id, package_version, content_json FROM project_packages "
+            "WHERE package_digest = ?",
+            (package.package_digest,),
+        ).fetchone()
+        expected = _dump_value(package.content)
+        if row is None or (
+            row["project_id"], row["package_version"], row["content_json"]
+        ) != (package.project_id, package.package_version, expected):
+            raise IdempotencyConflictError(
+                "project package version is already registered with different content"
+            )
+        return package.package_digest
+
+    def register_task(self, task: ScientificTaskRecord) -> str:
+        self.connection.execute(
+            "INSERT OR IGNORE INTO scientific_tasks VALUES (?, ?, ?, ?, ?)",
+            (
+                task.task_id,
+                task.project_id,
+                task.package_digest,
+                _dump_value(task.configuration),
+                task.created_at.isoformat(),
+            ),
+        )
+        row = self.connection.execute(
+            "SELECT project_id, package_digest, configuration_json "
+            "FROM scientific_tasks WHERE task_id = ?",
+            (task.task_id,),
+        ).fetchone()
+        expected = _dump_value(task.configuration)
+        if row is None or (
+            row["project_id"], row["package_digest"], row["configuration_json"]
+        ) != (task.project_id, task.package_digest, expected):
+            raise IdempotencyConflictError(
+                f"scientific task {task.task_id} is already registered differently"
+            )
+        return task.task_id
+
+    def fixed_source_artifact(self, source_key: str) -> SourceArtifact | None:
+        row = self.connection.execute(
+            "SELECT source_artifacts.content_json FROM fixed_evidence_sources "
+            "JOIN source_artifacts USING (artifact_id) WHERE source_key = ?",
+            (source_key,),
+        ).fetchone()
+        return SourceArtifact.model_validate_json(row["content_json"]) if row is not None else None
+
+    def artifact_for_fragment(self, fragment_id: str) -> tuple[SourceArtifact, str | None] | None:
+        row = self.connection.execute(
+            "SELECT source_artifacts.content_json, fixed_evidence_sources.source_key "
+            "FROM evidence_fragments JOIN source_artifacts USING (artifact_id) "
+            "LEFT JOIN fixed_evidence_sources USING (artifact_id) WHERE fragment_id = ?",
+            (fragment_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return SourceArtifact.model_validate_json(row["content_json"]), row["source_key"]
+
+    def fragments_for_artifact(self, artifact_id: str) -> tuple[EvidenceFragment, ...]:
+        rows = self.connection.execute(
+            "SELECT content_json FROM evidence_fragments WHERE artifact_id = ?",
+            (artifact_id,),
+        )
+        return tuple(EvidenceFragment.model_validate_json(row["content_json"]) for row in rows)
+
+    def bind_fixed_source(self, source_key: str, artifact_id: str) -> None:
+        self.connection.execute(
+            "INSERT INTO fixed_evidence_sources (source_key, artifact_id) VALUES (?, ?)",
+            (source_key, artifact_id),
+        )
 
     def add_artifact(self, artifact: SourceArtifact) -> str:
         self.connection.execute(
@@ -458,63 +572,25 @@ class ScientificRepository:
         self.database.migrate("scientific_repository", 1, _SCHEMA)
         self.database.migrate("scientific_repository", 2, _RESOLUTION_SCHEMA)
         self.database.migrate("scientific_repository", 3, _MULTILINGUAL_SCHEMA)
+        self.database.migrate("scientific_repository", 4, _EXTRACTION_CHECKPOINT_SCHEMA)
+        self.database.migrate("scientific_repository", 5, _FIXED_EVIDENCE_SCHEMA)
 
     @contextmanager
     def atomic(self) -> Generator[ScientificTransaction]:
         with self.database.transaction() as connection:
             yield ScientificTransaction(connection)
 
+    def extraction_checkpoint(self, idempotency_key: str) -> dict[str, Any] | None:
+        with closing(self.database.connect()) as connection:
+            return ScientificTransaction(connection).extraction_checkpoint(idempotency_key)
+
     def register_package(self, package: PackageRecord) -> str:
-        with self.database.transaction() as connection:
-            connection.execute(
-                "INSERT OR IGNORE INTO project_packages VALUES (?, ?, ?, ?, ?)",
-                (
-                    package.package_digest,
-                    package.project_id,
-                    package.package_version,
-                    _dump_value(package.content),
-                    package.created_at.isoformat(),
-                ),
-            )
-            row = connection.execute(
-                "SELECT project_id, package_version, content_json FROM project_packages "
-                "WHERE package_digest = ?",
-                (package.package_digest,),
-            ).fetchone()
-            expected = _dump_value(package.content)
-            if row is None or (
-                row["project_id"], row["package_version"], row["content_json"]
-            ) != (package.project_id, package.package_version, expected):
-                raise IdempotencyConflictError(
-                    "project package version is already registered with different content"
-                )
-        return package.package_digest
+        with self.atomic() as transaction:
+            return transaction.register_package(package)
 
     def register_task(self, task: ScientificTaskRecord) -> str:
-        with self.database.transaction() as connection:
-            connection.execute(
-                "INSERT OR IGNORE INTO scientific_tasks VALUES (?, ?, ?, ?, ?)",
-                (
-                    task.task_id,
-                    task.project_id,
-                    task.package_digest,
-                    _dump_value(task.configuration),
-                    task.created_at.isoformat(),
-                ),
-            )
-            row = connection.execute(
-                "SELECT project_id, package_digest, configuration_json "
-                "FROM scientific_tasks WHERE task_id = ?",
-                (task.task_id,),
-            ).fetchone()
-            expected = _dump_value(task.configuration)
-            if row is None or (
-                row["project_id"], row["package_digest"], row["configuration_json"]
-            ) != (task.project_id, task.package_digest, expected):
-                raise IdempotencyConflictError(
-                    f"scientific task {task.task_id} is already registered differently"
-                )
-        return task.task_id
+        with self.atomic() as transaction:
+            return transaction.register_task(task)
 
     def add_entity(self, entity: Entity) -> str:
         with self.atomic() as transaction:

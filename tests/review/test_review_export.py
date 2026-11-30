@@ -22,6 +22,7 @@ from hikari.persistence.models import (
     RecordOrigin,
     ScientificRecordContext,
     ScientificTaskRecord,
+    ValidationRecord,
 )
 from hikari.persistence.repository import ScientificRepository
 from hikari.review.export import ScientificExporter
@@ -150,6 +151,31 @@ def test_reject_is_terminal_and_requires_a_human_rationale(tmp_path: Path) -> No
     assert rejected.action is ReviewAction.REJECT
     assert service.status(observation.observation_id) is ReviewStatus.REJECTED
     assert service.history(observation.observation_id) == (rejected,)
+
+
+def test_failed_technical_validation_blocks_acceptance_and_legacy_export(tmp_path: Path) -> None:
+    repository, observation = _repository(tmp_path)
+    service = ReviewService(repository)
+    repository.add_validation(ValidationRecord(
+        validation_id="validation-review",
+        target_id=observation.observation_id,
+        technical_valid=False,
+        scientific_outcome="rejected_technical",
+    ))
+    with pytest.raises(InvalidReviewTransition, match="technical validation"):
+        service.accept(observation.observation_id, reviewer_id="scientist", rationale="Reviewed.")
+
+    # Emulate a record accepted by a legacy client before technical review checks.
+    repository.add_review_event(service._event(
+        observation.observation_id, ReviewAction.ACCEPT, previous=ReviewStatus.DRAFT,
+        reviewer_id="legacy-reviewer", rationale="Legacy acceptance.", decided_at=None,
+    ))
+    with pytest.raises(ValueError, match="technical validation"):
+        ScientificExporter(repository, service).export(
+            tmp_path / "blocked-export",
+            output_schema={"type": "object", "properties": {"concentration": {"type": "number"}}},
+            workflow_run_id="run-review",
+        )
 
 
 def test_correction_is_atomic_append_only_and_new_observation_stays_draft(

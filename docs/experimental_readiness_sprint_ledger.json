@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "audit_baseline": "15e87e1281473e3bb8ab178b3ac2ed1b2badb331",
+  "verify": {
+    "offline_python_passed": 675,
+    "offline_python_skipped": 13,
+    "workflow_diagram_tests_passed": 3,
+    "codex_cli_version": "0.170.0",
+    "model": "codex-cli-default-unpinned"
+  },
+  "work": {
+    "A": {
+      "status": "synthetic_model_and_runtime_demonstrated",
+      "evidence": ["benchmarks/synthetic/readiness/induce.py", "benchmarks/synthetic/readiness/execute_induced.py", "tests/adaptation/test_induced_rules.py"],
+      "results": {"historical_pairs": 4, "induced_calculations": 2, "induced_constraints": 6, "accepted_synthetic_export_records": 1}
+    },
+    "B": {
+      "status": "regression_tested",
+      "evidence": ["tests/integration/test_readiness_validation.py", "tests/transformations/test_engine.py", "tests/review/test_review_export.py"]
+    },
+    "C": {
+      "status": "regression_tested",
+      "evidence": ["tests/integration/test_research_tools.py", "tests/integration/test_phase_iv_collection.py", "docs/operator_runbook.md"]
+    },
+    "D": {
+      "status": "versioned_scientific_decisions_and_run_inspection_implemented",
+      "evidence": ["tests/adaptation/test_induced_rules.py", "src/hikari/workbench/browser/static/app.js"]
+    },
+    "E": {
+      "status": "synthetic_model_and_separate_evaluation_demonstrated",
+      "evidence": ["tests/application/test_study.py", "docs/controlled_study_runner.md"],
+      "results": {"compiled_learned_replicates": 2, "compiled_explicit_replicates": 1, "direct_codex_replicates": 1},
+      "remaining": ["Owner-authorized matched OASIS capture", "Independently secured holdout execution environment", "Strong direct agent and native reusable skill baselines"]
+    }
+  },
+  "freeze": {
+    "decision": "begin_limited_development_experimentation",
+    "formal_holdout_ready": false,
+    "remaining": ["Authorized historical pairs and rehearsals", "Independent scientific adjudication", "Pinned model and treatment configuration", "Verified reference custody and evaluator boundaries"]
+  }
+}

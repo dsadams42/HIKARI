@@ -1,5 +1,11 @@
 # HIKARI Development Log
 
+## 2026-11-30 — Final experimental readiness sprint
+
+- Added bounded executable rule induction and versioned scientific confirmation.
+- Added applicability and validation regressions, run-scoped identities, frozen supplied-evidence bindings, and guided replay recovery checks.
+- Captured actual Codex induction and comparative execution on synthetic material. The [readiness assessment](experimental_readiness_sprint.md) records model behavior, scope, and remaining external dependencies.
+
 ## 2026-11-30 — Browser workbench integration review
 
 - Guided resource and replay uploads honor the 8 MiB file limit. Ordinary

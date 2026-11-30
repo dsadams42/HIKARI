@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from hikari.compiler.models import (
     OperationKind,
     ScientificTask,
@@ -91,6 +93,15 @@ def test_runtime_executes_dependencies_and_passes_prior_outputs(tmp_path: Path) 
     assert run.state is WorkflowState.COMPLETED
     assert seen == [("extract", {}), ("validate", {"extract": {"value": 4}})]
     assert run.operations["validate"].output == {"supported": True}
+
+
+def test_required_review_cannot_be_satisfied_by_a_skippable_gate(tmp_path: Path) -> None:
+    workflow = _workflow(_operation(
+        "review", "human_review", kind=OperationKind.HUMAN_GATE,
+        configuration={"when": {"input_path": "run_validation", "operator": "equals", "value": True}},
+    ))
+    with pytest.raises(ValueError, match="unconditional human review"):
+        _runtime(tmp_path).start(workflow, run_id="run-mandatory-review")
 
 
 def test_false_operation_condition_is_skipped_without_invoking_handler(tmp_path: Path) -> None:

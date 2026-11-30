@@ -14,7 +14,9 @@ from hikari.review.models import (
     ReviewEvent,
     ReviewStatus,
 )
-from hikari.validation.models import QuoteRequirement
+from hikari.validation.deterministic import DeterministicObservationValidator
+from hikari.validation.evidence import evidence_shortfall
+from hikari.validation.models import QuoteRequirement, ScientificValidationPolicy
 from hikari.validation.quotes import verify_quote
 from hikari.workflow.store import WorkflowStore
 
@@ -55,11 +57,92 @@ class ReviewService:
         history = self.history(observation_id)
         return history[-1].resulting_status if history else ReviewStatus.DRAFT
 
+    def reviewable_observations(self, workflow_run_id: str) -> tuple[Observation, ...]:
+        superseded_inputs = set(self.repository.entity_normalization_input_ids(
+            workflow_run_id=workflow_run_id
+        ))
+        return tuple(
+            observation
+            for observation in self.repository.list_observations(workflow_run_id=workflow_run_id)
+            if observation.observation_id not in superseded_inputs
+        )
+
+    def unreviewed_observation_ids(self, workflow_run_id: str) -> tuple[str, ...]:
+        """Return retained drafts that still need a recorded scientific decision."""
+        return tuple(
+            observation.observation_id
+            for observation in self.reviewable_observations(workflow_run_id)
+            if self.status(observation.observation_id) is ReviewStatus.DRAFT
+        )
+
     def history(self, observation_id: str) -> tuple[ReviewEvent, ...]:
         return tuple(
             ReviewEvent.model_validate_json(payload)
             for payload in self.repository.review_event_payloads(observation_id)
         )
+
+    def require_technically_acceptable(self, observation: Observation) -> None:
+        """Apply the same technical gates at acceptance and export."""
+        invalid = next((
+            record for record in self.repository.validations_for(observation.observation_id)
+            if not record.technical_valid
+        ), None)
+        if invalid is not None:
+            technical = invalid.details.get("technical")
+            errors = technical.get("errors", ()) if isinstance(technical, dict) else ()
+            reason = " ".join(str(error) for error in errors)
+            raise InvalidReviewTransition(
+                f"Failed technical validation prevents acceptance. {reason or 'Correct the observation first.'}"
+            )
+        context = self.repository.get_observation_context(observation.observation_id)
+        try:
+            run = self.workflow_store.get_run(context.workflow_run_id)
+        except KeyError:
+            return  # Repository-only observations have no compiled package policy.
+        policy_data = next((
+            operation.configuration["validation_policy"]
+            for operation in run.workflow.operations
+            if operation.capability_id == "scientific_validation"
+            and "validation_policy" in operation.configuration
+        ), None)
+        if policy_data is not None:
+            policy = ScientificValidationPolicy.model_validate(policy_data)
+            if observation.value is None and any(
+                item.attribute_id == observation.attribute_id for item in policy.quote_requirements
+            ):
+                raise InvalidReviewTransition(
+                    "The package requires a verified supporting quote before acceptance."
+                )
+            fragments = tuple(self.repository.get_fragment(fragment_id)
+                              for fragment_id in dict.fromkeys(observation.evidence_fragment_ids))
+            report = DeterministicObservationValidator().validate(
+                observation, policy, fragments, task_parameters=run.workflow.task.parameters
+            )
+            if not report.valid:
+                raise InvalidReviewTransition(
+                    "Failed technical validation prevents acceptance: " + " ".join(report.errors)
+                )
+            artifacts = {
+                identifier: self.repository.get_artifact(identifier)
+                for identifier in {fragment.artifact_id for fragment in fragments}
+            } if policy.minimum_independent_sources else {}
+            if (shortfall := evidence_shortfall(policy, fragments, artifacts)) is not None:
+                raise InvalidReviewTransition(shortfall)
+            return
+        # Older stored workflows carried exact quote rules without the full policy.
+        requirement = self.quote_requirement(observation)
+        if requirement is not None:
+            quote_check = verify_quote(
+                observation.extensions.get("supporting_quote"),
+                (self.repository.get_fragment(fragment_id)
+                 for fragment_id in observation.evidence_fragment_ids),
+                require_literal_value=requirement.require_literal_value,
+                value=observation.value,
+            )
+            if not quote_check.matched:
+                raise InvalidReviewTransition(
+                    "The package requires a verified supporting quote before acceptance."
+                )
 
     def accept(
         self,
@@ -194,20 +277,7 @@ class ReviewService:
         if previous is ReviewStatus.DEFERRED and action is ReviewAction.DEFER:
             raise InvalidReviewTransition("observation is already deferred")
         if action is ReviewAction.ACCEPT:
-            observation = self.repository.get_observation(observation_id)
-            requirement = self.quote_requirement(observation)
-            if requirement is not None:
-                quote_check = verify_quote(
-                    observation.extensions.get("supporting_quote"),
-                    (self.repository.get_fragment(fragment_id)
-                     for fragment_id in observation.evidence_fragment_ids),
-                    require_literal_value=requirement.require_literal_value,
-                    value=observation.value,
-                )
-                if not quote_check.matched:
-                    raise InvalidReviewTransition(
-                        "The package requires a verified supporting quote before acceptance."
-                    )
+            self.require_technically_acceptable(self.repository.get_observation(observation_id))
         return previous
 
     @staticmethod

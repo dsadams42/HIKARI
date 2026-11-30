@@ -7,6 +7,7 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.evidence.applicability import ApplicabilityField
 
 
 class ScientificValidationModel(BaseModel):
@@ -23,6 +24,7 @@ class ValueConstraint(ScientificValidationModel):
     attribute_id: str = Field(min_length=1)
     expected_type: str | None = None
     required_unit: str | None = None
+    target_unit: str | None = Field(default=None, min_length=1)
     minimum: float | None = None
     maximum: float | None = None
     allowed_values: tuple[str, ...] = ()
@@ -54,14 +56,32 @@ class QuoteCheck(ScientificValidationModel):
         return bool(self.quote_fragment_ids) and self.literal_value_found is not False
 
 
+class ObservationApplicability(ScientificValidationModel):
+    attribute_id: str = Field(min_length=1)
+    entity_task_path: str | None = Field(default=None, min_length=1)
+    context_from_task: dict[ApplicabilityField, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def checks_scope(self) -> ObservationApplicability:
+        if not self.entity_task_path and not self.context_from_task:
+            raise ValueError("an observation applicability policy must check at least one field")
+        if self.entity_task_path and "entity_id" in self.context_from_task:
+            raise ValueError("use only one task path to specify the expected entity")
+        if any(not path.strip() for path in self.context_from_task.values()):
+            raise ValueError("applicability checks require a task parameter path")
+        return self
+
+
 class ScientificValidationPolicy(ScientificValidationModel):
     policy_id: str = Field(pattern=IDENTIFIER_PATTERN)
     version: str = Field(pattern=r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
     require_evidence: bool = True
     minimum_evidence_fragments: int = Field(default=1, ge=0)
+    minimum_independent_sources: int = Field(default=0, ge=0)
     semantic_validation_required: bool = True
     constraints: tuple[ValueConstraint, ...] = ()
     quote_requirements: tuple[QuoteRequirement, ...] = ()
+    applicability_requirements: tuple[ObservationApplicability, ...] = ()
 
     @model_validator(mode="after")
     def unique_quote_requirements(self) -> ScientificValidationPolicy:
@@ -122,6 +142,7 @@ class ObservationValidationResult(ScientificValidationModel):
 
 __all__ = [
     "ConstraintStatus",
+    "ObservationApplicability",
     "ObservationValidationResult",
     "QuoteCheck",
     "QuoteRequirement",

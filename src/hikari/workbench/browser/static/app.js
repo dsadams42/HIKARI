@@ -280,10 +280,11 @@ function approval(current) {
   const actor = field("Reviewer name or identifier", {required: true, maxLength: 100});
   const rationale = field("Approval rationale", {tag: "textarea", rows: 2, required: true});
   const isGuided = !!current.intake;
-  const provisional = current.candidate.package.extensions?.scientific_intent?.pilot_only === true;
+  const provisional = current.candidate.package.extensions?.scientific_intent?.pilot_only === true
+    || Boolean(current.candidate.package.induced_scientific_rules?.some((item) => !item.confirmed_by));
   const pilotApproved = current.active?.state === "approved_for_bounded_pilot";
   const options = [];
-  if (isGuided && !pilotApproved) options.push(["pilot", "Approve a bounded supervised pilot"]);
+  if ((isGuided || provisional) && !pilotApproved) options.push(["pilot", "Approve a bounded supervised pilot"]);
   if (!provisional) options.push(["recurring", "Approve supervised recurring runs"]);
   const scope = select("Approval scope", options);
   form.append(actor.wrapper, rationale.wrapper, scope.wrapper, element("button", "Record approval", {type: "submit"}));
@@ -328,6 +329,69 @@ function clarify(current, question) {
   return disclosure(question.question, form);
 }
 
+function scientificRuleDetails(current, pkg, ledger, busy) {
+  const node = element("div");
+  const bindings = new Map((pkg.induced_scientific_rules || []).map((item) => [item.assertion_id, item]));
+  const calculations = new Map((pkg.declarative_rules || []).map((item) => [item.rule_id, item]));
+  const constraints = new Map((pkg.validation_policy?.constraints || []).map((item) => [item.constraint_id, item]));
+  for (const assertion of ledger.assertions) {
+    const binding = bindings.get(assertion.assertion_id);
+    const consumer = binding?.consumer === "declarative_rule" ? calculations.get(binding.rule_id)
+      : constraints.get(binding?.rule_id);
+    const details = element("div");
+    details.append(list([
+      "Scientific status · " + labelize(assertion.status),
+      "Origin · " + labelize(assertion.origin),
+      binding ? "Runtime consumer · " + labelize(binding.consumer) + " · " + binding.rule_id
+        : assertion.scope?.binding_error ? "Unresolved · " + assertion.scope.binding_error
+          : "Descriptive knowledge or policy rationale",
+      binding?.confirmed_by ? "Confirmed by " + binding.confirmed_by
+        : assertion.confirmation_required ? "Scientific confirmation required" : "No confirmation pending",
+      ...(assertion.supporting_demonstration_ids || []).map((id) => "Demonstration · " + id),
+      ...(assertion.supporting_context_artifact_ids || []).map((id) => "Resource · " + id),
+      ...(assertion.alternative_interpretations || []).map((item) => "Alternative · " + item),
+    ]));
+    if (consumer) {
+      details.append(disclosure("Executable configuration", code(consumer)));
+      details.append(element("p", "Run details show which calculations produced observations and which constraints were checked."));
+    }
+    if (binding && !busy) {
+      const form = element("form", "", {className: "form"});
+      const actor = field("Scientist identifier", {required: true});
+      const rationale = field("Scientific rationale", {tag: "textarea", required: true});
+      const choices = binding.confirmed_by ? [] : [["confirm", "Confirm this rule"]];
+      choices.push(["withhold", "Mark this rule unresolved"]);
+      const decision = select("Scientific decision", choices);
+      form.append(actor.wrapper, decision.wrapper, rationale.wrapper, element("button", "Save decision in a new version", {type: "submit"}));
+      submit(form, async () => {
+        await api(projectUrl(current.id) + "/confirm-rule", {
+          digest: current.candidate_digest, rule_id: binding.rule_id,
+          actor: actor.input.value, rationale: rationale.input.value,
+          confirm: decision.input.value === "confirm",
+        });
+        await openProject(current.id);
+      });
+      details.append(form);
+    }
+    node.append(disclosure(assertion.description, details));
+  }
+  return node;
+}
+
+function packageRevision(current, pkg) {
+  const previous = current.previous_package;
+  if (!previous) return null;
+  const sections = current.changed_package_sections || [];
+  const node = element("div");
+  node.append(element("p", "Version " + previous.package_version + " → " + pkg.package_version));
+  for (const section of sections.filter((name) => name !== "package_version")) {
+    const changes = element("div");
+    changes.append(element("h4", "Before"), code(previous[section]), element("h4", "After"), code(pkg[section]));
+    node.append(disclosure(labelize(section), changes));
+  }
+  return disclosure("What changed in this version", node);
+}
+
 function workflowPanel(current, busy) {
   if (!current.candidate) {
     const work = panel("Workflow draft", element("p", busy
@@ -339,6 +403,8 @@ function workflowPanel(current, busy) {
   const {package: pkg, ledger, formulation_report: report, adaptation_report: adaptation} = current.candidate;
   const approved = current.active?.package_digest === current.candidate_digest;
   const pilotApproved = approved && current.active?.state === "approved_for_bounded_pilot";
+  const provisional = pkg.extensions?.scientific_intent?.pilot_only
+    || pkg.induced_scientific_rules?.some((item) => !item.confirmed_by);
   const work = panel(approved ? "Approved workflow" : "Here’s the workflow I propose.",
     element("span", (pilotApproved ? "Approved for bounded pilot" : approved ? "Approved for supervised runs" : "Draft for review")
       + " · v" + pkg.package_version, {className: "tag"}),
@@ -360,13 +426,16 @@ function workflowPanel(current, busy) {
   if (handoffs.length) work.append(disclosure("Available operator tools",
     list(handoffs.map((item) => item.purpose + " · hikari " + item.command))));
   work.append(disclosure("Rules, sources and package details",
-    list(ledger.assertions.map((item) => labelize(item.status) + " · " + item.description)),
+    scientificRuleDetails(current, pkg, ledger, busy),
     disclosure("Full knowledge ledger", code(ledger)),
     disclosure("Project package", code(pkg))));
+  const comparison = packageRevision(current, pkg);
+  if (comparison) work.append(comparison);
   if (!busy) {
     if (!current.intake) work.append(revision(current));
-    if ((!approved || (pilotApproved && !pkg.extensions?.scientific_intent?.pilot_only)) &&
-        !pkg.extensions?.scientific_intent?.intake_capability_gaps?.length) {
+    if ((!approved || (pilotApproved && !provisional)) &&
+        !pkg.extensions?.scientific_intent?.intake_capability_gaps?.length &&
+        !pkg.capability_gaps.some((gap) => !pkg.required_capabilities.includes(gap.capability_id))) {
       work.append(disclosure("Approve this workflow", approval(current)));
     }
   }
@@ -802,7 +871,28 @@ async function displayRun(current, runId, busy, target) {
   target.append(disclosure("Workflow activity", list(response.operations.map(
     (item) => labelize(item.name) + " · " + labelize(item.state) + (item.error ? " · " + item.error : "")
   ))));
-  if (response.resumable && !busy) {
+  if (response.executed_scientific_rules?.length) {
+    target.append(disclosure("Scientific rules observed in this run", list(
+      response.executed_scientific_rules.map((item) => item.description + " · " + labelize(item.evidence))
+    )));
+  }
+  if (response.awaiting_scientific_review && !busy) {
+    if (response.unreviewed_observation_count) {
+      target.append(element("p", "Record a decision for every pending observation to complete scientific review."));
+    } else {
+      const form = element("form", "", {className: "form"});
+      const actor = field("Reviewer name or identifier", {required: true});
+      const rationale = field("Review completion rationale", {tag: "textarea", required: true});
+      form.append(actor.wrapper, rationale.wrapper, element("button", "Complete scientific review", {type: "submit"}));
+      submit(form, async () => {
+        await api(runUrl(current.id, runId) + "/complete-review", {
+          actor: actor.input.value, rationale: rationale.input.value,
+        });
+        await displayRun(current, runId, busy, target);
+      });
+      target.append(disclosure("Complete scientific review", form));
+    }
+  } else if (response.resumable && !busy) {
     const form = element("form", "", {className: "form"});
     const permission = check("I authorize Codex to continue the saved workflow.");
     const geocoding = check("I authorize sending source-backed place queries to Nominatim.");

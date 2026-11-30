@@ -17,7 +17,7 @@ from hikari.acquisition.direct import DirectHttpAcquisitionProvider, DirectHttpC
 from hikari.acquisition.models import AcquisitionBudget, RetrievalRequest
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.single_pass import SinglePassAdapter
-from hikari.application.services import EvidenceInput, ResearchApplication
+from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.codex_cli import CodexCliBackend, CodexCliConfig
 from hikari.backends.mock import MockReasoningBackend
@@ -70,6 +70,10 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--pilot", action="store_true", help="run an explicitly approved provisional local pilot")
     run.add_argument("--evidence", type=Path, action="append", default=[])
     run.add_argument("--evidence-artifact", action="append", default=[])
+    run.add_argument(
+        "--fixed-evidence-manifest", type=Path,
+        help="preparer's frozen-corpus JSON declaration for supplied discovery and acquisition",
+    )
     run.add_argument("--run-id", required=True)
     run.add_argument("--model")
     run.add_argument("--timeout-seconds", type=float, default=180.0)
@@ -82,6 +86,8 @@ def _parser() -> argparse.ArgumentParser:
     resume.add_argument("--workspace", type=Path, required=True)
     resume.add_argument("--run-id", required=True)
     resume.add_argument("--approve-human-gate", action="store_true")
+    resume.add_argument("--review-actor", help="reviewer identity when there are no observations")
+    resume.add_argument("--review-rationale", help="reason for closing a review with no observations")
     resume.add_argument("--model")
     resume.add_argument("--timeout-seconds", type=float, default=180.0)
     resume.add_argument("--authorize-external-transfer", action="store_true")
@@ -793,14 +799,20 @@ def main(
                 language_detector=multilingual[0] if multilingual else None,
                 translation_provider=multilingual[1] if multilingual else None,
             )
+            evidence = tuple(_evidence(path) for path in arguments.evidence) + _archived_evidence(
+                arguments.workspace, arguments.evidence_artifact,
+            )
+            corpus = (
+                FrozenEvidenceCorpus.model_validate_json(arguments.fixed_evidence_manifest.read_bytes())
+                if arguments.fixed_evidence_manifest is not None
+                else None
+            )
             result = application.execute_local(
-                package,
-                _task(arguments.task),
-                tuple(_evidence(path) for path in arguments.evidence)
-                + _archived_evidence(arguments.workspace, arguments.evidence_artifact),
+                package, _task(arguments.task), evidence,
                 run_id=arguments.run_id,
                 approval=ExecutionApproval.EXPERIMENTAL if arguments.pilot else ExecutionApproval.APPROVED,
                 max_operations=arguments.max_operations,
+                frozen_corpus=corpus,
             )
             payload = result.model_dump(mode="json")
         elif arguments.command == "resume":
@@ -821,7 +833,11 @@ def main(
                 translation_provider=multilingual[1] if multilingual else None,
             )
             human_input = (
-                {"human-review": {"approved_for_review": True}}
+                {"human-review": {
+                    "approved_for_review": True,
+                    "actor": arguments.review_actor,
+                    "rationale": arguments.review_rationale,
+                }}
                 if arguments.approve_human_gate
                 else None
             )

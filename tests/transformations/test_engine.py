@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from hikari.evidence.models import Observation
 from hikari.transformations.engine import RuleExecutionError, ScientificRuleEngine
-from hikari.transformations.models import DeclarativeRule, RuleOperator
+from hikari.transformations.models import DeclarativeRule, RuleApplicability, RuleOperator
 
 
 def _observation(
@@ -69,6 +69,80 @@ def test_unit_conversion_preserves_original_value_and_lineage() -> None:
     assert result.derivation is not None
     assert result.derivation.input_observation_ids == ("temperature-c",)
     assert result.derivation.evidence_fragment_ids == ("fragment-a",)
+
+
+@pytest.mark.parametrize(("other_period", "other_population"), (
+    (2023, "eligible-residents"),
+    (2024, "visitors"),
+    (None, "eligible-residents"),
+))
+def test_applicable_derivation_abstains_on_wrong_or_missing_context(other_period, other_population):
+    counts = _observation("counts", 12).model_copy(update={
+        "temporal_context": {"period": 2024},
+        "scientific_context": {"population": "eligible-residents"},
+    })
+    base = _observation("base", 30).model_copy(update={
+        "temporal_context": {"period": other_period},
+        "scientific_context": {"population": other_population},
+    })
+    rule = _rule(RuleOperator.RATIO, "counts", "base").model_copy(update={
+        "applicability": RuleApplicability(
+            matching_fields=("temporal_context.period", "scientific_context.population"),
+            required_context_by_input={"base": {"scientific_context.population": "eligible-residents"}},
+        ),
+    })
+    result = ScientificRuleEngine().execute(
+        rule, {"counts": counts, "base": base}, output_observation_id="ratio",
+    )
+    assert not result.applied
+    assert result.output_observation is None and result.derivation is None
+    assert any("applicability" in warning.lower() for warning in result.warnings)
+
+
+def test_approved_unit_conversion_changes_magnitude_and_retains_quantity_lineage() -> None:
+    source = _observation("reported", 3.0, unit="milligram/liter", evidence=("fragment-a",))
+    result = ScientificRuleEngine().execute(
+        _rule(RuleOperator.UNIT_CONVERSION, "reported", output_unit="gram/liter"),
+        {"reported": source}, output_observation_id="normalized",
+    )
+    normalized = result.output_observation
+    assert normalized is not None
+    assert normalized.value == pytest.approx(0.003)
+    assert normalized.unit == "gram/liter"
+    assert normalized.extensions["original_values"] == {"reported": 3.0}
+    assert normalized.extensions["input_units"] == {"reported": "milligram/liter"}
+    assert normalized.extensions["output_quantity"] == {"value": 0.003, "unit": "gram/liter"}
+    assert result.derivation is not None and result.derivation.input_observation_ids == ("reported",)
+
+
+@pytest.mark.parametrize(("operator", "value", "parameters"), (
+    (RuleOperator.TYPE_CONVERSION, "3", {"target_type": "number"}),
+    (RuleOperator.CATEGORICAL_MAPPING, "raw", {"mapping": {"raw": 3}}),
+    (RuleOperator.COALESCE, 3, {}),
+))
+def test_non_unit_operation_cannot_relabel_an_unchanged_magnitude(operator, value, parameters):
+    original = _observation("reported", value, unit="milligram/liter")
+    with pytest.raises(RuleExecutionError, match="cannot change units"):
+        ScientificRuleEngine().execute(
+            _rule(operator, "reported", output_unit="gram/liter", parameters=parameters),
+            {"reported": original}, output_observation_id="relabeled",
+        )
+
+
+def test_default_scope_conflict_requires_explicitly_bound_cross_period_rule() -> None:
+    earlier = _observation("earlier", 2, unit="m").model_copy(update={"temporal_context": {"year": 2024}})
+    later = _observation("later", 4, unit="km").model_copy(update={"temporal_context": {"year": 2025}})
+    records = {"earlier": earlier, "later": later}
+    engine = ScientificRuleEngine()
+    base = _rule(RuleOperator.RATIO, "earlier", "later")
+    assert not engine.execute(base, records, output_observation_id="ratio").applied
+    scoped = base.model_copy(update={"applicability": RuleApplicability(required_context_by_input={
+        "earlier": {"temporal_context.year": 2024}, "later": {"temporal_context.year": 2025},
+    })})
+    permitted = engine.execute(scoped, records, output_observation_id="ratio")
+    assert permitted.output_observation is not None
+    assert permitted.output_observation.value == pytest.approx(0.0005)
+    assert permitted.output_observation.extensions["output_quantity"]["unit"] == "dimensionless"
 
 
 @pytest.mark.parametrize(

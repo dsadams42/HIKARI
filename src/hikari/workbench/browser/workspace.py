@@ -16,7 +16,7 @@ from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.single_pass import SinglePassAdapter
-from hikari.application.services import EvidenceInput, ResearchApplication
+from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
 from hikari.backends.base import ReasoningBackend
 from hikari.collection.models import CollectionBudget
 from hikari.collection.service import CollectionCoordinator
@@ -34,7 +34,7 @@ from hikari.initialization.models import ClarificationResponse, OnboardingMode, 
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
-from hikari.projects.loader import package_digest
+from hikari.projects.loader import compare_packages, package_digest
 from hikari.workbench.shared import codex_backend, offline_backend
 from hikari.workflow.models import WorkflowState
 
@@ -174,6 +174,10 @@ class Workspace:
             active = registry.active(project_id)
         except KeyError:
             active = None
+        previous = (
+            registry.load(candidate.parent_package_digest)
+            if candidate is not None and candidate.parent_package_digest is not None else None
+        )
         return {
             "id": project_id,
             "name": metadata["name"],
@@ -184,6 +188,11 @@ class Workspace:
             "candidate_digest": package_digest(candidate.package) if candidate is not None else None,
             "active": active.model_dump(mode="json") if active is not None else None,
             "active_package": registry.load(active.package_digest).model_dump(mode="json") if active else None,
+            "previous_package": previous.model_dump(mode="json") if previous else None,
+            "changed_package_sections": (
+                compare_packages(previous, candidate.package).changed_sections
+                if previous is not None and candidate is not None else ()
+            ),
         }
 
     def _save_candidate(self, root: Path, candidate: InitializationOutcome) -> str:
@@ -280,6 +289,18 @@ class Workspace:
         revised = ProjectInitializationService().revise_with_clarifications(candidate, (response,))
         return self._save_candidate(root, revised)
 
+    def confirm_induced_rule(
+        self, project_id: str, digest: str, rule_id: str, actor: str, rationale: str, *, confirm: bool = True,
+    ) -> str:
+        root = self.project(project_id)
+        candidate = self._current(root)
+        if candidate is None or package_digest(candidate.package) != digest:
+            raise ValueError("Refresh the project and select a rule from the current draft.")
+        revision = ProjectInitializationService().review_induced_rule(
+            candidate, rule_id, actor=actor, rationale=rationale, confirm=confirm,
+        )
+        return self._save_candidate(root, revision)
+
     def approve(self, project_id: str, digest: str, actor: str, rationale: str, *, pilot: bool = False) -> None:
         if not actor.strip() or not rationale.strip():
             raise ValueError("Approval requires your reviewer name and rationale.")
@@ -329,16 +350,19 @@ class Workspace:
         lookups = package.location_resolution_policy.max_lookups if package.location_resolution_policy else 0
         if mode == "local":
             progress("Processing supplied evidence")
-            satisfied = ("information_acquisition", "information_discovery")
-            result = app.execute_local(
-                package, task, tuple(
-                    EvidenceInput(
-                        source_uri=f"upload:{item.filename}", media_type=upload_media_type(item.filename),
-                        content=item.content, metadata={"operator_uploaded": True, "filename": item.filename},
-                    ) for item in uploads
-                ), run_id=run_id, approval=approval,
+            evidence = tuple(
+                EvidenceInput(
+                    source_uri=f"upload:{item.filename}", media_type=upload_media_type(item.filename),
+                    content=item.content, metadata={"operator_uploaded": True, "filename": item.filename},
+                ) for item in uploads
+            )
+            corpus = FrozenEvidenceCorpus.prepare(
+                evidence, preparer="workbench operator", scope=f"Supplied files for task {task.task_id}",
+                declaration="The operator selected local evidence in place of discovery and acquisition.",
+            )
+            result = app.execute_fixed_evidence(
+                package, task, evidence, corpus=corpus, run_id=run_id, approval=approval,
                 budget=ExecutionBudget(max_reasoning_calls=12, max_tool_calls=lookups),
-                externally_satisfied_capabilities=satisfied,
             )
             return {"state": result.workflow.state.value, "workflow_run_ids": [run_id]}
 
@@ -394,11 +418,36 @@ class Workspace:
         result = app.resume(run_id)
         return {"state": result.state.value, "workflow_run_ids": [run_id]}
 
+    def complete_review(self, project_id: str, run_id: str, *, actor: str, rationale: str) -> dict[str, Any]:
+        if not actor.strip() or not rationale.strip():
+            raise ValueError("Record the reviewer and rationale for completing scientific review.")
+        app = self.application(self.project(project_id))
+        current = app.workflow_store.get_run(identifier(run_id))
+        review = current.operations.get("human-review")
+        if review is None or review.state is not WorkflowState.REQUIRES_HUMAN_INPUT:
+            raise ValueError("This workflow is not waiting for scientific review.")
+        result = app.resume(run_id, human_input={"human-review": {
+            "approved_for_review": True, "actor": actor, "rationale": rationale,
+        }})
+        return {"state": result.state.value, "workflow_run_ids": [run_id]}
+
     def results(self, project_id: str, run_id: str) -> dict[str, Any]:
         root = self.project(project_id)
         app = self.application(root)
         workflow = app.workflow_store.get_run(identifier(run_id))
         package = self._registry(root).load(workflow.workflow.package_digest)
+        observations = app.repository.list_observations(workflow_run_id=run_id)
+        review = workflow.operations.get("human-review")
+        awaiting_review = review is not None and review.state is WorkflowState.REQUIRES_HUMAN_INPUT
+        derived = set()
+        checked = set()
+        if package.induced_scientific_rules:
+            for observation in observations:
+                derivation = app.repository.derivation_for_output(observation.observation_id)
+                if derivation is not None:
+                    derived.add(derivation.rule_id)
+                for validation in app.repository.validations_for(observation.observation_id):
+                    checked.update(validation.details.get("technical", {}).get("checked_constraint_ids", ()))
         field_labels = {
             name: schema["title"]
             for name, schema in package.output_schema.get("properties", {}).items()
@@ -406,6 +455,8 @@ class Workspace:
         }
         return {
             "state": workflow.state.value,
+            "awaiting_scientific_review": awaiting_review,
+            "unreviewed_observation_count": len(app.review.unreviewed_observation_ids(run_id)) if awaiting_review else 0,
             "resumable": workflow.state in _RUNTIME_STATES,
             "geocoding_required": (
                 (location := workflow.operations.get("geocoding")) is not None
@@ -413,13 +464,21 @@ class Workspace:
             ),
             "package_digest": workflow.workflow.package_digest,
             "field_labels": field_labels,
+            "executed_scientific_rules": [
+                {
+                    "rule_id": item.rule_id,
+                    "description": item.description,
+                    "evidence": "computed_observation" if item.rule_id in derived else "checked_constraint",
+                }
+                for item in package.induced_scientific_rules if item.rule_id in derived or item.rule_id in checked
+            ],
             "operations": [
                 {"name": item.operation_id, "state": item.state.value, "error": item.error}
                 for item in workflow.operations.values()
             ],
             "observations": [
                 {**item.model_dump(mode="json"), "review_status": app.review.status(item.observation_id).value}
-                for item in app.repository.list_observations(workflow_run_id=run_id)
+                for item in observations
             ],
         }
 

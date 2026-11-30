@@ -15,7 +15,7 @@ from hikari.projects.lifecycle import (
     SelectionAction,
 )
 from hikari.projects.loader import package_digest
-from hikari.projects.models import KnowledgeRule, KnowledgeStatus, ProjectPackage
+from hikari.projects.models import CapabilityGap, KnowledgeRule, KnowledgeStatus, ProjectPackage
 
 
 def minimal_package() -> ProjectPackage:
@@ -142,6 +142,23 @@ def test_lifecycle_enforces_allowed_transitions_and_retains_assertion_status(
         PackageState.EXECUTABLE,
         PackageState.APPROVED_SUPERVISED,
     ]
+
+
+def test_lifecycle_blocks_required_capability_recorded_only_as_a_gap(tmp_path: Path) -> None:
+    registry = _registry(tmp_path)
+    package = minimal_package().model_copy(update={"capability_gaps": (CapabilityGap(
+        capability_id="required-unavailable",
+        requirement="Required deterministic operation.",
+        reason="Operation is unavailable.",
+        known_capability=False,
+    ),)})
+    digest = registry.register(package).package_digest
+    registry.validate(digest, actor="scientist", rationale="Inspectable candidate.")
+    with pytest.raises(ValueError, match="required-unavailable"):
+        registry.mark_executable(
+            digest, available_capabilities={"evidence_extraction"},
+            actor="scientist", rationale="Needs all required capabilities.",
+        )
 
 
 def test_versions_are_immutable_and_parent_versions_must_be_compatible(

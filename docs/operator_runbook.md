@@ -429,6 +429,24 @@ uv run hikari translate-test --help
 multi-round replay or Codex-web execution; `resume-collection` continues an interrupted or
 incomplete run without duplicating prior observations. Pilot export succeeds only after review.
 
+For a fixed-evidence experiment, construct `FrozenEvidenceCorpus.prepare(evidence, preparer=...,
+scope=..., declaration=...)` from the exact ordered `EvidenceInput` records used by the
+study. Pass it to `ResearchApplication.execute_fixed_evidence` or serialize it to JSON for
+`run-local --fixed-evidence-manifest`. Use the same evidence source URIs and metadata when
+preparing the manifest and starting the run. HIKARI checks the source-byte and input-metadata
+hashes and records the declaration, selected package digest, and task parameters with the run
+and export provenance. Local workbench uploads record a local operator declaration when the
+operator selects supplied files. The declaration records how evidence entered the workflow.
+Existing reasoning-transfer permissions still apply.
+
+Use distinct task and run IDs for separate runs of one approved package. HIKARI assigns internal
+observation IDs scoped to the run and retains model-local identifiers for provenance and rule
+binding. Use the persisted observation ID shown in the workbench or run output for review and
+correction. Guided collection retains the approved scientific objective between rounds. A gap
+changes discovery queries, and attempted provider requests are recorded even if the following
+workflow cannot start. Supply the inputs of a multi-source derivation in one evidence run.
+Cross-round derivation has been deferred until a live-acquisition study needs it.
+
 For a package with `coverage_objective.spatial_policy`, the ordinary replay commands are also
 the spatial workflow commands. The replay corpus must contain search results whose query terms
 can satisfy the initial and follow-up objectives:

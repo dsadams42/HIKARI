@@ -44,6 +44,7 @@ class WorkflowRuntime:
         run_id: str,
         max_operations: int | None = None,
     ) -> WorkflowRun:
+        _require_review_gate(workflow)
         self.store.create_run(run_id, workflow)
         return self._execute(run_id, max_operations=max_operations, human_input={})
 
@@ -55,6 +56,7 @@ class WorkflowRuntime:
         max_operations: int | None = None,
     ) -> WorkflowRun:
         run = self.store.get_run(run_id)
+        _require_review_gate(run.workflow)
         if run.state in _RUN_TERMINAL_STATES:
             return run
         return self._execute(
@@ -126,7 +128,7 @@ class WorkflowRuntime:
 
                 if operation.kind is OperationKind.HUMAN_GATE:
                     decision = human_input.get(operation.operation_id)
-                    if decision is None:
+                    if not decision:
                         self.store.set_operation_state(
                             run_id,
                             operation.operation_id,
@@ -292,6 +294,15 @@ class WorkflowRuntime:
 
 def _idempotency_key(run_id: str, operation_id: str) -> str:
     return hashlib.sha256(f"{run_id}:{operation_id}".encode("utf-8")).hexdigest()
+
+
+def _require_review_gate(workflow: WorkflowDefinition) -> None:
+    if workflow.requires_human_review and not any(
+        operation.kind is OperationKind.HUMAN_GATE
+        and operation.configuration.get("when") is None
+        for operation in workflow.operations
+    ):
+        raise ValueError("A workflow requiring review needs an unconditional human review gate.")
 
 
 def _limit_reached(transitions: int, limit: int | None) -> bool:

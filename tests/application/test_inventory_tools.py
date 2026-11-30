@@ -76,8 +76,11 @@ def test_inventory_audit_keeps_original_ids_and_does_not_treat_drafts_as_verdict
         ),),
         run_id="reference-run", approval=ExecutionApproval.EXPERIMENTAL,
     )
+    observations = {item.entity_id: item for item in app.observations()}
     for entity in ("station-a", "station-b"):
-        app.review.accept("obs-" + entity, reviewer_id="reader", rationale="Checked report.")
+        app.review.accept(
+            observations[entity].observation_id, reviewer_id="reader", rationale="Checked report."
+        )
     table = tmp_path / "inventory.csv"
     original = "inventory_id,temperature_c\nA,10.0\nB,17\nC,25\nD,8\n"
     table.write_text(original, encoding="utf-8")

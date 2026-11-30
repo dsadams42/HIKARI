@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.adaptation.research_policies import ResearchPolicyProposal
+from hikari.adaptation.induced_rules import ExecutableRuleProposal, ValidationConstraintProposal
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.multilingual.models import LanguageTag
 from hikari.coverage.models import SpatialCoveragePolicyProposal
@@ -63,6 +64,7 @@ class ConditionalRequirementProposal(FormulationModel):
     requirement_id: str = Field(pattern=IDENTIFIER_PATTERN)
     condition: ConditionClauseProposal
     requirement: str = Field(min_length=1)
+    executable_rule_id: str | None = None
 
 
 class MethodologyAlternative(FormulationModel):
@@ -134,6 +136,8 @@ class FormulationProposal(FormulationModel):
     language_policy: ProposedLanguagePolicy | None = None
     spatial_policy: SpatialCoveragePolicyProposal | None = None
     research_policies: ResearchPolicyProposal | None = None
+    executable_rules: tuple[ExecutableRuleProposal, ...] = Field(default=(), max_length=20)
+    scientific_constraints: tuple[ValidationConstraintProposal, ...] = Field(default=(), max_length=30)
     additional_capability_requirements: tuple[AdditionalCapabilityRequirement, ...] = ()
 
 

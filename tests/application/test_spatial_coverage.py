@@ -152,8 +152,12 @@ def test_application_coverage_uses_persisted_observation_coordinates(
     assert sum(cell["supported_observation_count"] for cell in report["cells"]) == 1
     assert len(report["gaps"]) == 3
     assert report["excluded_observation_ids"] == []
+    uncertain = next(
+        item for item in app.observations()
+        if item.extensions["model_local_observation_id"] == "uncertain-temperature"
+    )
     assert any(
-        "uncertain-temperature" in cell["provisional_observation_ids"]
+        uncertain.observation_id in cell["provisional_observation_ids"]
         for cell in report["cells"]
     )
     assert report == planning_output["spatial_coverage_report"]

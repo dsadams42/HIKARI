@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.evidence.applicability import ApplicabilityField, ScopeScalar
 from hikari.evidence.models import Derivation, Observation
 
 
@@ -33,6 +34,21 @@ class RuleOperator(str, Enum):
     AGGREGATE_MEAN = "aggregate_mean"
 
 
+class RuleApplicability(TransformationModel):
+    matching_fields: tuple[ApplicabilityField, ...] = ()
+    required_context_by_input: dict[str, dict[ApplicabilityField, ScopeScalar]] = Field(
+        default_factory=dict
+    )
+
+    @model_validator(mode="after")
+    def nonempty_checks(self) -> RuleApplicability:
+        if not self.matching_fields and not self.required_context_by_input:
+            raise ValueError("rule applicability requires at least one scope check")
+        if any(not selector.strip() or not scope for selector, scope in self.required_context_by_input.items()):
+            raise ValueError("each applicability input requires a selector and explicit scope")
+        return self
+
+
 class DeclarativeRule(TransformationModel):
     rule_id: str = Field(pattern=IDENTIFIER_PATTERN)
     version: str = Field(pattern=r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
@@ -44,6 +60,7 @@ class DeclarativeRule(TransformationModel):
     parameters: dict[str, Any] = Field(default_factory=dict)
     condition: dict[str, Any] | None = None
     assumptions: tuple[str, ...] = ()
+    applicability: RuleApplicability | None = None
 
     @model_validator(mode="after")
     def unique_inputs(self) -> DeclarativeRule:
@@ -53,6 +70,10 @@ class DeclarativeRule(TransformationModel):
             raise ValueError("declarative rule inputs must be unique")
         if len(self.input_attribute_ids) != len(set(self.input_attribute_ids)):
             raise ValueError("declarative rule attribute inputs must be unique")
+        if self.applicability is not None:
+            selectors = set(self.input_observation_ids) | set(self.input_attribute_ids)
+            if not self.applicability.required_context_by_input.keys() <= selectors:
+                raise ValueError("rule applicability names an undeclared input")
         return self
 
 
@@ -77,4 +98,4 @@ class RuleExecutionResult(TransformationModel):
         return self
 
 
-__all__ = ["DeclarativeRule", "RuleExecutionResult", "RuleOperator"]
+__all__ = ["DeclarativeRule", "RuleApplicability", "RuleExecutionResult", "RuleOperator"]

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import sqlite3
 from datetime import datetime, timezone
 
 from hikari.acquisition.base import (
@@ -171,13 +173,10 @@ class CollectionCoordinator:
             round_task = current.task.model_copy(
                 update={
                     "task_id": f"{current.task.task_id}-round-{round_number}",
-                    "objective": objective.scientific_need,
                 }
             )
             workflow_run_id = f"{current.collection_id}-round-{round_number}"
-            before_requests = provider.budget.requests
-            before_results = provider.budget.results
-            before_bytes = provider.budget.bytes
+            before_usage = _acquisition_usage(provider)
             prior_probes = tuple(
                 probe for item in current.rounds for probe in item.search_probes
             )
@@ -228,6 +227,7 @@ class CollectionCoordinator:
                 execution = None
                 acquisition_error = exc.cause
             except AcquisitionError as exc:
+                current = _account_acquisition_failure(current, provider, before_usage)
                 if package.search_probe_policy is not None:
                     return self._stop_acquisition_failure(current, exc)
                 return self._stop(
@@ -236,9 +236,9 @@ class CollectionCoordinator:
                     "acquisition_budget_or_provider_failure",
                     error=str(exc),
                 )
-            except (OSError, RuntimeError, TypeError, ValueError) as exc:
+            except (OSError, RuntimeError, TypeError, ValueError, sqlite3.Error) as exc:
                 return self._stop(
-                    current,
+                    _account_acquisition_failure(current, provider, before_usage),
                     CollectionRunState.FAILED,
                     "workflow_failure",
                     error=str(exc),
@@ -258,7 +258,7 @@ class CollectionCoordinator:
                         workflow_run_id=workflow_run_id
                     )
                 )
-            report = self._coverage_for_run_ids(package, coverage_run_ids)
+            report, has_new_evidence = self._coverage_for_run_ids(package, coverage_run_ids)
             collection_round = CollectionRound(
                 round_number=round_number,
                 workflow_run_id=workflow_run_id if workflow is not None else None,
@@ -280,18 +280,9 @@ class CollectionCoordinator:
                 ),
                 reasoning_calls=workflow.reasoning_calls if workflow is not None else 0,
                 tool_calls=workflow.tool_calls if workflow is not None else 0,
-                acquisition_requests=provider.budget.requests - before_requests,
-                acquisition_results=provider.budget.results - before_results,
-                acquisition_bytes=provider.budget.bytes - before_bytes,
+                **_acquisition_delta(provider, before_usage),
             )
-            prior_observation_ids = {
-                identifier
-                for item in current.rounds
-                for identifier in item.observation_ids
-            }
-            no_new_information = workflow is None or (
-                round_number > 1 and not (set(observation_ids) - prior_observation_ids)
-            )
+            no_new_information = workflow is None or not has_new_evidence
             continue_probing = no_new_information and discovery.has_untried_probes
             follow_up_objectives_used = current.follow_up_objectives_used
             next_gap_ids = current.next_gap_ids
@@ -444,12 +435,12 @@ class CollectionCoordinator:
 
     def _coverage_for_run_ids(
         self, package: ProjectPackage, run_ids: tuple[str, ...]
-    ) -> CoverageReport:
+    ) -> tuple[CoverageReport, bool]:
         objective = package.coverage_objective
         if objective is None:
             raise ValueError("collection package has no coverage objective")
-        records: list[CoverageRecord] = []
-        seen: set[str] = set()
+        records: dict[str, CoverageRecord] = {}
+        has_new_evidence = False
         for run_id in run_ids:
             spatial_statuses = {
                 item.target_id: SpatialStatus(item.decision["status"])
@@ -467,19 +458,48 @@ class CollectionCoordinator:
             for observation in self.application.repository.list_observations(
                 workflow_run_id=run_id
             ):
-                if observation.observation_id in superseded or observation.observation_id in seen:
+                if observation.observation_id in superseded:
                     continue
-                seen.add(observation.observation_id)
                 validations = self.application.repository.validations_for(
                     observation.observation_id
                 )
                 disposition = validations[-1].scientific_outcome if validations else ""
-                artifacts = []
+                artifacts = {}
+                fragment_fingerprints = set()
                 for fragment_id in observation.evidence_fragment_ids:
                     fragment = self.application.repository.get_fragment(fragment_id)
-                    artifacts.append(
-                        self.application.repository.get_artifact(fragment.artifact_id)
+                    artifact = artifacts.get(fragment.artifact_id)
+                    if artifact is None:
+                        artifact = self.application.repository.get_artifact(fragment.artifact_id)
+                        artifacts[fragment.artifact_id] = artifact
+                    fragment_fingerprints.add((
+                        artifact.content_hash,
+                        hashlib.sha256(fragment.content.encode("utf-8")).hexdigest(),
+                        fragment.location.model_dump_json(),
+                    ))
+                signature = package_content_digest(
+                    {
+                        "observation": observation.model_dump(mode="json", include={
+                            "entity_id", "attribute_id", "value", "unit", "geographic_context",
+                            "temporal_context", "scientific_context", "uncertainty", "missing_reason",
+                        }),
+                        "evidence": sorted(fragment_fingerprints),
+                    }
+                )
+                if (previous := records.get(signature)) is not None:
+                    source_hashes = dict(zip(
+                        previous.source_ids, previous.source_content_hashes, strict=True,
+                    ))
+                    source_hashes.update(
+                        (item.artifact_id, item.content_hash) for item in artifacts.values()
                     )
+                    records[signature] = previous.model_copy(update={
+                        "source_ids": tuple(source_hashes),
+                        "source_content_hashes": tuple(source_hashes.values()),
+                    })
+                    continue
+                if run_id == run_ids[-1]:
+                    has_new_evidence = True
                 derivation = self.application.repository.derivation_for_output(
                     observation.observation_id
                 )
@@ -489,50 +509,40 @@ class CollectionCoordinator:
                         self.application.repository.get_observation(identifier).attribute_id
                         for identifier in derivation.input_observation_ids
                     )
-                records.append(
-                    CoverageRecord(
-                        observation_id=observation.observation_id,
-                        entity_id=observation.entity_id,
-                        attribute_id=observation.attribute_id,
-                        evidence_fragment_ids=observation.evidence_fragment_ids,
-                        source_ids=tuple(item.artifact_id for item in artifacts),
-                        source_family_ids=tuple(
-                            item.publisher or item.source_uri.split(":", 1)[0]
-                            for item in artifacts
-                        ),
-                        source_content_hashes=tuple(
-                            item.content_hash for item in artifacts
-                        ),
-                        geographic_unit=_context_value(
-                            observation.geographic_context,
-                            "geographic_unit",
-                            "region",
-                        ),
-                        temporal_period=_context_value(
-                            observation.temporal_context,
-                            "temporal_period",
-                            "period",
-                            "date",
-                        ),
-                        review_status=self.application.review.status(
-                            observation.observation_id
-                        ).value,
-                        supported=(
-                            disposition
-                            == ValidationDisposition.SUPPORTED_DRAFT.value
-                        ),
-                        conflicting=(
-                            disposition
-                            == ValidationDisposition.CONFLICTING_EVIDENCE.value
-                        ),
-                        derivation_input_attributes=derivation_attributes,
-                        coordinate=_coordinate(observation.geographic_context),
-                        spatial_resolution_status=spatial_statuses.get(
-                            observation.observation_id
-                        ),
-                    )
+                records[signature] = CoverageRecord(
+                    observation_id=observation.observation_id,
+                    entity_id=observation.entity_id,
+                    attribute_id=observation.attribute_id,
+                    evidence_fragment_ids=observation.evidence_fragment_ids,
+                    source_ids=tuple(artifacts),
+                    source_family_ids=tuple(
+                        item.publisher or item.source_uri.split(":", 1)[0]
+                        for item in artifacts.values()
+                    ),
+                    source_content_hashes=tuple(
+                        item.content_hash for item in artifacts.values()
+                    ),
+                    geographic_unit=_context_value(
+                        observation.geographic_context,
+                        "geographic_unit",
+                        "region",
+                    ),
+                    temporal_period=_context_value(
+                        observation.temporal_context,
+                        "temporal_period",
+                        "period",
+                        "date",
+                    ),
+                    review_status=self.application.review.status(
+                        observation.observation_id
+                    ).value,
+                    supported=disposition == ValidationDisposition.SUPPORTED_DRAFT.value,
+                    conflicting=disposition == ValidationDisposition.CONFLICTING_EVIDENCE.value,
+                    derivation_input_attributes=derivation_attributes,
+                    coordinate=_coordinate(observation.geographic_context),
+                    spatial_resolution_status=spatial_statuses.get(observation.observation_id),
                 )
-        return CoverageService().assess(objective, tuple(records))
+        return CoverageService().assess(objective, tuple(records.values())), has_new_evidence
 
     def _stop(
         self,
@@ -569,6 +579,29 @@ class CollectionCoordinator:
             "acquisition_provider_failure",
             error=str(error),
         )
+
+
+def _acquisition_usage(provider: AcquisitionProvider) -> dict[str, int]:
+    return {
+        "acquisition_requests": provider.budget.requests,
+        "acquisition_results": provider.budget.results,
+        "acquisition_bytes": provider.budget.bytes,
+    }
+
+
+def _acquisition_delta(
+    provider: AcquisitionProvider, before: dict[str, int],
+) -> dict[str, int]:
+    return {name: value - before[name] for name, value in _acquisition_usage(provider).items()}
+
+
+def _account_acquisition_failure(
+    run: CollectionRun, provider: AcquisitionProvider, before: dict[str, int],
+) -> CollectionRun:
+    incurred = _acquisition_delta(provider, before)
+    return run.model_copy(
+        update={name: getattr(run, name) + value for name, value in incurred.items()}
+    )
 
 
 def _context_value(context: dict[str, object], *keys: str) -> str | None:

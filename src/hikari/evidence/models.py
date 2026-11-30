@@ -97,6 +97,7 @@ class Observation(EvidenceModel):
     unit: str | None = None
     temporal_context: dict[str, Any] = Field(default_factory=dict)
     geographic_context: dict[str, Any] = Field(default_factory=dict)
+    scientific_context: dict[str, Any] = Field(default_factory=dict)
     evidence_fragment_ids: tuple[str, ...] = ()
     translation_record_ids: tuple[str, ...] = ()
     translation_interpretation_ids: tuple[str, ...] = ()

@@ -7,10 +7,12 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from hikari.adaptation.induced_rules import UNRESOLVED_METHOD_ALTERNATIVE
 from hikari.adaptation.ledger import (
     KnowledgeAssertion,
     KnowledgeLedger,
     KnowledgeOrigin,
+    KnowledgeRevision,
 )
 from hikari.adaptation.research_policies import ResearchPolicyProposal
 from hikari.adaptation.single_pass import (
@@ -32,10 +34,13 @@ from hikari.initialization.models import (
 )
 from hikari.projects.loader import package_digest
 from hikari.projects.models import (
+    CapabilityGap,
     KnowledgeRule,
     KnowledgeStatus,
     ProjectPackage,
+    UnresolvedKnowledge,
 )
+from hikari.validation.models import ConstraintStatus
 
 
 class InitializationOutcome(BaseModel):
@@ -58,6 +63,94 @@ class ProjectInitializationService:
     ) -> None:
         self.formulation_service = formulation_service
         self.demonstration_adapter = demonstration_adapter
+
+    def confirm_induced_rule(
+        self, outcome: InitializationOutcome, rule_id: str, *, actor: str, rationale: str,
+    ) -> InitializationOutcome:
+        """Record a targeted scientific decision in a new immutable candidate."""
+        return self.review_induced_rule(outcome, rule_id, actor=actor, rationale=rationale, confirm=True)
+
+    def withhold_induced_rule(
+        self, outcome: InitializationOutcome, rule_id: str, *, actor: str, rationale: str,
+    ) -> InitializationOutcome:
+        """Keep a disputed method in the ledger and remove its executable authority."""
+        return self.review_induced_rule(outcome, rule_id, actor=actor, rationale=rationale, confirm=False)
+
+    def review_induced_rule(
+        self, outcome: InitializationOutcome, rule_id: str, *, actor: str, rationale: str, confirm: bool,
+    ) -> InitializationOutcome:
+        package = outcome.package
+        record = next((item for item in package.induced_scientific_rules if item.rule_id == rule_id), None)
+        if record is None or (confirm and record.confirmed_by is not None):
+            raise ValueError("Select an eligible induced rule from the current candidate.")
+        if not actor.strip() or not rationale.strip():
+            raise ValueError("Scientific confirmation requires a reviewer and a rationale.")
+        version = _next_version(package.package_version)
+        parent = package_digest(package)
+        confirmed = record.model_copy(update={"confirmed_by": actor.strip(), "confirmation_rationale": rationale.strip()})
+        status = KnowledgeStatus.HUMAN_CONFIRMED if confirm else KnowledgeStatus.UNRESOLVED
+        assertions = tuple(
+            item.model_copy(update={
+                "status": status, "confirmation_required": not confirm, "authoritative": confirm,
+                "scope": {
+                    **item.scope,
+                    "scientific_review": {"actor": actor.strip(), "rationale": rationale.strip(), "confirmed": confirm},
+                },
+                "project_package_versions": (*item.project_package_versions, version),
+                "revision_history": (*item.revision_history, KnowledgeRevision(
+                    revision=len(item.revision_history) + 1, description=rationale.strip(),
+                    status=status, project_package_version=version,
+                )),
+            }) if item.assertion_id == record.assertion_id else item
+            for item in outcome.ledger.assertions
+        )
+        policy = package.validation_policy
+        if record.consumer == "validation_constraint" and policy is not None:
+            policy = policy.model_copy(update={"constraints": tuple(
+                item.model_copy(update={"status": ConstraintStatus.AUTHORITATIVE})
+                if item.constraint_id == rule_id else item for item in policy.constraints
+                if confirm or item.constraint_id != rule_id
+            )})
+        declaration = {}
+        if not confirm:
+            declaration = {
+                "unresolved": (*package.unresolved, UnresolvedKnowledge(
+                    issue_id=f"withheld-{record.assertion_id}", question=record.description,
+                    competing_hypotheses=record.alternative_interpretations or (UNRESOLVED_METHOD_ALTERNATIVE,),
+                    requested_evidence=rationale.strip(),
+                )),
+                "capability_gaps": (*package.capability_gaps, CapabilityGap(
+                    capability_id="unsupported-scientific-rule", requirement=record.description,
+                    reason=rationale.strip(), known_capability=False,
+                )),
+                "declarative_rules": tuple(
+                    item for item in package.declarative_rules
+                    if record.consumer != "declarative_rule" or item.rule_id != rule_id
+                ),
+            }
+        revised = ProjectPackage.model_validate({
+            **package.model_dump(),
+            **declaration,
+            "package_version": version,
+            "induced_scientific_rules": tuple(
+                confirmed if item == record else item for item in package.induced_scientific_rules
+                if confirm or item != record
+            ),
+            "knowledge_rules": tuple(
+                item.model_copy(update={"status": status, "notes": (*item.notes, rationale.strip())})
+                if item.rule_id == record.assertion_id else item for item in package.knowledge_rules
+            ),
+            "conditional_requirements": tuple(
+                item.model_copy(update={"status": status, "executable_rule_id": rule_id if confirm else None})
+                if item.executable_rule_id == rule_id else item
+                for item in package.conditional_requirements
+            ),
+            "validation_policy": policy,
+        })
+        return outcome.model_copy(update={
+            "package": revised, "parent_package_digest": parent,
+            "ledger": outcome.ledger.model_copy(update={"assertions": assertions}),
+        })
 
     def initialize(
         self,
@@ -293,6 +386,48 @@ def _hybrid_package(
     )
     extensions["initialization"] = initialization
     required_fields = tuple(adaptation.output_schema.get("required", ()))
+    historical_fields = set(adaptation.output_schema.get("properties", {}))
+    methods = {item.rule_id: item for item in adaptation.declarative_rules}
+    records = {item.rule_id: item for item in adaptation.induced_scientific_rules}
+    checks = {
+        item.constraint_id: item for item in adaptation.validation_policy.constraints
+    } if adaptation.validation_policy else {}
+    formulation_checks = {
+        item.constraint_id: item for item in formulation.validation_policy.constraints
+    } if formulation.validation_policy else {}
+    formulation_rules = {item.rule_id: item for item in formulation.declarative_rules}
+    for record in formulation.induced_scientific_rules:
+        rule = formulation_rules.get(record.rule_id)
+        check = formulation_checks.get(record.rule_id)
+        attributes = (
+            {rule.output_attribute_id, *rule.input_attribute_ids} if rule
+            else {check.attribute_id} if check else set()
+        )
+        same = (
+            rule == methods.get(record.rule_id) if rule else check == checks.get(record.rule_id)
+        )
+        output_conflict = rule and any(
+            item.output_attribute_id == rule.output_attribute_id for item in methods.values()
+        )
+        if same:
+            continue
+        if record.rule_id in records or output_conflict or not attributes <= historical_fields:
+            reason = "The proposed method conflicts with the demonstrated method or output fields."
+            gaps += (CapabilityGap(
+                capability_id="unsupported-scientific-rule", requirement=record.description,
+                reason=reason, known_capability=False,
+            ),)
+            unresolved += (UnresolvedKnowledge(
+                issue_id=f"unresolved-{record.assertion_id}", question=record.description,
+                competing_hypotheses=record.alternative_interpretations or (UNRESOLVED_METHOD_ALTERNATIVE,),
+                requested_evidence=reason,
+            ),)
+            continue
+        records[record.rule_id] = record
+        if rule:
+            methods[rule.rule_id] = rule
+        elif check:
+            checks[check.constraint_id] = check
     validation_policy = formulation.validation_policy
     if adaptation.validation_policy and adaptation.validation_policy.quote_requirements:
         if validation_policy is not None:
@@ -301,6 +436,8 @@ def _hybrid_package(
             })
         else:
             validation_policy = adaptation.validation_policy
+    if validation_policy is not None and checks:
+        validation_policy = validation_policy.model_copy(update={"constraints": tuple(checks.values())})
     quote_requirements = validation_policy.quote_requirements if validation_policy else ()
     alternatives = (
         (adaptation.coverage_objective and adaptation.coverage_objective.entity_evidence_alternatives)
@@ -339,6 +476,8 @@ def _hybrid_package(
             "conditional_requirements": conditionals,
             "knowledge_ledger_refs": tuple(item.assertion_id for item in assertions),
             "capability_gaps": gaps,
+            "declarative_rules": tuple(methods.values()),
+            "induced_scientific_rules": tuple(records.values()),
             "validation_policy": validation_policy,
             "search_probe_policy": search_policy,
             "location_resolution_policy": location_policy,
@@ -346,6 +485,10 @@ def _hybrid_package(
                 required_attributes=required_fields if not alternatives else (),
                 minimum_supported_observations=len(required_fields) if not alternatives else 0,
                 entity_evidence_alternatives=alternatives,
+                spatial_policy=(
+                    (adaptation.coverage_objective and adaptation.coverage_objective.spatial_policy)
+                    or (formulation.coverage_objective and formulation.coverage_objective.spatial_policy)
+                ),
             ),
             "extensions": extensions,
         }

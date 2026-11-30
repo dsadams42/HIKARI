@@ -113,6 +113,8 @@ Infer structural, semantic, evidence, transformation, derivation, discovery, val
 
 ### Epistemic status
 
+Measure recovery, scientist confirmation, executable representation, and observed runtime effect separately in the experiment. Record manual rule authoring as project-specific engineering. Scientific proposals that cannot bind to a supported operation remain unresolved with a capability gap.
+
 Important rules carry one of: explicitly provided, human confirmed, supported by demonstrations, tentatively inferred, conflicting evidence, or unresolved. Retain supporting demonstration references. Competing hypotheses trigger additional examples, targeted questions, explicit uncertainty, or conservative provisional policy.
 
 ## 11. Iterative adaptation

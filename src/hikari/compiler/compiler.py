@@ -11,6 +11,8 @@ from typing import Any
 from hikari.compiler.conditions import (
     ConditionEvaluationError,
     evaluate_condition,
+    matches_task_type,
+    validate_task_condition,
     value_at_path,
 )
 from hikari.compiler.models import (
@@ -22,7 +24,7 @@ from hikari.compiler.models import (
     WorkflowDefinition,
     WorkflowOperation,
 )
-from hikari.core.capability_registry import CapabilityRegistry
+from hikari.core.capability_registry import CapabilityGapDefinition, CapabilityRegistry, CapabilityStatus
 from hikari.core.contracts import ExecutionBudget
 from hikari.coverage.models import SpatialPolicyStatus
 from hikari.projects.loader import package_digest
@@ -128,24 +130,50 @@ class ProjectExecutionCompiler:
             if intake.get("pilot_only") and approval is ExecutionApproval.APPROVED:
                 errors.append("The scientific intent contains provisional assumptions and is restricted to experimental pilots.")
 
+        if package.has_provisional_induced_rules and approval is ExecutionApproval.APPROVED:
+            errors.append("Confirm induced scientific rules before recurring execution, or select an experimental pilot.")
+        variable_types = {item.input_path: item.data_type for item in package.task_variables}
+        rule_conditions = {rule.rule_id: rule.condition for rule in package.declarative_rules}
+        provisional_rules = {record.rule_id for record in package.induced_scientific_rules if record.confirmed_by is None}
+        for record in package.induced_scientific_rules:
+            condition = rule_conditions.get(record.rule_id) if record.consumer == "declarative_rule" else None
+            if condition is not None:
+                try:
+                    validate_task_condition(condition, variable_types)
+                except ConditionEvaluationError as exc:
+                    errors.append(f"Induced rule {record.rule_id} has an invalid condition: {exc}")
         active: list[str] = []
         enforced: list[str] = []
         tentative: list[str] = []
         condition_error = False
         for requirement in package.conditional_requirements:
             try:
+                validate_task_condition(requirement.condition, variable_types)
+                if requirement.executable_rule_id is not None:
+                    clauses = requirement.condition.get("all")
+                    condition = clauses[0] if isinstance(clauses, list) and len(clauses) == 1 else requirement.condition
+                    if rule_conditions.get(requirement.executable_rule_id) != condition:
+                        raise ConditionEvaluationError("The linked executable rule is absent or uses a different condition.")
                 applies = evaluate_condition(requirement.condition, task.parameters)
             except ConditionEvaluationError as exc:
-                errors.append(
-                    f"Conditional requirement {requirement.requirement_id} is invalid: {exc}"
-                )
-                condition_error = True
+                message = f"Conditional requirement {requirement.requirement_id} is invalid: {exc}"
+                if requirement.executable_rule_id is None:
+                    warnings.append(message)
+                else:
+                    errors.append(message)
+                    condition_error = True
                 continue
             if not applies:
                 continue
             active.append(requirement.requirement_id)
-            if requirement.status in _AUTHORITATIVE_STATUSES:
+            if (
+                requirement.status in _AUTHORITATIVE_STATUSES
+                and requirement.executable_rule_id is not None
+                and requirement.executable_rule_id not in provisional_rules
+            ):
                 enforced.append(requirement.requirement_id)
+            elif requirement.status in _AUTHORITATIVE_STATUSES and requirement.executable_rule_id is None:
+                warnings.append(f"Conditional requirement {requirement.requirement_id} has a descriptive consequence.")
             else:
                 tentative.append(requirement.requirement_id)
                 warnings.append(
@@ -153,7 +181,16 @@ class ProjectExecutionCompiler:
                     "and was not promoted to authoritative policy."
                 )
 
-        gaps = self.capabilities.gaps_for(package.required_capabilities)
+        gaps = self.capabilities.gaps_for(package.required_capabilities) + tuple(
+            CapabilityGapDefinition(
+                capability_id=gap.capability_id,
+                known_capability=gap.known_capability,
+                current_status=CapabilityStatus.UNAVAILABLE,
+                reason=gap.reason,
+            )
+            for gap in package.capability_gaps
+            if gap.capability_id not in package.required_capabilities
+        )
         if (
             package.language_policy is not None
             and package.language_policy.output_language
@@ -187,11 +224,22 @@ class ProjectExecutionCompiler:
                     "a supervised experimental completion criterion."
                 )
 
+        requires_review = bool(
+            package.extensions.get("scientific_outputs_require_human_approval", True)
+            or package.unresolved
+            or tentative
+            or approval is ExecutionApproval.EXPERIMENTAL
+        )
         steps, step_errors = _workflow_steps(
             package,
             self.capabilities,
             externally_satisfied_capabilities=externally_satisfied_capabilities,
+            requires_review=requires_review,
         )
+        if any(item.executable_rule_id is not None for item in package.conditional_requirements) and not {
+            "evidence_synthesis", "deterministic_transformation"
+        }.intersection(steps):
+            step_errors.append("A linked conditional rule requires a scheduled declarative operation.")
         errors.extend(step_errors)
         structural_valid = not (missing or type_errors or unknown or step_errors)
         semantically_interpretable = not blocking and not condition_error and not unknown_blocking
@@ -226,12 +274,6 @@ class ProjectExecutionCompiler:
             max_retries=0,
         )
         operations = _build_operations(package, steps, actual_budget)
-        requires_review = bool(
-            package.extensions.get("scientific_outputs_require_human_approval", True)
-            or package.unresolved
-            or tentative
-            or approval is ExecutionApproval.EXPERIMENTAL
-        )
         completion = tuple(
             dict.fromkeys(
                 criterion
@@ -253,7 +295,7 @@ class ProjectExecutionCompiler:
             enforced_requirement_ids=tuple(enforced),
             tentative_requirement_ids=tuple(tentative),
             unresolved_issue_ids=tuple(issue.issue_id for issue in package.unresolved),
-            requires_human_review=requires_review,
+            requires_human_review="human_review" in steps,
             completion_criteria=completion,
             budget=actual_budget,
         )
@@ -289,20 +331,7 @@ def _bind_variables(
 
 
 def _matches_type(value: Any, data_type: str) -> bool:
-    normalized = data_type.lower()
-    if normalized in {"string", "str"}:
-        return isinstance(value, str)
-    if normalized in {"integer", "int"}:
-        return isinstance(value, int) and not isinstance(value, bool)
-    if normalized in {"number", "float"}:
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
-    if normalized in {"boolean", "bool"}:
-        return isinstance(value, bool)
-    if normalized in {"array", "list"}:
-        return isinstance(value, list)
-    if normalized in {"object", "dict"}:
-        return isinstance(value, dict)
-    return False
+    return matches_task_type(value, data_type)
 
 
 def _leaf_paths(value: Mapping[str, Any], prefix: str = "") -> set[str]:
@@ -321,6 +350,7 @@ def _workflow_steps(
     capabilities: CapabilityRegistry,
     *,
     externally_satisfied_capabilities: tuple[str, ...],
+    requires_review: bool,
 ) -> tuple[tuple[str, ...], list[str]]:
     configured = package.workflow.get("steps", [])
     if not isinstance(configured, list) or not all(
@@ -375,10 +405,7 @@ def _workflow_steps(
     for capability_id in _RUNTIME_CAPABILITY_ORDER:
         if capability_id in selected_runtime_steps:
             ordered.append(capability_id)
-    if (
-        human_review_requested
-        or package.extensions.get("scientific_outputs_require_human_approval", True)
-    ):
+    if human_review_requested or requires_review:
         ordered.append("human_review")
     return tuple(ordered), errors
 
@@ -417,6 +444,11 @@ def _build_operations(
                 agent_id=agent_id,
                 configuration={
                     "package_workflow_step": step,
+                    **(
+                        {"validation_policy": package.validation_policy.model_dump(mode="json")}
+                        if step == "scientific_validation"
+                        and package.validation_policy is not None else {}
+                    ),
                     **(
                         {"quote_requirements": [
                             item.model_dump(mode="json")

@@ -204,10 +204,12 @@ def test_multilingual_workflow_resumes_without_duplicate_translation(tmp_path: P
     assert multilingual_context[0]["original_fragment"]["content"].startswith("STATION-12")
     assert multilingual_context[0]["literal_translation"]["literal_text"] == "STATION-12 reported 12 mg/L."
 
-    observations = {item.observation_id: item for item in restarted.observations()}
+    observations = {
+        item.extensions["model_local_observation_id"]: item for item in restarted.observations()
+    }
     assert observations["obs-es"].translation_record_ids
     assert observations["obs-ru"].translation_record_ids
-    es_lineage = restarted.repository.reconstruct_lineage("obs-es")
+    es_lineage = restarted.repository.reconstruct_lineage(observations["obs-es"].observation_id)
     assert es_lineage.evidence_fragment_ids == ("fragment-es",)
     assert len(es_lineage.translation_ids) == 1
     translation = restarted.repository.get_translation(es_lineage.translation_ids[0])

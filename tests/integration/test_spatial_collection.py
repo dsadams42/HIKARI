@@ -379,7 +379,7 @@ def test_spatial_replay_cli_persists_target_observations_validation_and_lineage(
 
     repository = ScientificRepository(database)
     observations = repository.list_observations(project_id="spatial-monitoring")
-    assert {item.observation_id for item in observations} == {
+    assert {item.extensions["model_local_observation_id"] for item in observations} == {
         "east-temperature",
         "west-temperature",
     }

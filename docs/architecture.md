@@ -64,6 +64,8 @@ Compiled, operator-assisted, and blocked routes use the same saved report.
 
 ## Implemented Phase II adaptation path
 
+The proposal contract now includes a bounded subset of the existing declarative operators and typed value constraints. A trusted assembler connects each supported proposal to a package rule, its ledger assertion, and a runtime consumer. Unsupported dependencies or predicates remain unresolved. A linked rule needs explicit scientific confirmation for recurring execution. The workbench records confirmation or an unresolved decision in a child version and displays observed rule use in the corresponding run record.
+
 ```text
 paired input.json + output.csv + optional context/evidence
                          │

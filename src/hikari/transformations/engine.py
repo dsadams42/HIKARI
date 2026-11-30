@@ -10,7 +10,8 @@ from typing import Any
 
 from pint import DimensionalityError, UndefinedUnitError, UnitRegistry
 
-from hikari.compiler.conditions import ConditionEvaluationError, evaluate_condition
+from hikari.compiler.conditions import ConditionEvaluationError, evaluate_condition, value_at_path
+from hikari.evidence.applicability import is_scope_value, scope_values_match
 from hikari.evidence.models import Derivation, Observation
 from hikari.transformations.models import (
     DeclarativeRule,
@@ -63,6 +64,11 @@ class ScientificRuleEngine:
             raise RuleExecutionError(
                 "multi-observation derivation requires one resolved entity"
             )
+        if any(item.conflict_group is not None for item in inputs):
+            return RuleExecutionResult(
+                rule_id=rule.rule_id, applied=False,
+                warnings=("Conflicting evidence prevents a scientific derivation.",),
+            )
         if rule.operator is not RuleOperator.COALESCE:
             unavailable = tuple(item.observation_id for item in inputs if item.value is None)
             if unavailable:
@@ -73,7 +79,11 @@ class ScientificRuleEngine:
                     warnings=("One or more scientific inputs are explicitly missing.",),
                 )
 
+        warnings = _applicability_warnings(rule, inputs)
+        if warnings:
+            return RuleExecutionResult(rule_id=rule.rule_id, applied=False, warnings=warnings)
         value, unit, extra = self._apply(rule, inputs)
+        calculated_unit = extra.pop("calculated_unit", None)
         evidence = tuple(
             dict.fromkeys(
                 fragment_id
@@ -87,6 +97,7 @@ class ScientificRuleEngine:
             "operator": rule.operator.value,
             "original_values": {item.observation_id: item.value for item in inputs},
             "input_units": {item.observation_id: item.unit for item in inputs},
+            "output_quantity": {"value": value, "unit": unit or calculated_unit},
             **extra,
         }
         shared_geography = all(
@@ -99,6 +110,8 @@ class ScientificRuleEngine:
             attribute_id=rule.output_attribute_id,
             value=value,
             unit=unit,
+            temporal_context=_shared_context(inputs, "temporal_context"),
+            scientific_context=_shared_context(inputs, "scientific_context"),
             geographic_context=(
                 inputs[0].geographic_context
                 if shared_geography
@@ -130,6 +143,8 @@ class ScientificRuleEngine:
                     "operator": rule.operator.value,
                     "rule_version": rule.version,
                     "parameters": rule.parameters,
+                    **({"applicability": rule.applicability.model_dump(mode="json")}
+                       if rule.applicability is not None else {}),
                 },
                 sort_keys=True,
                 separators=(",", ":"),
@@ -149,21 +164,37 @@ class ScientificRuleEngine:
     ) -> tuple[Any, str | None, dict[str, Any]]:
         operator = rule.operator
         if operator is RuleOperator.TYPE_CONVERSION:
-            return self._convert_type(inputs[0].value, rule), rule.output_unit or inputs[0].unit, {}
+            return self._convert_type(inputs[0].value, rule), self._preserved_unit(inputs[0], rule), {}
         if operator is RuleOperator.DATE_NORMALIZATION:
-            return self._normalize_date(inputs[0].value, rule), rule.output_unit, {}
+            return self._normalize_date(inputs[0].value, rule), self._preserved_unit(inputs[0], rule), {}
         if operator is RuleOperator.CATEGORICAL_MAPPING:
-            return self._map_category(inputs[0].value, rule), rule.output_unit or inputs[0].unit, {}
+            return self._map_category(inputs[0].value, rule), self._preserved_unit(inputs[0], rule), {}
         if operator is RuleOperator.TEXT_NORMALIZATION:
-            return self._normalize_text(inputs[0].value, rule), rule.output_unit, {}
+            return self._normalize_text(inputs[0].value, rule), self._preserved_unit(inputs[0], rule), {}
         if operator is RuleOperator.IDENTIFIER_NORMALIZATION:
-            return self._normalize_identifier(inputs[0].value, rule), rule.output_unit, {}
+            return self._normalize_identifier(inputs[0].value, rule), self._preserved_unit(inputs[0], rule), {}
         if operator is RuleOperator.COALESCE:
             selected = next((item for item in inputs if item.value is not None), None)
             if selected is None:
                 raise RuleExecutionError("coalesce has no available scientific value")
-            return selected.value, rule.output_unit or selected.unit, {"selected_input": selected.observation_id}
+            return selected.value, self._preserved_unit(selected, rule), {"selected_input": selected.observation_id}
         return self._calculate(rule, inputs)
+
+    def _preserved_unit(self, observation: Observation, rule: DeclarativeRule) -> str | None:
+        if rule.output_unit is None:
+            return observation.unit
+        if rule.output_unit == observation.unit:
+            return rule.output_unit
+        try:
+            if observation.unit is not None and (
+                self.units.Unit(observation.unit) == self.units.Unit(rule.output_unit)
+            ):
+                return rule.output_unit
+        except (UndefinedUnitError, ValueError):
+            pass
+        raise RuleExecutionError(
+            f"{rule.operator.value} cannot change units. Use an explicit unit_conversion rule."
+        )
 
     def _calculate(
         self, rule: DeclarativeRule, inputs: list[Observation]
@@ -211,6 +242,8 @@ class ScientificRuleEngine:
                 raise RuleExecutionError(f"operator is not implemented: {rule.operator.value}")
             if rule.output_unit is not None:
                 result = result.to(rule.output_unit)
+            elif result.dimensionless:
+                result = result.to(self.units.dimensionless)
         except RuleExecutionError:
             raise
         except (DimensionalityError, UndefinedUnitError) as exc:
@@ -222,7 +255,7 @@ class ScientificRuleEngine:
             if rule.output_unit is not None
             else (None if result.dimensionless else str(result.units))
         )
-        return float(result.magnitude), unit, {}
+        return float(result.magnitude), unit, {"calculated_unit": str(result.units)}
 
     @staticmethod
     def _convert_type(value: Any, rule: DeclarativeRule) -> Any:
@@ -304,6 +337,58 @@ def _require_input_count(
         raise RuleExecutionError(
             f"{rule.operator.value} requires exactly {expected} inputs"
         )
+
+
+def _shared_context(inputs: list[Observation], name: str) -> dict[str, Any]:
+    first = getattr(inputs[0], name)
+    return first if all(getattr(item, name) == first for item in inputs[1:]) else {}
+
+
+def _applicability_warnings(rule: DeclarativeRule, inputs: list[Observation]) -> tuple[str, ...]:
+    policy = rule.applicability
+    documents = [item.model_dump() for item in inputs]
+    checked_by_input: list[set[str]] = []
+    warnings: list[str] = []
+    selector_uses = dict.fromkeys(policy.required_context_by_input, 0) if policy else {}
+    for item, document in zip(inputs, documents, strict=True):
+        selectors = {item.observation_id, item.attribute_id}
+        original_id = item.extensions.get("model_local_observation_id")
+        if isinstance(original_id, str):
+            selectors.add(original_id)
+        checked: set[str] = set()
+        for selector, fields in policy.required_context_by_input.items() if policy else ():
+            if selector not in selectors:
+                continue
+            selector_uses[selector] += 1
+            for field, expected in fields.items():
+                checked.add(field)
+                if not scope_values_match(value_at_path(document, field), expected):
+                    warnings.append(f"Scientific applicability for {selector}.{field} is unmet or missing.")
+        checked_by_input.append(checked)
+    for selector, count in selector_uses.items():
+        if count != 1:
+            warnings.append(f"Scientific applicability requires exactly one bound input for {selector}.")
+    if policy:
+        for field in policy.matching_fields:
+            values = [value_at_path(document, field) for document in documents]
+            if not is_scope_value(values[0]) or any(
+                not scope_values_match(values[0], value) for value in values[1:]
+            ):
+                warnings.append(f"Scientific applicability requires matching {field} on every input.")
+    # Declared contradictory scope should not be combined by an old rule without
+    # a policy. Explicit per-input expectations can express a cross-scope method.
+    for field in (
+        "temporal_context.period", "temporal_context.year", "temporal_context.start",
+        "temporal_context.end", "scientific_context.population",
+        "scientific_context.denominator_definition",
+    ):
+        if all(field in checked for checked in checked_by_input):
+            continue
+        values = [value_at_path(document, field) for document in documents]
+        known = [value for value in values if is_scope_value(value)]
+        if known and any(not scope_values_match(known[0], value) for value in known[1:]):
+            warnings.append(f"Scientific applicability found conflicting {field} across inputs.")
+    return tuple(warnings)
 
 
 __all__ = ["RuleExecutionError", "ScientificRuleEngine"]

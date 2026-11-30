@@ -289,7 +289,8 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     assert completed["result"]["state"] == "requires_human_input"
     result = send("GET", prefix + "/runs/" + job["id"] + workflow)[1]
     assert result["observations"][0]["review_status"] == "draft"
-    status, review = send("POST", prefix + "/runs/" + job["id"] + "/observations/measurement" + workflow, data={
+    observation_id = result["observations"][0]["observation_id"]
+    status, review = send("POST", prefix + "/runs/" + job["id"] + "/observations/" + observation_id + workflow, data={
         "action": "accept", "actor": "reader", "rationale": "Verified the fictional pilot source.",
     })
     assert status == 200, review
@@ -382,8 +383,11 @@ def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None
     assert completed["result"]["state"] == "requires_human_input"
     assert send("GET", prefix)[1]["jobs"][0]["id"] == run["id"]
     run_path = prefix + "/runs/" + run["id"]
-    assert send("GET", run_path)[1]["observations"][0]["review_status"] == "draft"
-    observation = run_path + "/observations/measurement"
+    (row,) = send("GET", run_path)[1]["observations"]
+    assert row["review_status"] == "draft"
+    decision = {"actor": "reader", "rationale": "Finish the synthetic review."}
+    assert send("POST", run_path + "/complete-review", data=decision)[0] == 400
+    observation = run_path + "/observations/" + row["observation_id"]
     _, details = send("GET", observation)
     assert details["evidence"][0]["content"] == "Synthetic station A reported 12 C."
     artifact = details["evidence"][0]["artifact_id"]
@@ -393,9 +397,14 @@ def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None
     })
     assert status == 200, details
     assert details["status"] == "accepted"
+    status, closed = send("POST", run_path + "/complete-review", data=decision)
+    assert status == 200 and closed["state"] == "completed"
     status, exported = send("POST", run_path + "/export", data={})
     assert status == 200, exported
     assert json.loads(send("GET", exported["downloads"]["accepted_json"])[1]) == [{"temperature": 12}]
+    provenance = json.loads(send("GET", exported["downloads"]["provenance"])[1])
+    assert provenance["fixed_evidence"]["corpus"]["sources"][0]["source_uri"] == "upload:field-notes.txt"
+    assert provenance["fixed_evidence"]["package_digest"] == project["candidate_digest"]
 
     status, revised = send("POST", prefix + "/revision", data={
         "authorized": True, "feedback": "Keep missing readings separate from zero.",

@@ -11,7 +11,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from hikari.persistence.repository import ScientificRepository
-from hikari.review.models import ExportManifest, ReviewStatus
+from hikari.review.models import ExportManifest, InvalidReviewTransition, ReviewStatus
 from hikari.review.service import ReviewService
 
 
@@ -37,6 +37,7 @@ class ScientificExporter:
         *,
         output_schema: dict[str, Any],
         workflow_run_id: str,
+        fixed_evidence: dict[str, Any] | None = None,
     ) -> ExportManifest:
         Draft202012Validator.check_schema(output_schema)
         destination.mkdir(parents=True, exist_ok=True)
@@ -56,6 +57,11 @@ class ScientificExporter:
         )
         for observation in export_observations:
             status = self.review_service.status(observation.observation_id)
+            if status is ReviewStatus.ACCEPTED:
+                try:
+                    self.review_service.require_technically_acceptable(observation)
+                except InvalidReviewTransition as exc:
+                    raise ValueError(f"Accepted observation {observation.observation_id}: {exc}") from exc
             grouped[_EXPORT_GROUPS[status]].append(observation)
 
         properties = list(output_schema.get("properties", {}))
@@ -67,7 +73,9 @@ class ScientificExporter:
             )
             for name, observations in grouped.items()
         }
-        validator = Draft202012Validator(output_schema)
+        validator = Draft202012Validator(
+            output_schema, format_checker=Draft202012Validator.FORMAT_CHECKER
+        )
         for index, record in enumerate(records["accepted"]):
             errors = sorted(validator.iter_errors(record), key=lambda error: list(error.path))
             if errors:
@@ -88,6 +96,8 @@ class ScientificExporter:
             files[f"{group}_csv"] = csv_path.name
 
         provenance = self._provenance(export_observations)
+        if fixed_evidence is not None:
+            provenance["fixed_evidence"] = fixed_evidence
         provenance_path = destination / "provenance.json"
         provenance_path.write_text(
             json.dumps(provenance, indent=2, ensure_ascii=False) + "\n",

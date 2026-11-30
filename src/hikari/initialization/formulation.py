@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from hikari.adaptation.induced_rules import RULE_PROPOSAL_GUIDANCE, materialize_induced_methods
 from hikari.adaptation.ledger import (
     KnowledgeAssertion,
     KnowledgeLedger,
@@ -145,6 +146,7 @@ class ProjectFormulationService:
                 "Propose research_policies only where useful for the objective. Use exact "
                 "proposed attribute IDs. Search probes are hypotheses, and location lookups "
                 "need operator authorization.",
+                RULE_PROPOSAL_GUIDANCE,
             ),
             budget=ExecutionBudget(
                 max_reasoning_calls=1,
@@ -252,12 +254,25 @@ class ProjectFormulationService:
         }
         if research_policies is not None:
             research_policies.validate_attributes(output_properties)
+        variables = tuple(
+            TaskVariable(
+                variable_id=item.variable_id, input_path=item.input_path,
+                description=item.description, data_type=item.data_type, required=item.required,
+            )
+            for item in proposal.task_variables
+        )
+        induced = materialize_induced_methods(
+            proposal.executable_rules, proposal.scientific_constraints,
+            properties=output_properties, variables=variables,
+            package_version="0.1.0-provisional", demonstration_ids=set(),
+        )
         requested = tuple(
             dict.fromkeys(
                 (
                     *proposal.required_capabilities,
                     *language_capabilities,
                     *(research_policies.required_capabilities() if research_policies else ()),
+                    *induced.required_capabilities,
                     *(
                         ("spatial_coverage_planning", "coverage_assessment")
                         if spatial_policy is not None
@@ -312,9 +327,9 @@ class ProjectFormulationService:
             if item.capability_id not in required
             or item.capability_id not in IMPLEMENTED_CAPABILITIES
         )
-        gaps = _unique_gaps((*registry_gaps, *unknown_requested, *additional_gaps))
+        gaps = _unique_gaps((*registry_gaps, *unknown_requested, *additional_gaps)) + induced.gaps
 
-        assertions = self._assertions(request, proposal)
+        assertions = self._assertions(request, proposal) + induced.assertions
         if research_policies is not None:
             assertions += (research_policies.assertion(
                 origin=KnowledgeOrigin.MODEL_PRIOR_HYPOTHESIS,
@@ -338,7 +353,7 @@ class ProjectFormulationService:
                 ),
             )
             for question in clarification_questions
-        )
+        ) + induced.unresolved
         blocking = tuple(
             question.question_id
             for question in clarification_questions
@@ -354,22 +369,13 @@ class ProjectFormulationService:
             ],
             "additionalProperties": False,
         }
-        variables = tuple(
-            TaskVariable(
-                variable_id=item.variable_id,
-                input_path=item.input_path,
-                description=item.description,
-                data_type=item.data_type,
-                required=item.required,
-            )
-            for item in proposal.task_variables
-        )
         conditionals = tuple(
             ConditionalRequirement(
                 requirement_id=item.requirement_id,
                 condition={"all": [item.condition.model_dump(mode="json")]},
                 requirement=item.requirement,
                 status=KnowledgeStatus.UNRESOLVED,
+                executable_rule_id=item.executable_rule_id,
             )
             for item in proposal.conditional_requirements
         )
@@ -444,6 +450,8 @@ class ProjectFormulationService:
             conditional_requirements=conditionals,
             knowledge_ledger_refs=tuple(item.assertion_id for item in assertions),
             capability_gaps=gaps,
+            declarative_rules=induced.rules,
+            induced_scientific_rules=induced.records,
             language_policy=language_policy,
             search_probe_policy=research_policies.search_probe_policy if research_policies else None,
             location_resolution_policy=research_policies.location_resolution_policy if research_policies else None,
@@ -451,6 +459,7 @@ class ProjectFormulationService:
                 policy_id="provisional-supervised-validation",
                 version="0.1.0",
                 semantic_validation_required=True,
+                constraints=induced.constraints,
                 quote_requirements=research_policies.quote_requirements if research_policies else (),
             ),
             coverage_objective=CoverageObjective(

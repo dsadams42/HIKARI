@@ -222,6 +222,7 @@ def test_learned_quote_policy_requires_package_approval_and_gates_review(tmp_pat
     collection = ingest_collection(source, tmp_path / "ingested")
     demo_id = collection.demonstrations[0].demonstration_id
     proposal = _proposal([demo_id])
+    proposal["additional_capability_gaps"] = []
     proposal["research_policies"] = {
         "rationale": "Verify the temperature against the cited report.",
         "supporting_demonstration_ids": [demo_id],
@@ -264,10 +265,11 @@ def test_learned_quote_policy_requires_package_approval_and_gates_review(tmp_pat
                        content=b"Station reported 12.5 Celsius."),),
         run_id="approved-station-run", approval=ExecutionApproval.APPROVED,
     )
-    (record,) = application.repository.validations_for("station-observation")
+    (observation,) = application.observations()
+    (record,) = application.repository.validations_for(observation.observation_id)
     assert not record.technical_valid
     with pytest.raises(InvalidReviewTransition, match="supporting quote"):
-        application.review.accept("station-observation", reviewer_id="reviewer", rationale="Review.")
+        application.review.accept(observation.observation_id, reviewer_id="reviewer", rationale="Review.")
 
 
 def test_adaptation_preserves_explicit_spatial_policy_and_surfaces_gaps(

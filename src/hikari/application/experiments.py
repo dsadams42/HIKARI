@@ -57,6 +57,8 @@ class ComparativeExperimentService:
     ) -> ComparativeExperimentResult:
         if partition == "adaptation":
             raise ValueError("adaptation records are not independent evaluation tasks")
+        if len({item.treatment for item in specs}) != len(specs):
+            raise ValueError("Use the study runner to record distinct treatment replicates")
         matched_fields = set(matching.key_fields) | (
             set(matching.evaluated_fields) - set(matching.ignored_fields)
         )

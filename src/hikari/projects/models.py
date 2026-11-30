@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
@@ -34,6 +34,28 @@ class KnowledgeStatus(str, Enum):
     EXPERIMENTALLY_SUPPORTED = "experimentally_supported"
     CONTRADICTED = "contradicted"
     UNRESOLVED = "unresolved"
+
+
+class InducedScientificRule(ProjectModel):
+    rule_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    assertion_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    consumer: Literal["declarative_rule", "validation_constraint"]
+    description: str = Field(min_length=1)
+    origin: str = Field(min_length=1)
+    supporting_demonstration_ids: tuple[str, ...] = ()
+    alternative_interpretations: tuple[str, ...] = ()
+    confirmed_by: str | None = None
+    confirmation_rationale: str | None = None
+
+    @model_validator(mode="after")
+    def validate_confirmation(self) -> InducedScientificRule:
+        if (self.confirmed_by is None) != (self.confirmation_rationale is None):
+            raise ValueError("scientific confirmation requires both actor and rationale")
+        if self.confirmed_by is not None and (
+            not self.confirmed_by.strip() or not (self.confirmation_rationale or "").strip()
+        ):
+            raise ValueError("scientific confirmation requires a nonempty actor and rationale")
+        return self
 
 
 class TranslationScope(str, Enum):
@@ -137,6 +159,7 @@ class ConditionalRequirement(ProjectModel):
     requirement: str = Field(min_length=1)
     status: KnowledgeStatus
     supporting_demonstration_ids: tuple[str, ...] = ()
+    executable_rule_id: str | None = None
 
     @model_validator(mode="after")
     def induced_condition_has_support(self) -> ConditionalRequirement:
@@ -183,6 +206,7 @@ class ProjectPackage(ProjectModel):
     knowledge_ledger_refs: tuple[str, ...] = ()
     capability_gaps: tuple[CapabilityGap, ...] = ()
     declarative_rules: tuple[DeclarativeRule, ...] = ()
+    induced_scientific_rules: tuple[InducedScientificRule, ...] = ()
     validation_policy: ScientificValidationPolicy | None = None
     coverage_objective: CoverageObjective | None = None
     entity_resolution_candidates: tuple[EntityCandidate, ...] = ()
@@ -191,6 +215,10 @@ class ProjectPackage(ProjectModel):
     location_resolution_policy: LocationResolutionPolicy | None = None
     search_probe_policy: SearchProbePolicy | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def has_provisional_induced_rules(self) -> bool:
+        return any(item.confirmed_by is None for item in self.induced_scientific_rules)
 
     @model_validator(mode="after")
     def validate_contract(self) -> ProjectPackage:
@@ -250,6 +278,25 @@ class ProjectPackage(ProjectModel):
         executable_rule_ids = [rule.rule_id for rule in self.declarative_rules]
         if len(executable_rule_ids) != len(set(executable_rule_ids)):
             raise ValueError("declarative rule identifiers must be unique")
+        constraints = {
+            item.constraint_id: item for item in self.validation_policy.constraints
+        } if self.validation_policy else {}
+        bindings = [(item.consumer, item.rule_id) for item in self.induced_scientific_rules]
+        if len(set(bindings)) != len(bindings):
+            raise ValueError("induced scientific rule bindings must be unique")
+        for record in self.induced_scientific_rules:
+            if record.assertion_id not in rule_ids or record.assertion_id not in self.knowledge_ledger_refs:
+                raise ValueError(f"induced scientific rule {record.rule_id} requires its ledger reference")
+            if record.consumer == "validation_constraint":
+                constraint = constraints.get(record.rule_id)
+                if constraint is None or "scientific_validation" not in declared:
+                    raise ValueError(f"induced constraint {record.rule_id} has no validation consumer")
+                if (constraint.status.value == "authoritative") != (record.confirmed_by is not None):
+                    raise ValueError(f"induced constraint {record.rule_id} has inconsistent authority")
+            elif record.rule_id not in executable_rule_ids or not {
+                "evidence_synthesis", "deterministic_transformation"
+            } & declared:
+                raise ValueError(f"induced rule {record.rule_id} has no declarative consumer")
         if (
             self.coverage_objective is not None
             and self.coverage_objective.spatial_policy is None

@@ -329,6 +329,80 @@ def test_collection_resumes_after_one_round_without_repeating_completed_work(
     assert len(reopened_application.observations()) == 2
 
 
+def test_guided_collection_keeps_scientific_objective_during_gap_follow_up(tmp_path):
+    corpus = _corpus(tmp_path / "corpus.json")
+    provider = _provider(corpus, tmp_path / "cache")
+    task = _task()
+    package = _package().model_copy(update={
+        "objective": task.objective,
+        "extensions": {"scientific_intent": {"evidence_modes": ["replay"]}},
+    })
+    backend = MockReasoningBackend(_backend)
+    app = ResearchApplication(
+        tmp_path / "guided", extraction_backend=backend, allow_unregistered_experimental=True,
+    )
+    result = CollectionCoordinator(app).start(
+        package, task, provider=provider,
+        objective=_objective().model_copy(update={"scientific_need": task.objective}),
+        collection_id="guided-multi-round", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=3, max_follow_up_objectives=3,
+                                max_reasoning_calls=6, max_tool_calls=0),
+    )
+    assert result.state is CollectionRunState.COMPLETED
+    assert result.acquisition_requests == provider.budget.requests == 4
+    assert len(result.rounds) == 2
+    assert result.rounds[1].objective.scientific_need != task.objective
+    assert result.rounds[1].queries == ("nitrogen phosphorus station-1 official report",)
+    for item in result.rounds:
+        run = app.workflow_store.get_run(item.workflow_run_id)
+        assert run.workflow.task.objective == task.objective
+
+
+def test_collection_records_provider_attempts_when_workflow_cannot_start(tmp_path):
+    corpus = _corpus(tmp_path / "corpus.json")
+    provider = _provider(corpus, tmp_path / "cache")
+    app = ResearchApplication(
+        tmp_path / "workspace", extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    task = _task().model_copy(update={"parameters": {"unknown_parameter": True}})
+    result = CollectionCoordinator(app).start(
+        _package(), task, provider=provider, objective=_objective(),
+        collection_id="failed-after-retrieval", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=2, max_follow_up_objectives=1,
+                                max_reasoning_calls=4, max_tool_calls=0),
+    )
+    assert result.state is CollectionRunState.FAILED
+    assert result.stop_reason == "workflow_failure"
+    assert result.acquisition_requests == provider.budget.requests == 2
+    assert result.acquisition_results == provider.budget.results == 1
+    assert result.acquisition_bytes == provider.budget.bytes > 0
+    assert CollectionCoordinator(app).store.get(result.collection_id) == result
+
+
+def test_repeat_of_same_evidence_and_observation_does_not_add_coverage(tmp_path: Path) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    payload = json.loads(corpus.read_text(encoding="utf-8"))
+    documents = payload["documents"]
+    documents["https://official.synthetic/round-two"] = documents["https://official.synthetic/round-one"]
+    corpus.write_text(json.dumps(payload), encoding="utf-8")
+    app = ResearchApplication(
+        tmp_path / "workspace", extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    result = CollectionCoordinator(app).start(
+        _package(), _task(), provider=_provider(corpus, tmp_path / "cache"),
+        objective=_objective(), collection_id="repeated-evidence",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=3, max_follow_up_objectives=3,
+                                max_reasoning_calls=6, max_tool_calls=0),
+    )
+    assert result.state is CollectionRunState.NO_NEW_INFORMATION
+    assert len(result.rounds) == 2
+    assert result.rounds[-1].coverage_report.draft_supported_observations == 1
+    assert result.rounds[-1].coverage_report.redundant_source_count == 1
+
+
 def test_collection_reports_budget_and_no_new_information_stops(tmp_path: Path) -> None:
     corpus = _corpus(tmp_path / "corpus.json", follow_up_has_information=False)
     application = ResearchApplication(

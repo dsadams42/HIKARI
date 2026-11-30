@@ -40,9 +40,22 @@ def package_document(package: ProjectPackage) -> dict[str, Any]:
     for field in ("location_resolution_policy", "search_probe_policy"):
         if document[field] is None:
             del document[field]
+    if not document["induced_scientific_rules"]:
+        del document["induced_scientific_rules"]
+    for requirement in document["conditional_requirements"]:
+        if requirement["executable_rule_id"] is None:
+            del requirement["executable_rule_id"]
     validation = document["validation_policy"]
-    if validation is not None and not validation["quote_requirements"]:
-        del validation["quote_requirements"]
+    if validation is not None:
+        for field in ("quote_requirements", "minimum_independent_sources", "applicability_requirements"):
+            if not validation[field]:
+                del validation[field]
+        for constraint in validation["constraints"]:
+            if constraint["target_unit"] is None:
+                del constraint["target_unit"]
+    for rule in document["declarative_rules"]:
+        if rule["applicability"] is None:
+            del rule["applicability"]
     coverage = document["coverage_objective"]
     if coverage is not None and not coverage["entity_evidence_alternatives"]:
         del coverage["entity_evidence_alternatives"]

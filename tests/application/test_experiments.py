@@ -15,6 +15,34 @@ from hikari.evaluation.treatments import (
 )
 
 
+def test_legacy_comparison_refuses_repeated_treatment_ids_without_overwriting(
+    tmp_path: Path,
+) -> None:
+    treatment = ExperimentTreatment.T1_SCHEMA_ONLY
+    spec = TreatmentSpec(
+        treatment=treatment,
+        task={"objective": "Read the record"},
+        output_schema={"type": "object"},
+        budget=TreatmentBudget(max_reasoning_calls=1, max_tool_calls=0),
+    )
+
+    def run(_context: dict[str, object]) -> TreatmentOutput:
+        return TreatmentOutput(records=(), reasoning_calls=0, tool_calls=0, runtime_seconds=0)
+
+    destination = tmp_path / "comparison"
+    with pytest.raises(ValueError, match="study runner"):
+        ComparativeExperimentService().run(
+            experiment_id="duplicates",
+            partition="development",
+            specs=(spec, spec),
+            executors={treatment: run},
+            references=(),
+            matching=MatchingConfig(key_fields=("id",), evaluated_fields=("value",)),
+            destination=destination,
+        )
+    assert not destination.exists()
+
+
 def test_comparative_service_executes_four_treatments_and_scores_actual_outputs(
     tmp_path: Path,
 ) -> None:

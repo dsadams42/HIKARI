@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from pint import UndefinedUnitError, UnitRegistry
 
+from hikari.compiler.conditions import value_at_path
+from hikari.evidence.applicability import is_scope_value, scope_values_match
 from hikari.evidence.models import EvidenceFragment, Observation
 from hikari.validation.quotes import verify_quote
 from hikari.validation.models import (
@@ -25,6 +27,8 @@ class DeterministicObservationValidator:
         observation: Observation,
         policy: ScientificValidationPolicy,
         fragments: Iterable[EvidenceFragment],
+        *,
+        task_parameters: Mapping[str, object] | None = None,
     ) -> TechnicalValidationReport:
         fragment_by_id = {fragment.fragment_id: fragment for fragment in fragments}
         errors = [
@@ -67,6 +71,7 @@ class DeterministicObservationValidator:
                     f"Tentative constraint {constraint.constraint_id}: {violation}"
                     for violation in violations
                 )
+        errors.extend(applicability_errors(observation, policy, task_parameters or {}))
         return TechnicalValidationReport(
             valid=not errors,
             errors=tuple(errors),
@@ -87,23 +92,44 @@ class DeterministicObservationValidator:
                 violations.append(
                     f"Attribute {observation.attribute_id} must be {constraint.expected_type}."
                 )
+        unit = observation.unit
+        quantity = observation.extensions.get("output_quantity")
+        if (
+            unit is None and observation.extensions.get("rule_id")
+            and isinstance(quantity, dict)
+            and quantity.get("unit") == "dimensionless"
+            and scope_values_match(quantity.get("value"), value)
+        ):
+            unit = "dimensionless"
         if constraint.required_unit:
-            if observation.unit is None:
+            if unit is None:
                 violations.append(
                     f"Attribute {observation.attribute_id} requires unit {constraint.required_unit}."
                 )
             else:
                 try:
-                    compatible = self.units.Unit(observation.unit).is_compatible_with(
+                    compatible = self.units.Unit(unit).is_compatible_with(
                         self.units.Unit(constraint.required_unit)
                     )
-                except UndefinedUnitError:
+                except (UndefinedUnitError, ValueError):
                     compatible = False
                 if not compatible:
                     violations.append(
-                        f"Unit {observation.unit} is dimensionally incompatible with "
+                        f"Unit {unit} is dimensionally incompatible with "
                         f"{constraint.required_unit}."
                     )
+        if constraint.target_unit:
+            try:
+                normalized = (
+                    unit is not None and self.units.Unit(unit) == self.units.Unit(constraint.target_unit)
+                )
+            except (UndefinedUnitError, ValueError):
+                normalized = False
+            if not normalized:
+                violations.append(
+                    f"Unit normalization to {constraint.target_unit} is incomplete for "
+                    f"{observation.attribute_id}."
+                )
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             if constraint.minimum is not None and value < constraint.minimum:
                 violations.append(
@@ -135,4 +161,30 @@ def _matches_type(value: object, expected: str) -> bool:
     return False
 
 
-__all__ = ["DeterministicObservationValidator"]
+def applicability_errors(
+    observation: Observation,
+    policy: ScientificValidationPolicy,
+    task_parameters: Mapping[str, object],
+) -> tuple[str, ...]:
+    errors = []
+    for requirement in policy.applicability_requirements:
+        if requirement.attribute_id != observation.attribute_id:
+            continue
+        expected_paths = dict(requirement.context_from_task)
+        if requirement.entity_task_path:
+            expected_paths["entity_id"] = requirement.entity_task_path
+        document = observation.model_dump()
+        for field, task_path in expected_paths.items():
+            expected = value_at_path(task_parameters, task_path)
+            actual = value_at_path(document, field)
+            if not is_scope_value(expected) or not is_scope_value(actual):
+                errors.append(
+                    f"Applicability for {field} is incomplete. Confirm observation scope "
+                    f"and task parameter {task_path}."
+                )
+            elif not scope_values_match(actual, expected):
+                errors.append(f"Applicability for {field} does not match task parameter {task_path}.")
+    return tuple(errors)
+
+
+__all__ = ["DeterministicObservationValidator", "applicability_errors"]

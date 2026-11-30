@@ -9,7 +9,7 @@ import pytest
 
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
-from hikari.application.services import EvidenceInput, ResearchApplication
+from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import AgentDefinition, ExecutionBudget
@@ -18,8 +18,9 @@ from hikari.coverage.models import CoverageObjective
 from hikari.discovery.service import DiscoveryObjective
 from hikari.evidence.models import Entity
 from hikari.persistence.database import Database
+from hikari.persistence.repository import IdempotencyConflictError
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
-from hikari.projects.models import ProjectPackage
+from hikari.projects.models import ProjectPackage, TaskVariable
 from hikari.resolution.models import Coordinate, EntityCandidate, Polygon
 from hikari.review.models import InvalidReviewTransition, ReviewStatus
 from hikari.transformations.models import DeclarativeRule, RuleOperator
@@ -167,6 +168,15 @@ def _evidence() -> tuple[EvidenceInput, ...]:
     )
 
 
+def _extracted_ids(app: ResearchApplication) -> dict[str, str]:
+    return {
+        item.extensions["model_local_observation_id"]: item.observation_id
+        for item in app.observations()
+        if "model_local_observation_id" in item.extensions
+        and "original_observation_id" not in item.extensions
+    }
+
+
 def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
     tmp_path: Path,
 ) -> None:
@@ -199,12 +209,7 @@ def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
     )
     awaiting_review = restarted.resume("integrated-energy-run")
     assert awaiting_review.state is WorkflowState.REQUIRES_HUMAN_INPUT
-    completed = restarted.resume(
-        "integrated-energy-run",
-        human_input={"human-review": {"approved_for_review": True}},
-    )
-    assert completed.state is WorkflowState.COMPLETED
-    coverage = completed.operations["coverage-assessment"].output
+    coverage = awaiting_review.operations["coverage-assessment"].output
     assert coverage is not None
     assert coverage["coverage_report"]["satisfied"] is True
 
@@ -214,20 +219,21 @@ def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
     lineage = app.repository.reconstruct_lineage(
         "integrated-energy-run-generation-product-output"
     )
+    extracted = _extracted_ids(app)
     assert set(lineage.observation_ids) == {
-        "obs-capacity",
-        "obs-duration",
+        extracted["obs-capacity"],
+        extracted["obs-duration"],
         "integrated-energy-run-generation-product-output",
     }
     assert len(lineage.artifact_ids) == 2
 
     app.review.accept(
-        "obs-capacity",
+        extracted["obs-capacity"],
         reviewer_id="scientist-1",
         rationale="Synthetic evidence and unit are correct.",
     )
     app.review.accept(
-        "obs-duration",
+        extracted["obs-duration"],
         reviewer_id="scientist-1",
         rationale="Synthetic duration is supported.",
     )
@@ -236,7 +242,11 @@ def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
         reviewer_id="scientist-1",
         rationale="The declared derivation is appropriate for this synthetic task.",
     )
-    assert app.review.status("obs-capacity") is ReviewStatus.ACCEPTED
+    assert app.review.status(extracted["obs-capacity"]) is ReviewStatus.ACCEPTED
+    completed = app.resume(
+        "integrated-energy-run", human_input={"human-review": {"approved_for_review": True}},
+    )
+    assert completed.state is WorkflowState.COMPLETED
 
     manifest = app.export(
         tmp_path / "export",
@@ -244,6 +254,277 @@ def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
     )
     assert manifest.counts["accepted"] == 1
     assert (tmp_path / "export" / "provenance.json").exists()
+
+
+def test_scientific_review_gate_requires_explicit_completion_and_all_decisions(tmp_path: Path) -> None:
+    package = _package()
+    app = ResearchApplication(
+        tmp_path, extraction_backend=_backend(), allow_unregistered_experimental=True,
+    )
+    result = app.execute_local(
+        package, ScientificTask(task_id="review-task", objective=package.objective, parameters={}),
+        _evidence(), run_id="review-run", approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    with pytest.raises(ValueError, match="explicit approval"):
+        app.resume("review-run", human_input={"human-review": {}})
+    observations = app.repository.list_observations(workflow_run_id="review-run")
+    app.review.defer(observations[0].observation_id, reviewer_id="scientist", rationale="Pending.")
+    with pytest.raises(ValueError, match="unreviewed observations"):
+        app.resume("review-run", human_input={"human-review": {"approved_for_review": True}})
+    for observation in observations[1:]:
+        app.review.defer(observation.observation_id, reviewer_id="scientist", rationale="Pending.")
+    assert app.resume(
+        "review-run", human_input={"human-review": {"approved_for_review": True}},
+    ).state is WorkflowState.COMPLETED
+
+
+def test_scientific_review_gate_requires_rationale_when_no_observations_were_retained(tmp_path: Path) -> None:
+    package = _package()
+    app = ResearchApplication(
+        tmp_path, extraction_backend=MockReasoningBackend({"observations": []}),
+        allow_unregistered_experimental=True,
+    )
+    result = app.execute_local(
+        package, ScientificTask(task_id="review-task", objective=package.objective, parameters={}),
+        _evidence(), run_id="empty-review-run", approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    with pytest.raises(ValueError, match="actor and rationale"):
+        app.resume("empty-review-run", human_input={"human-review": {"approved_for_review": True}})
+    decision = {
+        "approved_for_review": True, "actor": "scientist", "rationale": "Confirmed no reportable observations.",
+    }
+    completed = app.resume("empty-review-run", human_input={"human-review": decision})
+    assert completed.state is WorkflowState.COMPLETED
+    assert completed.operations["human-review"].output == decision
+
+
+def test_recurring_runs_keep_model_local_observation_ids_separate(
+    tmp_path: Path,
+) -> None:
+    base = _package()
+    package = base.model_copy(update={
+        "task_variables": (TaskVariable(
+            variable_id="region", input_path="region",
+            description="Local region name.", data_type="string",
+        ),),
+        "declarative_rules": (base.declarative_rules[0].model_copy(update={
+            "input_attribute_ids": (), "input_observation_ids": ("obs-capacity", "obs-duration"),
+        }),),
+    })
+    evidence = _evidence()
+    corpus = FrozenEvidenceCorpus.prepare(
+        evidence, preparer="researcher", scope="Two synthetic region tasks",
+        declaration="Certified study packets in place of discovery.",
+    )
+
+    def extract(request):
+        payload = _backend().reason(request).structured_output
+        assert payload is not None
+        for observation, fragment in zip(
+            payload["observations"], request.context["evidence_fragments"], strict=True,
+        ):
+            observation["evidence_fragment_ids"] = [fragment["fragment_id"]]
+        return payload
+
+    backend = MockReasoningBackend(extract)
+    start = ResearchApplication(
+        tmp_path, extraction_backend=backend, allow_unregistered_experimental=True
+    )
+    first = start.execute_fixed_evidence(
+        package,
+        ScientificTask(task_id="first-task", objective=package.objective, parameters={"region": "east"}),
+        evidence, corpus=corpus,
+        run_id="first-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        max_operations=2,
+    )
+    assert first.workflow.state is WorkflowState.PARTIALLY_COMPLETED
+    app = ResearchApplication(
+        tmp_path, extraction_backend=backend, allow_unregistered_experimental=True
+    )
+    assert app.resume("first-run").state is WorkflowState.REQUIRES_HUMAN_INPUT
+    second = app.execute_fixed_evidence(
+        package,
+        ScientificTask(task_id="second-task", objective=package.objective, parameters={"region": "west"}),
+        evidence, corpus=corpus,
+        run_id="second-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert second.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert first.fragment_ids == second.fragment_ids == ("fragment-capacity", "fragment-duration")
+    assert first.artifact_ids == second.artifact_ids
+    assert first.workflow.workflow.package_digest == second.workflow.workflow.package_digest
+    assert app.fixed_evidence_manifest("first-run").task.parameters == {"region": "east"}
+    assert app.fixed_evidence_manifest("second-run").task.parameters == {"region": "west"}
+    run_observations = {
+        run_id: app.repository.list_observations(workflow_run_id=run_id)
+        for run_id in ("first-run", "second-run")
+    }
+    assert all(len(observations) == 3 for observations in run_observations.values())
+    assert not {item.observation_id for item in run_observations["first-run"]} & {
+        item.observation_id for item in run_observations["second-run"]
+    }
+    for run_id, observations in run_observations.items():
+        for observation in observations:
+            if run_id == "second-run" and observation.attribute_id == "capacity":
+                corrected = observation.model_copy(update={"observation_id": "corrected-west-capacity"})
+                app.review.correct(
+                    observation.observation_id, corrected_observation=corrected,
+                    reviewer_id="scientist", rationale="Reviewed and replaced in west only.",
+                )
+                assert app.review.status(observation.observation_id) is ReviewStatus.CORRECTED
+                observation = corrected
+            app.review.accept(
+                observation.observation_id, reviewer_id="scientist", rationale="Checked.",
+            )
+        generation = next(item for item in observations if item.attribute_id == "generation")
+        assert generation.value == 6
+        lineage = app.repository.reconstruct_lineage(generation.observation_id)
+        assert set(lineage.workflow_run_ids) == {run_id}
+        assert len(lineage.artifact_ids) == 2
+        assert app.export(tmp_path / run_id, workflow_run_id=run_id).counts["accepted"] == 1
+
+
+def test_extraction_recovers_without_reasoning_again_after_observations_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    package = _package()
+    app = ResearchApplication(
+        tmp_path, extraction_backend=_backend(), allow_unregistered_experimental=True,
+    )
+    record_attempt = app.workflow_store.record_attempt
+
+    def interrupt(run_id, operation_id, **kwargs):
+        if operation_id == "evidence-extraction":
+            raise RuntimeError("interrupted after extracting observations")
+        return record_attempt(run_id, operation_id, **kwargs)
+
+    monkeypatch.setattr(app.workflow_store, "record_attempt", interrupt)
+    with pytest.raises(RuntimeError, match="interrupted after"):
+        app.execute_local(
+            package,
+            ScientificTask(task_id="restart-task", objective=package.objective, parameters={}),
+            _evidence(), run_id="restart-run", approval=ExecutionApproval.EXPERIMENTAL,
+        )
+    assert len(app.observations()) == 2
+
+    def unexpectedly_called(request):
+        raise AssertionError("recovery must not ask the model to extract again")
+
+    reopened = ResearchApplication(tmp_path, extraction_backend=MockReasoningBackend(unexpectedly_called))
+    assert reopened.resume("restart-run").state is WorkflowState.REQUIRES_HUMAN_INPUT
+    for observation in reopened.review.reviewable_observations("restart-run"):
+        reopened.review.defer(
+            observation.observation_id, reviewer_id="scientist",
+            rationale="Taken forward for separate scientific review.",
+        )
+    completed = reopened.resume("restart-run", human_input={"human-review": {"approved_for_review": True}})
+    assert completed.state is WorkflowState.COMPLETED
+    assert completed.reasoning_calls == 1
+    assert len(reopened.observations()) == 3
+
+
+def test_frozen_evidence_manifest_binds_sources_to_the_package_and_task(tmp_path: Path):
+    package = _package()
+    package = package.model_copy(update={
+        "required_capabilities": (*package.required_capabilities, "information_discovery", "information_acquisition"),
+    })
+    task = ScientificTask(task_id="frozen-task", objective=package.objective, parameters={})
+    evidence = _evidence()
+    corpus = FrozenEvidenceCorpus.prepare(
+        evidence, preparer="science-team", scope="One synthetic installation",
+        declaration="Reviewed and frozen for the controlled study.",
+    )
+    app = ResearchApplication(
+        tmp_path, extraction_backend=_backend(), allow_unregistered_experimental=True,
+    )
+    result = app.execute_fixed_evidence(
+        package, task, evidence, corpus=corpus, run_id="frozen-run",
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    reopened = ResearchApplication(tmp_path, extraction_backend=_backend())
+    recorded = reopened.fixed_evidence_manifest("frozen-run")
+    assert recorded.corpus == corpus
+    assert recorded.task == task
+    assert recorded.package_digest == result.workflow.workflow.package_digest
+    assert recorded.corpus.sources[0].content_hash == hashlib.sha256(evidence[0].content).hexdigest()
+    app.export(tmp_path / "export", workflow_run_id="frozen-run")
+    provenance = json.loads((tmp_path / "export" / "provenance.json").read_text())
+    assert provenance["fixed_evidence"] == recorded.model_dump(mode="json")
+    mutated = (evidence[0].model_copy(update={"content": b"Mutated."}), evidence[1])
+    with pytest.raises(ValueError, match="does not match"):
+        app.execute_fixed_evidence(
+            package, task, mutated, corpus=corpus, run_id="mutated-run",
+            approval=ExecutionApproval.EXPERIMENTAL,
+        )
+    with pytest.raises(ValueError, match="already exists"):
+        app.execute_fixed_evidence(
+            package, task.model_copy(update={"task_id": "other-task"}), evidence,
+            corpus=corpus, run_id="frozen-run", approval=ExecutionApproval.EXPERIMENTAL,
+        )
+    third_app = ResearchApplication(tmp_path, extraction_backend=_backend())
+    assert third_app.fixed_evidence_manifest("frozen-run") == recorded
+
+
+@pytest.mark.parametrize("updates", [
+    {"content": b"Installation 1 has a capacity of 20 kilowatts."},
+    {"publisher": "another publisher"},
+    {"metadata": {"execution_mode": "local"}},
+])
+def test_fixed_evidence_rejects_changed_sources_using_existing_fragment_ids(
+    tmp_path: Path, updates: dict[str, object],
+) -> None:
+    package = _package()
+    app = ResearchApplication(
+        tmp_path, extraction_backend=_backend(), allow_unregistered_experimental=True,
+    )
+    evidence = _evidence()
+    changed = (evidence[0].model_copy(update=updates), evidence[1])
+
+    def execute(sources, run_id):
+        corpus = FrozenEvidenceCorpus.prepare(
+            sources, preparer="science-team", scope="One synthetic installation",
+            declaration="Reviewed and frozen for the controlled study.",
+        )
+        return app.execute_fixed_evidence(
+            package, ScientificTask(task_id=run_id, objective=package.objective, parameters={}),
+            sources, corpus=corpus, run_id=run_id,
+            approval=ExecutionApproval.EXPERIMENTAL,
+        )
+
+    first = execute(evidence, "first-run")
+    with pytest.raises(IdempotencyConflictError, match="fragment-capacity"):
+        execute(changed, "second-run")
+    retry = execute(evidence, "second-run")
+    assert retry.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert retry.artifact_ids == first.artifact_ids
+    assert retry.fragment_ids == first.fragment_ids
+
+
+def test_fixed_evidence_can_reuse_legacy_artifacts_with_explicit_fragment_ids(tmp_path: Path) -> None:
+    package = _package()
+    app = ResearchApplication(
+        tmp_path, extraction_backend=_backend(), allow_unregistered_experimental=True,
+    )
+    evidence = _evidence()
+    legacy = app.execute_local(
+        package, ScientificTask(task_id="legacy-task", objective=package.objective, parameters={}),
+        evidence, run_id="legacy-run", approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    corpus = FrozenEvidenceCorpus.prepare(
+        evidence, preparer="science-team", scope="One synthetic installation",
+        declaration="Reviewed and frozen for the controlled study.",
+    )
+    fixed = app.execute_fixed_evidence(
+        package, ScientificTask(task_id="fixed-task", objective=package.objective, parameters={}),
+        evidence, corpus=corpus, run_id="fixed-run", approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert fixed.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert fixed.artifact_ids == legacy.artifact_ids
+    assert fixed.fragment_ids == legacy.fragment_ids == ("fragment-capacity", "fragment-duration")
 
 
 def test_same_application_executes_materially_different_package_without_new_code(
@@ -402,13 +683,14 @@ def test_unresolved_entity_identity_forces_scientific_review(
 
     entity_resolution = result.workflow.operations["entity-resolution"].output
     assert entity_resolution is not None
+    extracted = _extracted_ids(app)
     assert set(entity_resolution["resolution_issue_ids"]) == {
-        "obs-capacity",
-        "obs-duration",
+        extracted["obs-capacity"],
+        extracted["obs-duration"],
     }
     validation = result.workflow.operations["scientific-validation"].output
     assert validation is not None
-    assert validation["validation_dispositions"]["obs-capacity"] == (
+    assert validation["validation_dispositions"][extracted["obs-capacity"]] == (
         "requires_human_review"
     )
     record = app.repository.list_resolutions(
@@ -518,7 +800,8 @@ def test_entity_aliases_are_normalized_before_multi_observation_derivation(
     }
     derived = next(item for item in canonical if item.attribute_id == "generation")
     lineage = app.repository.reconstruct_lineage(derived.observation_id)
-    assert {"obs-capacity", "obs-duration"}.issubset(lineage.observation_ids)
+    extracted = _extracted_ids(app)
+    assert set(extracted.values()).issubset(lineage.observation_ids)
     app.export(tmp_path / "alias-export", workflow_run_id="alias-resolution-run")
     exported = json.loads((tmp_path / "alias-export" / "draft.json").read_text())
     assert exported == [
@@ -531,13 +814,12 @@ def test_entity_aliases_are_normalized_before_multi_observation_derivation(
     ]
     with pytest.raises(InvalidReviewTransition, match="superseded"):
         app.review.accept(
-            "obs-capacity",
+            extracted["obs-capacity"],
             reviewer_id="scientist-1",
             rationale="Raw identity is not an independently reviewable output.",
         )
     reviewable_ids = {item["observation_id"] for item in observation_rows(app.repository)}
-    assert "obs-capacity" not in reviewable_ids
-    assert "obs-duration" not in reviewable_ids
+    assert set(extracted.values()).isdisjoint(reviewable_ids)
 
 
 def test_derived_observation_inherits_ambiguous_spatial_review_requirement(
@@ -808,7 +1090,7 @@ def test_conflicting_evidence_abstains_and_blocks_dependent_derivation(
     assert "ambiguous-energy-run-generation-product-output" not in identifiers
     validation = result.workflow.operations["scientific-validation"].output
     assert validation is not None
-    assert validation["validation_dispositions"]["obs-capacity"] == (
+    assert validation["validation_dispositions"][_extracted_ids(app)["obs-capacity"]] == (
         "conflicting_evidence"
     )
     coverage = result.workflow.operations["coverage-assessment"].output
@@ -845,9 +1127,10 @@ def test_attribute_bound_rule_executes_with_unseen_runtime_observation_ids(
     derivation = app.repository.derivation_for_output(derived.observation_id)
     assert derived.value == 6.0
     assert derivation is not None
+    extracted = _extracted_ids(app)
     assert derivation.input_observation_ids == (
-        "runtime-capacity-77",
-        "runtime-duration-88",
+        extracted["runtime-capacity-77"],
+        extracted["runtime-duration-88"],
     )
 
 
@@ -894,7 +1177,7 @@ def test_application_uses_bounded_semantic_validation_backend(
         approval=ExecutionApproval.EXPERIMENTAL,
     )
     assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
-    validations = app.repository.validations_for("obs-capacity")
+    validations = app.repository.validations_for(_extracted_ids(app)["obs-capacity"])
     assert validations[0].scientific_outcome == "supported_draft"
     assert validations[0].details["scientific"]["semantic_backend_used"] is True
     assert any(item.startswith("semantic-validation-") for item in calls)

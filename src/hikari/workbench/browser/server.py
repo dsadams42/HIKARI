@@ -125,6 +125,18 @@ class ClarifyRequest(WireModel):
     response: str = Field(min_length=1, max_length=2000)
     actor: str = Field(min_length=1, max_length=100)
 
+class ConfirmRuleRequest(WireModel):
+    digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    rule_id: str = Field(min_length=1, max_length=100)
+    actor: str = Field(min_length=1, max_length=100)
+    rationale: str = Field(min_length=1, max_length=2000)
+    confirm: bool = True
+
+
+class CompleteReviewRequest(WireModel):
+    actor: str = Field(min_length=1, max_length=100)
+    rationale: str = Field(min_length=1, max_length=2000)
+
 
 class ReviewRequest(WireModel):
     action: Literal["accept", "reject", "defer", "correct"]
@@ -451,6 +463,16 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         scoped(request, project_id).approve(project_id, payload.digest, payload.actor, payload.rationale, pilot=payload.pilot)
         return JSONResponse({"digest": payload.digest})
 
+    async def confirm_rule(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        payload = ConfirmRuleRequest.model_validate(await request.json())
+        ensure_idle(request, project_id)
+        digest = scoped(request, project_id).confirm_induced_rule(
+            project_id, payload.digest, payload.rule_id, payload.actor, payload.rationale,
+            confirm=payload.confirm,
+        )
+        return JSONResponse({"digest": digest})
+
     async def run(request: Request) -> Response:
         project_id = request.path_params["project_id"]
         metadata, uploads = await _multipart(request, RunRequest)
@@ -497,6 +519,14 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
     async def results(request: Request) -> Response:
         project_id = request.path_params["project_id"]
         return JSONResponse(scoped(request, project_id).results(project_id, request.path_params["run_id"]))
+
+    async def complete_review(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        decision = CompleteReviewRequest.model_validate(await request.json())
+        ensure_idle(request, project_id)
+        return JSONResponse(scoped(request, project_id).complete_review(
+            project_id, request.path_params["run_id"], actor=decision.actor, rationale=decision.rationale,
+        ))
 
     async def observation(request: Request) -> Response:
         arguments = [request.path_params[key] for key in ("project_id", "run_id", "observation_id")]
@@ -575,10 +605,12 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route(project + "/jobs/{job_id}", job_status),
             Route(project + "/revision", revise, methods=["POST"]),
             Route(project + "/clarify", clarify, methods=["POST"]),
+            Route(project + "/confirm-rule", confirm_rule, methods=["POST"]),
             Route(project + "/approve", approve, methods=["POST"]),
             Route(project + "/runs", run, methods=["POST"]),
             Route(workflow, results),
             Route(workflow + "/resume", resume, methods=["POST"]),
+            Route(workflow + "/complete-review", complete_review, methods=["POST"]),
             Route(workflow + "/observations/{observation_id}", observation, methods=["GET", "POST"]),
             Route(workflow + "/observations/{observation_id}/sources/{artifact_id}", source),
             Route(workflow + "/export", export, methods=["POST"]),

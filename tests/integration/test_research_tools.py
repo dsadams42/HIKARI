@@ -99,7 +99,8 @@ def test_approved_workflow_geocodes_a_quoted_address_as_a_review_candidate(tmp_p
     assert resolution.resolution_type == "geocoding"
     assert resolution.decision["candidates"][0]["candidate"]["latitude"] == 20
     assert resolution.requires_human_review
-    assert app.repository.get_observation("obs-address").geographic_context == {}
+    (observation,) = app.observations()
+    assert observation.geographic_context == {}
 
 
 def test_no_geocoding_transfer_for_a_fabricated_quote(tmp_path: Path) -> None:
@@ -108,10 +109,11 @@ def test_no_geocoding_transfer_for_a_fabricated_quote(tmp_path: Path) -> None:
     result = _run(app)
     assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
     assert provider.queries == []
-    (validation,) = app.repository.validations_for("obs-address")
+    (observation,) = app.observations()
+    (validation,) = app.repository.validations_for(observation.observation_id)
     assert not validation.technical_valid
-    with pytest.raises(InvalidReviewTransition, match="supporting quote"):
-        app.review.accept("obs-address", reviewer_id="reader", rationale="Reviewed.")
+    with pytest.raises(InvalidReviewTransition, match="technical validation|supporting quote"):
+        app.review.accept(observation.observation_id, reviewer_id="reader", rationale="Reviewed.")
 
 
 def test_paused_location_resolution_can_resume_after_reauthorization(tmp_path: Path) -> None:
@@ -129,7 +131,7 @@ def test_paused_location_resolution_can_resume_after_reauthorization(tmp_path: P
 def test_quote_policy_applies_to_new_records_in_the_persisted_workflow(tmp_path: Path) -> None:
     app = _application(tmp_path, provider=RecordedGeocoder(), quote="17 River Road")
     _run(app)
-    observation = app.repository.get_observation("obs-address")
+    (observation,) = app.observations()
     ordinary_output = observation.model_copy(
         update={"observation_id": "address-with-no-quote", "extensions": {}},
     )
