@@ -81,6 +81,28 @@ def test_live_route_respects_scope_and_never_creates_authorization(tmp_path):
     assert any(item.kind == "authorization" and not item.blocking for item in checked.findings)
 
 
+@pytest.mark.parametrize(("severity", "stage"), [("pilot_compatible", "before_pilot"), ("blocking", "before_recurring")])
+def test_provisional_pilot_requires_local_or_replay_evidence(tmp_path, severity, stage):
+    understanding = assessment()
+    understanding["issues"] = [{
+        "issue_id": "measurement-meaning", "dimension": "scientific_semantics", "knowledge_type": "semantic",
+        "requirement": "Measurement type", "question": "What kind of measurement counts?",
+        "why": "The types are scientifically different.", "severity": severity, "stage": stage, "impact": 70,
+        "alternatives": [{"interpretation": "Reported values", "consequence": "Extract them."},
+                         {"interpretation": "Estimates", "consequence": "Review them separately."}],
+        "provisional_assumption": "Use expressly reported values for the pilot.",
+    }]
+    session = collected(Elicitation(tmp_path, MockReasoningBackend(understanding)))
+    session = session.model_copy(update={"intent": session.intent.model_copy(update={"allow_live_evidence": True})})
+    steps = (step("search", "information_discovery"), step("fetch", "information_acquisition", "search"),
+             step("parse", "document_parsing", "fetch"), step("read", "evidence_extraction", "parse"))
+    for mode, expected in [("live", "blocked"), ("replay", "pilot_ready")]:
+        report = verify_workflow_plan(session, ProposedWorkflow.model_validate(plan(*steps, evidence_mode=mode)))
+        assert report.verdict == expected
+        if mode == "live":
+            assert any(item.blocking and "local or replay" in item.message for item in report.findings)
+
+
 def test_feasibility_gate_persists_and_stales_after_changes(tmp_path):
     seen = []
     proposed = plan(step("parse", "document_parsing"), step("read", "evidence_extraction", "parse"))

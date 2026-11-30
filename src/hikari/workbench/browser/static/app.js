@@ -513,7 +513,9 @@ function explorationForm(current) {
 
 function feasibilityPanel(report) {
   const verdict = {
-    pilot_ready: "Ready for a supervised pilot once prerequisites are met",
+    pilot_ready: report.proposal.evidence_mode === "live"
+      ? "Feasible for an approved supervised run"
+      : "Ready for a supervised pilot once prerequisites are met",
     operator_assisted: "Feasible with an operator step",
     blocked: "Blocked",
   }[report.verdict];

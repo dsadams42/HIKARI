@@ -1,5 +1,12 @@
 # HIKARI Development Log
 
+## 2026-11-30 — Browser workbench integration review
+
+- Guided resource and replay uploads honor the 8 MiB file limit. Ordinary
+  guided requests retain the smaller request limit.
+- Feasibility uses the same provisional-pilot criteria as package generation.
+  Proposals requiring a bounded pilot use local or replay evidence.
+
 ## 2026-11-29 — Proposed workflow diagram
 
 - The browser workbench renders planning dependencies directly from the verified

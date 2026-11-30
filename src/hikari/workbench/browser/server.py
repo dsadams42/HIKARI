@@ -146,7 +146,13 @@ class LoopbackGuard(BaseHTTPMiddleware):
                 or request.headers.get("origin", f"http://{host}") != f"http://{host}"
             ):
                 return JSONResponse({"error": "This request must come from the local workbench."}, status_code=403)
-            limit = MAX_REQUEST_BYTES if request.url.path in {"/api/projects"} or request.url.path.endswith("/runs") else 64_000
+            path = request.url.path
+            limit = 64_000
+            if path == "/api/projects" or path.endswith("/runs"):
+                limit = MAX_REQUEST_BYTES
+            elif re.fullmatch(r"/api/projects/[^/]+/intakes/[^/]+/(?:attach|explore)", path):
+                # One bounded file plus the multipart metadata and envelope.
+                limit += MAX_FILE_BYTES
             length = request.headers.get("content-length", "")
             if not length.isdecimal() or len(length) > 9 or int(length) > limit:
                 return JSONResponse({"error": "The request is missing a size or exceeds the upload limit."}, status_code=413)

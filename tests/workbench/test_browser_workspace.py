@@ -205,6 +205,31 @@ def test_browser_serves_the_workflow_diagram_module(browser_api) -> None:
     assert b"export function workflowDiagram" in script
 
 
+@pytest.mark.parametrize("action", ["attach", "explore"])
+def test_guided_uploads_accept_files_above_the_json_request_limit(browser_api, action: str) -> None:
+    send, _ = browser_api
+    status, intake = send("POST", "/api/intake-projects", data={
+        "name": "Stations", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "daily-readings", "objective": "Collect station readings."},
+    })
+    assert status == 201, intake
+    prefix = "/api/projects/" + intake["intent"]["project_id"]
+    intake_path = prefix + "/intakes/" + intake["session_id"]
+    if action == "attach":
+        status, payload = send("POST", intake_path + "/attach", data={
+            "name": "reports.txt", "roles": ["context"],
+        }, files=[("reports.txt", b"Station measurements\n" * 4000)])
+        assert status == 200, payload
+    else:
+        status, payload = send("POST", intake_path + "/explore", data={
+            "query": "station reports", "revision": intake["revision"], "mode": "replay",
+        }, files=[("replay.json", b'{"searches":{}}' + b" " * 70_000)])
+        assert status == 202, payload
+        _finished(send, prefix + "/jobs/" + payload["id"] + "?workflow=daily-readings")
+    status, _ = send("POST", intake_path + "/advance", data={"oversized": "x" * 70_000})
+    assert status == 413
+
+
 def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser_api) -> None:
     send, _ = browser_api
     status, intake = send("POST", "/api/intake-projects", data={

@@ -129,6 +129,12 @@ class ScientificIssue(IntakeModel):
     provisional_assumption: Text | None = None
     resolution_mechanisms: tuple[Literal["ask", "inspect_resource", "explore", "scientist_review"], ...] = ()
 
+    @property
+    def requires_bounded_pilot(self) -> bool:
+        return self.severity == "pilot_compatible" or (
+            self.stage == "before_recurring" and self.severity in {"blocking", "external_dependency"}
+        )
+
 
 class ResourceRequest(IntakeModel):
     request_id: Id

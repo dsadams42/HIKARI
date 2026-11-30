@@ -121,8 +121,13 @@ def verify_workflow_plan(
         findings.append(FeasibilityFinding(kind=kind, message=message, blocking=blocking, step_id=step_id))
 
     if proposal.evidence_mode == "live":
-        if session.intent.allow_live_evidence:
-            finding("authorization", "Authorize a configured live provider separately at pilot launch.", blocking=False)
+        if any(issue.requires_bounded_pilot for issue in session.unresolved):
+            finding(
+                "scientific_decision",
+                "Resolve the outstanding scientific decisions or plan the provisional pilot with local or replay evidence.",
+            )
+        elif session.intent.allow_live_evidence:
+            finding("authorization", "Authorize a configured live provider separately for an approved supervised run.", blocking=False)
         else:
             finding("authorization", "Enable live evidence in the workflow scope or plan a local or replay pilot.")
     if proposal.evidence_mode == "replay":

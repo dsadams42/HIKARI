@@ -560,8 +560,9 @@ class Elicitation:
                 "missing operation using a descriptive capability ID. Do not claim that it is implemented.",
                 "For supplied local documents, begin with document_parsing without selecting information_discovery "
                 "or information_acquisition. For replay and live discovery, connect search, retrieval and parsing.",
-                "Use live evidence only if needed and allowed by the scientific scope. Scientific review is an approval "
-                "gate. It does not produce another scientific deliverable.",
+                "Use live evidence only if needed and allowed by the scientific scope. Use local or replay evidence "
+                "if any open issue is pilot_compatible or blocks recurring use. Scientific review is an approval gate. "
+                "It does not produce another scientific deliverable.",
                 "Do not add unrequested audits, hypothetical file formats or optional capabilities. Use an operator-only "
                 "tool if it is required for the deliverable and no compiled path exists.",
                 "Describe missing files as prerequisites instead of assuming they are already supplied.",
