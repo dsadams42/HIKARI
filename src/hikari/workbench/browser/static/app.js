@@ -1,4 +1,4 @@
-"use strict";
+import {workflowDiagram} from "./workflow-diagram.mjs";
 
 const byId = (id) => document.getElementById(id);
 const element = (tag, text = "", attributes = {}) => {
@@ -520,6 +520,8 @@ function feasibilityPanel(report) {
   const section = panel("Workflow feasibility", element("p", verdict, {className: "tag"}),
     element("p", report.proposal.summary),
     element("p", "Evidence route: " + labelize(report.proposal.evidence_mode)));
+  const diagram = workflowDiagram(report);
+  if (diagram) section.append(diagram);
   const steps = element("ol");
   for (const {step, execution, inputs, outputs, operator_command: command} of report.steps) {
     const item = element("li");
@@ -531,7 +533,7 @@ function feasibilityPanel(report) {
     if (command) item.append(element("code", command));
     steps.append(item);
   }
-  section.append(steps);
+  section.append(element("h3", "Step details"), steps);
   if (report.findings.length) section.append(element("h3", "What to resolve or supply"),
     list(report.findings.map((item) => labelize(item.kind) + " · " + item.message)));
   section.append(element("p", "This check plans the work and verifies available tools. The pilot still needs separate approval."));

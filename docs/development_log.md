@@ -1,5 +1,17 @@
 # HIKARI Development Log
 
+## 2026-11-29 — Proposed workflow diagram
+
+- The browser workbench renders planning dependencies directly from the verified
+  feasibility report alongside the written steps. Operator handoffs, unavailable
+  operations, and blocked steps retain visible labels.
+- Conditional semantic validation is labeled as a fresh reasoning request.
+  The diagram describes the proposal. Package compilation and approval remain
+  separate checks.
+- Verified a four-step synthetic feasibility report in the loopback workbench
+  using headless Chrome at 1280 px and 390 px. The JavaScript regression tests
+  cover forks, joins, unresolved dependencies, and step labels.
+
 ## 2026-11-28 — Pre-build workflow feasibility
 
 - Added a bounded planning call and deterministic checks of available operations,

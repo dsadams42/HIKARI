@@ -196,6 +196,15 @@ def _finished(send, url: str) -> dict:
     pytest.fail("Browser job did not finish")
 
 
+def test_browser_serves_the_workflow_diagram_module(browser_api) -> None:
+    send, _ = browser_api
+    assert b'type="module"' in send("GET", "/")[1]
+    assert b'from "./workflow-diagram.mjs"' in send("GET", "/assets/app.js")[1]
+    status, script = send("GET", "/assets/workflow-diagram.mjs")
+    assert status == 200
+    assert b"export function workflowDiagram" in script
+
+
 def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser_api) -> None:
     send, _ = browser_api
     status, intake = send("POST", "/api/intake-projects", data={

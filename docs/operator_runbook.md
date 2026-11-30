@@ -115,9 +115,13 @@ authorized public query if live evidence is enabled. Captures enter the intake
 as local-only exploratory resources. Review and explicitly authorize selected
 excerpts before another model call.
 
-Choose **Check workflow feasibility** after intent assessment. Review the ordered
-steps, required inputs, and whether each step runs in HIKARI or needs an
-operator. Resolve blocking findings or follow the listed operator handoff.
+Choose **Check workflow feasibility** after intent assessment. The proposed
+workflow diagram shows dependencies with arrows and labels each step by who or
+what performs it. Review the written step details for required inputs, outputs,
+and operator commands. Semantic AI review, when enabled, uses a fresh reasoning
+request that may use the extraction model. Scientist review is a separate step
+when the proposal includes it. Resolve blocking findings or follow the listed
+operator handoff.
 Select **Build my workflow** when the check supports a compiled pilot. Changes
 to intent, resources, or shared conventions require a fresh check.
 Review the candidate and any new scientific blockers from formulation. Use

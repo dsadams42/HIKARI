@@ -241,6 +241,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         assets = {
             "app.css": (STATIC / "app.css", "text/css"),
             "app.js": (STATIC / "app.js", "text/javascript"),
+            "workflow-diagram.mjs": (STATIC / "workflow-diagram.mjs", "text/javascript"),
             "emblem.svg": (PROJECT_ROOT / "assets" / "branding" / "hikari-emblem.svg", "image/svg+xml"),
         }
         path, media_type = assets[filename]

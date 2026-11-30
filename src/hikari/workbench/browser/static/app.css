@@ -78,5 +78,35 @@ th { background: var(--page); }
 td { vertical-align: top; }
 a { color: var(--primary); }
 .about-copy { max-width: 65ch; }
+.workflow-diagram { margin: 0 0 1.25rem; }
+.workflow-diagram figcaption { display: grid; margin-bottom: .65rem; }
+.workflow-diagram figcaption span { font-size: .9rem; }
+.workflow-flow { display: block; position: relative; --gutter: clamp(2rem, 8vw, 4.5rem); }
+.workflow-nodes { display: grid; gap: .65rem; list-style: none; margin: 0; padding: 0; }
+.workflow-flow.has-edges .workflow-nodes { margin-inline-start: var(--gutter); }
+.workflow-arrows { position: absolute; inset: 0 auto 0 0; width: var(--gutter); height: 100%; pointer-events: none; }
+.workflow-arrows path { fill: none; stroke: #64748b; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.5; }
+.workflow-node {
+  --step-ink: #075985;
+  --step-fill: #eaf7ff;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--step-ink);
+  border-radius: .45rem;
+  padding: .6rem .75rem;
+  background: var(--page);
+  overflow-wrap: anywhere;
+}
+.workflow-node.reasoning, .workflow-node.mixed { --step-ink: #5b21b6; --step-fill: #f3e8ff; }
+.workflow-node.validation { --step-ink: #115e59; --step-fill: #ccfbf1; }
+.workflow-node.human { --step-ink: #854d0e; --step-fill: #fef3c7; }
+.workflow-node.provider { --step-ink: #3730a3; --step-fill: #e0e7ff; }
+.workflow-node.unknown { --step-ink: #991b1b; --step-fill: #fee2e2; border-style: dashed; }
+.workflow-node-badges { display: flex; flex-wrap: wrap; gap: .35rem; margin: .25rem 0 .35rem; }
+.workflow-kind, .workflow-status { font-size: .78rem; font-weight: 650; padding: .1rem .4rem; border-radius: .25rem; }
+.workflow-kind { color: var(--step-ink); background: var(--step-fill); }
+.workflow-status { color: #713f12; background: #fef3c7; }
+.workflow-node p { margin: 0; }
+.workflow-node small { display: block; margin-top: .25rem; }
+.workflow-node .workflow-unresolved { color: #991b1b; }
 @media (max-width: 760px) { .columns { grid-template-columns: 1fr; } .upload-guide { order: 2; } }
 @media (max-width: 400px) { .upload-row { grid-template-columns: 1fr; } .masthead-note { display: none; } }

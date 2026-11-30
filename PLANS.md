@@ -7,6 +7,7 @@ This document tracks implementation status against the foundational [research br
 - [x] Persist guided scientific intake, staged questions, authorized resources and versioned task briefs.
 - [x] Link scientific intent to existing adaptation, package approval and recurring observation workflows.
 - [x] Verify proposed workflow capabilities and artifact handoffs before starting a guided build.
+- [x] Visualize proposed workflow dependencies and review boundaries in the browser workbench.
 - [x] Add operator boundary comparison and evidence feasibility report tools.
 - [x] Score the small actual Codex I0/I4 comparison using developer-normalized traces.
 - [ ] Integrate non-observation deliverables as compiled workflow operations and repeat comparative measurements.
