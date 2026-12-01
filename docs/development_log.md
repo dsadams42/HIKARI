@@ -1,5 +1,12 @@
 # HIKARI Development Log
 
+## 2026-11-30 — Folder intake and file review
+
+- Raised guided intake to 120 files and added folder selection and drop with relative
+  paths to preserve historical pairs.
+- Added per-file usefulness recommendations and connected selected supporting
+  excerpts to guided workflow builds. User-assigned roles take precedence.
+
 ## 2026-11-30 — Run and evidence review layout
 
 - Separated workflow setup and runs into project views. Runs show the actual

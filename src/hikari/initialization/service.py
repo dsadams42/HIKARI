@@ -171,7 +171,7 @@ class ProjectInitializationService:
         supporting_materials: tuple[dict[str, Any], ...], context: dict[str, Any] | None,
     ) -> InitializationOutcome:
         if request.mode is OnboardingMode.DEMONSTRATION_DRIVEN:
-            adaptation = self._adapt(request, collection, context)
+            adaptation = self._adapt(request, collection, context, supporting_materials)
             return InitializationOutcome(
                 mode=request.mode,
                 package=adaptation.package,
@@ -190,7 +190,7 @@ class ProjectInitializationService:
                 ledger=formulation.ledger,
                 formulation_report=formulation.report,
             )
-        adaptation = self._adapt(request, collection, context)
+        adaptation = self._adapt(request, collection, context, supporting_materials)
         package, ledger = _hybrid_package(
             formulation.package,
             formulation.ledger,
@@ -332,6 +332,7 @@ class ProjectInitializationService:
         request: ProjectInitializationRequest,
         collection: DemonstrationCollection | None,
         scientific_task_brief: dict[str, Any] | None = None,
+        supporting_materials: tuple[dict[str, Any], ...] = (),
     ):  # type: ignore[no-untyped-def]
         if self.demonstration_adapter is None:
             raise ValueError("demonstration-driven initialization requires an adapter")
@@ -341,6 +342,7 @@ class ProjectInitializationService:
             raise ValueError("initialization request does not reference the supplied collection")
         return self.demonstration_adapter.adapt(
             collection, project_name=request.project_name, scientific_task_brief=scientific_task_brief,
+            supporting_materials=supporting_materials,
         )
 
 

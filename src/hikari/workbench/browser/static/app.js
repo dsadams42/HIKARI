@@ -1,4 +1,5 @@
 import {workflowDiagram} from "./workflow-diagram.mjs";
+import {droppedFiles, selectedFiles} from "./upload-files.mjs";
 
 const byId = (id) => document.getElementById(id);
 const element = (tag, text = "", attributes = {}) => {
@@ -50,7 +51,7 @@ async function api(url, data) {
 function multipart(metadata, uploads) {
   const data = new FormData();
   data.append("metadata", JSON.stringify(metadata));
-  for (const file of uploads) data.append("files", file);
+  for (const file of uploads) data.append("files", file, file.name);
   return data;
 }
 
@@ -121,8 +122,10 @@ function renderTabs() {
   }
 }
 
+const MAX_INTAKE_FILES = 120;
+const ISOLATED_ROLES = ["holdout_reference", "development_reference", "operational_config"];
 const ROLE_OPTIONS = [
-  ["", "Choose a role"], ["input", "Historical task instructions"],
+  ["", "Let HIKARI assess"], ["input", "Historical task instructions"],
   ["output", "Historical results"], ["downstream", "Downstream requirements"],
   ["context", "Supporting context"],
   ["data_dictionary", "Data dictionary"], ["output_template", "Output template"],
@@ -138,32 +141,44 @@ const ROLE_OPTIONS = [
 ];
 const intakeRole = (role) => ({input: "historical_input", output: "historical_output",
   downstream: "output_template"}[role] || role);
+const uploadRole = (role) => ({historical_input: "input", historical_output: "output"}[role]) || role || "";
+const isHistorical = (role) => role === "input" || role === "output";
+const attachmentKey = (name, path, pair, roles) => path || JSON.stringify([name, pair, roles]);
 function fileStem(name) {
   return name.toLowerCase().replace(/\.(json|csv)$/, "")
     .replace(/[-_. ]+(input|task|config|prompt|output|results|result)$/, "");
 }
 function suggestPairs() {
-  const unresolved = files.filter((item) => !item.role);
-  for (const input of unresolved.filter((item) => /\.json$/i.test(item.file.name))) {
-    const stem = fileStem(input.file.name);
-    const inputs = unresolved.filter((item) => /\.json$/i.test(item.file.name) && fileStem(item.file.name) === stem);
-    const outputs = unresolved.filter((item) => /\.csv$/i.test(item.file.name) && fileStem(item.file.name) === stem);
-    if (inputs.length === 1 && outputs.length === 1) {
-      Object.assign(input, {role: "input", pair: stem});
-      Object.assign(outputs[0], {role: "output", pair: stem});
-    }
+  const groups = new Map();
+  for (const item of files) {
+    const {name} = item.file;
+    const folderPair = item.path && /^(input\.json|output\.csv)$/i.test(name);
+    if (item.path && !folderPair) continue;
+    if (!/\.(json|csv)$/i.test(name)) continue;
+    const directory = item.path.slice(0, item.path.lastIndexOf("/"));
+    const pair = folderPair ? (directory.split("/").slice(1).join("/") || directory) : fileStem(name);
+    if (!pair || pair.length > 80) continue;
+    const key = folderPair ? directory : pair;
+    if (!groups.has(key)) groups.set(key, {pair, inputs: [], outputs: []});
+    groups.get(key)[/\.json$/i.test(name) ? "inputs" : "outputs"].push(item);
+  }
+  for (const {pair, inputs, outputs} of groups.values()) {
+    if (inputs.length !== 1 || outputs.length !== 1 || inputs[0].role || outputs[0].role) continue;
+    if (files.some((item) => isHistorical(item.role) && item.pair === pair)) continue;
+    Object.assign(inputs[0], {role: "input", pair});
+    Object.assign(outputs[0], {role: "output", pair});
   }
 }
 function renderUploads() {
   byId("uploads").replaceChildren();
-  if (files.length) byId("uploads").append(element("h2", "Check your files"));
+  if (files.length) byId("uploads").append(element("h2", `Check your files (${files.length})`));
   files.forEach((item, index) => {
     const row = element("div", "", {className: "upload-row"});
     const role = select("Use as", ROLE_OPTIONS);
     role.input.value = item.role;
     const pair = field("Pair name", {value: item.pair, maxLength: 80});
     const syncPair = () => {
-      const paired = ["input", "output"].includes(item.role);
+      const paired = isHistorical(item.role);
       pair.wrapper.hidden = !paired;
       pair.input.required = paired;
     };
@@ -175,59 +190,108 @@ function renderUploads() {
     pair.input.oninput = () => { item.pair = pair.input.value; };
     syncPair();
     const remove = element("button", "Remove", {type: "button", className: "secondary"});
-    remove.setAttribute("aria-label", "Remove " + item.file.name);
+    remove.setAttribute("aria-label", "Remove " + (item.path || item.file.name));
     remove.onclick = () => { files.splice(index, 1); renderUploads(); };
-    row.append(element("strong", item.file.name), role.wrapper, pair.wrapper, remove);
+    row.append(element("strong", item.path || item.file.name), role.wrapper, pair.wrapper, remove);
     byId("uploads").append(row);
   });
 }
 function addUploads(incoming) {
   notice();
-  for (const file of incoming) {
-    if (files.length >= 30 || file.size > 8 * 1024 * 1024 || file.size < 1) {
-      notice("Use up to 30 non-empty files, each at most 8 MiB.");
+  const skipped = [];
+  for (const {file, path} of incoming) {
+    if ((path || file.name).split("/").some((part) => part.startsWith("."))) continue;
+    if (files.some((item) => path ? item.path === path : !item.path && item.file.name === file.name &&
+                            item.file.size === file.size && item.file.lastModified === file.lastModified)) continue;
+    if (files.length >= MAX_INTAKE_FILES || file.size > 8 * 1024 * 1024 || file.size < 1) {
+      skipped.push(path || file.name);
       continue;
     }
-    if (files.some((item) => item.file.name === file.name && item.file.size === file.size &&
-                            item.file.lastModified === file.lastModified)) continue;
-    files.push({file, role: /\.(csv|json)$/i.test(file.name) ? "" : "context", pair: ""});
+    files.push({file, path, role: "", pair: ""});
   }
+  if (skipped.length) notice(`Skipped ${skipped.length} file(s). Use up to ${MAX_INTAKE_FILES} non-empty files, each at most 8 MiB.`);
   suggestPairs();
   renderUploads();
 }
-byId("files").onchange = (event) => {
-  addUploads(event.target.files);
-  event.target.value = "";
-};
+for (const id of ["files", "folder"]) {
+  byId(id).onchange = (event) => {
+    addUploads(selectedFiles(event.target.files));
+    event.target.value = "";
+  };
+}
 const drop = byId("drop");
+let pendingDrops = 0;
 drop.addEventListener("dragover", (event) => { event.preventDefault(); drop.classList.add("over"); });
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-drop.addEventListener("drop", (event) => {
+drop.addEventListener("drop", async (event) => {
   event.preventDefault();
   drop.classList.remove("over");
-  addUploads(event.dataTransfer.files);
+  pendingDrops += 1;
+  drop.setAttribute("aria-busy", "true");
+  try {
+    addUploads(await droppedFiles(event.dataTransfer));
+  } catch {
+    notice("HIKARI could not read the dropped items. Try Browse folder or Browse files.");
+  } finally {
+    pendingDrops -= 1;
+    if (!pendingDrops) drop.removeAttribute("aria-busy");
+  }
 });
 submit(byId("onboard"), async () => {
+  if (pendingDrops) throw new Error("Wait for HIKARI to finish reading the dropped files.");
   const form = byId("onboard");
   const data = new FormData(form);
-  const hasPairs = files.some(({role}) => role === "input" || role === "output");
+  const objective = data.get("objective").trim();
+  const hasPairs = files.some(({role}) => isHistorical(role));
+  const hasScientificFiles = files.some(({role}) => !ISOLATED_ROLES.includes(role));
   const intent = {
     project_id: "pending", workflow_id: "workflow-1", objective: data.get("objective"),
     downstream_use: data.get("downstream"), context: data.get("context"),
     starting_points: data.get("starting") ? [data.get("starting")] : [],
-    mode: hasPairs ? (data.get("objective").trim() ? "hybrid" : "demonstration_driven") : "objective_driven",
+    mode: objective ? (hasPairs ? "hybrid" : "objective_driven") :
+      hasScientificFiles ? "demonstration_driven" : "objective_driven",
   };
   const response = await api("/api/intake-projects", {name: data.get("name"), request_id: initialRequest, intent});
   const item = {id: response.intent.project_id, name: data.get("name")};
   if (!projects.some(({id}) => id === item.id)) projects.push(item);
-  const endpoint = projectUrl(item.id) + "/intakes/" + response.session_id + "/attach";
-  const alreadyAttached = new Set(response.resources.map((resource) => resource.resource.name));
-  for (const {file, role, pair} of files) {
-    if (alreadyAttached.has(file.name)) continue;
-    await api(endpoint, multipart({
-      name: file.name, roles: role ? [intakeRole(role)] : [], pair,
-      transfer_allowed: data.has("authorized"),
-    }, [file]));
+  const endpoint = projectUrl(item.id) + "/intakes/" + response.session_id;
+  const existing = new Map(response.resources.map((entry) => [entry.resource_id, entry.resource]));
+  const choices = new Map();
+  const pending = [];
+  for (const upload of files) {
+    const {file, path, role, pair} = upload;
+    const roles = role ? [intakeRole(role)] : [];
+    const key = attachmentKey(file.name, path, pair, roles);
+    const id = existing.has(upload.resourceId) ? upload.resourceId :
+      [...existing].find(([resourceId, resource]) => !choices.has(resourceId) &&
+        key === attachmentKey(resource.name, resource.source_path, resource.pair, resource.roles))?.[0];
+    const metadata = {name: file.name, source_path: path, roles, pair, transfer_allowed: data.has("authorized")};
+    if (id) {
+      upload.resourceId = id;
+      choices.set(id, metadata);
+    } else pending.push({upload, metadata});
+  }
+  let partitionChanged = false;
+  for (const [id, resource] of existing) {
+    const oldIsolated = resource.roles.some((role) => ISOLATED_ROLES.includes(role));
+    const chosen = choices.get(id);
+    const roleChanged = JSON.stringify(resource.roles) !== JSON.stringify(chosen?.roles);
+    const changingPartition = chosen && roleChanged &&
+      (oldIsolated || chosen.roles.some((role) => ISOLATED_ROLES.includes(role)));
+    if (changingPartition) partitionChanged = true;
+    if (oldIsolated) continue;
+    const desired = chosen && !changingPartition ? chosen : {...resource, transfer_allowed: false};
+    if (resource.transfer_allowed !== desired.transfer_allowed || resource.pair !== desired.pair ||
+        JSON.stringify(resource.roles) !== JSON.stringify(desired.roles)) {
+      await api(endpoint + "/classify", {resource_id: id, metadata: desired});
+    }
+  }
+  if (partitionChanged) {
+    throw new Error("Reload to start a new intake when changing the access partition of an already uploaded file.");
+  }
+  for (const {upload, metadata} of pending) {
+    const updated = await api(endpoint + "/attach", multipart(metadata, [upload.file]));
+    upload.resourceId = updated.resources.at(-1).resource_id;
   }
   initialRequest = crypto.randomUUID();
   form.reset();
@@ -533,6 +597,7 @@ function intakeUpload(current, requested = null) {
   ));
   const pair = field("Historical pair name", {maxLength: 80});
   const authorized = check("Allow a bounded excerpt from this resource when I authorize Codex.");
+  authorized.input.required = false;
   const togglePair = () => { pair.wrapper.hidden = !roleChoice.input.value.startsWith("historical_"); };
   roleChoice.input.onchange = togglePair;
   togglePair();
@@ -644,28 +709,55 @@ function intakePanel(current, busy) {
     list([...request.formats, ...request.alternatives, ...(request.access_constraints ? [request.access_constraints] : [])]),
     ...(busy ? [] : [intakeUpload(current, request)])));
 
+  const reviews = new Map((state.assessment?.resource_reviews || []).map((item) => [item.resource_id, item]));
+  const usefulness = {primary: "Primary material", supporting: "Useful context", skip: "Low relevance", uncertain: "Uncertain"};
+  const materials = [];
   for (const item of state.resources) {
     const {name, roles, transfer_allowed: allowed} = item.resource;
-    const isolated = roles.some((role) => ["holdout_reference", "development_reference", "operational_config"].includes(role));
-    const entry = disclosure(name, element("p", isolated ? "Isolated from reasoning" :
-      (roles.map(labelize).join(", ") || "Needs a scientific role") + (allowed ? " · eligible for transfer" : " · local only")));
+    const isolated = roles.some((role) => ISOLATED_ROLES.includes(role));
+    const review = allowed && !isolated ? reviews.get(item.resource_id) : null;
+    const title = (item.resource.source_path || name) + (review ? " · " + usefulness[review.usefulness] : "");
+    const entry = disclosure(title, element("p", isolated ? "Isolated from reasoning" :
+      (roles.map(labelize).join(", ") || (allowed ? "Automatic review" : "No role assigned")) +
+      (allowed ? " · eligible for transfer" : " · local only")));
+    if (review) {
+      const role = ROLE_OPTIONS.find(([value]) => value === uploadRole(review.suggested_role))?.[1];
+      entry.append(element("p", [role, review.reason].filter(Boolean).join(" · ")));
+    } else if (allowed && !isolated) {
+      entry.append(element("p", state.assessment && !state.input_changed ?
+        "No file recommendation was returned." : "Awaiting a file assessment."));
+    }
     if (!busy && !isolated) {
       const form = element("form", "", {className: "form"});
       const choice = select("Confirm scientific role", ROLE_OPTIONS.filter(([role]) =>
-        !["holdout_reference", "development_reference", "operational_config"].includes(role)));
-      choice.input.value = ({historical_input: "input", historical_output: "output"}[roles[0]]) || roles[0] || "";
+        !ISOLATED_ROLES.includes(role)));
+      choice.input.value = uploadRole(roles[0]);
+      const pair = field("Historical pair name", {maxLength: 80, value: item.resource.pair});
+      const syncPair = () => {
+        pair.wrapper.hidden = !isHistorical(choice.input.value);
+        pair.input.required = isHistorical(choice.input.value);
+      };
+      choice.input.onchange = syncPair;
+      syncPair();
       const auth = check("Allow excerpts from this resource when I authorize Codex.");
+      auth.input.required = false;
       auth.input.checked = allowed;
-      form.append(choice.wrapper, auth.wrapper, element("button", "Save resource role"));
+      form.append(choice.wrapper, pair.wrapper, auth.wrapper, element("button", "Save resource role"));
       submit(form, async () => {
         await api(intakeUrl(current, "classify"), {resource_id: item.resource_id,
           metadata: {name, roles: choice.input.value ? [intakeRole(choice.input.value)] : [],
+            pair: isHistorical(choice.input.value) ? pair.input.value : "",
             transfer_allowed: auth.input.checked}});
         await openProject(current.id);
       });
       entry.append(form);
     }
-    section.append(entry);
+    materials.push(entry);
+  }
+  if (materials.length) {
+    const group = disclosure(`Uploaded material (${materials.length})`, ...materials);
+    group.classList.add("intake-resources");
+    section.append(group);
   }
   if (!busy) {
     if (current.project_conventions.version !== state.project_conventions.version) {
@@ -682,6 +774,8 @@ function intakePanel(current, busy) {
     const objective = field("What are you trying to produce or decide?", {tag: "textarea", rows: 3, value: state.intent.objective});
     const downstream = field("Downstream use", {value: state.intent.downstream_use});
     const context = field("Anything else HIKARI should know?", {tag: "textarea", rows: 3, value: state.intent.context});
+    const fileLimit = field("Attachment limit", {type: "number", required: true,
+      min: Math.max(1, state.resources.length), max: MAX_INTAKE_FILES, value: state.intent.limits.max_resources});
     const liveEvidence = check("Allow live evidence as an option for this workflow. Each run still requires separate authorization.");
     liveEvidence.input.checked = state.intent.allow_live_evidence;
     const outputs = element("fieldset");
@@ -693,11 +787,12 @@ function intakePanel(current, busy) {
       outputs.append(option.wrapper);
       return {id, selected: option.input};
     });
-    edit.append(objective.wrapper, downstream.wrapper, context.wrapper, outputs, liveEvidence.wrapper,
+    edit.append(objective.wrapper, downstream.wrapper, context.wrapper, fileLimit.wrapper, outputs, liveEvidence.wrapper,
       element("button", "Save corrected intent"));
     submit(edit, async () => {
       await api(intakeUrl(current, "revise"), {
         objective: objective.input.value, downstream_use: downstream.input.value, context: context.input.value,
+        max_resources: fileLimit.input.valueAsNumber,
         allow_live_evidence: liveEvidence.input.checked,
         desired_deliverables: types.filter((item) => item.selected.checked).map((item) => item.id),
       });
@@ -715,7 +810,9 @@ function intakePanel(current, busy) {
     }
     if (action) {
       const form = element("form", "", {className: "form"});
-      const auth = check("I authorize sending this objective, responses, and selected resource excerpts to Codex.");
+      const auth = check(action === "build" ?
+        "I authorize sending this intake, authorized historical task inputs, and selected output and supporting excerpts to Codex." :
+        "I authorize sending this objective, responses, and selected resource excerpts to Codex.");
       auth.input.required = action !== "recover";
       const assume = check("I acknowledge the documented provisional assumptions for a supervised pilot.");
       const hasAssumptions = state.unresolved.some((item) => item.severity === "pilot_compatible");

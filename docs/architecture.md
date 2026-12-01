@@ -57,6 +57,13 @@ keeps responsibility for executable capabilities. The browser maintains
 separate workflow scopes and versioned shared project conventions. See the
 [scientific intent architecture and capability audit](scientific_intent.md).
 
+Folder intake keeps relative source paths and associates historical pairs
+within task folders. The assessment receives bounded previews of all eligible
+files and records per-file recommendations. User-selected roles take precedence.
+Eligible primary and supporting recommendations can supply excerpts to guided
+formulation and demonstration adaptation. Evaluation and operational partitions
+stay outside reasoning requests.
+
 Before a guided build, the tool-free reasoning backend proposes a pilot sequence.
 A deterministic verifier checks it against the compiler order, capability catalog,
 artifact contracts, authorization scope, and the brief's scientific gates.

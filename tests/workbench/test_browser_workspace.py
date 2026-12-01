@@ -196,13 +196,16 @@ def _finished(send, url: str) -> dict:
     pytest.fail("Browser job did not finish")
 
 
-def test_browser_serves_the_workflow_diagram_module(browser_api) -> None:
+def test_browser_serves_workbench_modules(browser_api) -> None:
     send, _ = browser_api
     assert b'type="module"' in send("GET", "/")[1]
-    assert b'from "./workflow-diagram.mjs"' in send("GET", "/assets/app.js")[1]
-    status, script = send("GET", "/assets/workflow-diagram.mjs")
-    assert status == 200
-    assert b"export function workflowDiagram" in script
+    _, app = send("GET", "/assets/app.js")
+    for name, export in (("workflow-diagram.mjs", b"function workflowDiagram"),
+                         ("upload-files.mjs", b"function droppedFiles")):
+        assert f'from "./{name}"'.encode() in app
+        status, script = send("GET", f"/assets/{name}")
+        assert status == 200
+        assert export in script
 
 
 @pytest.mark.parametrize("action", ["attach", "explore"])
@@ -309,7 +312,19 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     from hikari.initialization.models import OnboardingMode
 
     observed = []
-    backend = synthetic_backend(observed)
+    base_backend = synthetic_backend(observed)
+
+    def respond(request):
+        output = base_backend.reason(request).structured_output
+        if "-round-" in request.request_id:
+            review = next(item for item in request.context["resource_inventory"] if item["name"] == "review.txt")
+            return {**output, "resource_reviews": [{
+                "resource_id": review["resource_id"], "suggested_role": "reviewed_example",
+                "usefulness": "supporting", "reason": "Documents accepted evidence.",
+            }]}
+        return output
+
+    backend = MockReasoningBackend(respond)
     engine = Elicitation(tmp_path / "intake", backend)
     mode = OnboardingMode.HYBRID if objective else OnboardingMode.DEMONSTRATION_DRIVEN
     session = engine.start(IntakeInput(
@@ -318,9 +333,11 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     for name, role, content in (
         ("earlier.json", "historical_input", b'{"region": "fictional"}'),
         ("records.csv", "historical_output", b"temperature\n12\n"),
+        ("review.txt", None, b"Observed value appears in the station report."),
     ):
         session = engine.attach(session.session_id, IntakeResource.model_validate({
-            "name": name, "roles": [role], "pair": "earlier", "transfer_allowed": True,
+            "name": name, "roles": [role] if role else [], "pair": "earlier" if role else "",
+            "transfer_allowed": True,
         }), content)
     engine.advance(session.session_id, authorized=True)
     engine.assess_feasibility(session.session_id, authorized=True)
@@ -330,6 +347,8 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     )
     assert outcome.mode == mode and outcome.package.demonstration_ids
     assert observed[0]["scientific_task_brief"]["session_id"] == brief.session_id
+    assert [item["name"] for item in observed[0]["supporting_materials"]] == ["review.txt"]
+    assert "station report" in observed[0]["supporting_materials"][0]["excerpts"]
 
 
 def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None:

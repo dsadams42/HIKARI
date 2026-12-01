@@ -109,6 +109,7 @@ class IntakeRevisionRequest(WireModel):
     context: str = Field(max_length=7000)
     allow_live_evidence: bool | None = None
     desired_deliverables: tuple[Deliverable, ...] | None = Field(default=None, max_length=7)
+    max_resources: int | None = None
 
 
 class IntakeExploreRequest(WireModel):
@@ -260,6 +261,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             "app.css": (STATIC / "app.css", "text/css"),
             "app.js": (STATIC / "app.js", "text/javascript"),
             "workflow-diagram.mjs": (STATIC / "workflow-diagram.mjs", "text/javascript"),
+            "upload-files.mjs": (STATIC / "upload-files.mjs", "text/javascript"),
             "emblem.svg": (PROJECT_ROOT / "assets" / "branding" / "hikari-emblem.svg", "image/svg+xml"),
         }
         path, media_type = assets[filename]
@@ -418,7 +420,10 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         elif action == "classify":
             payload = await request.json()
             resource = IntakeResource.model_validate(payload["metadata"])
-            session = engine.classify(session_id, payload["resource_id"], resource.roles, transfer_allowed=resource.transfer_allowed)
+            session = engine.classify(
+                session_id, payload["resource_id"], resource.roles, transfer_allowed=resource.transfer_allowed,
+                pair=resource.pair if "pair" in resource.model_fields_set else None,
+            )
         elif action == "respond":
             session = engine.respond(session_id, ScientistResponse.model_validate(await request.json()))
         elif action == "revise":

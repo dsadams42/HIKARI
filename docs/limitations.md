@@ -9,6 +9,10 @@
 - Guided intake persists questions, resource assessments and workflow versions.
   Exact-equivalent deduplication and stage guards backstop model judgments.
   Paraphrased questions and inferred scientific conflicts still need review.
+  File usefulness recommendations rely on bounded previews. Files with little
+  extractable content or unclear scope may need a scientist's classification.
+  Guided adaptation includes authorized historical task inputs in full.
+  Large demonstration sets may exceed the reasoning provider's context limit.
 - Audit, acquisition briefs, boundary comparison and feasibility reporting have
   operator contracts. Automatic execution of these reports from a compiled
   guided package is unavailable. The compiler surfaces that gap before launch.

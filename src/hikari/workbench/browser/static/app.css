@@ -56,6 +56,7 @@ button:disabled { opacity: .6; cursor: wait; }
 .drop { display: grid; justify-items: center; text-align: center; gap: .48rem; padding: 1.45rem .75rem; border: 2px dashed #7c9db4; border-radius: .65rem; background: #f3faff; }
 .drop.over { border-color: var(--primary); background: #d9f0ff; }
 .drop span, .muted, dd, small { color: var(--muted); }
+.upload-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
 .file-button { position: relative; }
 .file-button:focus-within { outline: 3px solid var(--primary); outline-offset: 3px; }
 .file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
@@ -66,7 +67,9 @@ dd { margin: .15rem 0 1rem; }
 .upload-row > strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .upload-row label { font-size: .86rem; }
 .upload-row button { padding: .43rem .6rem; }
+.uploads { max-height: 26rem; overflow-y: auto; padding-right: .35rem; }
 .uploads:empty { display: none; }
+.intake-resources summary { overflow-wrap: anywhere; }
 .job-status, #notice { margin-bottom: 1rem; border-radius: .55rem; padding: .75rem 1rem; overflow-wrap: anywhere; }
 .job-status { display: flex; gap: .7rem; align-items: center; background: var(--soft); border: 1px solid #a7d7f0; }
 #notice { border: 1px solid #f2a6a6; background: #fff1f1; color: #861a21; }

@@ -24,6 +24,7 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 - [ ] Execute a frozen transfer benchmark using independently authored requirements and evidence.
 
 - [x] Add mixed upload onboarding, background workflow drafts, and persistent project tabs.
+- [x] Accept task folders and review eligible file previews for usefulness during guided intake.
 - [x] Connect project approval, package-derived task fields, evidence review, and export.
 - [ ] Verify live Codex onboarding and discovery in the new workbench on an authorized public-data task.
 - [ ] Add direct migration of existing Streamlit projects and collection-level recovery to the browser workbench.

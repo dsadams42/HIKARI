@@ -75,12 +75,13 @@ def build_guided_workflow(
     # Record the exact reviewed brief even if preparation or reasoning subsequently fails.
     (output / "scientific-task-brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
     collection = _demonstrations(engine, session, output)
-    supporting = tuple(item for item in engine.supporting_materials(session)
-                       if not set(item["roles"]) & {"historical_input", "historical_output"})
+    supporting = engine.supporting_materials(session, include_historical=False)
     if collection is not None:
         mode = OnboardingMode.HYBRID if session.intent.objective else OnboardingMode.DEMONSTRATION_DRIVEN
     elif session.intent.mode is OnboardingMode.DEMONSTRATION_DRIVEN:
-        raise ValueError("Demonstration-driven intake requires at least one authorized historical pair.")
+        if not session.intent.objective:
+            raise ValueError("Confirm at least one authorized historical pair or add a scientific objective.")
+        mode = OnboardingMode.OBJECTIVE_DRIVEN
     else:
         mode = session.intent.mode
     request = ProjectInitializationRequest(

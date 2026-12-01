@@ -47,11 +47,11 @@ def _redact(value: Any) -> Any:
 
 def task_brief_context(brief: ScientificTaskBrief) -> dict[str, Any]:
     payload = brief.model_dump(mode="json")
+    eligible = [resource for resource in brief.resources if resource.eligible_for_reasoning]
     payload["resources"] = [
-        resource.model_dump(mode="json") for resource in brief.resources
-        if resource.resource.transfer_allowed and resource.resource.roles
-        and not set(resource.resource.roles) & {"development_reference", "holdout_reference", "operational_config"}
+        resource.model_dump(mode="json") for resource in eligible if resource.resource.roles
     ]
+    payload["assessment"] = brief.assessment.transfer_view({resource.resource_id for resource in eligible})
     return _redact(payload)
 
 

@@ -38,11 +38,16 @@
             </select>
           </label>
           <div id="drop" class="drop">
-            <strong>Drop project files here</strong>
+            <strong>Drop project files or folders here</strong>
             <span>Past task examples, downstream requirements, and supporting documents</span>
-            <label class="button secondary file-button">Browse files
-              <input id="files" type="file" multiple accept=".json,.geojson,.csv,.tsv,.txt,.md,.pdf,.html,.htm,.xls,.xlsx">
-            </label>
+            <div class="upload-actions">
+              <label class="button secondary file-button">Browse files
+                <input id="files" type="file" multiple accept=".json,.geojson,.csv,.tsv,.txt,.log,.md,.pdf,.html,.htm,.xls,.xlsx">
+              </label>
+              <label class="button secondary file-button">Browse folder
+                <input id="folder" type="file" webkitdirectory multiple>
+              </label>
+            </div>
           </div>
           <div id="uploads" class="uploads"></div>
           <details><summary>Add context</summary>
@@ -57,13 +62,13 @@
           <h2>What to bring</h2>
           <dl>
             <dt>Historical examples</dt>
-            <dd>Pair a previous task’s JSON instructions with its CSV results. Matching names such as <code>north-input.json</code> and <code>north-output.csv</code> help HIKARI suggest pairs.</dd>
+            <dd>Task folders can contain <code>input.json</code> and <code>output.csv</code>. Individual files can use matching names such as <code>north-input.json</code> and <code>north-output.csv</code>.</dd>
             <dt>Downstream requirements</dt>
             <dd>Include a data dictionary, import template, methods document, or file your next system already accepts.</dd>
             <dt>Supporting context</dt>
             <dd>Add source documents, review notes, or a description of what you’ll do with the results.</dd>
           </dl>
-          <p class="muted">Bring a representative sample. Guided intake accepts up to 12 files by default, up to 8 MiB each.</p>
+          <p class="muted">Add up to 120 files, up to 8 MiB each. Guided intake can recommend how to use each eligible file.</p>
         </aside>
       </div>
     </section>

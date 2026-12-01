@@ -222,13 +222,18 @@ within the workbench for each operation.
 
 ### Upload-first browser workbench
 
-1. Open **Get started** and name the project. Drop the earlier JSON task instructions and the
-   corresponding CSV outputs into the drop zone. The browser suggests pairs by matching
-   filenames. Use the same pair name on both files, or reassign an item to **Downstream
-   requirements** or **Supporting context**. Provide an objective to start without examples.
-2. Include downstream import templates, methods, or data dictionaries to explain what the
-   collected data must support. The workbench preserves original uploads and prepares bounded
-   excerpts. Check the parsing notes for incomplete or omitted excerpts.
+1. Open **Get started** and name the project. Drop a collection of task folders
+   into the drop zone, use **Browse folder**, or select individual files. The browser pairs
+   `input.json` and `output.csv` inside each task folder and suggests pairs for
+   matching individual filenames. Attach up to 120 files, each up to 8 MiB.
+   Provide an objective to start without project material.
+2. Include downstream templates, methods, review examples, or other supporting
+   material. Choose a role for a file or leave it for HIKARI to assess. When you
+   authorize reasoning, HIKARI reviews a bounded preview of each eligible file.
+   **Uploaded material** shows the recommended role, usefulness, and reason. It
+   also lets you assign a role or change a pair. HIKARI can use eligible files
+   recommended as primary or supporting material in the build. Existing intakes
+   can raise their attachment limit under **Correct the intent or add context**.
 3. Start guided intake, review the interpretation, and run **Check workflow feasibility**.
    For a supported compiled pilot, authorize processing for **Build my workflow**.
    The named project tab tracks the build

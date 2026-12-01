@@ -144,3 +144,110 @@ def test_scientist_pins_deliverable_even_if_model_expands_scope(tmp_path):
     ))
     updated = engine.advance(session.session_id, authorized=True)
     assert updated.assessment.deliverables == ("observations",)
+
+
+def test_folder_intake_preserves_relative_paths_and_shared_content(tmp_path):
+    engine = Elicitation(tmp_path)
+    session = engine.start(IntakeInput(project_id="earth", workflow_id="records", objective="Collect records."))
+    for index in range(98):
+        resource = IntakeResource(
+            name="review.json", source_path=f"bundle/example-{index}/review.json",
+        )
+        session = engine.attach(session.session_id, resource, b'{"review": "shared"}')
+    assert len(session.resources) == 98
+    assert session.resources[-1].resource.source_path == "bundle/example-97/review.json"
+    assert len({item.sha256 for item in session.resources}) == 1
+    with pytest.raises(ValueError, match="already attached"):
+        engine.attach(session.session_id, resource, b'{"review": "shared"}')
+
+
+def test_intake_reviews_eligible_unclassified_files_and_uses_scientific_selections(tmp_path):
+    def respond(request):
+        inventory = {item["name"]: item for item in request.context["resource_inventory"]}
+        assert set(inventory) == {"review.json", "notes.txt", "trace.log"}
+        assert "Missing supporting excerpt" in inventory["review.json"]["preview"]
+        assert "[REDACTED]" in inventory["review.json"]["preview"]
+        assert "DO-NOT-SEND" not in request.model_dump_json()
+        assert "Last scientific note" in inventory["notes.txt"]["preview"]
+        assert "worker startup" in inventory["trace.log"]["preview"]
+        return {**report(questions=False), "resource_reviews": [
+            {"resource_id": inventory["review.json"]["resource_id"], "suggested_role": "rejected_example",
+             "usefulness": "supporting", "reason": "Shows why a candidate was rejected."},
+            {"resource_id": inventory["notes.txt"]["resource_id"], "suggested_role": "context",
+             "usefulness": "uncertain", "reason": "The scope is unclear."},
+            {"resource_id": inventory["trace.log"]["resource_id"], "suggested_role": "operational_config",
+             "usefulness": "skip", "reason": "Shows startup diagnostics."},
+            {"resource_id": "resource-invented", "suggested_role": "context",
+             "usefulness": "primary", "reason": "No attached file."},
+        ]}
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(respond))
+    session = engine.start(IntakeInput(project_id="earth", workflow_id="review", objective="Review observations."))
+    for name, roles, allowed, content in (
+        ("review.json", (), True, b'{"reason":"Missing supporting excerpt","password":"DO-NOT-SEND"}'),
+        ("trace.log", (), True, b"worker startup"),
+        ("holdout.json", ("holdout_reference",), True, b'{"private":"DO-NOT-SEND-HOLDOUT"}'),
+        ("local.txt", (), False, b"DO-NOT-SEND-LOCAL"),
+        ("notes.txt", (), True, b"Last scientific note"),
+    ):
+        session = engine.attach(session.session_id, IntakeResource(
+            name=name, roles=roles, transfer_allowed=allowed,
+        ), content)
+    session = engine.advance(session.session_id, authorized=True)
+    assert len(session.assessment.resource_reviews) == 3
+    assert not session.resources[0].resource.roles
+    material, = engine.supporting_materials(engine.load(session.session_id))
+    assert material["name"] == "review.json"
+    assert material["roles"] == ("rejected_example",)
+    assert "Missing supporting excerpt" in material["excerpts"]
+    assert "DO-NOT-SEND" not in material["excerpts"]
+    engine.classify(session.session_id, session.resources[0].resource_id, (), transfer_allowed=False)
+    assert not engine.supporting_materials(engine.load(session.session_id))
+
+
+def test_revoked_file_quote_is_omitted_from_reassessment(tmp_path):
+    excerpt = "Example contributor's distinctive quoted text."
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        files = request.context["resource_inventory"]
+        if not files:
+            return report()
+        return {**report(), "proposed_resolutions": [{
+            "issue_id": "stable-keys", "resource_id": files[0]["resource_id"],
+            "proposed_answer": "Preserve stable keys.", "supporting_excerpt": excerpt,
+        }]}
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(respond))
+    session = engine.start(IntakeInput(project_id="earth", workflow_id="records", objective="Collect records."))
+    session = engine.attach(session.session_id, IntakeResource(
+        name="notes.txt", roles=("context",), transfer_allowed=True,
+    ), excerpt.encode())
+    session = engine.advance(session.session_id, authorized=True)
+    assert session.assessment.proposed_resolutions[0].supporting_excerpt == excerpt
+    engine.classify(session.session_id, session.resources[0].resource_id, ("context",), transfer_allowed=False)
+    engine.advance(session.session_id, authorized=True)
+    assert excerpt not in requests[1].model_dump_json()
+
+
+def test_selected_unreadable_workbook_does_not_block_other_material(tmp_path):
+    def respond(request):
+        workbook = next(item for item in request.context["resource_inventory"] if item["name"] == "broken.xlsx")
+        return {**report(questions=False), "resource_reviews": [{
+            "resource_id": workbook["resource_id"], "suggested_role": "context",
+            "usefulness": "supporting", "reason": "Could document the expected fields.",
+        }]}
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(respond))
+    session = engine.start(IntakeInput(project_id="earth", workflow_id="records", objective="Collect records."))
+    session = engine.attach(session.session_id, IntakeResource(
+        name="broken.xlsx", transfer_allowed=True,
+    ), b"invalid workbook")
+    session = engine.attach(session.session_id, IntakeResource(
+        name="notes.txt", roles=("context",), transfer_allowed=True,
+    ), b"Useful methodology note")
+    session = engine.advance(session.session_id, authorized=True)
+    workbook, notes = engine.supporting_materials(session)
+    assert workbook["parsing"] == "not_parsed"
+    assert notes["excerpts"] == "Useful methodology note"

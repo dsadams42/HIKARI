@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 import re
 import sqlite3
@@ -21,6 +23,7 @@ from hikari.demonstrations.profiling import profile_csv
 from hikari.evidence.models import ArtifactType, SourceArtifact
 from hikari.evidence.parsing import EvidenceParseError, parse_evidence
 from hikari.initialization.elicitation_models import (
+    HISTORICAL_ROLES,
     ISOLATED_ROLES,
     Deliverable,
     IntakeInput,
@@ -41,7 +44,7 @@ from hikari.initialization.workflow_plan_models import ProposedWorkflow, Workflo
 
 
 _MEDIA_TYPES = {
-    ".txt": "text/plain", ".md": "text/markdown", ".json": "application/json",
+    ".txt": "text/plain", ".log": "text/plain", ".md": "text/markdown", ".json": "application/json",
     ".geojson": "application/json", ".csv": "text/csv", ".tsv": "text/tab-separated-values",
     ".pdf": "application/pdf", ".html": "text/html", ".htm": "text/html",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -204,12 +207,19 @@ class Elicitation:
     def revise(
         self, session_id: str, *, objective: str, downstream_use: str, context: str,
         allow_live_evidence: bool | None = None, desired_deliverables: tuple[Deliverable, ...] | None = None,
+        max_resources: int | None = None,
     ) -> IntakeSession:
         session = self.load(session_id)
+        limits = session.intent.limits.model_dump()
+        if max_resources is not None:
+            if max_resources < len(session.resources):
+                raise ValueError("The limit must accommodate the files already attached.")
+            limits["max_resources"] = max_resources
         intent = IntakeInput.model_validate({
             **session.intent.model_dump(), "objective": objective, "downstream_use": downstream_use, "context": context,
             "allow_live_evidence": session.intent.allow_live_evidence if allow_live_evidence is None else allow_live_evidence,
             "desired_deliverables": session.intent.desired_deliverables if desired_deliverables is None else desired_deliverables,
+            "limits": limits,
         })
         if intent == session.intent:
             return session
@@ -247,8 +257,12 @@ class Elicitation:
             if not set(resource.roles).intersection(requests[resource.request_id].roles):
                 raise ValueError("The resource role does not answer the selected request.")
         digest = hashlib.sha256(content).hexdigest()
-        if any(item.sha256 == digest for item in session.resources):
-            raise ValueError("This exact resource is already attached.")
+        for item in session.resources:
+            prior_path = item.resource.source_path
+            if resource.source_path and resource.source_path == prior_path:
+                raise ValueError("This resource path is already attached.")
+            if item.sha256 == digest and not (resource.source_path and prior_path):
+                raise ValueError("This exact resource is already attached.")
         record = ResourceRecord(
             resource_id=f"resource-{uuid4().hex}", resource=resource, sha256=digest, byte_count=len(content),
         )
@@ -261,7 +275,10 @@ class Elicitation:
         return self._persist(session, revised, "resource_attached", resource_hash=digest, isolated=isolated,
                              artifact_write=(path, content))
 
-    def classify(self, session_id: str, resource_id: str, roles: tuple[Role, ...], *, transfer_allowed: bool) -> IntakeSession:
+    def classify(
+        self, session_id: str, resource_id: str, roles: tuple[Role, ...], *,
+        transfer_allowed: bool, pair: str | None = None,
+    ) -> IntakeSession:
         session = self.load(session_id)
         record = next((item for item in session.resources if item.resource_id == resource_id), None)
         if record is None:
@@ -270,6 +287,7 @@ class Elicitation:
             raise ValueError("Evaluation and operational resources require a separate access partition at upload.")
         updated = record.model_copy(update={"resource": IntakeResource.model_validate({
             **record.resource.model_dump(), "roles": roles, "transfer_allowed": transfer_allowed,
+            "pair": record.resource.pair if pair is None else pair,
         })})
         return self._change(
             session, "resource_classified",
@@ -292,6 +310,9 @@ class Elicitation:
     def approved_content(self, record: ResourceRecord) -> bytes:
         if self._isolated(record) or not (record.resource.roles and record.resource.transfer_allowed):
             raise ValueError("Classify and authorize this resource before sending it for reasoning.")
+        return self._read_resource(record)
+
+    def _read_resource(self, record: ResourceRecord) -> bytes:
         path = self._artifact_path(record)
         with path.open("rb") as stream:
             content = stream.read(MAX_ARTIFACT_BYTES + 1)
@@ -299,31 +320,80 @@ class Elicitation:
             raise ValueError("Intake resource was modified after upload.")
         return content
 
-    def supporting_materials(self, session: IntakeSession) -> tuple[dict[str, Any], ...]:
+    def _resource_inventory(self, session: IntakeSession) -> tuple[dict[str, Any], ...]:
+        inventory = []
+        for record in session.resources:
+            resource = record.resource
+            if not record.eligible_for_reasoning:
+                continue
+            suffix = Path(resource.name).suffix.lower()
+            media_type = _MEDIA_TYPES.get(suffix)
+            content = self._read_resource(record)
+            preview = ""
+            try:
+                if media_type == "application/json":
+                    preview = json.dumps(_redact(json.loads(content)), ensure_ascii=False)
+                elif media_type in {"text/csv", "text/tab-separated-values"}:
+                    text = content[:32_000].decode("utf-8-sig", errors="replace")
+                    reader = csv.reader(io.StringIO(text), delimiter="\t" if suffix == ".tsv" else ",")
+                    columns = next(reader, [])
+                    preview = json.dumps({
+                        "columns": columns[:40],
+                        "sample": _redact(dict(zip(columns, next(reader, [])))),
+                    }, ensure_ascii=False)
+                elif suffix == ".log":
+                    preview = content[:4096].decode("utf-8-sig", errors="replace")
+                elif media_type:
+                    parsed = parse_evidence(self._source_artifact(record, media_type), content)
+                    preview = "\n".join(item.content[:400] for item in parsed.fragments[:4])
+            except (EvidenceParseError, ValueError, RecursionError, csv.Error):
+                pass
+            inventory.append({
+                "resource_id": record.resource_id, "name": resource.name, "source_path": resource.source_path,
+                "roles": resource.roles, "historical_pair": resource.pair or None, "bytes": record.byte_count,
+                "preview": _redact_text(preview)[:800],
+            })
+        return tuple(inventory)
+
+    @staticmethod
+    def _source_artifact(record: ResourceRecord, media_type: str | None) -> SourceArtifact:
+        return SourceArtifact(
+            artifact_id=record.resource_id, source_uri=f"intake:{record.resource_id}",
+            artifact_type=ArtifactType.DOCUMENT, content_hash=record.sha256,
+            media_type=media_type, local_path="managed",
+        )
+
+    def supporting_materials(
+        self, session: IntakeSession, *, include_historical: bool = True,
+    ) -> tuple[dict[str, Any], ...]:
+        reviews = {
+            item.resource_id: item for item in session.assessment.resource_reviews
+        } if session.assessment else {}
+        selected = []
+        for record in session.resources:
+            if not record.eligible_for_reasoning:
+                continue
+            roles = record.resource.roles
+            review = reviews.get(record.resource_id)
+            if not roles and review and review.usefulness in {"primary", "supporting"}:
+                suggestion = review.suggested_role
+                if suggestion and suggestion not in ISOLATED_ROLES | HISTORICAL_ROLES:
+                    roles = (suggestion,)
+            if roles and (include_historical or not set(roles) & HISTORICAL_ROLES):
+                selected.append((record, roles))
         materials = []
         remaining = 24_000
-        for record in session.resources:
-            if not (record.resource.roles and record.resource.transfer_allowed) or self._isolated(record):
-                continue
-            artifact = SourceArtifact(
-                artifact_id=record.resource_id, source_uri=f"intake:{record.resource_id}",
-                artifact_type=ArtifactType.DOCUMENT, content_hash=record.sha256,
-                media_type=_MEDIA_TYPES.get(Path(record.resource.name).suffix.lower()), local_path="managed",
-            )
+        for index, (record, roles) in enumerate(selected):
+            suffix = Path(record.resource.name).suffix.lower()
+            artifact = self._source_artifact(record, _MEDIA_TYPES.get(suffix))
+            allowance = min(3200, remaining // (len(selected) - index))
             excerpt = ""
             classification = "not_parsed"
             profile = ""
-            if artifact.media_type and remaining > 0:
-                content = self.approved_content(record)
-                try:
-                    parsed = parse_evidence(artifact, content)
-                except EvidenceParseError:
-                    pass
-                else:
-                    excerpt = "\n".join(fragment.content[:900] for fragment in parsed.fragments[:12])[:min(3000, remaining)]
-                    classification = parsed.classification.value
+            if artifact.media_type and allowance:
+                content = self._read_resource(record)
                 if artifact.media_type == "text/csv":
-                    excerpt = ""
+                    classification = "structured"
                     if len(content) <= 128_000:
                         try:
                             profile = json.dumps(
@@ -334,25 +404,35 @@ class Elicitation:
                             classification += "_profile_unavailable"
                     else:
                         classification += "_profile_requires_sample"
-                elif artifact.media_type == "application/json" and "historical_input" in record.resource.roles:
-                    excerpt = ""
-                    if len(content) <= 128_000:
-                        try:
-                            parsed_input = json.loads(content)
-                            if isinstance(parsed_input, dict):
-                                profile = json.dumps({
-                                    "configuration": _redact(parsed_input),
-                                    "profile": _safe_input_profile(parsed_input).model_dump(mode="json"),
-                                }, ensure_ascii=False)
-                        except (ValueError, RecursionError):
-                            classification += "_profile_unavailable"
-                profile = profile[:min(3200, remaining)]
-                excerpt = excerpt[:max(0, remaining - len(profile))]
+                elif artifact.media_type == "application/json":
+                    try:
+                        parsed_input = json.loads(content)
+                        if "historical_input" in roles and isinstance(parsed_input, dict) and len(content) <= 128_000:
+                            profile = json.dumps({
+                                "configuration": _redact(parsed_input),
+                                "profile": _safe_input_profile(parsed_input).model_dump(mode="json"),
+                            }, ensure_ascii=False)
+                        else:
+                            excerpt = json.dumps(_redact(parsed_input), ensure_ascii=False)
+                        classification = "structured"
+                    except (ValueError, RecursionError):
+                        classification += "_profile_unavailable"
+                else:
+                    try:
+                        parsed = parse_evidence(artifact, content)
+                    except ValueError:
+                        pass
+                    else:
+                        excerpt = "\n".join(fragment.content[:900] for fragment in parsed.fragments[:12])
+                        classification = parsed.classification.value
+                profile = _redact_text(profile)[:allowance]
+                excerpt = _redact_text(excerpt)[:allowance - len(profile)]
                 remaining -= len(excerpt) + len(profile)
             materials.append({
-                "artifact_id": record.resource_id, "name": record.resource.name, "roles": record.resource.roles,
+                "artifact_id": record.resource_id, "name": record.resource.name, "roles": roles,
+                "source_path": record.resource.source_path,
                 "sha256": record.sha256, "parsing": classification,
-                "excerpts": _redact_text(excerpt), "deterministic_profile": _redact_text(profile),
+                "excerpts": excerpt, "deterministic_profile": profile,
                 "historical_pair": record.resource.pair or None,
             })
         return tuple(materials)
@@ -384,17 +464,20 @@ class Elicitation:
         if not session.input_changed:
             raise ValueError("Provide a clarification, resource, or correction before reassessing the intake.")
         if not session.intent.objective and not any(
-            set(item.resource.roles) & {"historical_input", "historical_output"}
-            and item.resource.transfer_allowed for item in session.resources
+            item.eligible_for_reasoning for item in session.resources
         ):
-            raise ValueError("Provide authorized historical examples or describe the objective before interpretation.")
+            raise ValueError("Provide authorized project material or describe the objective before interpretation.")
         capability_registry = default_capability_registry()
         materials = self.supporting_materials(session)
+        inventory = self._resource_inventory(session)
+        reviewable_ids = {item["resource_id"] for item in inventory}
+        previous = session.assessment.transfer_view(reviewable_ids) if session.assessment else None
         context = _safe_text({
             "intent": session.intent.model_dump(mode="json"),
             "confirmed_project_conventions": session.project_conventions.model_dump(mode="json"),
             "supplied_resources": list(materials),
-            "previous_assessment": session.assessment.model_dump(mode="json") if session.assessment else None,
+            "resource_inventory": list(inventory),
+            "previous_assessment": previous,
             "unresolved": [item.model_dump(mode="json") for item in session.unresolved],
             "scientist_responses": [item.model_dump(mode="json") for item in session.responses[-24:]],
         })
@@ -419,6 +502,12 @@ class Elicitation:
                 "For supported operations copy exact capability_id values from the registry. Use a new ID only "
                 "for a genuinely unavailable capability. Describe substeps in requirements, not invented identifiers.",
                 "Use supplied resource IDs for references. Never invent a resource or scientific approval.",
+                "Review each resource_inventory entry exactly once in resource_reviews. Use its preview and any "
+                "supplied_resources excerpt to suggest a role and rate its usefulness for learning this workflow. "
+                "Use primary for material central to the task, supporting for useful context or decision examples, "
+                "skip for redundant or operational material, and uncertain when the preview is insufficient. "
+                "Keep each reason brief. Distinguish review decisions, including negative examples, from final results. "
+                "Preserve existing historical pairs and flag ambiguous pairing instead of inventing one.",
                 "Use proposed_resolutions for issues an authorized resource appears to answer. Quote the supporting "
                 "excerpt. These are suggestions for the scientist to confirm, not closed questions.",
                 "Use blocking severity for unresolved scientific choices that prevent defensible execution.",
@@ -449,7 +538,7 @@ class Elicitation:
             assessment = Understanding.model_validate(result.structured_output)
             if session.intent.desired_deliverables:
                 assessment = assessment.model_copy(update={"deliverables": session.intent.desired_deliverables})
-            visible_refs = {item["artifact_id"] for item in materials}
+            visible_refs = reviewable_ids
             missing_provenance = any(
                 set(item.supporting_refs) - visible_refs for item in assessment.requirements
             ) or any(
@@ -470,12 +559,19 @@ class Elicitation:
                     }) for issue in assessment.issues),
                 })
             resource_text = {
-                item["artifact_id"]: f"{item['excerpts']}\n{item['deterministic_profile']}" for item in materials
+                item["resource_id"]: item["preview"] for item in inventory
             }
+            for item in materials:
+                resource_text[item["artifact_id"]] += f"\n{item['excerpts']}\n{item['deterministic_profile']}"
             resolution_candidates = tuple(item for item in assessment.proposed_resolutions
                 if item.resource_id in resource_text
                 and " ".join(item.supporting_excerpt.split()) in " ".join(resource_text[item.resource_id].split()))
-            assessment = assessment.model_copy(update={"proposed_resolutions": resolution_candidates})
+            reviews = {
+                item.resource_id: item for item in assessment.resource_reviews if item.resource_id in reviewable_ids
+            }
+            assessment = assessment.model_copy(update={
+                "proposed_resolutions": resolution_candidates, "resource_reviews": tuple(reviews.values()),
+            })
         except Exception as exc:
             if isinstance(exc, ValidationError):
                 diagnostic_paths = tuple(
@@ -537,9 +633,10 @@ class Elicitation:
             raise ValueError("The workflow feasibility reasoning budget is exhausted.")
         call_number = session.feasibility_calls + 1
         materials = self.supporting_materials(session)
+        eligible_ids = {item.resource_id for item in session.resources if item.eligible_for_reasoning}
         context = _safe_text({
             "intent": session.intent.model_dump(mode="json"),
-            "assessment": session.assessment.model_dump(mode="json"),
+            "assessment": session.assessment.transfer_view(eligible_ids),
             "scientific_decisions": [item.model_dump(mode="json") for item in session.responses[-24:]],
             "open_issues": [item.model_dump(mode="json") for item in session.unresolved],
             "shared_conventions": session.project_conventions.model_dump(mode="json"),

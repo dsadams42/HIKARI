@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -21,6 +21,8 @@ Role = Literal[
     "correction", "exploratory_evidence", "development_reference", "holdout_reference", "operational_config",
 ]
 ISOLATED_ROLES = {"development_reference", "holdout_reference", "operational_config"}
+HISTORICAL_ROLES = {"historical_input", "historical_output"}
+MAX_INTAKE_RESOURCES = 120
 Deliverable = Literal[
     "observations", "scientific_audit", "acquisition_brief", "harmonization_package",
     "feasibility_assessment", "evidence_bundle", "other",
@@ -56,7 +58,7 @@ Severity = Literal["blocking", "pilot_compatible", "nonessential", "capability_g
 class IntakeLimits(IntakeModel):
     max_reasoning_calls: int = Field(default=6, ge=1, le=12)
     max_feasibility_calls: int = Field(default=3, ge=1, le=8)
-    max_resources: int = Field(default=12, ge=1, le=24)
+    max_resources: int = Field(default=MAX_INTAKE_RESOURCES, ge=1, le=MAX_INTAKE_RESOURCES)
     max_questions_per_round: int = Field(default=3, ge=1, le=5)
     max_resource_requests_per_round: int = Field(default=2, ge=1, le=4)
     timeout_seconds: int = Field(default=150, ge=15, le=180)
@@ -87,6 +89,7 @@ class IntakeInput(IntakeModel):
 
 class IntakeResource(IntakeModel):
     name: str = Field(min_length=1, max_length=180)
+    source_path: str = Field(default="", max_length=500)
     roles: tuple[Role, ...] = Field(default=(), max_length=8)
     request_id: Id | None = None
     pair: str = Field(default="", max_length=80)
@@ -98,6 +101,11 @@ class IntakeResource(IntakeModel):
             raise ValueError("Keep evaluation and operational resources separate from scientific intake materials.")
         if len(self.roles) != len(set(self.roles)):
             raise ValueError("Resource roles must be unique.")
+        if self.source_path:
+            parts = self.source_path.split("/")
+            if (parts[-1] != self.name or not self.source_path.isprintable()
+                or "\\" in self.source_path or any(part in {"", ".", ".."} for part in parts)):
+                raise ValueError("Supply a relative resource path ending in the file name.")
         return self
 
 
@@ -106,6 +114,10 @@ class ResourceRecord(IntakeModel):
     resource: IntakeResource
     sha256: str = Field(pattern="^[a-f0-9]{64}$")
     byte_count: int = Field(gt=0)
+
+    @property
+    def eligible_for_reasoning(self) -> bool:
+        return self.resource.transfer_allowed and not ISOLATED_ROLES.intersection(self.resource.roles)
 
 
 class Interpretation(IntakeModel):
@@ -167,6 +179,13 @@ class ResolutionCandidate(IntakeModel):
     supporting_excerpt: Text
 
 
+class ResourceReview(IntakeModel):
+    resource_id: Id
+    suggested_role: Role | None = None
+    usefulness: Literal["primary", "supporting", "skip", "uncertain"]
+    reason: str = Field(min_length=1, max_length=240)
+
+
 class Understanding(IntakeModel):
     understanding: Text
     deliverables: tuple[Deliverable, ...] = Field(max_length=8)
@@ -180,6 +199,13 @@ class Understanding(IntakeModel):
     completion_criteria: tuple[Text, ...] = Field(default=(), max_length=12)
     exploratory_objective: Text | None = None
     proposed_resolutions: tuple[ResolutionCandidate, ...] = Field(default=(), max_length=12)
+    resource_reviews: tuple[ResourceReview, ...] = Field(default=(), max_length=MAX_INTAKE_RESOURCES)
+
+    def transfer_view(self, eligible_resource_ids: set[str]) -> dict[str, Any]:
+        payload = self.model_dump(mode="json")
+        for key in ("proposed_resolutions", "resource_reviews"):
+            payload[key] = [entry for entry in payload[key] if entry["resource_id"] in eligible_resource_ids]
+        return payload
 
     @model_validator(mode="after")
     def unique_ids(self) -> Understanding:
