@@ -1,5 +1,27 @@
 # HIKARI Development Log
 
+## 2026-12-01 — Assessment-first file roles
+
+- Made upload-time scientific roles optional and moved routine correction into
+  the file assessment view. File-only intakes can get recommendations before
+  confirming a historical pair or stating an objective for workflow drafting.
+
+## 2026-12-01 — Learning-material review
+
+- Added local pair validation and a scientist-facing material review with stage
+  counts, original-path errors, and a reasoning-budget forecast before model use.
+- Clarified the start screen, added recoverable folder staging and explicit file
+  replacement, shortened clarification, and made the saved draft the main review view.
+- Withdrawing permissions invalidates affected derived context and the eligibility
+  of older drafts for future runs. Safe access corrections are versioned.
+
+## 2026-12-01 — Folder-level eligibility and batched assessment
+
+- Save new browser uploads locally and group the inventory by folder for bulk
+  eligibility changes with per-file exceptions and isolated role enforcement.
+- Track assessment progress and earlier recommendations across authorized batches
+  of up to 60 new files. Guided intake supports up to 480 local attachments.
+
 ## 2026-11-30 — Folder intake and file review
 
 - Raised guided intake to 120 files and added folder selection and drop with relative

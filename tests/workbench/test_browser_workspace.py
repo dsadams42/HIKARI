@@ -84,6 +84,11 @@ def synthetic_backend(exposed):
                     "origin": "model_proposal", "scope": "workflow",
                 }], "issues": [], "resource_requests": [],
                 "acceptance_checks": ["Report only supported measurements."],
+                "resource_reviews": [
+                    {"resource_id": item["resource_id"], "suggested_role": "data_dictionary",
+                     "usefulness": "supporting", "reason": "Describes the meaning of a reported value."}
+                    for item in request.context.get("resource_inventory", []) if item["name"] == "fields.txt"
+                ],
             }
         if request.request_id.startswith("formulation-"):
             assert request.context["scientific_task_brief"]["assessment"]["deliverables"] == ["observations"]
@@ -233,6 +238,41 @@ def test_guided_uploads_accept_files_above_the_json_request_limit(browser_api, a
     assert status == 413
 
 
+def test_guided_uploads_change_eligibility_together_without_running_reasoning(browser_api) -> None:
+    send, exposed = browser_api
+    status, intake = send("POST", "/api/intake-projects", data={
+        "name": "Folder", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "reports", "objective": "Collect measurements."},
+    })
+    assert status == 201, intake
+    endpoint = f"/api/projects/{intake['intent']['project_id']}/intakes/{intake['session_id']}"
+    resource_ids = []
+    for index in range(61):
+        name = f"context-{index}.txt"
+        status, attached = send("POST", endpoint + "/attach?compact=1", data={
+            "name": name, "source_path": "reports/" + name,
+        }, files=[(name, name.encode())])
+        assert status == 200, attached
+        resource_ids.append(attached["resource_id"])
+    detail = send("GET", f"/api/projects/{intake['intent']['project_id']}?workflow=reports")[1]["intake"]
+    payload = {"resource_ids": resource_ids, "transfer_allowed": True, "revision": detail["revision"]}
+    status, _ = send("POST", endpoint + "/transfer", data=payload, origin="https://example.org")
+    assert status == 403
+    status, _ = send("POST", endpoint + "/transfer?workflow=another-workflow", data=payload)
+    assert status == 400
+    status, updated = send("POST", endpoint + "/transfer", data=payload)
+    assert status == 200, updated
+    assert updated["pending_resource_ids"] == resource_ids
+    assert updated["reasoning_calls"] == 0 and not exposed
+    status, _ = send("POST", endpoint + "/transfer", data=payload)
+    assert status == 400
+    status, job = send("POST", endpoint + "/advance", data={"revision": updated["revision"], "authorized": True})
+    assert status == 202, job
+    _finished(send, f"/api/projects/{intake['intent']['project_id']}/jobs/{job['id']}?workflow=reports")
+    assessed = send("GET", f"/api/projects/{intake['intent']['project_id']}?workflow=reports")[1]["intake"]
+    assert assessed["reasoning_calls"] == 2 and not assessed["pending_resource_ids"]
+
+
 def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser_api) -> None:
     send, _ = browser_api
     status, intake = send("POST", "/api/intake-projects", data={
@@ -245,6 +285,11 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     prefix = f"/api/projects/{project_id}"
     workflow = "?workflow=daily-readings"
     action = prefix + "/intakes/" + intake["session_id"]
+    status, intake = send("POST", action + "/attach", data={
+        "name": "methods.txt", "roles": ["context"], "transfer_allowed": True,
+    }, files=[("methods.txt", b"Prefer direct measurements.")])
+    assert status == 200, intake
+    resource_id = intake["resources"][0]["resource_id"]
     status, _ = send("POST", action + "/advance", data={"revision": intake["revision"], "authorized": False})
     assert status == 400
     status, job = send("POST", action + "/advance", data={"revision": intake["revision"], "authorized": True})
@@ -302,6 +347,86 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     })
     assert status == 200, response
     assert send("GET", prefix + workflow)[1]["active"]["state"] == "approved_for_supervised_experimentation"
+    latest = send("GET", prefix + workflow)[1]["intake"]
+    status, withdrawn = send("POST", action + "/transfer", data={
+        "resource_ids": [resource_id], "transfer_allowed": False, "revision": latest["revision"],
+    })
+    assert status == 200 and withdrawn["transfer_scope_revision"] > 0
+    status, error = send("POST", prefix + "/approve" + workflow, data={
+        "digest": state["candidate_digest"], "actor": "reader", "rationale": "Prior candidate."})
+    assert status == 400 and "Permissions changed" in error["error"]
+    assert send("GET", prefix + "/runs/" + job["id"] + workflow)[0] == 200
+
+
+def test_browser_assesses_unclassified_files_before_requesting_a_confirmed_learning_source(browser_api) -> None:
+    send, _ = browser_api
+    status, intake = send("POST", "/api/intake-projects", data={
+        "name": "Station archive", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "reports", "mode": "demonstration_driven"},
+    })
+    assert status == 201, intake
+    prefix = f"/api/projects/{intake['intent']['project_id']}"
+    endpoint = prefix + "/intakes/" + intake["session_id"]
+    status, uploaded = send("POST", endpoint + "/attach", data={"name": "fields.txt"},
+                            files=[("fields.txt", b"Temperature is a reported measurement in Celsius.")])
+    assert status == 200, uploaded
+    resource_id = uploaded["resources"][0]["resource_id"]
+    assert uploaded["resources"][0]["resource"]["roles"] == []
+    status, eligible = send("POST", endpoint + "/transfer", data={
+        "resource_ids": [resource_id], "revision": uploaded["revision"], "transfer_allowed": True,
+    })
+    assert status == 200, eligible
+    status, job = send("POST", endpoint + "/advance", data={"authorized": True, "revision": eligible["revision"]})
+    assert status == 202, job
+    _finished(send, prefix + "/jobs/" + job["id"] + "?workflow=reports")
+    assessed = send("GET", prefix + "?workflow=reports")[1]["intake"]
+    review, = assessed["assessment"]["resource_reviews"]
+    assert review["resource_id"] == resource_id and review["suggested_role"] == "data_dictionary"
+    assert assessed["resources"][0]["resource"]["roles"] == []
+    status, error = send("POST", endpoint + "/feasibility", data={"authorized": True, "revision": assessed["revision"]})
+    assert status == 400 and "historical pair or add a scientific objective" in error["error"]
+    status, corrected = send("POST", endpoint + "/classify", data={
+        "resource_id": resource_id, "revision": assessed["revision"],
+        "metadata": {"name": "fields.txt", "roles": ["scientific_policy"], "transfer_allowed": True},
+    })
+    assert status == 200, corrected
+    assert corrected["resources"][0]["resource"]["roles"] == ["scientific_policy"]
+
+
+def test_browser_reviews_historical_material_before_allowing_model_assessment(browser_api) -> None:
+    send, _ = browser_api
+    _, intake = send("POST", "/api/intake-projects", data={
+        "name": "Station archive", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "reports", "objective": "Collect station reports."},
+    })
+    endpoint = f"/api/projects/{intake['intent']['project_id']}/intakes/{intake['session_id']}"
+    for name, role, content in [("source-task.json", "historical_input", b"{"),
+                                ("observations.csv", "historical_output", b"station,temperature\nA,12\n")]:
+        status, updated = send("POST", endpoint + "/attach", data={
+            "name": name, "source_path": "reports/north/" + name,
+            "roles": [role], "pair": "north", "transfer_allowed": True,
+        }, files=[(name, content)])
+        assert status == 200, updated
+    status, report = send("GET", endpoint + "/materials")
+    assert status == 200, report
+    assert report["pairs"][0]["status"] == "invalid"
+    assert "source-task.json" in str(report["issues"])
+    status, error = send("POST", endpoint + "/advance", data={"authorized": True, "revision": updated["revision"]})
+    assert status == 400 and "source-task.json" in error["error"]
+    assert send("GET", endpoint + "/materials")[1]["revision"] == updated["revision"]
+    source_id = updated["resources"][0]["resource_id"]
+    status, updated = send("POST", endpoint + "/replace", data={
+        "revision": updated["revision"], "resource_id": source_id,
+    }, files=[("source-task.json", b'{"region":"north"}')])
+    assert status == 200, updated
+    replacement = next(entry for entry in updated["resources"] if entry["resource"]["name"] == "source-task.json")
+    assert replacement["resource"]["source_path"] == "reports/north/source-task.json"
+    assert not replacement["resource"]["transfer_allowed"]
+    status, updated = send("POST", endpoint + "/transfer", data={
+        "revision": updated["revision"], "resource_ids": [replacement["resource_id"]], "transfer_allowed": True,
+    })
+    assert status == 200, updated
+    assert send("GET", endpoint + "/materials")[1]["pairs"][0]["status"] == "complete"
 
 
 @pytest.mark.parametrize("objective", ["", "Collect cited field measurements."])

@@ -35,6 +35,7 @@ from hikari.initialization.service import InitializationOutcome, ProjectInitiali
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.loader import compare_packages, package_digest
+from hikari.projects.models import ProjectPackage
 from hikari.workbench.shared import codex_backend, offline_backend
 from hikari.workflow.models import WorkflowState
 
@@ -113,12 +114,22 @@ class Workspace:
             child.create(intent.project_id, name=name, objective=intent.objective, context="", uploads=())
         return engine.start(intent)
 
+    def load_package(self, project_id: str, digest: str) -> ProjectPackage:
+        return self._registry(self.project(project_id)).load(digest)
+
+    def package_for_run(self, project_id: str, run_id: str) -> ProjectPackage:
+        root = self.project(project_id)
+        run = self.application(root).workflow_store.get_run(identifier(run_id))
+        return self._registry(root).load(run.workflow.package_digest)
+
     def build_intake(
         self, project_id: str, session_id: str, job_id: str, *, acknowledge_pilot_assumptions: bool,
-        progress: Callable[[str], None],
+        progress: Callable[[str], None], expected_revision: int | None = None,
     ) -> dict[str, Any]:
         engine = self.intake(project_id)
         session = engine.load(session_id)
+        if expected_revision is not None and session.revision != expected_revision:
+            raise ValueError("The intake changed after build authorization. Review the updated materials first.")
         child = self.scoped(project_id, session.intent.workflow_id)
         root = child.project(project_id)
         previous = self._current(root)
@@ -130,6 +141,7 @@ class Workspace:
             engine, session_id, project_name=_read_json(root / "browser-project.json")["name"],
             authorized=True, acknowledge_pilot_assumptions=acknowledge_pilot_assumptions,
             output=root / "browser-builds" / identifier(job_id), backend=self.backend_factory(root),
+            expected_revision=expected_revision,
         )
         if previous is not None:
             outcome = outcome.model_copy(update={"parent_package_digest": package_digest(previous.package)})

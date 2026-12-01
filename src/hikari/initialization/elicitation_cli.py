@@ -64,6 +64,7 @@ def session_view(engine: Elicitation, session: IntakeSession) -> dict[str, Any]:
     feasibility = engine.current_feasibility(session)
     return {
         **session.model_dump(mode="json"), "readiness": session.readiness,
+        "pending_resource_ids": session.pending_resource_ids,
         "feasibility": feasibility.model_dump(mode="json") if feasibility else None,
         "feasibility_stale": session.feasibility is not None and feasibility is None,
         "questions": [item.model_dump(mode="json") for item in session.questions],

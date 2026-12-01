@@ -8,6 +8,7 @@ import io
 import json
 import re
 import sqlite3
+from collections.abc import Iterator
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ from hikari.evidence.parsing import EvidenceParseError, parse_evidence
 from hikari.initialization.elicitation_models import (
     HISTORICAL_ROLES,
     ISOLATED_ROLES,
+    RESOURCE_ASSESSMENT_BATCH,
     Deliverable,
     IntakeInput,
     IntakeLimits,
@@ -87,6 +89,48 @@ class Elicitation:
                     PRIMARY KEY (project_id, version)
                 );
             """)
+            self._migrate_transfer_scope(connection)
+
+    def _migrate_transfer_scope(self, connection: sqlite3.Connection) -> None:
+        if connection.execute("PRAGMA user_version").fetchone()[0] >= 1:
+            return
+        connection.execute("BEGIN IMMEDIATE")
+        if connection.execute("PRAGMA user_version").fetchone()[0] >= 1:
+            return
+        heads = connection.execute("""
+            SELECT r.snapshot FROM intake_revision r
+            JOIN (SELECT session_id, MAX(revision) AS head FROM intake_revision GROUP BY session_id) current
+                ON current.session_id = r.session_id AND current.head = r.revision
+            WHERE json_type(r.snapshot, '$.transfer_scope_revision') IS NULL
+        """).fetchall()
+        for (snapshot,) in heads:
+            session = self._restore(snapshot)
+            local_ids = {item.resource_id for item in session.resources if not item.eligible_for_reasoning}
+            if not local_ids:
+                continue
+            first_use = None
+            digests = set()
+            for attempt, selected in self._transfer_attempts(connection, session.session_id):
+                previous_sources = {item.sha256 for item in selected if item.resource_id in local_ids}
+                if previous_sources:
+                    first_use = first_use or attempt
+                    digests.update(previous_sources)
+            if first_use is None:
+                continue
+            retired = tuple(item for item in session.resources if item.sha256 in digests)
+            resources = tuple(
+                item.model_copy(update={"resource": item.resource.model_copy(update={"transfer_allowed": False})})
+                if item.sha256 in digests and item.eligible_for_reasoning else item for item in session.resources
+            )
+            revised = session.model_copy(update={
+                **self._withdrawal_updates(session, retired, first_use=first_use),
+                "revision": session.revision + 1, "resources": resources, "input_changed": True, "pending_call": None,
+            })
+            connection.execute(
+                "INSERT INTO intake_revision (session_id, revision, event, snapshot) VALUES (?, ?, ?, ?)",
+                (session.session_id, revised.revision, "legacy_transfer_scope_corrected", revised.model_dump_json()),
+            )
+        connection.execute("PRAGMA user_version = 1")
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(self.root / "intake.sqlite3", timeout=10)
@@ -95,34 +139,91 @@ class Elicitation:
         self, previous: IntakeSession | None, session: IntakeSession, event: str,
         *, resource_hash: str | None = None, isolated: bool = False,
         artifact_write: tuple[Path, bytes] | None = None,
+        partition_move: tuple[ResourceRecord, ResourceRecord] | None = None,
     ) -> IntakeSession:
-        with closing(self._connect()) as connection, connection:
+        with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
-            (head,) = connection.execute(
-                "SELECT MAX(revision) FROM intake_revision WHERE session_id = ?", (session.session_id,),
-            ).fetchone()
-            if head != (previous.revision if previous else None):
-                raise ValueError("Intake was updated elsewhere. Reload its latest revision.")
-            if resource_hash is not None:
-                row = connection.execute(
-                    "SELECT isolated FROM intake_resource_hash WHERE sha256 = ?", (resource_hash,),
+            relocated = None
+            try:
+                (head,) = connection.execute(
+                    "SELECT MAX(revision) FROM intake_revision WHERE session_id = ?", (session.session_id,),
                 ).fetchone()
-                if row is not None and bool(row[0]) != isolated:
-                    raise ValueError("This content is already registered in a different access partition.")
+                if head != (previous.revision if previous else None):
+                    raise ValueError("Intake was updated elsewhere. Reload its latest revision.")
+                if partition_move is not None:
+                    relocated = self._move_partition(connection, session.session_id, *partition_move)
+                if resource_hash is not None:
+                    row = connection.execute(
+                        "SELECT isolated FROM intake_resource_hash WHERE sha256 = ?", (resource_hash,),
+                    ).fetchone()
+                    if row is not None and bool(row[0]) != isolated:
+                        raise ValueError("This content is already registered in a different access partition.")
+                    connection.execute(
+                        "INSERT OR IGNORE INTO intake_resource_hash VALUES (?, ?)", (resource_hash, isolated),
+                    )
+                if artifact_write is not None:
+                    path, content = artifact_write
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    temporary = path.with_name(f".{uuid4().hex}.tmp")
+                    temporary.write_bytes(content)
+                    temporary.replace(path)
                 connection.execute(
-                    "INSERT OR IGNORE INTO intake_resource_hash VALUES (?, ?)", (resource_hash, isolated),
+                    "INSERT INTO intake_revision (session_id, revision, event, snapshot) VALUES (?, ?, ?, ?)",
+                    (session.session_id, session.revision, event, session.model_dump_json()),
                 )
-            if artifact_write is not None:
-                path, content = artifact_write
-                path.parent.mkdir(parents=True, exist_ok=True)
-                temporary = path.with_name(f".{uuid4().hex}.tmp")
-                temporary.write_bytes(content)
-                temporary.replace(path)
-            connection.execute(
-                "INSERT INTO intake_revision (session_id, revision, event, snapshot) VALUES (?, ?, ?, ?)",
-                (session.session_id, session.revision, event, session.model_dump_json()),
-            )
+                connection.commit()
+            except BaseException:
+                try:
+                    if relocated is not None:
+                        source, destination = relocated
+                        destination.replace(source)
+                finally:
+                    connection.rollback()
+                raise
         return session
+
+    def _move_partition(
+        self, connection: sqlite3.Connection, session_id: str, before: ResourceRecord, after: ResourceRecord,
+    ) -> tuple[Path, Path] | None:
+        previous_access = self._isolated(before)
+        new_access = self._isolated(after)
+        registrations = connection.execute("""
+            SELECT DISTINCT r.session_id, json_extract(resource.value, '$.resource.roles')
+            FROM intake_revision r
+            JOIN json_each(r.snapshot, '$.resources') resource
+            WHERE json_extract(resource.value, '$.sha256') = ?
+        """, (before.sha256,)).fetchall()
+        if any(owner != session_id for owner, _ in registrations):
+            raise ValueError("This content also appears in another intake or its history. Review those copies before changing access.")
+        if not new_access and any(
+            {"development_reference", "holdout_reference"}.intersection(json.loads(roles)) for _, roles in registrations
+        ):
+            raise ValueError("Known evaluation material must remain isolated.")
+        if set(after.resource.roles) & {"development_reference", "holdout_reference"} and self._first_transfer_attempt(
+            connection, session_id, {before.sha256},
+        ):
+            raise ValueError("A reasoning attempt already included this content. Use fresh bytes as an evaluation reference.")
+        row = connection.execute(
+            "SELECT isolated FROM intake_resource_hash WHERE sha256 = ?", (before.sha256,),
+        ).fetchone()
+        if row is None or bool(row[0]) != previous_access:
+            raise ValueError("The content has an unexpected access partition. Reload the current intake.")
+        if previous_access == new_access:
+            return None
+        source, destination = self._artifact_path(before), self._artifact_path(after)
+        if source.exists() and destination.exists():
+            raise ValueError("Content already exists in both storage partitions. Review local storage before correcting access.")
+        connection.execute(
+            "UPDATE intake_resource_hash SET isolated = ? WHERE sha256 = ?", (new_access, before.sha256),
+        )
+        if not source.exists() and destination.exists():
+            # An interrupted move may have reached the filesystem before the database commit.
+            self._read_resource(after)
+            return None
+        self._read_resource(before)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        source.replace(destination)
+        return source, destination
 
     def _change(self, session: IntakeSession, event: str, **updates: Any) -> IntakeSession:
         revised = session.model_copy(update={"revision": session.revision + 1, **updates})
@@ -180,7 +281,7 @@ class Elicitation:
                 ).fetchone()
         if row is None:
             raise KeyError("Intake session or revision not found.")
-        return IntakeSession.model_validate_json(row[0])
+        return self._restore(row[0])
 
     def sessions(self, project_id: str) -> tuple[IntakeSession, ...]:
         with closing(self._connect()) as connection:
@@ -191,7 +292,14 @@ class Elicitation:
                 WHERE json_extract(r.snapshot, '$.intent.project_id') = ?
                 ORDER BY r.recorded_at, r.session_id
             """, (project_id,)).fetchall()
-        return tuple(IntakeSession.model_validate_json(row[0]) for row in rows)
+        return tuple(self._restore(row[0]) for row in rows)
+
+    @classmethod
+    def _restore(cls, snapshot: str) -> IntakeSession:
+        session = IntakeSession.model_validate_json(snapshot)
+        if "assessed_resource_ids" not in session.model_fields_set:
+            session = session.model_copy(update={"assessed_resource_ids": cls._assessed_ids(session)})
+        return session
 
     def history(self, session_id: str) -> tuple[dict[str, Any], ...]:
         self.load(session_id)
@@ -207,7 +315,8 @@ class Elicitation:
     def revise(
         self, session_id: str, *, objective: str, downstream_use: str, context: str,
         allow_live_evidence: bool | None = None, desired_deliverables: tuple[Deliverable, ...] | None = None,
-        max_resources: int | None = None,
+        max_resources: int | None = None, max_reasoning_calls: int | None = None,
+        max_feasibility_calls: int | None = None,
     ) -> IntakeSession:
         session = self.load(session_id)
         limits = session.intent.limits.model_dump()
@@ -215,6 +324,10 @@ class Elicitation:
             if max_resources < len(session.resources):
                 raise ValueError("The limit must accommodate the files already attached.")
             limits["max_resources"] = max_resources
+        if max_reasoning_calls is not None:
+            limits["max_reasoning_calls"] = max_reasoning_calls
+        if max_feasibility_calls is not None:
+            limits["max_feasibility_calls"] = max_feasibility_calls
         intent = IntakeInput.model_validate({
             **session.intent.model_dump(), "objective": objective, "downstream_use": downstream_use, "context": context,
             "allow_live_evidence": session.intent.allow_live_evidence if allow_live_evidence is None else allow_live_evidence,
@@ -232,10 +345,15 @@ class Elicitation:
             already_answered = any(item.issue_id == response.issue_id for item in session.responses)
             if not (already_answered and response.disposition == "correct"):
                 raise ValueError("Select an existing scientific question.")
-        if response.resource_id and response.resource_id not in {
-            item.resource_id for item in session.resources if item.resource.roles and not self._isolated(item)
-        }:
-            raise ValueError("Select a classified scientific intake resource.")
+        if response.resource_id:
+            record = next((item for item in session.resources if item.resource_id == response.resource_id), None)
+            proposed = (
+                session.assessment is not None and response.disposition in _CONFIRMATIONS
+                and any(item.issue_id == response.issue_id and item.resource_id == response.resource_id
+                        for item in session.assessment.proposed_resolutions)
+            )
+            if record is None or not record.eligible_for_reasoning or not (record.resource.roles or proposed):
+                raise ValueError("Select a classified resource approved for reasoning or confirm its proposed interpretation.")
         if len(session.responses) >= 100:
             raise ValueError("Intake response limit reached.")
         return self._change(
@@ -275,11 +393,87 @@ class Elicitation:
         return self._persist(session, revised, "resource_attached", resource_hash=digest, isolated=isolated,
                              artifact_write=(path, content))
 
-    def classify(
-        self, session_id: str, resource_id: str, roles: tuple[Role, ...], *,
-        transfer_allowed: bool, pair: str | None = None,
+    def replace_resource(self, session_id: str, resource_id: str, content: bytes, *, revision: int) -> IntakeSession:
+        session = self.load(session_id)
+        if revision != session.revision:
+            raise ValueError("Review the latest revision before replacing the file.")
+        if session.pending_call is not None:
+            raise ValueError("Finish or recover the current reasoning attempt before replacing the file.")
+        original = next((item for item in session.resources if item.resource_id == resource_id), None)
+        if original is None:
+            raise KeyError("Resource not found.")
+        if not 0 < len(content) <= MAX_ARTIFACT_BYTES:
+            raise ValueError("Supply a replacement between 1 byte and 8 MiB.")
+        digest = hashlib.sha256(content).hexdigest()
+        if digest == original.sha256:
+            raise ValueError("Supply replacement bytes that differ from the original file.")
+        replacement = ResourceRecord(
+            resource_id=f"resource-{uuid4().hex}", sha256=digest, byte_count=len(content),
+            resource=original.resource.model_copy(update={"transfer_allowed": False}),
+        )
+        resources = tuple(replacement if item.resource_id == resource_id else item for item in session.resources)
+        updates = self._resource_updates(
+            session, resources, {resource_id}, (original,) if original.eligible_for_reasoning else (),
+        )
+        updates["responses"] = tuple(
+            item for item in updates.get("responses", session.responses) if item.resource_id != resource_id
+        )
+        revised = session.model_copy(update={"revision": session.revision + 1, **updates})
+        return self._persist(
+            session, revised, "resource_replaced", resource_hash=digest, isolated=self._isolated(replacement),
+            artifact_write=(self._artifact_path(replacement), content),
+        )
+
+    def correct_resource_partition(
+        self, session_id: str, resource_ids: tuple[str, ...], *, role: Role | None, revision: int,
     ) -> IntakeSession:
         session = self.load(session_id)
+        if revision != session.revision:
+            raise ValueError("Review the latest revision before correcting the access partition.")
+        if session.pending_call is not None:
+            raise ValueError("Finish or recover the current reasoning attempt before correcting access.")
+        if role is not None and role not in ISOLATED_ROLES:
+            raise ValueError("Select an isolated role or return operational-only material to unclassified local storage.")
+        selected = set(resource_ids)
+        targets = tuple(item for item in session.resources if item.resource_id in selected)
+        if not selected or len(targets) != len(selected) or len(selected) != len(resource_ids):
+            raise ValueError("Select distinct files already attached to this intake.")
+        first = targets[0]
+        all_copies = {item.resource_id for item in session.resources if item.sha256 == first.sha256}
+        if selected != all_copies:
+            raise ValueError("Select all copies of these exact bytes and correct one content hash at a time.")
+        if role is None and any(item.resource.roles != ("operational_config",) for item in targets):
+            raise ValueError("Only operational-only material can return to unclassified storage. Keep evaluation material isolated.")
+        updated = tuple(
+            item.model_copy(update={"resource": IntakeResource.model_validate({
+                **item.resource.model_dump(), "roles": (role,) if role else (), "pair": "",
+                "request_id": None, "transfer_allowed": False,
+            })}) for item in targets
+        )
+        if updated == targets:
+            return session
+        by_id = {item.resource_id: item for item in updated}
+        resources = tuple(by_id.get(item.resource_id, item) for item in session.resources)
+        updates = self._resource_updates(
+            session, resources, selected, tuple(item for item in targets if item.eligible_for_reasoning),
+        )
+        updates["responses"] = tuple(
+            item for item in updates.get("responses", session.responses) if item.resource_id not in selected
+        )
+        return self._persist(
+            session, session.model_copy(update={"revision": session.revision + 1, **updates}),
+            "resource_partition_corrected", partition_move=(first, updated[0]),
+        )
+
+    def classify(
+        self, session_id: str, resource_id: str, roles: tuple[Role, ...], *,
+        transfer_allowed: bool, pair: str | None = None, revision: int | None = None,
+    ) -> IntakeSession:
+        session = self.load(session_id)
+        if revision is not None and revision != session.revision:
+            raise ValueError("Review the latest revision before changing file classification.")
+        if session.pending_call is not None:
+            raise ValueError("Finish or recover the current reasoning attempt before changing file classification.")
         record = next((item for item in session.resources if item.resource_id == resource_id), None)
         if record is None:
             raise KeyError("Resource not found.")
@@ -289,11 +483,115 @@ class Elicitation:
             **record.resource.model_dump(), "roles": roles, "transfer_allowed": transfer_allowed,
             "pair": record.resource.pair if pair is None else pair,
         })})
-        return self._change(
-            session, "resource_classified",
-            resources=tuple(updated if item.resource_id == resource_id else item for item in session.resources),
-            input_changed=True, pending_call=None,
+        resources = tuple(updated if item.resource_id == resource_id else item for item in session.resources)
+        revisions = self._resource_updates(
+            session, resources, {resource_id},
+            (record,) if record.eligible_for_reasoning and not updated.eligible_for_reasoning else (),
         )
+        return self._change(
+            session, "resource_classified", **revisions,
+        )
+
+    def set_transfer(
+        self, session_id: str, resource_ids: tuple[str, ...], *, transfer_allowed: bool, revision: int,
+    ) -> IntakeSession:
+        session = self.load(session_id)
+        if revision != session.revision:
+            raise ValueError("Review the latest revision before changing file eligibility.")
+        if session.pending_call is not None:
+            raise ValueError("Finish or recover the current reasoning attempt before changing file eligibility.")
+        selected = set(resource_ids)
+        if not selected or len(selected) != len(resource_ids):
+            raise ValueError("Select one or more distinct files.")
+        targets = [item for item in session.resources if item.resource_id in selected]
+        if len(targets) != len(selected):
+            raise ValueError("Select only files already attached to this intake.")
+        if any(self._isolated(item) for item in targets):
+            raise ValueError("The selection contains isolated evaluation or operational files.")
+        changed = {item.resource_id for item in targets if item.resource.transfer_allowed != transfer_allowed}
+        if not changed:
+            return session
+        updated = tuple(
+            item.model_copy(update={"resource": item.resource.model_copy(update={"transfer_allowed": transfer_allowed})})
+            if item.resource_id in changed else item for item in session.resources
+        )
+        return self._change(
+            session, "resource_eligibility_changed",
+            **self._resource_updates(
+                session, updated, changed,
+                tuple(item for item in targets if item.resource_id in changed) if not transfer_allowed else (),
+            ),
+        )
+
+    def _resource_updates(
+        self, session: IntakeSession, resources: tuple[ResourceRecord, ...], changed: set[str],
+        retired: tuple[ResourceRecord, ...],
+    ) -> dict[str, Any]:
+        updates: dict[str, Any] = {
+            "resources": resources, "input_changed": True,
+            "assessed_resource_ids": tuple(item for item in self._assessed_ids(session) if item not in changed),
+        }
+        if not retired:
+            return updates
+        digests = {item.sha256 for item in retired}
+        if any(item.eligible_for_reasoning and item.sha256 in digests for item in resources):
+            raise ValueError("Select all reasoning-eligible copies of this content before making it local-only.")
+        with closing(self._connect()) as connection:
+            first_use = self._first_transfer_attempt(
+                connection, session.session_id, digests, after_revision=session.transfer_scope_revision,
+            )
+        return {**updates, **self._withdrawal_updates(session, retired, first_use=first_use)}
+
+    @staticmethod
+    def _withdrawal_updates(
+        session: IntakeSession, retired: tuple[ResourceRecord, ...], *, first_use: IntakeSession | None,
+    ) -> dict[str, Any]:
+        retired_ids = {item.resource_id for item in retired}
+        responses = session.responses if first_use is None else tuple(
+            item for item in first_use.responses if item in session.responses
+        )
+        updates: dict[str, Any] = {
+            "responses": tuple(item for item in responses if item.resource_id not in retired_ids),
+        }
+        if first_use is not None:
+            # Model-authored text may incorporate material without citing it. Regenerate it from authorized inputs.
+            updates.update(
+                assessment=None, unresolved=(), assessed_resource_ids=(), feasibility=None, capability_gaps=(),
+                last_error=None, last_warnings=(), transfer_scope_revision=session.revision + 1,
+            )
+        return updates
+
+    @classmethod
+    def _first_transfer_attempt(
+        cls, connection: sqlite3.Connection, session_id: str, digests: set[str], *, after_revision: int = 0,
+    ) -> IntakeSession | None:
+        return next((attempt for attempt, selected in cls._transfer_attempts(connection, session_id, after_revision)
+                     if any(item.sha256 in digests for item in selected)), None)
+
+    @classmethod
+    def _transfer_attempts(
+        cls, connection: sqlite3.Connection, session_id: str, after_revision: int = 0,
+    ) -> Iterator[tuple[IntakeSession, list[ResourceRecord]]]:
+        attempts = connection.execute("""
+            SELECT event, snapshot FROM intake_revision
+            WHERE session_id = ? AND revision > ? AND event IN ('reasoning_started', 'feasibility_started')
+            ORDER BY revision
+        """, (session_id, after_revision))
+        for event, snapshot in attempts:
+            attempt = IntakeSession.model_validate_json(snapshot)
+            eligible = [item for item in attempt.resources if item.eligible_for_reasoning]
+            if event == "reasoning_started" and "assessed_resource_ids" in attempt.model_fields_set:
+                selected = set(cls._assessed_ids(attempt)) | {item.resource_id for item in cls._assessment_batch(attempt)}
+                selected.update(response.resource_id for response in cls._transfer_responses(attempt)[-24:]
+                                if response.resource_id is not None)
+                eligible = [item for item in eligible if item.resource_id in selected]
+            yield attempt, eligible
+
+    @staticmethod
+    def _assessed_ids(session: IntakeSession) -> tuple[str, ...]:
+        pending = set(session.pending_resource_ids)
+        return tuple(item.resource_id for item in session.resources
+                     if item.eligible_for_reasoning and item.resource_id not in pending)
 
     @staticmethod
     def _isolated(record: ResourceRecord) -> bool:
@@ -310,7 +608,21 @@ class Elicitation:
     def approved_content(self, record: ResourceRecord) -> bytes:
         if self._isolated(record) or not (record.resource.roles and record.resource.transfer_allowed):
             raise ValueError("Classify and authorize this resource before sending it for reasoning.")
-        return self._read_resource(record)
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute("""
+                SELECT resource.value FROM intake_revision r
+                JOIN json_each(r.snapshot, '$.resources') resource
+                WHERE json_extract(resource.value, '$.resource_id') = ?
+                    AND r.revision = (SELECT MAX(revision) FROM intake_revision WHERE session_id = r.session_id)
+            """, (record.resource_id,)).fetchone()
+            if row is None or ResourceRecord.model_validate_json(row[0]) != record:
+                raise ValueError("The resource changed. Review the current intake before sending it for reasoning.")
+            return self._read_resource(record)
+
+    def assert_current_transfer_scope(self, session: IntakeSession) -> None:
+        if self.load(session.session_id).transfer_scope_revision > session.revision:
+            raise ValueError("The intake transfer scope changed. Review the latest revision before using this assessment.")
 
     def _read_resource(self, record: ResourceRecord) -> bytes:
         path = self._artifact_path(record)
@@ -320,12 +632,10 @@ class Elicitation:
             raise ValueError("Intake resource was modified after upload.")
         return content
 
-    def _resource_inventory(self, session: IntakeSession) -> tuple[dict[str, Any], ...]:
+    def _resource_inventory(self, records: tuple[ResourceRecord, ...]) -> tuple[dict[str, Any], ...]:
         inventory = []
-        for record in session.resources:
+        for record in records:
             resource = record.resource
-            if not record.eligible_for_reasoning:
-                continue
             suffix = Path(resource.name).suffix.lower()
             media_type = _MEDIA_TYPES.get(suffix)
             content = self._read_resource(record)
@@ -356,6 +666,25 @@ class Elicitation:
         return tuple(inventory)
 
     @staticmethod
+    def _assessment_batch(session: IntakeSession) -> tuple[ResourceRecord, ...]:
+        pending = set(session.pending_resource_ids)
+        groups: dict[tuple[bool, str], list[ResourceRecord]] = {}
+        for record in session.resources:
+            if record.resource_id not in pending:
+                continue
+            resource = record.resource
+            paired = bool(resource.pair and HISTORICAL_ROLES.intersection(resource.roles))
+            key = (True, resource.pair.casefold()) if paired else (False, record.resource_id)
+            groups.setdefault(key, []).append(record)
+        batch: list[ResourceRecord] = []
+        for group in groups.values():
+            available = RESOURCE_ASSESSMENT_BATCH - len(batch)
+            if available == 0 or (len(group) == 2 and available == 1):
+                break
+            batch.extend(group[:available])
+        return tuple(batch)
+
+    @staticmethod
     def _source_artifact(record: ResourceRecord, media_type: str | None) -> SourceArtifact:
         return SourceArtifact(
             artifact_id=record.resource_id, source_uri=f"intake:{record.resource_id}",
@@ -364,14 +693,15 @@ class Elicitation:
         )
 
     def supporting_materials(
-        self, session: IntakeSession, *, include_historical: bool = True,
+        self, session: IntakeSession, *, include_historical: bool = True, resource_ids: set[str] | None = None,
     ) -> tuple[dict[str, Any], ...]:
+        self.assert_current_transfer_scope(session)
         reviews = {
             item.resource_id: item for item in session.assessment.resource_reviews
         } if session.assessment else {}
         selected = []
         for record in session.resources:
-            if not record.eligible_for_reasoning:
+            if not record.eligible_for_reasoning or (resource_ids is not None and record.resource_id not in resource_ids):
                 continue
             roles = record.resource.roles
             review = reviews.get(record.resource_id)
@@ -451,12 +781,41 @@ class Elicitation:
         )[:min(session.intent.limits.max_resource_requests_per_round,
                session.intent.limits.max_resources - len(session.resources))]
 
-    def advance(self, session_id: str, *, authorized: bool) -> IntakeSession:
+    def pair_resources(self, session_id: str, input_id: str, output_id: str, *, revision: int) -> IntakeSession:
+        session = self.load(session_id)
+        if session.revision != revision or session.pending_call is not None:
+            raise ValueError("Review the latest intake revision before pairing files.")
+        records = {item.resource_id: item for item in session.resources}
+        pair = "example-" + hashlib.sha256(f"{input_id}:{output_id}".encode()).hexdigest()[:12]
+        updates: dict[str, ResourceRecord] = {}
+        for resource_id, suffix, role in ((input_id, ".json", "historical_input"),
+                                          (output_id, ".csv", "historical_output")):
+            record = records.get(resource_id)
+            if record is None or self._isolated(record) or Path(record.resource.name).suffix.lower() != suffix:
+                raise ValueError("Select one JSON configuration and its corresponding CSV result from this intake.")
+            if record.resource.pair and any(
+                item.resource_id not in {input_id, output_id}
+                and HISTORICAL_ROLES.intersection(item.resource.roles)
+                and item.resource.pair.casefold() == record.resource.pair.casefold()
+                for item in session.resources
+            ):
+                raise ValueError("This file has another historical partner. Change that assignment before making a new pair.")
+            resource = record.resource.model_copy(update={"roles": (role,), "pair": pair})
+            updates[resource_id] = record.model_copy(update={"resource": resource})
+        return self._change(
+            session, "historical_pair_confirmed", resources=tuple(updates.get(item.resource_id, item) for item in session.resources),
+            assessed_resource_ids=tuple(item for item in self._assessed_ids(session) if item not in updates),
+            input_changed=True,
+        )
+
+    def advance(self, session_id: str, *, authorized: bool, expected_revision: int | None = None) -> IntakeSession:
         if not authorized:
             raise ValueError("Explicitly authorize sending selected intake material to the reasoning provider.")
         if self.backend is None:
             raise ValueError("No reasoning backend is configured.")
         session = self.load(session_id)
+        if expected_revision is not None and expected_revision != session.revision:
+            raise ValueError("The approved intake revision changed. Review its files before continuing assessment.")
         if session.pending_call is not None:
             raise ValueError("An intake reasoning attempt is active. Recover it if the previous process stopped.")
         if session.reasoning_calls >= session.intent.limits.max_reasoning_calls:
@@ -468,10 +827,16 @@ class Elicitation:
         ):
             raise ValueError("Provide authorized project material or describe the objective before interpretation.")
         capability_registry = default_capability_registry()
-        materials = self.supporting_materials(session)
-        inventory = self._resource_inventory(session)
+        batch = self._assessment_batch(session)
+        prior_ids = set(self._assessed_ids(session))
+        batch_ids = {item.resource_id for item in batch}
+        visible_refs = prior_ids | batch_ids
+        materials = self.supporting_materials(session, resource_ids=visible_refs)
+        inventory = self._resource_inventory(batch)
         reviewable_ids = {item["resource_id"] for item in inventory}
-        previous = session.assessment.transfer_view(reviewable_ids) if session.assessment else None
+        previous = session.assessment.transfer_view(prior_ids) if session.assessment else None
+        if previous is not None:
+            previous["resource_reviews"] = []
         context = _safe_text({
             "intent": session.intent.model_dump(mode="json"),
             "confirmed_project_conventions": session.project_conventions.model_dump(mode="json"),
@@ -479,7 +844,7 @@ class Elicitation:
             "resource_inventory": list(inventory),
             "previous_assessment": previous,
             "unresolved": [item.model_dump(mode="json") for item in session.unresolved],
-            "scientist_responses": [item.model_dump(mode="json") for item in session.responses[-24:]],
+            "scientist_responses": [item.model_dump(mode="json") for item in self._transfer_responses(session)[-24:]],
         })
         call_number = session.reasoning_calls + 1
         request = ReasoningRequest(
@@ -502,7 +867,8 @@ class Elicitation:
                 "For supported operations copy exact capability_id values from the registry. Use a new ID only "
                 "for a genuinely unavailable capability. Describe substeps in requirements, not invented identifiers.",
                 "Use supplied resource IDs for references. Never invent a resource or scientific approval.",
-                "Review each resource_inventory entry exactly once in resource_reviews. Use its preview and any "
+                "Review each new resource_inventory entry exactly once in resource_reviews. Preserve relevant prior "
+                "scientific findings as new batches arrive. Use each preview and any "
                 "supplied_resources excerpt to suggest a role and rate its usefulness for learning this workflow. "
                 "Use primary for material central to the task, supporting for useful context or decision examples, "
                 "skip for redundant or operational material, and uncertain when the preview is insufficient. "
@@ -538,7 +904,6 @@ class Elicitation:
             assessment = Understanding.model_validate(result.structured_output)
             if session.intent.desired_deliverables:
                 assessment = assessment.model_copy(update={"deliverables": session.intent.desired_deliverables})
-            visible_refs = reviewable_ids
             missing_provenance = any(
                 set(item.supporting_refs) - visible_refs for item in assessment.requirements
             ) or any(
@@ -562,13 +927,15 @@ class Elicitation:
                 item["resource_id"]: item["preview"] for item in inventory
             }
             for item in materials:
-                resource_text[item["artifact_id"]] += f"\n{item['excerpts']}\n{item['deterministic_profile']}"
+                key = item["artifact_id"]
+                resource_text[key] = f"{resource_text.get(key, '')}\n{item['excerpts']}\n{item['deterministic_profile']}"
             resolution_candidates = tuple(item for item in assessment.proposed_resolutions
                 if item.resource_id in resource_text
                 and " ".join(item.supporting_excerpt.split()) in " ".join(resource_text[item.resource_id].split()))
-            reviews = {
-                item.resource_id: item for item in assessment.resource_reviews if item.resource_id in reviewable_ids
-            }
+            reviews = {item.resource_id: item for item in session.assessment.resource_reviews
+                       if item.resource_id in prior_ids} if session.assessment else {}
+            reviews.update((item.resource_id, item) for item in assessment.resource_reviews
+                           if item.resource_id in reviewable_ids)
             assessment = assessment.model_copy(update={
                 "proposed_resolutions": resolution_candidates, "resource_reviews": tuple(reviews.values()),
             })
@@ -587,7 +954,7 @@ class Elicitation:
             raise ValueError("Intake reasoning failed. The previous understanding and consumed call are preserved.") from exc
         confirmed = self.confirmed_responses(session)
         explicitly_out_of_scope = {
-            issue_id for issue_id, item in {item.issue_id: item for item in session.responses}.items()
+            issue_id for issue_id, item in {item.issue_id: item for item in self._transfer_responses(session)}.items()
             if item.disposition == "out_of_scope"
         }
         resolved = set(confirmed) | explicitly_out_of_scope
@@ -601,7 +968,9 @@ class Elicitation:
         ))
         return self._change(
             pending, "assessment_recorded", assessment=assessment, unresolved=tuple(unresolved.values()),
-            capability_gaps=gaps, input_changed=False, pending_call=None, last_backend=result.backend_name,
+            assessed_resource_ids=tuple(item.resource_id for item in session.resources if item.resource_id in visible_refs),
+            capability_gaps=gaps, input_changed=bool(set(session.pending_resource_ids) - batch_ids),
+            pending_call=None, last_backend=result.backend_name,
             last_backend_version=result.backend_version,
             last_usage=result.usage.model_dump() if result.usage else None, last_error=None,
             last_warnings=("Unsupported resource references were removed. Associated assertions are model proposals.",)
@@ -617,12 +986,16 @@ class Elicitation:
         )
         return report if report == checked else None
 
-    def assess_feasibility(self, session_id: str, *, authorized: bool) -> IntakeSession:
+    def assess_feasibility(
+        self, session_id: str, *, authorized: bool, expected_revision: int | None = None,
+    ) -> IntakeSession:
         if not authorized:
             raise ValueError("Explicitly authorize sending the approved intake context for feasibility planning.")
         if self.backend is None:
             raise ValueError("No reasoning backend is configured.")
         session = self.load(session_id)
+        if expected_revision is not None and expected_revision != session.revision:
+            raise ValueError("The approved intake revision changed. Review its files before checking feasibility.")
         if session.pending_call is not None:
             raise ValueError("The intake already has a reasoning attempt in progress.")
         if session.input_changed or session.assessment is None:
@@ -637,7 +1010,7 @@ class Elicitation:
         context = _safe_text({
             "intent": session.intent.model_dump(mode="json"),
             "assessment": session.assessment.transfer_view(eligible_ids),
-            "scientific_decisions": [item.model_dump(mode="json") for item in session.responses[-24:]],
+            "scientific_decisions": [item.model_dump(mode="json") for item in self._transfer_responses(session)[-24:]],
             "open_issues": [item.model_dump(mode="json") for item in session.unresolved],
             "shared_conventions": session.project_conventions.model_dump(mode="json"),
             "supplied_resources": list(materials),
@@ -693,8 +1066,12 @@ class Elicitation:
             return session
         return self._change(session, "interrupted_call_recovered", pending_call=None)
 
-    def add_candidate_issues(self, session_id: str, issues: tuple[ScientificIssue, ...]) -> IntakeSession:
+    def add_candidate_issues(
+        self, session_id: str, issues: tuple[ScientificIssue, ...], *, expected_revision: int | None = None,
+    ) -> IntakeSession:
         session = self.load(session_id)
+        if expected_revision is not None and session.transfer_scope_revision > expected_revision:
+            raise ValueError("The intake transfer scope changed while the workflow was being drafted.")
         existing = {item.issue_id: item for item in session.unresolved}
         proposed = {item.issue_id: item for item in issues}
         if not proposed.keys() - existing.keys():
@@ -704,8 +1081,13 @@ class Elicitation:
         )
 
     @staticmethod
-    def confirmed_responses(session: IntakeSession) -> dict[str, ScientistResponse]:
-        latest = {item.issue_id: item for item in session.responses}
+    def _transfer_responses(session: IntakeSession) -> tuple[ScientistResponse, ...]:
+        eligible_ids = {item.resource_id for item in session.resources if item.eligible_for_reasoning}
+        return tuple(item for item in session.responses if item.resource_id is None or item.resource_id in eligible_ids)
+
+    @classmethod
+    def confirmed_responses(cls, session: IntakeSession) -> dict[str, ScientistResponse]:
+        latest = {item.issue_id: item for item in cls._transfer_responses(session)}
         return {key: item for key, item in latest.items() if item.disposition in _CONFIRMATIONS}
 
     def brief(self, session_id: str, *, acknowledge_pilot_assumptions: bool = False) -> ScientificTaskBrief:
@@ -714,7 +1096,7 @@ class Elicitation:
             raise ValueError("Interpret the scientific objective before generating a task brief.")
         return ScientificTaskBrief(
             session_id=session.session_id, revision=session.revision, intent=session.intent,
-            assessment=session.assessment, responses=session.responses, unresolved=session.unresolved,
+            assessment=session.assessment, responses=self._transfer_responses(session), unresolved=session.unresolved,
             resources=tuple(item for item in session.resources if not self._isolated(item)),
             capability_gaps=session.capability_gaps, readiness=session.readiness,
             project_conventions=session.project_conventions,

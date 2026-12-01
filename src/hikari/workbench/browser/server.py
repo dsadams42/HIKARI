@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -25,9 +26,13 @@ from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.initialization.elicitation_cli import session_view
-from hikari.initialization.elicitation_models import Deliverable, IntakeInput, IntakeResource, ProjectConventions, ScientistResponse
+from hikari.initialization.elicitation_models import (
+    MAX_INTAKE_RESOURCES, Deliverable, Id, IntakeInput, IntakeResource, ProjectConventions, Role, ScientistResponse,
+)
 from hikari.initialization.exploration import explore_intake
+from hikari.initialization.material_review import review_materials, validate_learning_materials
 from hikari.initialization.models import ClarificationResponse
+from hikari.projects.models import ProjectPackage
 from hikari.workbench.browser.jobs import Jobs
 from hikari.workbench.browser.materials import (
     MAX_FILE_BYTES, MAX_FILES, MAX_REQUEST_BYTES, Upload, UploadRole, safe_upload_name,
@@ -110,6 +115,31 @@ class IntakeRevisionRequest(WireModel):
     allow_live_evidence: bool | None = None
     desired_deliverables: tuple[Deliverable, ...] | None = Field(default=None, max_length=7)
     max_resources: int | None = None
+    max_reasoning_calls: int | None = None
+    max_feasibility_calls: int | None = None
+
+
+class IntakeTransferRequest(WireModel):
+    revision: int = Field(ge=1)
+    resource_ids: tuple[Id, ...] = Field(min_length=1, max_length=MAX_INTAKE_RESOURCES)
+    transfer_allowed: bool
+
+
+class IntakePartitionRequest(WireModel):
+    revision: int = Field(ge=1)
+    resource_ids: tuple[Id, ...] = Field(min_length=1, max_length=MAX_INTAKE_RESOURCES)
+    role: Role | None
+
+
+class IntakeReplacementRequest(WireModel):
+    revision: int = Field(ge=1)
+    resource_id: Id
+
+
+class IntakePairRequest(WireModel):
+    revision: int = Field(ge=1)
+    input_id: Id
+    output_id: Id
 
 
 class IntakeExploreRequest(WireModel):
@@ -163,7 +193,7 @@ class LoopbackGuard(BaseHTTPMiddleware):
             limit = 64_000
             if path == "/api/projects" or path.endswith("/runs"):
                 limit = MAX_REQUEST_BYTES
-            elif re.fullmatch(r"/api/projects/[^/]+/intakes/[^/]+/(?:attach|explore)", path):
+            elif re.fullmatch(r"/api/projects/[^/]+/intakes/[^/]+/(?:attach|explore|replace)", path):
                 # One bounded file plus the multipart metadata and envelope.
                 limit += MAX_FILE_BYTES
             length = request.headers.get("content-length", "")
@@ -252,6 +282,14 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         if any(item["state"] in {"queued", "running"} for item in job_store(request).for_project(job_scope(request, project_id))):
             raise ValueError("Wait for the active project job to finish.")
 
+    def require_current_scope(project_id: str, package: ProjectPackage) -> None:
+        scope = package.extensions.get("scientific_intent", {})
+        if not scope:
+            return
+        session = workspace.intake(project_id).load(scope["session_id"])
+        if session.transfer_scope_revision > scope["revision"]:
+            raise ValueError("Permissions changed after this workflow was drafted. Reassess the current files and build a new draft.")
+
     async def home(_: Request) -> Response:
         return FileResponse(STATIC / "index.html", media_type="text/html")
 
@@ -330,18 +368,39 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         proposed = ProjectConventions.model_validate(await request.json())
         return JSONResponse(engine.confirm_conventions(project_id, proposed).model_dump(mode="json"))
 
+    async def intake_materials(request: Request) -> Response:
+        engine = workspace.intake(request.path_params["project_id"])
+        session = engine.load(request.path_params["session_id"])
+        if request.query_params.get("workflow", session.intent.workflow_id) != session.intent.workflow_id:
+            raise ValueError("This intake belongs to another workflow.")
+        return JSONResponse(await run_in_threadpool(review_materials, engine, session))
+
     async def intake_action(request: Request) -> Response:
         project_id, session_id, action = (request.path_params[key] for key in ("project_id", "session_id", "action"))
         engine = workspace.intake(project_id)
         session = engine.load(session_id)
+        if request.query_params.get("workflow", session.intent.workflow_id) != session.intent.workflow_id:
+            raise ValueError("This intake belongs to another workflow.")
         scope = f"{project_id}:{session.intent.workflow_id}"
         jobs = job_store(request)
-        if any(job["state"] in {"running", "queued"} for job in jobs.for_project(scope)):
-            raise ValueError("Wait for the workflow’s current operation to finish.")
+
+        def check_idle() -> None:
+            if any(job["state"] in {"running", "queued"} for job in jobs.for_project(scope)):
+                raise ValueError("Wait for the workflow’s current operation to finish.")
+
+        check_idle()
         if action in {"advance", "feasibility", "build"}:
             payload = IntakeReasoningRequest.model_validate(await request.json())
             if payload.revision != session.revision:
                 raise ValueError("Review the latest intake revision before proceeding.")
+            materials = await run_in_threadpool(
+                validate_learning_materials, engine, session, require_learning_source=action != "advance",
+            )
+            if action == "advance" and not (session.intent.objective or materials["counts"]["eligible_resources"]):
+                raise ValueError("Enter a scientific objective or select files for HIKARI to assess.")
+            check_idle()
+            if engine.load(session_id).revision != session.revision:
+                raise ValueError("The files changed during validation. Review the updated intake before proceeding.")
             if action == "build":
                 report = engine.current_feasibility(session)
                 if report is None or report.verdict != "pilot_ready":
@@ -350,19 +409,29 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
             def process(progress: Any) -> dict[str, Any]:
                 if action == "advance":
-                    progress("Interpreting the scientific task")
-                    updated = workspace.intake(project_id, live=True).advance(session_id, authorized=payload.authorized)
+                    assessor = workspace.intake(project_id, live=True)
+                    updated = session
+                    while True:
+                        remaining = len(updated.pending_resource_ids)
+                        progress(f"Assessing scientific files · {remaining} remaining" if remaining else
+                                 "Interpreting the scientific task")
+                        updated = assessor.advance(
+                            session_id, authorized=payload.authorized, expected_revision=updated.revision,
+                        )
+                        if not updated.pending_resource_ids or updated.reasoning_calls >= updated.intent.limits.max_reasoning_calls:
+                            break
                     return {"revision": updated.revision, "readiness": updated.readiness}
                 if action == "feasibility":
                     progress("Checking the proposed workflow against available tools")
                     updated = workspace.intake(project_id, live=True).assess_feasibility(
-                        session_id, authorized=payload.authorized,
+                        session_id, authorized=payload.authorized, expected_revision=session.revision,
                     )
                     return {"revision": updated.revision,
                             "feasibility": updated.feasibility.model_dump(mode="json") if updated.feasibility else None}
                 return workspace.build_intake(
                     project_id, session_id, job_id,
                     acknowledge_pilot_assumptions=payload.acknowledge_pilot_assumptions, progress=progress,
+                    expected_revision=session.revision,
                 )
 
             return JSONResponse(jobs.submit(scope, job_id, f"intake-{action}", process), status_code=202)
@@ -385,6 +454,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                 content = await upload.read(MAX_FILE_BYTES + 1) if isinstance(upload, UploadFile) else None
                 if content is not None and not 0 < len(content) <= MAX_FILE_BYTES:
                     raise ValueError("Replay corpus must be between 1 byte and 8 MiB.")
+            check_idle()
             job_id = f"explore-{uuid4().hex}"
 
             def search(progress: Any) -> dict[str, Any]:
@@ -416,18 +486,54 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                 resource = IntakeResource.model_validate_json(metadata)
                 if resource.name != (upload.filename or ""):
                     raise ValueError("The resource name must match the uploaded file.")
-                session = engine.attach(session_id, resource, await upload.read(MAX_FILE_BYTES + 1))
+                content = await upload.read(MAX_FILE_BYTES + 1)
+                check_idle()
+                session = engine.attach(session_id, resource, content)
+            if request.query_params.get("compact") == "1":
+                return JSONResponse({"resource_id": session.resources[-1].resource_id})
+        elif action == "transfer":
+            transfer = IntakeTransferRequest.model_validate(await request.json())
+            check_idle()
+            session = engine.set_transfer(
+                session_id, transfer.resource_ids, transfer_allowed=transfer.transfer_allowed, revision=transfer.revision,
+            )
+        elif action == "partition":
+            update = IntakePartitionRequest.model_validate(await request.json())
+            check_idle()
+            session = engine.correct_resource_partition(
+                session_id, update.resource_ids, role=update.role, revision=update.revision,
+            )
+        elif action == "replace":
+            async with request.form(max_files=1, max_fields=1, max_part_size=8_192) as form:
+                metadata, upload = form.get("metadata"), form.get("files")
+                if not isinstance(metadata, str) or not isinstance(upload, UploadFile):
+                    raise ValueError("Select a replacement file.")
+                replacement = IntakeReplacementRequest.model_validate_json(metadata)
+                content = await upload.read(MAX_FILE_BYTES + 1)
+                check_idle()
+                session = engine.replace_resource(
+                    session_id, replacement.resource_id, content,
+                    revision=replacement.revision,
+                )
+        elif action == "pair":
+            pair = IntakePairRequest.model_validate(await request.json())
+            check_idle()
+            session = engine.pair_resources(session_id, pair.input_id, pair.output_id, revision=pair.revision)
         elif action == "classify":
             payload = await request.json()
             resource = IntakeResource.model_validate(payload["metadata"])
+            check_idle()
             session = engine.classify(
                 session_id, payload["resource_id"], resource.roles, transfer_allowed=resource.transfer_allowed,
-                pair=resource.pair if "pair" in resource.model_fields_set else None,
+                pair=resource.pair if "pair" in resource.model_fields_set else None, revision=payload.get("revision"),
             )
         elif action == "respond":
-            session = engine.respond(session_id, ScientistResponse.model_validate(await request.json()))
+            response = ScientistResponse.model_validate(await request.json())
+            check_idle()
+            session = engine.respond(session_id, response)
         elif action == "revise":
             update = IntakeRevisionRequest.model_validate(await request.json())
+            check_idle()
             session = engine.revise(session_id, **update.model_dump())
         elif action == "recover":
             session = engine.recover(session_id)
@@ -465,14 +571,18 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         project_id = request.path_params["project_id"]
         payload = ApprovalRequest.model_validate(await request.json())
         ensure_idle(request, project_id)
-        scoped(request, project_id).approve(project_id, payload.digest, payload.actor, payload.rationale, pilot=payload.pilot)
+        target = scoped(request, project_id)
+        require_current_scope(project_id, target.load_package(project_id, payload.digest))
+        target.approve(project_id, payload.digest, payload.actor, payload.rationale, pilot=payload.pilot)
         return JSONResponse({"digest": payload.digest})
 
     async def confirm_rule(request: Request) -> Response:
         project_id = request.path_params["project_id"]
         payload = ConfirmRuleRequest.model_validate(await request.json())
         ensure_idle(request, project_id)
-        digest = scoped(request, project_id).confirm_induced_rule(
+        target = scoped(request, project_id)
+        require_current_scope(project_id, target.load_package(project_id, payload.digest))
+        digest = target.confirm_induced_rule(
             project_id, payload.digest, payload.rule_id, payload.actor, payload.rationale,
             confirm=payload.confirm,
         )
@@ -484,6 +594,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         assert isinstance(metadata, RunRequest)
         target = scoped(request, project_id)
         target.project(project_id)
+        require_current_scope(project_id, target.load_package(project_id, metadata.digest))
         if metadata.mode == "local" and not uploads:
             raise ValueError("Add a source document for the local run.")
         if metadata.mode == "replay" and (
@@ -496,15 +607,17 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             raise ValueError("Authorize the external geocoding transfer.")
         run_id = f"run-{metadata.request_id.hex}"
         task = ScientificTask(task_id=run_id, objective=metadata.objective, parameters=metadata.parameters)
-        job = job_store(request).submit(
-            job_scope(request, project_id), run_id, "run",
-            lambda progress: target.run(
+
+        def execute(progress: Any) -> dict[str, Any]:
+            require_current_scope(project_id, target.load_package(project_id, metadata.digest))
+            return target.run(
                 project_id, run_id, task=task, digest=metadata.digest,
                 mode=metadata.mode, uploads=uploads, terminology=metadata.terminology,
                 allowed_domains=metadata.allowed_domains, geocoding_contact=metadata.geocoding_contact,
                 rounds=metadata.rounds, progress=progress,
-            ),
-        )
+            )
+
+        job = job_store(request).submit(job_scope(request, project_id), run_id, "run", execute)
         return JSONResponse(job, status_code=202)
 
     async def resume(request: Request) -> Response:
@@ -513,11 +626,17 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         target.project(project_id)
         identifier(run_id)
         payload = ResumeRequest.model_validate(await request.json())
+        require_current_scope(project_id, target.package_for_run(project_id, run_id))
         if payload.geocoding_contact and not payload.geocoding_authorized:
             raise ValueError("Authorize the external geocoding transfer before continuing.")
+
+        def continue_run(_: Any) -> dict[str, Any]:
+            require_current_scope(project_id, target.package_for_run(project_id, run_id))
+            return target.resume(project_id, run_id, payload.geocoding_contact)
+
         job = job_store(request).submit(
             job_scope(request, project_id), f"resume-{uuid4().hex}", "resume",
-            lambda progress: target.resume(project_id, run_id, payload.geocoding_contact),
+            continue_run,
         )
         return JSONResponse(job, status_code=202)
 
@@ -606,6 +725,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route(project, detail),
             Route(project + "/intakes", new_intake, methods=["POST"]),
             Route(project + "/conventions", confirm_conventions, methods=["POST"]),
+            Route(project + "/intakes/{session_id}/materials", intake_materials),
             Route(project + "/intakes/{session_id}/{action}", intake_action, methods=["POST"]),
             Route(project + "/jobs/{job_id}", job_status),
             Route(project + "/revision", revise, methods=["POST"]),

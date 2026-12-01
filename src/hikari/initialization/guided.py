@@ -10,14 +10,16 @@ from hikari.adaptation.single_pass import SinglePassAdapter
 from hikari.backends.base import ReasoningBackend
 from hikari.core.capability_registry import default_capability_registry
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
+from hikari.core.contracts import ReasoningRequest, ReasoningResult
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.demonstrations.models import DemonstrationCollection
 from hikari.initialization.brief import validate_task_brief
 from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.elicitation_models import (
-    Dimension, Interpretation, ResourceRecord, ScientificIssue, ScientificTaskBrief,
+    Dimension, Interpretation, ScientificIssue, ScientificTaskBrief,
 )
 from hikari.initialization.formulation import ProjectFormulationService
+from hikari.initialization.material_review import HistoricalPair, validated_historical_pairs
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
@@ -28,29 +30,30 @@ if TYPE_CHECKING:
     from hikari.initialization.elicitation_models import IntakeSession
 
 
-def _demonstrations(engine: Elicitation, session: IntakeSession, root: Path) -> DemonstrationCollection | None:
-    pairs: dict[str, dict[str, ResourceRecord]] = {}
-    for record in session.resources:
-        roles = set(record.resource.roles) & {"historical_input", "historical_output"}
-        if not roles or not record.resource.transfer_allowed:
-            continue
-        if not record.resource.pair or len(roles) != 1:
-            raise ValueError("Each historical file needs one role and a pair name.")
-        role = next(iter(roles))
-        pair = pairs.setdefault(record.resource.pair.casefold(), {})
-        if role in pair:
-            raise ValueError("A historical pair contains two files with the same role.")
-        pair[role] = record
+class _ReviewedScopeBackend(ReasoningBackend):
+    def __init__(self, engine: Elicitation, session: IntakeSession, backend: ReasoningBackend) -> None:
+        self._engine = engine
+        self._session = session
+        self._backend = backend
+
+    def reason(self, request: ReasoningRequest) -> ReasoningResult:
+        self._engine.assert_current_transfer_scope(self._session)
+        result = self._backend.reason(request)
+        self._engine.assert_current_transfer_scope(self._session)
+        return result
+
+
+def _demonstrations(
+    engine: Elicitation, session: IntakeSession, root: Path, pairs: tuple[HistoricalPair, ...],
+) -> DemonstrationCollection | None:
     if not pairs:
         return None
-    if any(len(pair) != 2 for pair in pairs.values()):
-        raise ValueError("Provide both historical files for each pair or reclassify the incomplete pair as context.")
     source = root / "demonstrations"
-    for number, pair in enumerate(pairs.values(), 1):
+    for number, pair in enumerate(pairs, 1):
         target = source / f"example-{number:03d}"
         target.mkdir(parents=True, exist_ok=False)
-        for role, filename in (("historical_input", "input.json"), ("historical_output", "output.csv")):
-            (target / filename).write_bytes(engine.approved_content(pair[role]))
+        (target / "input.json").write_bytes(engine.approved_content(pair.task_input))
+        (target / "output.csv").write_bytes(engine.approved_content(pair.task_output))
     return ingest_collection(source, root / "ingestion", project_id=session.intent.project_id)
 
 
@@ -63,27 +66,31 @@ def build_guided_workflow(
     acknowledge_pilot_assumptions: bool,
     output: Path,
     backend: ReasoningBackend,
+    expected_revision: int | None = None,
 ) -> tuple[InitializationOutcome, ScientificTaskBrief]:
     if not authorized:
         raise ValueError("Explicitly authorize transferring the selected intake material before building a workflow.")
+    session = engine.load(session_id)
+    if expected_revision is not None and session.revision != expected_revision:
+        raise ValueError("The approved intake revision changed. Review its files before building a workflow.")
+    pairs = validated_historical_pairs(engine, session)
     brief = engine.brief(session_id, acknowledge_pilot_assumptions=acknowledge_pilot_assumptions)
+    if brief.revision != session.revision:
+        raise ValueError("The approved intake revision changed. Review its files before building a workflow.")
     validate_task_brief(brief, brief.intent.project_id)
-    session = engine.load(session_id, brief.revision)
     if session.project_conventions != engine.conventions(session.intent.project_id):
         raise ValueError("Adopt the latest shared project conventions and reassess before building.")
+    supporting = engine.supporting_materials(session, include_historical=False)
     output.mkdir(parents=True, exist_ok=False)
     # Record the exact reviewed brief even if preparation or reasoning subsequently fails.
     (output / "scientific-task-brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
-    collection = _demonstrations(engine, session, output)
-    supporting = engine.supporting_materials(session, include_historical=False)
+    collection = _demonstrations(engine, session, output, pairs)
     if collection is not None:
         mode = OnboardingMode.HYBRID if session.intent.objective else OnboardingMode.DEMONSTRATION_DRIVEN
-    elif session.intent.mode is OnboardingMode.DEMONSTRATION_DRIVEN:
-        if not session.intent.objective:
-            raise ValueError("Confirm at least one authorized historical pair or add a scientific objective.")
-        mode = OnboardingMode.OBJECTIVE_DRIVEN
+    elif session.intent.mode is OnboardingMode.HYBRID and (supporting or session.intent.context):
+        mode = OnboardingMode.HYBRID
     else:
-        mode = session.intent.mode
+        mode = OnboardingMode.OBJECTIVE_DRIVEN
     request = ProjectInitializationRequest(
         project_id=session.intent.project_id, project_name=project_name, mode=mode,
         objective=session.intent.objective or None, intended_downstream_use=session.intent.downstream_use or None,
@@ -92,9 +99,10 @@ def build_guided_workflow(
         demonstration_collection_id=collection.collection_id if collection else None,
     )
     capabilities = default_capability_registry()
+    reviewed_backend = _ReviewedScopeBackend(engine, session, backend)
     outcome = ProjectInitializationService(
-        formulation_service=ProjectFormulationService(backend, capabilities),
-        demonstration_adapter=SinglePassAdapter(backend, capabilities),
+        formulation_service=ProjectFormulationService(reviewed_backend, capabilities),
+        demonstration_adapter=SinglePassAdapter(reviewed_backend, capabilities),
     ).initialize(request, collection=collection, supporting_materials=supporting, scientific_task_brief=brief)
     if outcome.formulation_report:
         blockers = set(outcome.package.extensions.get("blocking_unresolved_issue_ids", ()))
@@ -114,7 +122,7 @@ def build_guided_workflow(
             if question.question_id in blockers
         )
         if issues:
-            engine.add_candidate_issues(session_id, issues)
+            engine.add_candidate_issues(session_id, issues, expected_revision=brief.revision)
     # Workflow version identifiers keep siblings from competing for one project version.
     lineage = hashlib.sha256(brief.intent.workflow_id.encode()).hexdigest()[:12]
     version = f"0.1.{brief.revision}-workflow-{lineage}"
@@ -125,6 +133,7 @@ def build_guided_workflow(
                                 for item in outcome.ledger.assertions),
         }),
     })
+    engine.assert_current_transfer_scope(session)
     (output / "project-package.json").write_text(outcome.package.model_dump_json(indent=2), encoding="utf-8")
     (output / "knowledge-ledger.json").write_text(outcome.ledger.model_dump_json(indent=2), encoding="utf-8")
     return outcome, brief

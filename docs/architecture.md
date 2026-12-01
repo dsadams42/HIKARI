@@ -58,8 +58,17 @@ separate workflow scopes and versioned shared project conventions. See the
 [scientific intent architecture and capability audit](scientific_intent.md).
 
 Folder intake keeps relative source paths and associates historical pairs
-within task folders. The assessment receives bounded previews of all eligible
-files and records per-file recommendations. User-selected roles take precedence.
+within task folders. The local workbench groups the inventory by path and sends
+explicit resource IDs for versioned bulk eligibility changes. The model assessment
+processes up to 60 new eligible previews per reasoning call within a separately
+authorized assessment, preserving earlier per-file recommendations. User-selected
+roles take precedence.
+The material review validates selected historical pairs before browser reasoning,
+using the same validators as guided build and reporting original source paths.
+Eligible unclassified files can be assessed before the scientist confirms a
+historical pair or provides an objective for feasibility and drafting.
+Transfer withdrawal invalidates derived current intake state when the material was
+used. Browser approvals and execution check the resulting scope revision.
 Eligible primary and supporting recommendations can supply excerpts to guided
 formulation and demonstration adaptation. Evaluation and operational partitions
 stay outside reasoning requests.

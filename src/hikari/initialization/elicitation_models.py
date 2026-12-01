@@ -22,7 +22,8 @@ Role = Literal[
 ]
 ISOLATED_ROLES = {"development_reference", "holdout_reference", "operational_config"}
 HISTORICAL_ROLES = {"historical_input", "historical_output"}
-MAX_INTAKE_RESOURCES = 120
+MAX_INTAKE_RESOURCES = 480
+RESOURCE_ASSESSMENT_BATCH = 60
 Deliverable = Literal[
     "observations", "scientific_audit", "acquisition_brief", "harmonization_package",
     "feasibility_assessment", "evidence_bundle", "other",
@@ -275,11 +276,13 @@ class ScientificTaskBrief(IntakeModel):
 class IntakeSession(IntakeModel):
     session_id: Id
     revision: int = 1
+    transfer_scope_revision: int = Field(default=0, ge=0)
     intent: IntakeInput
     assessment: Understanding | None = None
     unresolved: tuple[ScientificIssue, ...] = ()
     responses: tuple[ScientistResponse, ...] = ()
     resources: tuple[ResourceRecord, ...] = ()
+    assessed_resource_ids: tuple[Id, ...] = ()
     capability_gaps: tuple[str, ...] = ()
     project_conventions: ProjectConventions = Field(default_factory=ProjectConventions)
     reasoning_calls: int = 0
@@ -292,6 +295,15 @@ class IntakeSession(IntakeModel):
     last_usage: dict[str, int | None] | None = None
     last_error: str | None = None
     last_warnings: tuple[str, ...] = ()
+
+    @property
+    def pending_resource_ids(self) -> tuple[str, ...]:
+        assessed = set(self.assessed_resource_ids)
+        if "assessed_resource_ids" not in self.model_fields_set and self.assessment and not self.input_changed:
+            # Earlier snapshots assessed all eligible files in one call.
+            return ()
+        return tuple(record.resource_id for record in self.resources
+                     if record.eligible_for_reasoning and record.resource_id not in assessed)
 
     @property
     def blockers(self) -> tuple[ScientificIssue, ...]:

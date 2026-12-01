@@ -11,6 +11,12 @@
   Paraphrased questions and inferred scientific conflicts still need review.
   File usefulness recommendations rely on bounded previews. Files with little
   extractable content or unclear scope may need a scientist's classification.
+  The suggested bulk selection uses local filenames and types. Review its scope
+  and classify restricted material before upload. Intake can store up to 480 files,
+  but each authorized assessment previews at most 60 new eligible files.
+  Ambiguous file pairings still require confirmation. A given content hash stays in
+  one access partition per project. Material already shared with a reasoning provider
+  cannot serve as an unseen evaluation reference in that project.
   Guided adaptation includes authorized historical task inputs in full.
   Large demonstration sets may exceed the reasoning provider's context limit.
 - Audit, acquisition briefs, boundary comparison and feasibility reporting have

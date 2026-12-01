@@ -222,23 +222,38 @@ within the workbench for each operation.
 
 ### Upload-first browser workbench
 
-1. Open **Get started** and name the project. Drop a collection of task folders
-   into the drop zone, use **Browse folder**, or select individual files. The browser pairs
-   `input.json` and `output.csv` inside each task folder and suggests pairs for
-   matching individual filenames. Attach up to 120 files, each up to 8 MiB.
-   Provide an objective to start without project material.
-2. Include downstream templates, methods, review examples, or other supporting
-   material. Choose a role for a file or leave it for HIKARI to assess. When you
-   authorize reasoning, HIKARI reviews a bounded preview of each eligible file.
-   **Uploaded material** shows the recommended role, usefulness, and reason. It
-   also lets you assign a role or change a pair. HIKARI can use eligible files
-   recommended as primary or supporting material in the build. Existing intakes
-   can raise their attachment limit under **Correct the intent or add context**.
-3. Start guided intake, review the interpretation, and run **Check workflow feasibility**.
+1. Open **Get started** and name the project. Start with a research objective, past
+   examples, or both. Drop files or folders, or use the browse controls. HIKARI
+   suggests pairs for canonical `input.json`/`output.csv` files and unambiguous
+   matching filenames. Attach up to 480 files, each up to 8 MiB.
+2. **Start guided intake** saves a local draft and records individual upload
+   outcomes. In **Review materials**, inspect the proposed pairs and original file
+   paths, add more files or a folder, pair unmatched files, or replace a failed file.
+   Ordinary files can be uploaded without choosing a role. Open the optional
+   file settings to mark restricted material before granting any transfer.
+   Use **Set file eligibility in bulk** to select a folder, subfolder, or all
+   non-isolated files. Eligibility decisions are separate from approval to use Codex.
+   Mark development, holdout, and operational files before uploading them. Access
+   corrections preserve the isolation boundary. Revoking access can invalidate
+   earlier assessments and drafts for further use. Their historical records remain.
+3. Separately authorize **Assess files and intent** or, for work defined without
+   uploads, **Assess scientific intent**. The workbench processes up to
+   60 new eligible files per reasoning call and carries forward earlier recommendations.
+   Under **File assessment and roles**, open a file for its suggested role and reason.
+   Use **Correct file role** for exceptions. A saved role takes precedence over the
+   model’s suggestion, and the eligibility setting is preserved. A file-only intake
+   can be assessed before pairing. Feasibility and workflow build require a complete
+   eligible example or a stated objective.
+   The material review estimates how many calls remain and distinguishes processed
+   previews, recommendations, and selected examples. Adjust limits under **Intake settings and scientific objective**.
+   If assessment stops with files remaining, use **Continue file assessment**.
+   Review the interpretation and run **Check workflow feasibility** after assessment.
    For a supported compiled pilot, authorize processing for **Build my workflow**.
-   The named project tab tracks the build
-   and can reopen on refresh. Inspect the output fields, rules and open questions. Record
-   clarifications or build a revised draft with feedback before approving a version.
+   Before authorization, review which historical pairs will be used. A build uses
+   full redacted historical JSON, CSV profiles and representative rows, and selected
+   supporting excerpts. The project tab tracks the build and presents the new draft
+   for review. Inspect its outputs, rules, evidence requirements, and workflow diagram
+   before approving a version.
 4. Choose an evidence source under **New scientific task**, fill in the project-specific fields,
    and launch a supervised run. Use **Run history** to inspect results, review observations
    against their sources, and prepare a status-separated export and provenance file.

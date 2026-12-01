@@ -25,6 +25,11 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 
 - [x] Add mixed upload onboarding, background workflow drafts, and persistent project tabs.
 - [x] Accept task folders and review eligible file previews for usefulness during guided intake.
+- [x] Group the local intake inventory, update excerpt eligibility in bulk, and assess large folders in bounded batches.
+- [x] Review the learning set locally before reasoning, including historical pair validation and stage-specific transfer scope.
+- [x] Recover partial file staging and correct access classification with versioned scope changes.
+- [x] Guide scientists from learning-material review to the next consequential decision and draft review.
+- [x] Assess authorized unclassified files and offer role correction during review.
 - [x] Connect project approval, package-derived task fields, evidence review, and export.
 - [ ] Verify live Codex onboarding and discovery in the new workbench on an authorized public-data task.
 - [ ] Add direct migration of existing Streamlit projects and collection-level recovery to the browser workbench.

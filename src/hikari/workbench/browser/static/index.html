@@ -21,25 +21,18 @@
     <section id="start" class="view">
       <div class="hero">
         <h1>Build a scientific workflow</h1>
-        <p>Describe the scientific work. HIKARI will identify decisions and materials that affect the result.</p>
+        <p>Start with a research objective, examples from past tasks, or both.</p>
       </div>
       <div class="columns">
         <form id="onboard" class="panel form">
           <label>Project name <input name="name" required maxlength="100" placeholder="Regional monitoring inventory"></label>
-          <label>What are you trying to produce or decide, and how will you use the result?
-            <textarea name="objective" rows="3" maxlength="4000" placeholder="For example, compare two boundary releases so existing records can still be joined."></textarea>
-          </label>
-          <label>Downstream use <input name="downstream" maxlength="2500" placeholder="Optional"></label>
-          <label>A starting point (optional)
-            <select name="starting"><option value="">Describe the task in your own words</option>
-              <option value="create">Create structured data</option><option value="validate">Check an existing dataset</option>
-              <option value="discover">Find data to fill gaps</option><option value="update">Update to a new release</option>
-              <option value="assess">Assess feasibility</option><option value="other">Other scientific work</option>
-            </select>
+          <label>Research objective
+            <textarea name="objective" rows="3" maxlength="4000" placeholder="Compare two boundary releases so I can join existing records to the new release." aria-describedby="objective-help"></textarea>
+            <small id="objective-help">Describe what you want to produce or decide and how you will use the result. You can leave this blank if you’re starting with examples.</small>
           </label>
           <div id="drop" class="drop">
-            <strong>Drop project files or folders here</strong>
-            <span>Past task examples, downstream requirements, and supporting documents</span>
+            <strong>Add task examples or supporting files</strong>
+            <span>Drop files or folders here, or browse below.</span>
             <div class="upload-actions">
               <label class="button secondary file-button">Browse files
                 <input id="files" type="file" multiple accept=".json,.geojson,.csv,.tsv,.txt,.log,.md,.pdf,.html,.htm,.xls,.xlsx">
@@ -50,25 +43,24 @@
             </div>
           </div>
           <div id="uploads" class="uploads"></div>
-          <details><summary>Add context</summary>
-            <label>Anything else HIKARI should know?
+          <details><summary>Add optional context</summary>
+            <label>Additional requirements or background
               <textarea name="context" rows="3" maxlength="4000"></textarea>
             </label>
           </details>
-          <label class="check"><input type="checkbox" name="authorized"> Mark the selected files as eligible for Codex excerpts when I authorize a reasoning step.</label>
+          <p class="muted">Files are saved locally. Choose which files Codex can assess, then review HIKARI’s suggested roles. Use file settings to mark restricted material before sharing.</p>
+          <p id="upload-progress" role="status" hidden></p>
           <button type="submit">Start guided intake</button>
         </form>
         <aside class="panel upload-guide">
           <h2>What to bring</h2>
           <dl>
             <dt>Historical examples</dt>
-            <dd>Task folders can contain <code>input.json</code> and <code>output.csv</code>. Individual files can use matching names such as <code>north-input.json</code> and <code>north-output.csv</code>.</dd>
-            <dt>Downstream requirements</dt>
-            <dd>Include a data dictionary, import template, methods document, or file your next system already accepts.</dd>
-            <dt>Supporting context</dt>
-            <dd>Add source documents, review notes, or a description of what you’ll do with the results.</dd>
+            <dd>Place <code>input.json</code> and <code>output.csv</code> in the same task folder, or use matching names such as <code>north-input.json</code> and <code>north-output.csv</code>.</dd>
+            <dt>Supporting files</dt>
+            <dd>Include a data dictionary, import template, source document, or review notes if they help explain the task.</dd>
           </dl>
-          <p class="muted">Add up to 120 files, up to 8 MiB each. Guided intake can recommend how to use each eligible file.</p>
+          <p class="muted">Add up to 480 files, up to 8 MiB each.</p>
         </aside>
       </div>
     </section>
@@ -87,6 +79,7 @@
     <section id="project" class="view" hidden>
       <div class="hero project-heading"><h1 id="project-name">Project</h1><p id="project-objective"></p></div>
       <div id="job-status" class="job-status" role="status" hidden></div>
+      <div id="intake-upload-feedback" class="job-status" role="status" hidden></div>
       <div id="project-body"></div>
     </section>
   </main>

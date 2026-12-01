@@ -189,7 +189,7 @@ def profile_csv(
     max_representative_records: int = 12,
 ) -> TableProfile:
     text = content.decode("utf-8-sig") if isinstance(content, bytes) else content
-    reader = csv.DictReader(io.StringIO(text))
+    reader = csv.DictReader(io.StringIO(text, newline=""), restval="")
     if not reader.fieldnames:
         raise ValueError("CSV requires a header")
     rows = [dict(row) for row in reader]

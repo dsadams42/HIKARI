@@ -231,6 +231,53 @@ def test_revoked_file_quote_is_omitted_from_reassessment(tmp_path):
     assert excerpt not in requests[1].model_dump_json()
 
 
+def test_bulk_intake_approval_batches_previews_and_preserves_reviews(tmp_path):
+    batches = []
+
+    def respond(request):
+        inventory = request.context["resource_inventory"]
+        batches.append([item["name"] for item in inventory])
+        assert "PRIVATE-HOLDOUT" not in request.model_dump_json()
+        assert "UNAPPROVED-EXCEPTION" not in request.model_dump_json()
+        return {**report(questions=False), "resource_reviews": [
+            {"resource_id": item["resource_id"], "usefulness": "supporting", "reason": "Scientific material."}
+            for item in inventory
+        ]}
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(respond))
+    session = engine.start(IntakeInput(project_id="earth", workflow_id="records", objective="Collect records."))
+    for index in range(123):
+        if index in {59, 60}:
+            name, role = ("input.json", "historical_input") if index == 59 else ("output.csv", "historical_output")
+            resource = IntakeResource(name=name, source_path=f"archive/task/{name}", roles=(role,), pair="task")
+        else:
+            resource = IntakeResource(name=f"file-{index}.txt")
+        session = engine.attach(session.session_id, resource, str(index).encode())
+    session = engine.attach(session.session_id, IntakeResource(name="exception.txt"), b"UNAPPROVED-EXCEPTION")
+    session = engine.attach(session.session_id, IntakeResource(name="holdout.txt", roles=("holdout_reference",)), b"PRIVATE-HOLDOUT")
+    approved_ids = tuple(record.resource_id for record in session.resources[:123])
+    with pytest.raises(ValueError, match="isolated"):
+        engine.set_transfer(session.session_id, (*approved_ids, session.resources[-1].resource_id),
+                            transfer_allowed=True, revision=session.revision)
+    assert engine.load(session.session_id) == session
+    session = engine.set_transfer(session.session_id, approved_ids, transfer_allowed=True, revision=session.revision)
+    assert not batches
+    with pytest.raises(ValueError, match="latest revision"):
+        engine.set_transfer(session.session_id, approved_ids, transfer_allowed=False, revision=session.revision - 1)
+    for remaining in (64, 4, 0):
+        session = engine.advance(session.session_id, authorized=True)
+        assert len(session.pending_resource_ids) == remaining
+    assert [len(batch) for batch in batches] == [59, 60, 4]
+    assert batches[1][:2] == ["input.json", "output.csv"]
+    assert len({name for batch in batches for name in batch}) == 123
+    assert len(session.assessment.resource_reviews) == 123
+    session = engine.set_transfer(session.session_id, approved_ids[:2], transfer_allowed=False, revision=session.revision)
+    assert session.assessment is None
+    assert set(session.pending_resource_ids) == set(approved_ids[2:])
+    assert not any(record.eligible_for_reasoning for record in session.resources[:2])
+    assert len(batches) == 3
+
+
 def test_selected_unreadable_workbook_does_not_block_other_material(tmp_path):
     def respond(request):
         workbook = next(item for item in request.context["resource_inventory"] if item["name"] == "broken.xlsx")

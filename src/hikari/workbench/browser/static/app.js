@@ -1,5 +1,7 @@
 import {workflowDiagram} from "./workflow-diagram.mjs";
-import {droppedFiles, selectedFiles} from "./upload-files.mjs";
+import {droppedFiles, hidesIntakeUpload, intakeFolderGroups, intakeRole, intakeUploadPath, ISOLATED_ROLES,
+  MAX_INTAKE_FILES, recommendedForAssessment, selectedFiles, stageUploads, suggestHistoricalPairs,
+  validateIntakeUpload} from "./upload-files.mjs";
 
 const byId = (id) => document.getElementById(id);
 const element = (tag, text = "", attributes = {}) => {
@@ -20,7 +22,8 @@ const workflowRoute = () => location.hash.slice(1).split("/")[1] || "";
 const projectUrl = (id) => "/api/projects/" + encodeURIComponent(id);
 const runUrl = (id, run) => projectUrl(id) + "/runs/" + encodeURIComponent(run);
 const scopeUrl = (url, workflow = workflowRoute()) =>
-  workflow && url.startsWith("/api/projects/") ? url + "?workflow=" + encodeURIComponent(workflow) : url;
+  workflow && url.startsWith("/api/projects/")
+    ? url + (url.includes("?") ? "&" : "?") + "workflow=" + encodeURIComponent(workflow) : url;
 const files = [];
 let projects = [];
 let project = null;
@@ -29,7 +32,7 @@ let pollTimer = null;
 let pollInFlight = false;
 let initialRequest = crypto.randomUUID();
 
-async function api(url, data) {
+async function api(url, data, workflow = workflowRoute()) {
   const options = {};
   if (data !== undefined) {
     options.method = "POST";
@@ -40,7 +43,7 @@ async function api(url, data) {
       options.body = JSON.stringify(data);
     }
   }
-  const response = await fetch(scopeUrl(url), options);
+  const response = await fetch(scopeUrl(url, workflow), options);
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
     throw new Error(problem.error || problem.detail || "Workstation request failed (" + response.status + ").");
@@ -122,8 +125,6 @@ function renderTabs() {
   }
 }
 
-const MAX_INTAKE_FILES = 120;
-const ISOLATED_ROLES = ["holdout_reference", "development_reference", "operational_config"];
 const ROLE_OPTIONS = [
   ["", "Let HIKARI assess"], ["input", "Historical task instructions"],
   ["output", "Historical results"], ["downstream", "Downstream requirements"],
@@ -139,78 +140,137 @@ const ROLE_OPTIONS = [
   ["holdout_reference", "Withheld reference (isolated)"],
   ["operational_config", "Operational configuration (isolated)"],
 ];
-const intakeRole = (role) => ({input: "historical_input", output: "historical_output",
-  downstream: "output_template"}[role] || role);
 const uploadRole = (role) => ({historical_input: "input", historical_output: "output"}[role]) || role || "";
 const isHistorical = (role) => role === "input" || role === "output";
-const attachmentKey = (name, path, pair, roles) => path || JSON.stringify([name, pair, roles]);
-function fileStem(name) {
-  return name.toLowerCase().replace(/\.(json|csv)$/, "")
-    .replace(/[-_. ]+(input|task|config|prompt|output|results|result)$/, "");
+
+function stageIntakeFiles(endpoint, incoming, {resources = [], onProgress, classifyMatches = false} = {}) {
+  return stageUploads(incoming, {
+    resources, onProgress,
+    attach: (file, metadata) => api(endpoint + "/attach?compact=1", multipart(metadata, [file]), ""),
+    classify: classifyMatches ? (resource_id, metadata) => api(endpoint + "/classify", {resource_id, metadata}, "") : undefined,
+  });
 }
-function suggestPairs() {
-  const groups = new Map();
-  for (const item of files) {
-    const {name} = item.file;
-    const folderPair = item.path && /^(input\.json|output\.csv)$/i.test(name);
-    if (item.path && !folderPair) continue;
-    if (!/\.(json|csv)$/i.test(name)) continue;
-    const directory = item.path.slice(0, item.path.lastIndexOf("/"));
-    const pair = folderPair ? (directory.split("/").slice(1).join("/") || directory) : fileStem(name);
-    if (!pair || pair.length > 80) continue;
-    const key = folderPair ? directory : pair;
-    if (!groups.has(key)) groups.set(key, {pair, inputs: [], outputs: []});
-    groups.get(key)[/\.json$/i.test(name) ? "inputs" : "outputs"].push(item);
+
+function renderIntakeUploadFeedback(projectId, workflowId, result) {
+  const key = `hikari-upload-feedback:${projectId}/${workflowId}`;
+  if (result) sessionStorage.setItem(key, JSON.stringify(result));
+  if (projectId && (route() !== projectId || (workflowRoute() && workflowRoute() !== workflowId))) return;
+  const feedback = byId("intake-upload-feedback");
+  feedback.replaceChildren();
+  feedback.hidden = true;
+  if (!projectId) return;
+  const saved = result || JSON.parse(sessionStorage.getItem(key) || "null");
+  if (!saved || (!saved.attached.length && !saved.reused.length && !saved.errors.length)) return;
+  const messages = [];
+  const fileCount = (count) => `${count} ${count === 1 ? "file" : "files"}`;
+  if (saved.attached.length) messages.push(`Saved ${fileCount(saved.attached.length)} locally.`);
+  if (saved.reused.length) messages.push(`${fileCount(saved.reused.length)} already saved.`);
+  if (saved.errors.length) messages.push(`${fileCount(saved.errors.length)} ${saved.errors.length === 1 ? "needs" : "need"} attention.`);
+  feedback.append(element("p", messages.join(" ")));
+  if (saved.errors.length) {
+    const details = disclosure("Upload details", list(saved.errors.map(({path, message}) => `${path} · ${message}`)));
+    details.open = saved.errors.length <= 6;
+    feedback.append(details);
+    feedback.append(element("p", "Open Add files or a folder in this draft to retry."));
   }
-  for (const {pair, inputs, outputs} of groups.values()) {
-    if (inputs.length !== 1 || outputs.length !== 1 || inputs[0].role || outputs[0].role) continue;
-    if (files.some((item) => isHistorical(item.role) && item.pair === pair)) continue;
-    Object.assign(inputs[0], {role: "input", pair});
-    Object.assign(outputs[0], {role: "output", pair});
-  }
+  feedback.hidden = false;
 }
-function renderUploads() {
-  byId("uploads").replaceChildren();
-  if (files.length) byId("uploads").append(element("h2", `Check your files (${files.length})`));
-  files.forEach((item, index) => {
+
+function renderUploads(focusItem) {
+  const uploads = byId("uploads");
+  uploads.replaceChildren();
+  if (!files.length) return;
+  const {suggested, ambiguous} = suggestHistoricalPairs(files);
+  const exceptions = [];
+  const pairs = new Map();
+  const folders = new Map();
+  let roleToFocus;
+  const rowFor = (item, title = intakeUploadPath(item)) => {
     const row = element("div", "", {className: "upload-row"});
+    const remove = element("button", "Remove", {type: "button", className: "secondary"});
+    remove.setAttribute("aria-label", "Remove " + intakeUploadPath(item));
+    remove.onclick = () => { files.splice(files.indexOf(item), 1); renderUploads(); };
+    row.append(element("strong", title));
+    const problem = validateIntakeUpload(item);
+    if (problem) {
+      row.append(element("small", problem), remove);
+      return row;
+    }
+    const selection = suggested.get(item) || item;
     const role = select("Use as", ROLE_OPTIONS);
-    role.input.value = item.role;
-    const pair = field("Pair name", {value: item.pair, maxLength: 80});
-    const syncPair = () => {
-      const paired = isHistorical(item.role);
-      pair.wrapper.hidden = !paired;
-      pair.input.required = paired;
-    };
+    role.input.value = selection.role || "";
+    if (focusItem === item) roleToFocus = role.input;
+    const pair = field("Pair name", {value: selection.pair || "", maxLength: 80,
+      help: "Use the same name for the input and output."});
+    pair.wrapper.hidden = !isHistorical(selection.role);
     role.input.onchange = () => {
       item.role = role.input.value;
-      if (!item.pair) pair.input.value = item.pair = fileStem(item.file.name);
-      syncPair();
+      item.pair = pair.input.value;
+      renderUploads(item);
     };
-    pair.input.oninput = () => { item.pair = pair.input.value; };
-    syncPair();
-    const remove = element("button", "Remove", {type: "button", className: "secondary"});
-    remove.setAttribute("aria-label", "Remove " + (item.path || item.file.name));
-    remove.onclick = () => { files.splice(index, 1); renderUploads(); };
-    row.append(element("strong", item.path || item.file.name), role.wrapper, pair.wrapper, remove);
-    byId("uploads").append(row);
-  });
+    pair.input.oninput = () => { item.role = role.input.value; item.pair = pair.input.value; };
+    const roleLabel = ROLE_OPTIONS.find(([value]) => value === selection.role)?.[1];
+    const settings = disclosure("File settings (optional)", role.wrapper, pair.wrapper);
+    settings.classList.add("upload-file-settings");
+    settings.open = focusItem === item;
+    row.append(element("small", roleLabel || "HIKARI will suggest how to use this file during assessment."),
+      remove, settings);
+    return row;
+  };
+  for (const item of files) {
+    const selection = suggested.get(item) || item;
+    if (validateIntakeUpload(item) || ambiguous.has(item)) {
+      exceptions.push(item);
+    } else if (isHistorical(selection.role)) {
+      const pair = selection.pair?.trim() || "";
+      if (!pairs.has(pair)) pairs.set(pair, []);
+      pairs.get(pair).push(item);
+    } else {
+      const path = item.path || "";
+      const folder = path.slice(0, Math.max(0, path.lastIndexOf("/")));
+      if (!folders.has(folder)) folders.set(folder, []);
+      folders.get(folder).push(item);
+    }
+  }
+  for (const [pair, items] of pairs) {
+    if (!pair || items.length !== 2 || new Set(items.map((item) => (suggested.get(item) || item).role)).size !== 2) {
+      exceptions.push(...items);
+      pairs.delete(pair);
+    }
+  }
+  if (exceptions.length) {
+    const review = disclosure(`Files to review (${exceptions.length})`,
+      element("p", "Fix any file errors. HIKARI can assess files whose role or pairing is unclear."),
+      ...exceptions.map((item) => rowFor(item)));
+    review.open = exceptions.includes(focusItem) || exceptions.length <= 8;
+    uploads.append(review);
+  }
+  if (pairs.size) {
+    const examples = disclosure(`Historical example pairs (${pairs.size})`);
+    examples.open = [...pairs.values()].some((items) => items.includes(focusItem));
+    for (const [pair, items] of pairs) {
+      const details = disclosure(pair, ...items.map((item) => rowFor(item, item.file.name)));
+      details.open = items.includes(focusItem);
+      examples.append(details);
+    }
+    uploads.append(examples);
+  }
+  if (folders.size) {
+    const materials = disclosure(`Other files (${[...folders.values()].flat().length})`);
+    materials.open = [...folders.values()].some((items) => items.includes(focusItem));
+    for (const [folder, items] of folders) {
+      const details = disclosure(`${folder || "Individual files"} (${items.length})`,
+        ...items.map((item) => rowFor(item, item.file.name)));
+      details.open = items.includes(focusItem);
+      materials.append(details);
+    }
+    uploads.append(materials);
+  }
+  roleToFocus?.focus();
 }
 function addUploads(incoming) {
   notice();
-  const skipped = [];
-  for (const {file, path} of incoming) {
-    if ((path || file.name).split("/").some((part) => part.startsWith("."))) continue;
-    if (files.some((item) => path ? item.path === path : !item.path && item.file.name === file.name &&
-                            item.file.size === file.size && item.file.lastModified === file.lastModified)) continue;
-    if (files.length >= MAX_INTAKE_FILES || file.size > 8 * 1024 * 1024 || file.size < 1) {
-      skipped.push(path || file.name);
-      continue;
-    }
-    files.push({file, path, role: "", pair: ""});
-  }
-  if (skipped.length) notice(`Skipped ${skipped.length} file(s). Use up to ${MAX_INTAKE_FILES} non-empty files, each at most 8 MiB.`);
-  suggestPairs();
+  for (const item of incoming) if (!hidesIntakeUpload(item)) files.push(item);
   renderUploads();
 }
 for (const id of ["files", "folder"]) {
@@ -221,11 +281,13 @@ for (const id of ["files", "folder"]) {
 }
 const drop = byId("drop");
 let pendingDrops = 0;
+let savingIntake = false;
 drop.addEventListener("dragover", (event) => { event.preventDefault(); drop.classList.add("over"); });
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));
 drop.addEventListener("drop", async (event) => {
   event.preventDefault();
   drop.classList.remove("over");
+  if (savingIntake) return;
   pendingDrops += 1;
   drop.setAttribute("aria-busy", "true");
   try {
@@ -242,62 +304,56 @@ submit(byId("onboard"), async () => {
   const form = byId("onboard");
   const data = new FormData(form);
   const objective = data.get("objective").trim();
-  const hasPairs = files.some(({role}) => isHistorical(role));
+  const {suggested} = suggestHistoricalPairs(files);
+  const hasPairs = suggested.size > 0 || files.some(({role}) => isHistorical(role));
   const hasScientificFiles = files.some(({role}) => !ISOLATED_ROLES.includes(role));
+  if (!objective && !hasScientificFiles) throw new Error("Describe the research objective or add past task examples.");
   const intent = {
-    project_id: "pending", workflow_id: "workflow-1", objective: data.get("objective"),
-    downstream_use: data.get("downstream"), context: data.get("context"),
-    starting_points: data.get("starting") ? [data.get("starting")] : [],
+    project_id: "pending", workflow_id: "workflow-1", objective, context: data.get("context"),
     mode: objective ? (hasPairs ? "hybrid" : "objective_driven") :
-      hasScientificFiles ? "demonstration_driven" : "objective_driven",
+      "demonstration_driven",
   };
-  const response = await api("/api/intake-projects", {name: data.get("name"), request_id: initialRequest, intent});
-  const item = {id: response.intent.project_id, name: data.get("name")};
-  if (!projects.some(({id}) => id === item.id)) projects.push(item);
-  const endpoint = projectUrl(item.id) + "/intakes/" + response.session_id;
-  const existing = new Map(response.resources.map((entry) => [entry.resource_id, entry.resource]));
-  const choices = new Map();
-  const pending = [];
-  for (const upload of files) {
-    const {file, path, role, pair} = upload;
-    const roles = role ? [intakeRole(role)] : [];
-    const key = attachmentKey(file.name, path, pair, roles);
-    const id = existing.has(upload.resourceId) ? upload.resourceId :
-      [...existing].find(([resourceId, resource]) => !choices.has(resourceId) &&
-        key === attachmentKey(resource.name, resource.source_path, resource.pair, resource.roles))?.[0];
-    const metadata = {name: file.name, source_path: path, roles, pair, transfer_allowed: data.has("authorized")};
-    if (id) {
-      upload.resourceId = id;
-      choices.set(id, metadata);
-    } else pending.push({upload, metadata});
-  }
-  let partitionChanged = false;
-  for (const [id, resource] of existing) {
-    const oldIsolated = resource.roles.some((role) => ISOLATED_ROLES.includes(role));
-    const chosen = choices.get(id);
-    const roleChanged = JSON.stringify(resource.roles) !== JSON.stringify(chosen?.roles);
-    const changingPartition = chosen && roleChanged &&
-      (oldIsolated || chosen.roles.some((role) => ISOLATED_ROLES.includes(role)));
-    if (changingPartition) partitionChanged = true;
-    if (oldIsolated) continue;
-    const desired = chosen && !changingPartition ? chosen : {...resource, transfer_allowed: false};
-    if (resource.transfer_allowed !== desired.transfer_allowed || resource.pair !== desired.pair ||
-        JSON.stringify(resource.roles) !== JSON.stringify(desired.roles)) {
-      await api(endpoint + "/classify", {resource_id: id, metadata: desired});
+  const progress = byId("upload-progress");
+  const controls = [...form.elements].filter((control) => !control.disabled);
+  for (const control of controls) control.disabled = true;
+  savingIntake = true;
+  const startingHash = location.hash;
+  let draftHash = "";
+  let created = false;
+  progress.hidden = false;
+  progress.textContent = "Saving the intake draft";
+  try {
+    const response = await api("/api/intake-projects", {name: data.get("name"), request_id: initialRequest, intent});
+    const item = {id: response.intent.project_id, name: data.get("name")};
+    if (!projects.some(({id}) => id === item.id)) projects.push(item);
+    const workflowId = response.intent.workflow_id;
+    draftHash = `#${item.id}/${workflowId}`;
+    if (location.hash === startingHash) {
+      // Record the draft URL before the uploads so a reload can reopen a partially saved intake.
+      history.pushState(null, "", draftHash);
+    }
+    created = true;
+    const endpoint = projectUrl(item.id) + "/intakes/" + response.session_id;
+    const result = await stageIntakeFiles(endpoint, files, {
+      resources: response.resources, classifyMatches: true,
+      onProgress: (index, total) => {
+        if (total) progress.textContent = `Saving files locally (${index} of ${total})`;
+      },
+    });
+    renderIntakeUploadFeedback(item.id, workflowId, result);
+  } finally {
+    progress.hidden = true;
+    savingIntake = false;
+    for (const control of controls) control.disabled = false;
+    if (created) {
+      initialRequest = crypto.randomUUID();
+      form.reset();
+      files.length = 0;
+      renderUploads();
+      if (location.hash === draftHash) await navigate();
+      else renderTabs();
     }
   }
-  if (partitionChanged) {
-    throw new Error("Reload to start a new intake when changing the access partition of an already uploaded file.");
-  }
-  for (const {upload, metadata} of pending) {
-    const updated = await api(endpoint + "/attach", multipart(metadata, [upload.file]));
-    upload.resourceId = updated.resources.at(-1).resource_id;
-  }
-  initialRequest = crypto.randomUUID();
-  form.reset();
-  files.length = 0;
-  renderUploads();
-  location.hash = item.id + "/" + intent.workflow_id;
 });
 
 function showJob(job) {
@@ -465,19 +521,26 @@ function workflowPanel(current, busy) {
     return work;
   }
   const {package: pkg, ledger, formulation_report: report, adaptation_report: adaptation} = current.candidate;
+  const scopeChanged = packageScopeChanged(current, pkg);
   const approved = current.active?.package_digest === current.candidate_digest;
   const pilotApproved = approved && current.active?.state === "approved_for_bounded_pilot";
   const provisional = pkg.extensions?.scientific_intent?.pilot_only
     || pkg.induced_scientific_rules?.some((item) => !item.confirmed_by);
-  const work = panel(approved ? "Approved workflow" : "Here’s the workflow I propose.",
+  const work = panel(scopeChanged ? "Earlier workflow draft" : approved ? "Approved workflow" : "Here’s the workflow I propose.",
     element("span", (pilotApproved ? "Approved for bounded pilot" : approved ? "Approved for supervised runs" : "Draft for review")
       + " · v" + pkg.package_version, {className: "tag"}),
     element("p", adaptation?.project_summary || report?.project_summary || pkg.objective));
+  if (scopeChanged) work.append(element("p", "File permissions changed. Assess the current materials and build a new draft before using this workflow."));
   const fieldNames = Object.keys(pkg.output_schema.properties || {});
   if (fieldNames.length) work.append(element("h3", "Expected output"), list(fieldNames.map(labelize)));
   if (pkg.task_variables.length) work.append(disclosure("Inputs for a new task",
     list(pkg.task_variables.map((item) => labelize(item.input_path) + " · " + item.description))));
   if (pkg.workflow.steps?.length) work.append(disclosure("Workflow steps", list(pkg.workflow.steps.map(labelize))));
+  const feasibility = current.intake?.feasibility;
+  if (feasibility && pkg.extensions?.scientific_intent?.feasibility_basis_sha256 === feasibility.basis_sha256) {
+    const diagram = workflowDiagram(feasibility);
+    if (diagram) work.append(disclosure("Workflow diagram", diagram));
+  }
   if (pkg.unresolved.length) work.append(element("h3", "Open scientific questions"));
   const questions = new Map((report?.clarification_questions || []).map((item) => [item.question_id, item]));
   for (const item of pkg.unresolved) {
@@ -497,17 +560,24 @@ function workflowPanel(current, busy) {
   if (comparison) work.append(comparison);
   if (!busy) {
     if (!current.intake) work.append(revision(current));
-    if ((!approved || (pilotApproved && !provisional)) &&
+    if (!scopeChanged && (!approved || (pilotApproved && !provisional)) &&
         !pkg.extensions?.scientific_intent?.intake_capability_gaps?.length &&
         !pkg.capability_gaps.some((gap) => !pkg.required_capabilities.includes(gap.capability_id))) {
-      work.append(disclosure("Approve this workflow", approval(current)));
+      const approvePanel = disclosure("Approve this workflow", approval(current));
+      approvePanel.open = !approved;
+      work.append(approvePanel);
     }
   }
   return work;
 }
 
-const intakeUrl = (current, action) =>
-  projectUrl(current.id) + "/intakes/" + encodeURIComponent(current.intake.session_id) + "/" + action;
+function packageScopeChanged(current, pkg) {
+  const scope = pkg?.extensions?.scientific_intent;
+  return Boolean(scope && current.intake?.transfer_scope_revision > scope.revision);
+}
+
+const intakeUrl = (current, action = "") =>
+  projectUrl(current.id) + "/intakes/" + encodeURIComponent(current.intake.session_id) + (action ? "/" + action : "");
 
 function workflowPicker(current) {
   const links = element("div", "", {className: "toolbar"});
@@ -553,39 +623,72 @@ function workflowPicker(current) {
 }
 
 function intakeQuestion(current, question, disabled = false) {
-  const form = element("form", "", {className: "form"});
-  const disposition = select("How would you like to respond?", [
-    ["confirm", "Confirm a scientific decision"], ["answer", "Provide information for interpretation"],
-    ["correct", "Correct the interpretation"], ["resource", "Point to a supplied resource"],
-    ["defer", "Defer"], ["unknown", "I do not know yet"], ["out_of_scope", "This is outside the task"],
-  ]);
-  const text = field("Scientific response", {tag: "textarea", rows: 2, maxLength: 4000});
-  const available = current.intake.resources.filter((item) => item.resource.roles.length &&
-    !item.resource.roles.some((role) => ["holdout_reference", "development_reference", "operational_config"].includes(role)));
-  const resource = select("Supplied resource", [["", "Select a resource"], ...available.map((item) =>
-    [item.resource_id, item.resource.name])]);
-  disposition.input.onchange = () => { resource.wrapper.hidden = disposition.input.value !== "resource"; };
-  disposition.input.onchange();
-  form.append(element("p", question.why), list(question.alternatives.map(
+  const state = current.intake;
+  const latest = state.responses.findLast(({issue_id}) => issue_id === question.issue_id);
+  const contents = element("div", "", {className: "stack"});
+  const text = field("Your answer", {tag: "textarea", rows: 2, maxLength: 4000, required: true,
+    value: latest?.text || ""});
+  let answerSource = latest?.resource_id || null;
+  let meaning;
+  const save = async (disposition, response, resourceId = null) => {
+    await api(intakeUrl(current, "respond"), {issue_id: question.issue_id, disposition, text: response, resource_id: resourceId});
+    await openProject(current.id);
+  };
+  const available = current.intake.resources.filter((item) => item.resource.transfer_allowed && item.resource.roles.length &&
+    !item.resource.roles.some((role) => ISOLATED_ROLES.includes(role)));
+  contents.append(element("p", question.why), list(question.alternatives.map(
     (item) => item.interpretation + " — " + item.consequence
   )));
-  if (question.provisional_assumption) form.append(element("p", "Pilot assumption: " + question.provisional_assumption));
-  for (const proposal of current.intake.assessment?.proposed_resolutions || []) {
+  if (question.provisional_assumption) contents.append(element("p", "Pilot assumption: " + question.provisional_assumption));
+  for (const proposal of state.assessment?.proposed_resolutions || []) {
     if (proposal.issue_id !== question.issue_id) continue;
-    form.append(element("p", "A supplied resource suggests: " + proposal.proposed_answer),
+    contents.append(element("p", "A supplied resource suggests: " + proposal.proposed_answer),
       element("blockquote", proposal.supporting_excerpt));
+    if (!disabled) {
+      const confirm = element("form", "", {className: "button-row"});
+      const edit = element("button", "Edit and confirm", {type: "button", className: "secondary"});
+      edit.onclick = () => {
+        text.input.value = proposal.proposed_answer;
+        answerSource = proposal.resource_id;
+        meaning.input.options[0].disabled = true;
+        meaning.input.value = "confirm";
+        text.input.focus();
+      };
+      confirm.append(element("button", "Confirm this interpretation"), edit);
+      submit(confirm, () => save("confirm", proposal.proposed_answer, proposal.resource_id));
+      contents.append(confirm);
+    }
   }
   if (!disabled) {
-    form.append(disposition.wrapper, text.wrapper, resource.wrapper, element("button", "Save response"));
-    submit(form, async () => {
-      await api(intakeUrl(current, "respond"), {
-        issue_id: question.issue_id, disposition: disposition.input.value, text: text.input.value,
-        resource_id: disposition.input.value === "resource" ? resource.input.value || null : null,
-      });
-      await openProject(current.id);
-    });
+    const form = element("form", "", {className: "form"});
+    meaning = select("Use this answer as", [["answer", "Information for HIKARI to consider"],
+      ["confirm", "A confirmed scientific requirement"], ["correct", "A correction to the interpretation"]]);
+    if (latest?.disposition === "answer") meaning.input.value = "confirm";
+    form.append(text.wrapper, meaning.wrapper, element("button", "Save answer"));
+    submit(form, () => save(meaning.input.value, text.input.value, meaning.input.value === "answer" ? null : answerSource));
+    contents.append(form);
+    const other = element("form", "", {className: "form"});
+    const disposition = select("Response", [["defer", "Defer"], ["unknown", "I do not know yet"],
+      ["out_of_scope", "This is outside the task"], ["resource", "Point to a supplied resource"]]);
+    const resource = select("Supplied resource", [["", "Select a resource"], ...available.map((item) =>
+      [item.resource_id, item.resource.source_path || item.resource.name])]);
+    const note = field("Additional note", {maxLength: 4000});
+    disposition.input.onchange = () => {
+      resource.wrapper.hidden = disposition.input.value !== "resource";
+      resource.input.required = !resource.wrapper.hidden;
+      note.input.required = disposition.input.value === "out_of_scope";
+    };
+    disposition.input.onchange();
+    other.append(disposition.wrapper, resource.wrapper, note.wrapper, element("button", "Save response"));
+    submit(other, () => save(disposition.input.value, note.input.value,
+      disposition.input.value === "resource" ? resource.input.value : null));
+    contents.append(disclosure("Defer or link a resource", other));
   }
-  return disclosure(question.question + (question.severity === "blocking" ? " · required" : ""), form);
+  const label = latest?.disposition === "answer" ? " · answer saved, confirm if required" :
+    question.severity === "blocking" ? " · required" : "";
+  const entry = disclosure(question.question + label, contents);
+  entry.open = question.severity === "blocking" && !latest;
+  return entry;
 }
 
 function intakeUpload(current, requested = null) {
@@ -676,6 +779,230 @@ function feasibilityPanel(report) {
   return section;
 }
 
+function folderEligibility(current) {
+  const state = current.intake;
+  const records = state.resources.filter(({resource}) => !resource.roles.some((role) => ISOLATED_ROLES.includes(role)));
+  if (!records.length) return null;
+  const groups = intakeFolderGroups(records);
+  const scope = select("Files in scope", [["", `All non-isolated files (${records.length})`],
+    ...[...groups.keys()].filter(Boolean).sort().map((name) => [name, `${name} (${groups.get(name).length})`])]);
+  const change = select("Permission", [["allow", "Make selected files eligible for Codex excerpts"],
+    ["revoke", "Keep selected files local only"]]);
+  const summary = element("p", "", {className: "muted", role: "status"});
+  const exceptions = disclosure("Inspect selection or exclude files");
+  const choices = element("div", "", {className: "folder-file-choices"});
+  exceptions.append(choices);
+  const button = element("button", "Save file eligibility");
+  const form = element("form", "", {className: "form"});
+  form.append(element("p", "Recommendations use file names, formats and assigned roles. Review the selection before granting access. Saving eligibility does not send files to Codex."),
+    scope.wrapper, change.wrapper, summary, exceptions, button);
+  let selection = [];
+  const updateCount = () => {
+    const selected = selection.filter(({input}) => input.checked).length;
+    summary.textContent = `${selected} of ${selection.length} files selected. Isolated files are excluded.`;
+    button.disabled = !selected;
+  };
+  const showScope = () => {
+    const allow = change.input.value === "allow";
+    selection = groups.get(scope.input.value).map(({resource, resource_id}) => {
+      const recommended = recommendedForAssessment(resource);
+      const choice = check((resource.source_path || resource.name) +
+        (resource.transfer_allowed ? " · eligible" : " · local only") + (!recommended && allow ? " · check scope" : ""));
+      choice.input.required = false;
+      choice.input.checked = allow ? recommended && !resource.transfer_allowed : resource.transfer_allowed;
+      choice.input.onchange = updateCount;
+      return {id: resource_id, ...choice};
+    });
+    choices.replaceChildren(...selection.map(({wrapper}) => wrapper));
+    updateCount();
+  };
+  scope.input.onchange = change.input.onchange = showScope;
+  showScope();
+  submit(form, async () => {
+    await api(intakeUrl(current, "transfer"), {revision: state.revision,
+      resource_ids: selection.filter(({input}) => input.checked).map(({id}) => id),
+      transfer_allowed: change.input.value === "allow"});
+    await openProject(current.id);
+  });
+  const section = disclosure("Set file eligibility in bulk", form);
+  section.open = !records.some(({resource}) => resource.transfer_allowed);
+  return section;
+}
+
+function pairEditor(current) {
+  const paired = new Set(current.learning_materials.pairs.filter((pair) =>
+    ["complete", "duplicate"].includes(pair.status) || (pair.status === "excluded" && pair.resource_ids.length === 2))
+    .flatMap((pair) => pair.resource_ids));
+  const candidates = current.intake.resources.filter(({resource, resource_id}) => !paired.has(resource_id) &&
+    !resource.roles.some((role) => ISOLATED_ROLES.includes(role)));
+  const options = (suffix) => [["", "Select a file"], ...candidates
+    .filter(({resource}) => resource.name.toLowerCase().endsWith(suffix))
+    .map(({resource_id, resource}) => [resource_id, resource.source_path || resource.name])];
+  const inputs = options(".json");
+  const outputs = options(".csv");
+  if (inputs.length === 1 || outputs.length === 1) return null;
+  const form = element("form", "", {className: "form"});
+  const input = select("Historical task configuration", inputs);
+  const output = select("Its corresponding output table", outputs);
+  input.input.required = output.input.required = true;
+  form.append(input.wrapper, output.wrapper, element("button", "Confirm this pair"));
+  submit(form, async () => {
+    await api(intakeUrl(current, "pair"), {revision: current.intake.revision,
+      input_id: input.input.value, output_id: output.input.value});
+    await openProject(current.id);
+  });
+  return disclosure("Pair two files as a historical example", form);
+}
+
+function fileRepair(current, item) {
+  const {resource, resource_id} = item;
+  const state = current.intake;
+  const isolated = resource.roles.some((role) => ISOLATED_ROLES.includes(role));
+  const tools = element("div", "", {className: "stack"});
+  if (!isolated) {
+    const form = element("form", "", {className: "form"});
+    const file = field(`Replacement for ${resource.name}`, {type: "file", required: true});
+    form.append(file.wrapper, element("button", "Replace and keep local"));
+    submit(form, async () => {
+      await api(intakeUrl(current, "replace"), multipart({revision: state.revision, resource_id}, file.input.files));
+      await openProject(current.id);
+    });
+    tools.append(disclosure("Replace this file", form));
+  }
+  const partition = element("form", "", {className: "form"});
+  const options = [["", "Select an access role"], ...ROLE_OPTIONS.filter(([role]) => ISOLATED_ROLES.includes(role))];
+  if (resource.roles.includes("operational_config")) options.push(["local", "Unclassified and local only"]);
+  const role = select("Correct the access role", options);
+  role.input.required = true;
+  const matching = state.resources.filter((entry) => entry.sha256 === item.sha256).map((entry) => entry.resource_id);
+  partition.append(element("small", `Applies to ${matching.length} identical ${matching.length === 1 ? "file" : "files"} in this intake. Earlier revisions stay in the project history.`),
+    role.wrapper, element("button", "Save access correction"));
+  submit(partition, async () => {
+    await api(intakeUrl(current, "partition"), {revision: state.revision, resource_ids: matching,
+      role: role.input.value === "local" ? null : role.input.value});
+    await openProject(current.id);
+  });
+  tools.append(disclosure("Correct access classification", partition));
+  return tools;
+}
+
+function addIntakeMaterials(current) {
+  const form = element("form", "", {className: "form"});
+  const files = field("Files", {type: "file", multiple: true});
+  const folder = field("Folder", {type: "file", multiple: true});
+  folder.input.setAttribute("webkitdirectory", "");
+  const progress = element("p", "", {role: "status"});
+  form.append(files.wrapper, folder.wrapper, progress, element("button", "Save selected materials locally"));
+  submit(form, async () => {
+    const incoming = [...selectedFiles(folder.input.files), ...selectedFiles(files.input.files)];
+    if (!incoming.length) throw new Error("Select files or a folder to add.");
+    const result = await stageIntakeFiles(intakeUrl(current, ""), incoming, {resources: current.intake.resources,
+      onProgress: (done, total) => { progress.textContent = `Saving files locally (${done} of ${total})`; }});
+    renderIntakeUploadFeedback(current.id, current.intake.intent.workflow_id, result);
+    await openProject(current.id);
+  });
+  return form;
+}
+
+function learningMaterialSummary(current, busy) {
+  const report = current.learning_materials;
+  if (!report) return element("p", current.materialError || "Material review is unavailable. Reload this workflow to retry.");
+  const {counts, issues, pairs, stages} = report;
+  const state = current.intake;
+  const names = new Map(state.resources.map((item) => [item.resource_id, item.resource.source_path || item.resource.name]));
+  const pending = state.pending_resource_ids.length;
+  const remaining = Math.max(0, state.intent.limits.max_reasoning_calls - state.reasoning_calls);
+  const minimum = Math.ceil(pending / 60);
+  const section = element("div", "", {className: "stack"});
+  section.append(element("p", `${counts.attached_resources} saved locally · ${counts.eligible_resources} eligible · ${pending} awaiting assessment`),
+    element("p", `${counts.complete_pairs} complete eligible examples · ${state.assessed_resource_ids.length} previews processed · ${counts.recommendation_resources} recommendations returned`));
+  if (pending || state.reasoning_calls) {
+    section.append(element("p", `${pending ? `At least ${minimum} more ${minimum === 1 ? "call" : "calls"} for the selected files. ` : ""}${remaining} intake calls left.`));
+  }
+  if (minimum > remaining) {
+    section.append(element("p", "This selection exceeds the remaining assessment budget."));
+    if (!busy) {
+      const settings = element("button", "Review assessment limit", {type: "button", className: "secondary"});
+      settings.onclick = () => {
+        const limit = byId("intake-limits");
+        if (!limit) return;
+        limit.open = limit.parentElement.parentElement.open = true;
+        limit.scrollIntoView({block: "center"});
+        limit.querySelector('input')?.focus({preventScroll: true});
+      };
+      section.append(settings);
+    }
+  }
+  if (!state.intent.objective && !counts.complete_pairs) section.append(element("p", state.assessment && !pending ?
+    "Before building, confirm a complete historical example or describe the research objective in Intake settings." :
+    "HIKARI can assess eligible files before you confirm their roles or historical pairs."));
+  const stageDetails = Object.entries(stages).map(([key, stage]) => {
+    const title = {preview: "Intent assessment", recommendation: "File recommendations", workflow: "Workflow induction"}[key] || labelize(key);
+    const details = [element("p", `${title} · ${stage.resource_count} files`), element("p", stage.description)];
+    if (key === "workflow") details.push(element("p",
+      `${stage.historical_input_source_bytes.toLocaleString()} bytes of original historical JSON before redaction · ${stage.output_records_profiled.toLocaleString()} CSV rows profiled · ${stage.representative_output_records.toLocaleString()} representative rows selected.`));
+    const entry = element("li", "", {className: "material-stage"});
+    entry.append(...details);
+    return entry;
+  });
+  const payload = element("ul");
+  payload.append(...stageDetails);
+  section.append(disclosure("What is used at each stage", payload));
+  if (issues.length) {
+    const findings = element("ul");
+    for (const issue of issues) {
+      const finding = element("li", issue.message);
+      const actions = element("div", "", {className: "button-row"});
+      for (const source of issue.resources || []) {
+        const id = source.resource_id;
+        if (!id) continue;
+        const edit = element("button", `Review ${names.get(id) || source.name}`, {type: "button", className: "secondary"});
+        edit.onclick = () => {
+          const target = byId(`material-${id}`);
+          for (let detail = target; detail; detail = detail.parentElement) if (detail.tagName === "DETAILS") detail.open = true;
+          target?.scrollIntoView({block: "center"});
+          target?.querySelector("summary")?.focus({preventScroll: true});
+        };
+        actions.append(edit);
+      }
+      if (actions.childElementCount) finding.append(actions);
+      findings.append(finding);
+    }
+    const review = disclosure(`Materials to check (${issues.length})`, findings);
+    review.open = issues.some(({severity}) => severity === "error");
+    section.append(review);
+  }
+  if (pairs.length) {
+    const inventory = element("ul");
+    for (const pair of pairs) {
+      const status = {complete: "Ready for induction", duplicate: "Duplicate", blocked: "Only part eligible",
+        incomplete: "Missing a partner", invalid: "Needs correction", excluded: "Kept local"}[pair.status] || labelize(pair.status);
+      const entry = element("li", "", {className: "material-stage"});
+      entry.append(element("strong", `${pair.pair} · ${status}`), list(pair.resource_ids.map((id) => names.get(id) || id)));
+      const eligible = state.resources.filter((item) => pair.resource_ids.includes(item.resource_id) && item.resource.transfer_allowed);
+      if (!busy && eligible.length && ["invalid", "incomplete", "blocked"].includes(pair.status)) {
+        const form = element("form");
+        form.append(element("button", "Keep this example local", {className: "secondary"}));
+        submit(form, async () => {
+          await api(intakeUrl(current, "transfer"), {revision: state.revision,
+            resource_ids: eligible.map((item) => item.resource_id), transfer_allowed: false});
+          await openProject(current.id);
+        });
+        entry.append(form);
+      }
+      inventory.append(entry);
+    }
+    const examples = disclosure(`Historical examples (${pairs.length})`, inventory);
+    examples.open = pairs.length <= 8 || issues.some(({severity}) => severity === "error");
+    section.append(examples);
+  }
+  if (!busy) {
+    const editor = pairEditor(current);
+    if (editor) section.append(editor);
+  }
+  return section;
+}
+
 function intakePanel(current, busy) {
   const state = current.intake;
   const section = panel("Guided intake", element("p", state.assessment?.understanding || state.intent.objective ||
@@ -684,6 +1011,8 @@ function intakePanel(current, busy) {
       + " · Revision " + state.revision, {className: "tag"}));
   if (state.last_error) section.append(element("p", "Previous call: " + labelize(state.last_error)));
   if (state.last_warnings?.length) section.append(list(state.last_warnings));
+  const nextStep = element("div", "", {className: "intake-next"});
+  section.append(nextStep);
   if (state.assessment) {
     section.append(list(state.assessment.deliverables.map(labelize)));
     if (state.assessment.requirements.length) section.append(disclosure("Scientific requirements",
@@ -700,6 +1029,9 @@ function intakePanel(current, busy) {
   if (state.feasibility) section.append(feasibilityPanel(state.feasibility));
   else if (state.feasibility_stale) section.append(element("p",
     "The intake or available tools changed. Check workflow feasibility again before building."));
+  const learning = element("section", "", {className: "material-review stack"});
+  learning.append(element("h3", "Review materials"), learningMaterialSummary(current, busy));
+  section.append(learning);
   for (const question of state.questions) section.append(intakeQuestion(current, question, busy));
   const shown = new Set(state.questions.map((question) => question.issue_id));
   if (state.unresolved.some((item) => !shown.has(item.issue_id))) section.append(disclosure("Other unresolved decisions",
@@ -710,28 +1042,38 @@ function intakePanel(current, busy) {
     ...(busy ? [] : [intakeUpload(current, request)])));
 
   const reviews = new Map((state.assessment?.resource_reviews || []).map((item) => [item.resource_id, item]));
+  const pendingFiles = new Set(state.pending_resource_ids);
   const usefulness = {primary: "Primary material", supporting: "Useful context", skip: "Low relevance", uncertain: "Uncertain"};
-  const materials = [];
+  const materials = new Map();
+  const resourceDetails = new Map((current.learning_materials?.resources || []).map((item) => [item.resource_id, item]));
   for (const item of state.resources) {
     const {name, roles, transfer_allowed: allowed} = item.resource;
     const isolated = roles.some((role) => ISOLATED_ROLES.includes(role));
-    const review = allowed && !isolated ? reviews.get(item.resource_id) : null;
-    const title = (item.resource.source_path || name) + (review ? " · " + usefulness[review.usefulness] : "");
+    const review = allowed && !isolated && !pendingFiles.has(item.resource_id) ? reviews.get(item.resource_id) : null;
+    const suggested = review?.suggested_role && ROLE_OPTIONS.find(([value]) => value === uploadRole(review.suggested_role));
+    const assigned = roles.length ? ROLE_OPTIONS.find(([value]) => value === uploadRole(roles[0])) : null;
+    const title = (item.resource.source_path || name) + (assigned ? ` · ${assigned[1]}` : suggested ? ` · Suggested: ${suggested[1]}` :
+      review ? " · " + usefulness[review.usefulness] : "");
     const entry = disclosure(title, element("p", isolated ? "Isolated from reasoning" :
       (roles.map(labelize).join(", ") || (allowed ? "Automatic review" : "No role assigned")) +
       (allowed ? " · eligible for transfer" : " · local only")));
+    entry.id = `material-${item.resource_id}`;
     if (review) {
-      const role = ROLE_OPTIONS.find(([value]) => value === uploadRole(review.suggested_role))?.[1];
-      entry.append(element("p", [role, review.reason].filter(Boolean).join(" · ")));
+      entry.append(element("p", [suggested && `HIKARI suggests ${suggested[1]}`, usefulness[review.usefulness], review.reason]
+        .filter(Boolean).join(" · ")));
+      if (suggested && isHistorical(suggested[0]) && !item.resource.pair) {
+        entry.append(element("p", "Confirm this file’s partner under Pair two files as a historical example."));
+      }
     } else if (allowed && !isolated) {
-      entry.append(element("p", state.assessment && !state.input_changed ?
-        "No file recommendation was returned." : "Awaiting a file assessment."));
+      entry.append(element("p", pendingFiles.has(item.resource_id) ?
+        "Awaiting a file assessment." : "Preview assessed. No file recommendation was returned."));
     }
     if (!busy && !isolated) {
       const form = element("form", "", {className: "form"});
-      const choice = select("Confirm scientific role", ROLE_OPTIONS.filter(([role]) =>
-        !ISOLATED_ROLES.includes(role)));
-      choice.input.value = uploadRole(roles[0]);
+      const choice = select("Use this file as", ROLE_OPTIONS.filter(([role]) => !ISOLATED_ROLES.includes(role)));
+      const suggestion = suggested?.[0];
+      choice.input.value = uploadRole(roles[0]) ||
+        (suggestion && !isHistorical(suggestion) && !ISOLATED_ROLES.includes(suggestion) ? suggestion : "");
       const pair = field("Historical pair name", {maxLength: 80, value: item.resource.pair});
       const syncPair = () => {
         pair.wrapper.hidden = !isHistorical(choice.input.value);
@@ -739,25 +1081,43 @@ function intakePanel(current, busy) {
       };
       choice.input.onchange = syncPair;
       syncPair();
-      const auth = check("Allow excerpts from this resource when I authorize Codex.");
-      auth.input.required = false;
-      auth.input.checked = allowed;
-      form.append(choice.wrapper, pair.wrapper, auth.wrapper, element("button", "Save resource role"));
+      form.append(choice.wrapper, pair.wrapper, element("button", "Save role"));
       submit(form, async () => {
-        await api(intakeUrl(current, "classify"), {resource_id: item.resource_id,
+        await api(intakeUrl(current, "classify"), {resource_id: item.resource_id, revision: state.revision,
           metadata: {name, roles: choice.input.value ? [intakeRole(choice.input.value)] : [],
             pair: isHistorical(choice.input.value) ? pair.input.value : "",
-            transfer_allowed: auth.input.checked}});
+            transfer_allowed: allowed}});
         await openProject(current.id);
       });
-      entry.append(form);
+      entry.append(disclosure("Correct file role", form));
     }
-    materials.push(entry);
+    if (!busy && !state.pending_call) entry.append(fileRepair(current, item));
+    const metadata = resourceDetails.get(item.resource_id);
+    const status = metadata?.category;
+    const group = metadata?.issue_codes?.length ? "Needs attention" : isolated ? "Isolated materials" :
+      !allowed ? "Local-only materials" : status === "historical" ? "Historical pair files" :
+      status === "supporting" ? "Supporting materials" : "Files for assessment";
+    if (!materials.has(group)) materials.set(group, []);
+    materials.get(group).push(entry);
   }
-  if (materials.length) {
-    const group = disclosure(`Uploaded material (${materials.length})`, ...materials);
+  if (materials.size) {
+    if (!busy && !state.pending_call) {
+      const permissions = folderEligibility(current);
+      if (permissions) learning.append(permissions);
+    }
+    const groups = ["Needs attention", "Historical pair files", "Supporting materials", "Files for assessment",
+      "Local-only materials", "Isolated materials"].filter((title) => materials.has(title)).map((title) => {
+      const entries = materials.get(title);
+      const group = disclosure(`${title} (${entries.length})`, ...entries);
+      group.open = Boolean(state.assessment && entries.length <= 12 &&
+        ["Supporting materials", "Files for assessment"].includes(title));
+      return group;
+    });
+    const group = disclosure(`File assessment and roles (${state.resources.length})`,
+      element("p", "Review HIKARI’s suggestions and correct any file roles that need changing."), ...groups);
+    group.open = Boolean(state.assessment);
     group.classList.add("intake-resources");
-    section.append(group);
+    learning.append(group);
   }
   if (!busy) {
     if (current.project_conventions.version !== state.project_conventions.version) {
@@ -768,7 +1128,8 @@ function intakePanel(current, busy) {
       };
       section.append(adopt);
     }
-    section.append(disclosure("Attach another resource", intakeUpload(current)));
+    if (!state.pending_call) learning.append(disclosure("Add files or a folder", addIntakeMaterials(current)),
+      disclosure("Attach one file with a specific role", intakeUpload(current)));
     section.append(disclosure("Explore evidence availability", explorationForm(current)));
     const edit = element("form", "", {className: "form"});
     const objective = field("What are you trying to produce or decide?", {tag: "textarea", rows: 3, value: state.intent.objective});
@@ -776,58 +1137,88 @@ function intakePanel(current, busy) {
     const context = field("Anything else HIKARI should know?", {tag: "textarea", rows: 3, value: state.intent.context});
     const fileLimit = field("Attachment limit", {type: "number", required: true,
       min: Math.max(1, state.resources.length), max: MAX_INTAKE_FILES, value: state.intent.limits.max_resources});
+    const reasoningLimit = field("Maximum intake reasoning calls", {type: "number", required: true,
+      min: Math.max(1, state.reasoning_calls), max: 12, value: state.intent.limits.max_reasoning_calls});
+    const feasibilityLimit = field("Maximum feasibility checks", {type: "number", required: true,
+      min: Math.max(1, state.feasibility_calls), max: 8, value: state.intent.limits.max_feasibility_calls});
     const liveEvidence = check("Allow live evidence as an option for this workflow. Each run still requires separate authorization.");
+    liveEvidence.input.required = false;
     liveEvidence.input.checked = state.intent.allow_live_evidence;
     const outputs = element("fieldset");
     outputs.append(element("legend", "Choose the intended deliverables (optional)"));
     const types = ["observations", "scientific_audit", "acquisition_brief", "harmonization_package",
       "feasibility_assessment", "evidence_bundle", "other"].map((id) => {
       const option = check(labelize(id));
+      option.input.required = false;
       option.input.checked = state.intent.desired_deliverables.includes(id);
       outputs.append(option.wrapper);
       return {id, selected: option.input};
     });
-    edit.append(objective.wrapper, downstream.wrapper, context.wrapper, fileLimit.wrapper, outputs, liveEvidence.wrapper,
+    const limits = disclosure("Limits", reasoningLimit.wrapper, feasibilityLimit.wrapper, fileLimit.wrapper);
+    limits.id = "intake-limits";
+    edit.append(objective.wrapper, downstream.wrapper, context.wrapper, outputs, liveEvidence.wrapper, limits,
       element("button", "Save corrected intent"));
     submit(edit, async () => {
       await api(intakeUrl(current, "revise"), {
         objective: objective.input.value, downstream_use: downstream.input.value, context: context.input.value,
         max_resources: fileLimit.input.valueAsNumber,
+        max_reasoning_calls: reasoningLimit.input.valueAsNumber,
+        max_feasibility_calls: feasibilityLimit.input.valueAsNumber,
         allow_live_evidence: liveEvidence.input.checked,
         desired_deliverables: types.filter((item) => item.selected.checked).map((item) => item.id),
       });
       await openProject(current.id);
     });
-    section.append(disclosure("Correct the intent or add context", edit));
-    const canCheck = state.assessment && !state.input_changed &&
+    section.append(disclosure("Intake settings and scientific objective", edit));
+    const material = current.learning_materials;
+    const materialsValid = material && !material.issues.some(({severity}) => severity === "error");
+    const canAssess = materialsValid && (state.intent.objective || material.counts.eligible_resources > 0);
+    const hasLearningSource = state.intent.objective || material?.counts.complete_pairs > 0;
+    const blockers = state.unresolved.filter((item) => ["blocking", "external_dependency"].includes(item.severity) &&
+      ["before_candidate", "before_pilot"].includes(item.stage));
+    const built = current.candidate?.package.extensions?.scientific_intent?.feasibility_basis_sha256;
+    const draftCurrent = built && built === state.feasibility?.basis_sha256 && !state.input_changed &&
+      !packageScopeChanged(current, current.candidate.package);
+    const canCheck = hasLearningSource && state.assessment && !state.input_changed && !blockers.length &&
       state.feasibility_calls < state.intent.limits.max_feasibility_calls;
-    const canBuild = state.feasibility?.verdict === "pilot_ready" && state.readiness === "ready_for_candidate";
-    const action = state.pending_call ? "recover" : canBuild ? "build" :
-      canCheck ? "feasibility" : state.input_changed && state.readiness !== "budget_exhausted" ? "advance" : "";
-    if (!action && state.assessment && !state.input_changed && !canBuild &&
-        state.feasibility_calls >= state.intent.limits.max_feasibility_calls) {
-      section.append(element("p", "The workflow feasibility reasoning budget is exhausted."));
-    }
+    const canBuild = hasLearningSource && state.feasibility?.verdict === "pilot_ready" && state.readiness === "ready_for_candidate";
+    const action = state.pending_call ? "recover" : !canAssess || draftCurrent ? "" :
+      canBuild ? "build" : canCheck ? "feasibility" :
+        state.input_changed && state.readiness !== "budget_exhausted" ? "advance" : "";
+    const explanation = !materialsValid ? "Resolve the learning-material findings below before starting assessment." :
+      !canAssess ? "Enter a research objective or select files for assessment." :
+      draftCurrent ? "Your workflow draft is ready for review." : blockers.length && !state.input_changed ?
+        `Resolve ${blockers.length} scientific ${blockers.length === 1 ? "decision" : "decisions"} before checking feasibility.` :
+      state.readiness === "budget_exhausted" ? "Increase the assessment limit in Intake settings to continue." :
+        state.assessment && !state.input_changed && state.feasibility_calls >= state.intent.limits.max_feasibility_calls ?
+          "Increase the feasibility limit in Intake settings to check again." : "";
+    if (explanation && !action) nextStep.append(element("p", explanation));
     if (action) {
       const form = element("form", "", {className: "form"});
+      nextStep.append(element("h3", "Next step"));
       const auth = check(action === "build" ?
         "I authorize sending this intake, authorized historical task inputs, and selected output and supporting excerpts to Codex." :
-        "I authorize sending this objective, responses, and selected resource excerpts to Codex.");
+        action === "advance" && pendingFiles.size ?
+          `I authorize Codex to receive the intake and bounded previews to assess ${pendingFiles.size} eligible files within the reasoning budget.` :
+          "I authorize sending this objective, responses, and selected resource excerpts to Codex.");
       auth.input.required = action !== "recover";
       const assume = check("I acknowledge the documented provisional assumptions for a supervised pilot.");
       const hasAssumptions = state.unresolved.some((item) => item.severity === "pilot_compatible");
+      if (action === "build") form.append(element("p", `${material.counts.complete_pairs} historical examples will be used in this draft. Review materials for the transfer details.`));
       if (action !== "recover") form.append(auth.wrapper);
       if (action === "build" && hasAssumptions) { assume.input.required = true; form.append(assume.wrapper); }
-      form.append(element("button", {recover: "Recover interrupted intake", advance: "Assess scientific intent",
+      form.append(element("button", {recover: "Recover interrupted intake",
+        advance: state.assessment && pendingFiles.size ? "Continue file assessment" :
+          pendingFiles.size ? "Assess files and intent" : "Assess scientific intent",
         feasibility: state.feasibility ? "Recheck workflow feasibility" : "Check workflow feasibility",
-        build: "Build my workflow"}[action]));
+        build: current.candidate ? "Build a revised workflow" : "Build my workflow"}[action]));
       submit(form, async () => {
         await api(intakeUrl(current, action), action === "recover" ? {} : {
           authorized: auth.input.checked, revision: state.revision, acknowledge_pilot_assumptions: assume.input.checked,
         });
         await openProject(current.id);
       });
-      section.append(form);
+      nextStep.append(form);
     }
   }
   if (state.responses.length) section.append(disclosure("Scientific responses",
@@ -1251,6 +1642,16 @@ async function openProject(id) {
   const selectedWorkflow = workflowRoute();
   const data = await api(projectUrl(id));
   if (route() !== id || workflowRoute() !== selectedWorkflow) return;
+  if (data.intake) {
+    try {
+      const report = await api(intakeUrl(data, "materials"));
+      if (report.revision === data.intake.revision) data.learning_materials = report;
+      else data.materialError = "The intake changed while reviewing files. Reload this workflow to review the latest materials.";
+    } catch (error) { data.materialError = error.message; }
+  }
+  if (route() !== id || workflowRoute() !== selectedWorkflow) return;
+  const newDraft = project?.id === id && project.intake?.intent.workflow_id === selectedWorkflow &&
+    data.candidate_digest && data.candidate_digest !== project.candidate_digest;
   project = data;
   byId("project-name").textContent = data.name;
   byId("project-objective").textContent = data.intake?.intent?.objective || data.objective || data.candidate?.package.objective || "";
@@ -1261,11 +1662,18 @@ async function openProject(id) {
   const columns = element("div", "", {className: "columns"});
   const primary = element("div", "", {className: "stack"});
   const secondary = element("div", "", {className: "stack"});
-  if (data.active_package && !busy) primary.append(panel("New scientific task",
+  if (data.active_package && !busy && !packageScopeChanged(data, data.active_package)) primary.append(panel("New scientific task",
     element("p", "Runs use approved workflow v" + data.active_package.package_version, {className: "muted"}),
     runForm(data)));
-  if (data.intake) primary.append(intakePanel(data, busy));
-  if (data.candidate || busy || (!data.intake && !data.intakes.length)) primary.append(workflowPanel(data, busy));
+  const draft = data.candidate && workflowPanel(data, busy);
+  const built = data.candidate?.package.extensions?.scientific_intent?.feasibility_basis_sha256;
+  const readyToReview = draft && built && built === data.intake?.feasibility?.basis_sha256 &&
+    !data.intake.input_changed && !packageScopeChanged(data, data.candidate.package);
+  if (readyToReview) primary.append(draft, disclosure("Intake and materials", intakePanel(data, busy)));
+  else {
+    if (data.intake) primary.append(intakePanel(data, busy));
+    if (draft || busy || (!data.intake && !data.intakes.length)) primary.append(draft || workflowPanel(data, busy));
+  }
   secondary.append(workflowPicker(data));
   const names = data.uploads.map((item) => item.name + " · " +
     (ROLE_OPTIONS.find(([key]) => key === item.role)?.[1] || item.role) + (item.pair ? " · " + item.pair : ""));
@@ -1307,6 +1715,13 @@ async function openProject(id) {
   tabs.append(workflowButton, runsButton);
   byId("project-body").replaceChildren(tabs, columns, history);
   byId("project-body").className = "stack";
+  renderIntakeUploadFeedback(data.id, selectedWorkflow);
+  if (readyToReview && newDraft && !columns.hidden) {
+    const heading = draft.querySelector("h2");
+    heading.tabIndex = -1;
+    heading.scrollIntoView({block: "start"});
+    heading.focus({preventScroll: true});
+  }
 }
 
 async function navigate() {
@@ -1315,8 +1730,8 @@ async function navigate() {
   const selected = route();
   const isProject = !["start", "about"].includes(selected);
   for (const view of panels) byId(view).hidden = view !== (isProject ? "project" : selected);
-  if (!isProject) { watch(null, null); return; }
-  if (project?.id !== selected) {
+  if (!isProject) { watch(null, null); renderIntakeUploadFeedback(); return; }
+  if (project?.id !== selected || (project?.intake?.intent.workflow_id || "") !== workflowRoute()) {
     byId("project-name").textContent = projects.find((item) => item.id === selected)?.name || "Opening project…";
     byId("project-objective").textContent = "";
     byId("project-body").replaceChildren();

@@ -65,6 +65,7 @@ dt { font-weight: 650; }
 dd { margin: .15rem 0 1rem; }
 .upload-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto; align-items: end; gap: .45rem; padding: .62rem 0; border-top: 1px solid var(--line); }
 .upload-row > strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.upload-file-settings { grid-column: 1 / -1; }
 .upload-row label { font-size: .86rem; }
 .upload-row button { padding: .43rem .6rem; }
 .uploads { max-height: 26rem; overflow-y: auto; padding-right: .35rem; }
@@ -91,6 +92,11 @@ th { background: var(--page); }
 td { vertical-align: top; }
 a { color: var(--primary); }
 .about-copy { max-width: 65ch; }
+.folder-file-choices { display: grid; gap: .35rem; max-height: min(50vh, 24rem); overflow: auto; overflow-wrap: anywhere; margin-top: .5rem; }
+.intake-next:not(:empty) { margin-block: .85rem 1rem; padding: .75rem .9rem; border-inline-start: 3px solid var(--primary); background: var(--soft); }
+.intake-next > p, .material-stage > p { margin: 0; }
+.material-review { margin-block: 1rem; }
+.material-stage { margin-block: .45rem; }
 .workflow-diagram { margin: 0 0 1.25rem; }
 .workflow-diagram figcaption { display: grid; margin-bottom: .65rem; }
 .workflow-diagram figcaption span { font-size: .9rem; }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -22,7 +23,7 @@ from hikari.demonstrations.models import (
 )
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.store import ArtifactStore
-from hikari.demonstrations.profiling import profile_csv, profile_json
+from hikari.demonstrations.profiling import JsonProfile, TableProfile, profile_csv, profile_json
 
 
 class DemonstrationIngestionError(ValueError):
@@ -46,46 +47,57 @@ def _default_project_id(name: str) -> str:
     return slug
 
 
-def _validate_csv(path: Path, content: bytes) -> IngestionIssue | None:
+def _material_error(code: str, path: Path | str, message: str) -> DemonstrationIngestionError:
+    return DemonstrationIngestionError([
+        IngestionIssue(code=code, severity=IssueSeverity.ERROR, path=str(path), message=f"{message}: {path}")
+    ])
+
+
+def validate_historical_input(path: Path | str, content: bytes) -> tuple[dict[str, Any], JsonProfile]:
+    """Validate and profile the JSON configuration used for a demonstration."""
+    try:
+        parsed = json.loads(content.decode("utf-8-sig"))
+    except json.JSONDecodeError as exc:
+        raise _material_error(
+            "invalid_json_input", path, f"Input JSON cannot be parsed at line {exc.lineno}, column {exc.colno}",
+        ) from exc
+    except (ValueError, RecursionError) as exc:
+        raise _material_error("invalid_json_input", path, "Input JSON cannot be parsed") from exc
+    if not isinstance(parsed, dict):
+        raise _material_error("invalid_json_input", path, "Input JSON root must be an object")
+    try:
+        # Escaped lone surrogates cannot be safely serialized into the reasoning context.
+        json.dumps(parsed, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        profile = profile_json(parsed)
+    except (ValueError, RecursionError) as exc:
+        raise _material_error("invalid_json_input", path, "Input JSON cannot be profiled") from exc
+    return parsed, profile
+
+
+def validate_historical_output(path: Path | str, content: bytes) -> TableProfile:
+    """Validate the whole CSV and return the deterministic demonstration profile."""
     if not content.strip():
-        return IngestionIssue(
-            code="empty_csv_output",
-            severity=IssueSeverity.ERROR,
-            path=str(path),
-            message=f"output CSV is empty: {path}",
-        )
+        raise _material_error("empty_csv_output", path, "Output CSV is empty")
     try:
         text = content.decode("utf-8-sig")
-        reader = csv.reader(text.splitlines())
-        header = next(reader)
-    except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
-        return IngestionIssue(
-            code="invalid_csv_output",
-            severity=IssueSeverity.ERROR,
-            path=str(path),
-            message=f"output CSV cannot be parsed: {path}: {exc}",
-        )
-    if not header or any(not column.strip() for column in header):
-        return IngestionIssue(
-            code="invalid_csv_output",
-            severity=IssueSeverity.ERROR,
-            path=str(path),
-            message=f"output CSV requires a nonempty header: {path}",
-        )
-    normalized = [column.strip() for column in header]
-    duplicates = sorted(
-        {column for column in normalized if normalized.count(column) > 1}
-    )
-    if duplicates:
-        return IngestionIssue(
-            code="duplicate_csv_header",
-            severity=IssueSeverity.ERROR,
-            path=str(path),
-            message=(
-                f"output CSV contains duplicate header names {duplicates}: {path}"
-            ),
-        )
-    return None
+        reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+        header = next(reader, [])
+        normalized = [column.strip() for column in header]
+        if not normalized or not all(normalized):
+            raise _material_error("invalid_csv_output", path, "Output CSV requires a nonempty header")
+        if len(set(normalized)) != len(normalized):
+            raise _material_error("duplicate_csv_header", path, "Output CSV contains duplicate header names")
+        for row in reader:
+            if len(row) > len(header):
+                raise _material_error(
+                    "invalid_csv_output", path,
+                    f"Output CSV record ending at line {reader.line_num} has more fields than the header",
+                )
+        return profile_csv(text)
+    except DemonstrationIngestionError:
+        raise
+    except (ValueError, csv.Error) as exc:
+        raise _material_error("invalid_csv_output", path, "Output CSV cannot be parsed or profiled") from exc
 
 
 def _put_file(store: ArtifactStore, path: Path, artifact_type: ArtifactType) -> Any:
@@ -113,7 +125,7 @@ def ingest_collection(
     project_id = project_id or _default_project_id(root.name)
     store_root.mkdir(parents=True, exist_ok=True)
     issues: list[IngestionIssue] = []
-    candidates: list[tuple[Path, bytes, dict[str, Any], bytes]] = []
+    candidates: list[tuple[Path, bytes, dict[str, Any], JsonProfile, bytes, TableProfile]] = []
 
     for folder in sorted(path for path in root.iterdir() if path.is_dir()):
         input_path = folder / "input.json"
@@ -146,24 +158,18 @@ def ingest_collection(
             continue
         input_bytes = input_path.read_bytes()
         output_bytes = output_path.read_bytes()
+        parsed_input = None
+        output_profile = None
         try:
-            parsed_input = json.loads(input_bytes.decode("utf-8-sig"))
-            if not isinstance(parsed_input, dict):
-                raise ValueError("root must be a JSON object")
-        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-            issues.append(
-                IngestionIssue(
-                    code="invalid_json_input",
-                    severity=IssueSeverity.ERROR,
-                    path=str(input_path),
-                    message=f"input JSON cannot be parsed: {input_path}: {exc}",
-                )
-            )
-        else:
-            candidates.append((folder, input_bytes, parsed_input, output_bytes))
-        csv_issue = _validate_csv(output_path, output_bytes)
-        if csv_issue is not None:
-            issues.append(csv_issue)
+            parsed_input = validate_historical_input(input_path, input_bytes)
+        except DemonstrationIngestionError as exc:
+            issues.extend(exc.issues)
+        try:
+            output_profile = validate_historical_output(output_path, output_bytes)
+        except DemonstrationIngestionError as exc:
+            issues.extend(exc.issues)
+        if parsed_input is not None and output_profile is not None:
+            candidates.append((folder, input_bytes, *parsed_input, output_bytes, output_profile))
 
     fatal = [issue for issue in issues if issue.severity is IssueSeverity.ERROR]
     if fatal:
@@ -183,7 +189,7 @@ def ingest_collection(
     store = ArtifactStore(store_root / "artifacts")
     demonstrations: list[ProjectDemonstration] = []
     pair_keys: dict[str, str] = {}
-    for folder, input_bytes, parsed_input, output_bytes in candidates:
+    for folder, input_bytes, parsed_input, input_profile, output_bytes, output_profile in candidates:
         input_hash = _digest(input_bytes)
         output_hash = _digest(output_bytes)
         pair_key = f"{input_hash}:{output_hash}"
@@ -229,14 +235,14 @@ def ingest_collection(
                     content_hash=input_hash,
                     original_content=input_bytes.decode("utf-8-sig"),
                     parsed=parsed_input,
-                    profile=profile_json(parsed_input).model_dump(mode="json"),
+                    profile=input_profile.model_dump(mode="json"),
                 ),
                 task_output=TaskOutputArtifact(
                     artifact_id=output_artifact.artifact_id,
                     original_name=output_path.name,
                     file_format="csv",
                     content_hash=output_hash,
-                    profile=profile_csv(output_bytes).model_dump(mode="json"),
+                    profile=output_profile.model_dump(mode="json"),
                 ),
                 evidence_artifact_ids=evidence_ids,
                 review_artifact_ids=review_ids,
