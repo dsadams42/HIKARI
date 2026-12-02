@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from graphlib import CycleError, TopologicalSorter
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -96,6 +97,24 @@ class RuleExecutionResult(TransformationModel):
         ):
             raise ValueError("a non-applied rule cannot emit scientific results")
         return self
+
+
+def ordered_scientific_rules(rules: tuple[DeclarativeRule, ...]) -> tuple[DeclarativeRule, ...]:
+    """Put attribute-producing rules before their consumers without changing their scope."""
+    predecessors = {}
+    for rule in rules:
+        predecessors[rule.rule_id] = tuple(
+            producer.rule_id for producer in rules
+            if producer.rule_id != rule.rule_id
+            and producer.output_attribute_id != rule.output_attribute_id
+            and producer.output_attribute_id in rule.input_attribute_ids
+        )
+    try:
+        ordered = tuple(TopologicalSorter(predecessors).static_order())
+    except CycleError as exc:
+        raise ValueError("Scientific derivation rules contain a cyclic attribute dependency.") from exc
+    by_id = {rule.rule_id: rule for rule in rules}
+    return tuple(by_id[rule_id] for rule_id in ordered)
 
 
 __all__ = ["DeclarativeRule", "RuleApplicability", "RuleExecutionResult", "RuleOperator"]

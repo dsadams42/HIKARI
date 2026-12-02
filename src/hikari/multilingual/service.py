@@ -5,13 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
 from hikari.backends.base import ReasoningBackend
-from hikari.core.contracts import ExecutionBudget, ReasoningRequest, ReasoningStatus
+from hikari.core.contracts import ExecutionBudget, ReasoningRequest, ReasoningResult, ReasoningStatus
 from hikari.evidence.models import EvidenceFragment
 from hikari.multilingual.base import LanguageDetector, TranslationProvider
 from hikari.multilingual.models import (
@@ -169,6 +170,7 @@ class MultilingualEvidenceService:
         policy: LanguagePolicy,
         *,
         identifications: dict[str, LanguageIdentification] | None = None,
+        reason: Callable[[ReasoningRequest], ReasoningResult | None] | None = None,
     ) -> tuple[MultilingualFragmentResult, ...]:
         """Process and commit a workflow batch as one transaction."""
 
@@ -186,6 +188,7 @@ class MultilingualEvidenceService:
                 fragment,
                 policy,
                 identification=(identifications or {}).get(fragment.fragment_id),
+                reason=reason,
             )
             for fragment in fragments
         )
@@ -198,6 +201,7 @@ class MultilingualEvidenceService:
         policy: LanguagePolicy,
         *,
         identification: LanguageIdentification | None = None,
+        reason: Callable[[ReasoningRequest], ReasoningResult | None] | None = None,
     ) -> _PreparedFragment:
         if len(fragment.content) > policy.max_characters:
             raise MultilingualBudgetError(
@@ -348,7 +352,7 @@ class MultilingualEvidenceService:
                 review_required=preservation_failed or identification.review_required,
             )
         interpretation, reasoning_calls = self._interpret_if_needed(
-            fragment, translation, policy
+            fragment, translation, policy, reason=reason,
         )
         return _PreparedFragment(
             result=MultilingualFragmentResult(
@@ -389,6 +393,7 @@ class MultilingualEvidenceService:
         fragment: EvidenceFragment,
         translation: TranslationRecord,
         policy: LanguagePolicy,
+        *, reason: Callable[[ReasoningRequest], ReasoningResult | None] | None = None,
     ) -> tuple[TranslationInterpretation | None, int]:
         glossary_matches = tuple(
             term
@@ -430,9 +435,11 @@ class MultilingualEvidenceService:
             ),
             budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0),
         )
-        result = self.interpretation_backend.reason(request)
+        result = (reason or self.interpretation_backend.reason)(request)
+        if result is None:
+            return None, 0
         if result.status is not ReasoningStatus.SUCCEEDED or result.structured_output is None:
-            return None, result.usage.reasoning_calls if result.usage else 1
+            return None, 1
         value = result.structured_output
         interpretation_checks = validate_preservation(
             translation.literal_text,
@@ -452,7 +459,7 @@ class MultilingualEvidenceService:
             preservation_checks=interpretation_checks,
             review_required=bool(value["review_required"]) or interpretation_failed,
         )
-        return interpretation, result.usage.reasoning_calls if result.usage else 1
+        return interpretation, 1
 
     def _persist_many(self, prepared: tuple[_PreparedFragment, ...]) -> None:
         with self.repository.atomic() as transaction:

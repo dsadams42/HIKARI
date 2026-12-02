@@ -99,13 +99,15 @@ if (typeof customElements !== "undefined") {
   });
 }
 
-export function workflowDiagram(report) {
+export function workflowDiagram(report, {compiled = false} = {}) {
   const {nodes, edges} = diagramModel(report);
   if (!nodes.length) return null;
   const figure = html("figure", "workflow-diagram");
   const caption = html("figcaption");
-  caption.append(html("strong", "", "Proposed workflow diagram"),
-    html("span", "muted", "Arrows show which proposed steps depend on earlier ones."));
+  caption.append(html("strong", "", compiled ? "Compiled operation graph" : "Proposed workflow diagram"),
+    html("span", "muted", compiled
+      ? "Arrows show actual dependencies emitted by the compiler."
+      : "Arrows show which proposed steps depend on earlier ones."));
   const flow = html("hikari-workflow-flow", edges.length ? "workflow-flow has-edges" : "workflow-flow");
   const gutter = svg("svg", {class: "workflow-arrows", "aria-hidden": "true"});
   const list = html("ol", "workflow-nodes");
@@ -134,4 +136,16 @@ export function workflowDiagram(report) {
   flow.append(list);
   figure.append(caption, flow);
   return figure;
+}
+
+export function compiledWorkflowDiagram(review) {
+  return workflowDiagram({
+    findings: [],
+    proposal: {evidence_mode: review.evidence_mode},
+    steps: review.operations.map((item) => ({
+      execution: item.kind === "human_gate" ? "review" : "compiled",
+      step: {step_id: item.operation_id, capability_id: item.capability_id,
+        purpose: item.purpose, depends_on: item.depends_on},
+    })),
+  }, {compiled: true});
 }

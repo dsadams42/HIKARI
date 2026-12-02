@@ -4,7 +4,7 @@
 
 - Induced executable methods use a bounded subset of the existing declarative operators and the configured scope contracts. Ambiguous populations, unresolved dependencies and conflicting proposals can prevent a derivation. Matching source-stated scope labels and exact quote checks do not provide independent scientific adjudication.
 - Fresh synthetic runs exercise actual Codex induction and comparative execution. The comparative dry run identifies the CLI version but uses its unpinned default model. Its runtime isolation check applies to the configured run and evaluator directory. Verify production study identities, filesystems and provider settings separately.
-- Targeted rule decisions can confirm a proposal or withhold it for clarification in a new package version. Changing the operator or operands requires a revised rule. Cross-round synthesis remains deferred pending a live study that needs it.
+- Targeted rule decisions can confirm a proposal or withhold it for clarification in a new package version. Changing the operator or operands requires a revised rule. Within one collection, compatible cross-round synthesis is available. Broader source independence, contextual equivalence, and disputed supersession still require scientific review. The [scientific working-state report](scientific_working_state.md) records the limits of the synthetic verification.
 
 - Guided intake persists questions, resource assessments and workflow versions.
   Exact-equivalent deduplication and stage guards backstop model judgments.

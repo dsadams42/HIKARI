@@ -29,6 +29,7 @@ from hikari.core.contracts import ExecutionBudget
 from hikari.coverage.models import SpatialPolicyStatus
 from hikari.projects.loader import package_digest
 from hikari.projects.models import KnowledgeStatus, ProjectPackage, TaskVariable
+from hikari.transformations.models import ordered_scientific_rules
 
 
 _MISSING = object()
@@ -79,6 +80,10 @@ class ProjectExecutionCompiler:
         package_digest_override: str | None = None,
     ) -> CompilationResult:
         errors: list[str] = []
+        try:
+            ordered_scientific_rules(package.declarative_rules)
+        except ValueError as exc:
+            errors.append(str(exc))
         warnings: list[str] = []
         bound, missing, type_errors = _bind_variables(package.task_variables, task.parameters)
         errors.extend(type_errors)

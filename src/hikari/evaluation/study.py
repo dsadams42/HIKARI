@@ -120,6 +120,7 @@ class StudyApproval(StudyModel):
     actor: str = Field(min_length=1)
     rationale: str = Field(min_length=1)
     pilot_only: bool = False
+    workflow_review_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
 class StudyRecords(StudyModel):

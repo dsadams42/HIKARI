@@ -47,6 +47,7 @@ class ScientificRecordContext(PersistenceModel):
     operation_id: str = Field(min_length=1)
     origin: RecordOrigin
     scientific_rule_id: str | None = None
+    collection_id: str | None = None
 
 
 class ValidationRecord(PersistenceModel):

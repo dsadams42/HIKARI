@@ -7,6 +7,8 @@
 - **Proposed:** part of the research design, not yet implemented.
 - **Deferred:** deliberately outside the first substrate increment.
 
+The [scientific working-state architecture](scientific_working_state.md) describes how the approved package, scientific observations, and operational receipts remain distinct during multi-round collection. It also describes the compiled approval report and the optional reasoning-assisted strategy.
+
 ## Implemented substrate
 
 ```text

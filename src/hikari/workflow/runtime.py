@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from typing import Any
 
 from hikari.compiler.conditions import ConditionEvaluationError, evaluate_condition
@@ -33,9 +34,13 @@ _RUN_TERMINAL_STATES = {
 
 
 class WorkflowRuntime:
-    def __init__(self, *, store: WorkflowStore, registry: OperationRegistry) -> None:
+    def __init__(
+        self, *, store: WorkflowStore, registry: OperationRegistry,
+        has_extraction_checkpoint: Callable[[str], bool] | None = None,
+    ) -> None:
         self.store = store
         self.registry = registry
+        self.has_extraction_checkpoint = has_extraction_checkpoint
 
     def start(
         self,
@@ -155,9 +160,20 @@ class WorkflowRuntime:
                     run.workflow.budget.max_reasoning_calls - run.reasoning_calls
                 )
                 remaining_tools = run.workflow.budget.max_tool_calls - run.tool_calls
+                # These handlers use a variable number of optional semantic calls.
+                # Their estimates are upper bounds and deterministic checks still run.
+                optional_reasoning = operation.capability_id in {"scientific_validation", "evidence_translation"}
+                recoverable_tools = operation.capability_id == "geocoding"
+                idempotency_key = _idempotency_key(run.run_id, operation.operation_id)
+                recovered = (
+                    operation.capability_id == "evidence_extraction"
+                    and self.has_extraction_checkpoint is not None
+                    and operation.expected_reasoning_calls > remaining_reasoning
+                    and self.has_extraction_checkpoint(idempotency_key)
+                )
                 if (
-                    operation.expected_reasoning_calls > remaining_reasoning
-                    or operation.expected_tool_calls > remaining_tools
+                    (not optional_reasoning and not recovered and operation.expected_reasoning_calls > remaining_reasoning)
+                    or (not recoverable_tools and operation.expected_tool_calls > remaining_tools)
                 ):
                     error = "Workflow execution budget is insufficient for this operation."
                     self.store.set_operation_state(
@@ -171,9 +187,20 @@ class WorkflowRuntime:
                     )
                     return self.store.get_run(run_id)
 
-                result = self._invoke(run, operation)
-                next_reasoning = run.reasoning_calls + result.reasoning_calls
-                next_tools = run.tool_calls + result.tool_calls
+                context = OperationContext(
+                    run_id=run.run_id, workflow=run.workflow, operation=operation,
+                    attempt_number=record.attempts + 1,
+                    idempotency_key=idempotency_key,
+                    remaining_reasoning_calls=min(remaining_reasoning, operation.budget.max_reasoning_calls),
+                    remaining_tool_calls=min(remaining_tools, operation.budget.max_tool_calls),
+                )
+                result = self._invoke(run, context)
+                debited = self.store.get_run(run_id)
+                reasoning, tools = self.store.dispatch_adjusted_calls(
+                    context, reasoning=result.reasoning_calls, tool=result.tool_calls,
+                )
+                next_reasoning = debited.reasoning_calls + reasoning
+                next_tools = debited.tool_calls + tools
                 if (
                     next_reasoning > run.workflow.budget.max_reasoning_calls
                     or next_tools > run.workflow.budget.max_tool_calls
@@ -198,7 +225,7 @@ class WorkflowRuntime:
                     run_id,
                     operation.operation_id,
                     attempt_number=record.attempts + 1,
-                    idempotency_key=_idempotency_key(run_id, operation.operation_id),
+                    idempotency_key=idempotency_key,
                     state=result_state,
                     result=result.model_dump(mode="json"),
                     output=output,
@@ -221,8 +248,9 @@ class WorkflowRuntime:
                 return self._finalize(run_id)
 
     def _invoke(
-        self, run: WorkflowRun, operation: WorkflowOperation
+        self, run: WorkflowRun, context: OperationContext
     ) -> OperationResult:
+        operation = context.operation
         if operation.kind is OperationKind.SYSTEM and operation.capability_id == "task_binding":
             return OperationResult.completed(
                 {"parameters": run.workflow.task.parameters}
@@ -231,14 +259,6 @@ class WorkflowRuntime:
             dependency: run.operations[dependency].output
             for dependency in operation.dependencies
         }
-        attempt_number = run.operations[operation.operation_id].attempts + 1
-        context = OperationContext(
-            run_id=run.run_id,
-            workflow=run.workflow,
-            operation=operation,
-            attempt_number=attempt_number,
-            idempotency_key=_idempotency_key(run.run_id, operation.operation_id),
-        )
         try:
             handler = self.registry.resolve(operation.capability_id)
             return handler(context, inputs)

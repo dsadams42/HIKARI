@@ -30,6 +30,7 @@ from hikari.initialization.elicitation_models import (
     MAX_INTAKE_RESOURCES, Deliverable, Id, IntakeInput, IntakeResource, ProjectConventions, Role, ScientistResponse,
 )
 from hikari.initialization.exploration import explore_intake
+from hikari.initialization.guided import require_current_intake_for_approval
 from hikari.initialization.material_review import review_materials, validate_learning_materials
 from hikari.initialization.models import ClarificationResponse
 from hikari.projects.models import ProjectPackage
@@ -94,6 +95,7 @@ class ApprovalRequest(WireModel):
     actor: str = Field(min_length=1, max_length=100)
     rationale: str = Field(min_length=1, max_length=2000)
     pilot: bool = False
+    workflow_review_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
 class GuidedProjectRequest(WireModel):
@@ -587,8 +589,13 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         payload = ApprovalRequest.model_validate(await request.json())
         ensure_idle(request, project_id)
         target = scoped(request, project_id)
-        require_current_scope(project_id, target.load_package(project_id, payload.digest))
-        target.approve(project_id, payload.digest, payload.actor, payload.rationale, pilot=payload.pilot)
+        package = target.load_package(project_id, payload.digest)
+        require_current_scope(project_id, package)
+        require_current_intake_for_approval(workspace.intake(project_id), package)
+        target.approve(
+            project_id, payload.digest, payload.actor, payload.rationale, pilot=payload.pilot,
+            workflow_review_digest=payload.workflow_review_digest,
+        )
         return JSONResponse({"digest": payload.digest})
 
     async def confirm_rule(request: Request) -> Response:

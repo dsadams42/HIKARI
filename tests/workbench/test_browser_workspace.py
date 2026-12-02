@@ -320,13 +320,29 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     assert saved["saved_at"] and not saved["archived"]
     assert package["extensions"]["scientific_intent"]["workflow_id"] == "daily-readings"
     assert package["extensions"]["scientific_intent"]["feasibility_basis_sha256"] == state["intake"]["feasibility"]["basis_sha256"]
+    workflow_review = state["candidate_workflow_review"]
+    assert [item["capability_id"] for item in workflow_review["operations"]] == [
+        "task_binding", "evidence_extraction", "scientific_validation", "coverage_assessment", "human_review",
+    ]
+    assert workflow_review["operations"][-1]["depends_on"] == ["coverage-assessment"]
+    assert workflow_review["added_capabilities"] == ["scientific_validation", "coverage_assessment"]
+    assert workflow_review["requires_acknowledgement"]
     proposal = next(item for item in state["candidate"]["ledger"]["assertions"]
                     if item["description"] == "Extract a reported value.")
     assert proposal["status"] == "tentatively_inferred"
     assert proposal["assertion_id"] not in {item["rule_id"] for item in package["knowledge_rules"]}
-    status, response = send("POST", prefix + "/approve" + workflow, data={
+    approval = {
         "digest": state["candidate_digest"], "actor": "reader", "rationale": "Confirmed bounded extraction.",
         "pilot": True,
+    }
+    status, response = send("POST", prefix + "/approve" + workflow, data=approval)
+    assert status == 400 and "Reassessed compiled workflow" in response["error"]
+    status, response = send("POST", prefix + "/approve" + workflow, data={
+        **approval, "workflow_review_digest": "0" * 64,
+    })
+    assert status == 400 and "Reassessed compiled workflow" in response["error"]
+    status, response = send("POST", prefix + "/approve" + workflow, data={
+        **approval, "workflow_review_digest": workflow_review["digest"],
     })
     assert status == 200, response
     assert send("GET", prefix + workflow)[1]["active"]["state"] == "approved_for_bounded_pilot"
@@ -354,6 +370,9 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     completed = _finished(send, prefix + "/jobs/" + job["id"] + workflow)
     assert completed["result"]["state"] == "requires_human_input"
     result = send("GET", prefix + "/runs/" + job["id"] + workflow)[1]
+    assert [item["name"] for item in result["operations"]] == [
+        item["operation_id"] for item in workflow_review["operations"]
+    ]
     assert result["observations"][0]["review_status"] == "draft"
     observation_id = result["observations"][0]["observation_id"]
     status, review = send("POST", prefix + "/runs/" + job["id"] + "/observations/" + observation_id + workflow, data={
@@ -362,6 +381,7 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     assert status == 200, review
     status, response = send("POST", prefix + "/approve" + workflow, data={
         "digest": state["candidate_digest"], "actor": "reader", "rationale": "Approved after reviewing the pilot.",
+        "workflow_review_digest": workflow_review["digest"],
     })
     assert status == 200, response
     assert send("GET", prefix + workflow)[1]["active"]["state"] == "approved_for_supervised_experimentation"
@@ -492,6 +512,87 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     assert observed[0]["scientific_task_brief"]["session_id"] == brief.session_id
     assert [item["name"] for item in observed[0]["supporting_materials"]] == ["review.txt"]
     assert "station report" in observed[0]["supporting_materials"][0]["excerpts"]
+
+
+@pytest.mark.parametrize("method", ["rule", "operator_only", "empty_synthesis"])
+def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method: str) -> None:
+    from hikari.initialization.elicitation import Elicitation, IntakeInput
+    from hikari.initialization.elicitation_models import IntakeResource
+    from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow
+    from hikari.persistence.database import Database
+    from hikari.projects.lifecycle import PackageLifecycleRegistry
+
+    original = synthetic_backend([])
+
+    def respond(request):
+        output = original.reason(request).structured_output
+        if request.request_id.startswith("formulation-"):
+            if method == "rule":
+                output["attributes"].append({
+                    "attribute_id": "temperature_kelvin", "description": "Reported temperature normalized to K.",
+                    "json_type": "number", "unit": "kelvin", "required": True,
+                })
+                output["executable_rules"] = [{
+                    "rule_id": "normalize-temperature", "description": "Convert the supported Celsius reading.",
+                    "operator": "unit_conversion", "input_attributes": ["temperature"],
+                    "output_attribute": "temperature_kelvin", "output_unit": "kelvin", "origin": "model_hypothesis",
+                }]
+            elif method == "operator_only":
+                output["additional_capability_requirements"] = [{
+                    "capability_id": "inventory_audit", "requirement": "Verify the original inventory entries.",
+                    "reason": "The candidate must compare measurements with an inventory.",
+                }]
+            else:
+                output["required_capabilities"].append("evidence_synthesis")
+        return output
+
+    backend = MockReasoningBackend(respond)
+    engine = Elicitation(tmp_path / "intake", backend)
+    session = engine.start(IntakeInput(
+        project_id="fictional-stations", workflow_id="normalize-readings", objective="Collect station readings.",
+    ))
+    engine.attach(session.session_id, IntakeResource(
+        name="method.txt", roles=("context",), transfer_allowed=True,
+    ), b"Use temperatures reported by the station.")
+    engine.advance(session.session_id, authorized=True)
+    engine.assess_feasibility(session.session_id, authorized=True)
+    candidate_path = tmp_path / "candidate"
+    outcome, brief = build_guided_workflow(
+        engine, session.session_id, project_name="Fictional stations", authorized=True,
+        acknowledge_pilot_assumptions=False, output=candidate_path, backend=backend,
+    )
+    assert brief.feasibility.verdict == "pilot_ready"
+    assert {step.step.capability_id for step in brief.feasibility.steps} == {
+        "document_parsing", "evidence_extraction",
+    }
+    review = json.loads((candidate_path / "candidate-workflow-review.json").read_text(encoding="utf-8"))
+    registry = PackageLifecycleRegistry(Database(tmp_path / "lifecycle.sqlite3"))
+    if method == "rule":
+        assert "evidence_synthesis" in review["added_capabilities"]
+        assert review["status"] == "ready_for_review"
+        assert review["rules"][0]["rule_id"] == "normalize-temperature"
+        assert review["rules"][0]["active_for_preview"] is True
+        with pytest.raises(ValueError, match="Reassessed compiled workflow"):
+            approve_workflow_candidate(registry, outcome.package, actor="scientist", rationale="Rationale", pilot=True)
+        digest = approve_workflow_candidate(
+            registry, outcome.package, actor="scientist", rationale="Reviewed the normalization graph.", pilot=True,
+            workflow_review_digest=review["digest"],
+        )
+        assert registry.active(outcome.package.project_id).package_digest == digest
+    else:
+        assert review["status"] == "blocked"
+        if method == "operator_only":
+            assert any("inventory_audit" in issue for issue in review["blockers"])
+            assert review["operator_handoffs"][0]["command"] == "inventory audit"
+            assert not review["operations"]
+        else:
+            assert any("no executable calculation" in issue for issue in review["blockers"])
+            assert "evidence_synthesis" in {item["capability_id"] for item in review["operations"]}
+        with pytest.raises(ValueError, match="Reassessed compiled workflow is blocked"):
+            approve_workflow_candidate(
+                registry, outcome.package, actor="scientist", rationale="Reviewed the graph.", pilot=True,
+                workflow_review_digest=review["digest"],
+            )
 
 
 def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None:

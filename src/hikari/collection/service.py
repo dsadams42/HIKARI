@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import sqlite3
 from datetime import datetime, timezone
 
@@ -12,20 +13,27 @@ from hikari.acquisition.base import (
     AcquisitionProvider,
 )
 from hikari.application.services import ResearchApplication
+from hikari.backends.base import ReasoningBackend
 from hikari.collection.models import (
     TERMINAL_COLLECTION_STATES,
     CollectionBudget,
     CollectionRound,
     CollectionRun,
     CollectionRunState,
+    CollectionStrategy,
+    OperationalAction,
+    OperationalDecision,
 )
+from hikari.collection.planning import PlanningObservation, plan_follow_up
 from hikari.collection.store import CollectionStore
+from hikari.collection.working_state import WorkingObservationSet
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import ExecutionBudget
-from hikari.coverage.models import CoverageGap, CoverageRecord, CoverageReport
+from hikari.coverage.models import CoverageGap, CoverageGapKind, CoverageRecord, CoverageReport
 from hikari.coverage.service import CoverageService
 from hikari.coverage.spatial import SpatialCoveragePlanner
 from hikari.discovery.service import (
+    DerivationComponentNeed,
     DiscoveryAcquisitionError,
     DiscoveryNoSources,
     DiscoveryObjective,
@@ -47,9 +55,11 @@ class CollectionCoordinator:
         application: ResearchApplication,
         *,
         store: CollectionStore | None = None,
+        planning_backend: ReasoningBackend | None = None,
     ) -> None:
         self.application = application
         self.store = store or CollectionStore(application.database)
+        self.planning_backend = planning_backend
 
     def start(
         self,
@@ -62,11 +72,15 @@ class CollectionCoordinator:
         approval: ExecutionApproval,
         budget: CollectionBudget,
         max_rounds_per_call: int | None = None,
+        strategy: CollectionStrategy = CollectionStrategy.DETERMINISTIC,
     ) -> CollectionRun:
         if package.coverage_objective is None:
             raise ValueError("repeated collection requires a project coverage objective")
+        if strategy is CollectionStrategy.REASONING_ASSISTED and self.planning_backend is None:
+            raise ValueError("Reasoning-assisted collection requires an explicitly configured planning backend.")
         self._validate_location_provider(package)
         self._validate_spatial_objective(package, objective)
+        self.application.require_evidence_route(package, approval, provider.evidence_route, max_rounds=budget.max_rounds)
         content = package_document(package)
         run = CollectionRun(
             collection_id=collection_id,
@@ -77,9 +91,11 @@ class CollectionCoordinator:
             discovery_objective=objective,
             approval=approval,
             budget=budget,
+            strategy=strategy,
         )
-        self.store.create(run)
-        return self._advance(run, package, provider, max_rounds_per_call)
+        with self.store.exclusive(run.collection_id):
+            self.store.create(run)
+            return self._advance(run, package, provider, max_rounds_per_call)
 
     def resume(
         self,
@@ -89,12 +105,17 @@ class CollectionCoordinator:
         max_rounds_per_call: int | None = None,
     ) -> CollectionRun:
         run = self.store.get(collection_id)
-        if run.state in TERMINAL_COLLECTION_STATES:
-            return run
-        package = ProjectPackage.model_validate(run.package_content)
-        self._validate_location_provider(package)
-        self._validate_spatial_objective(package, run.discovery_objective)
-        return self._advance(run, package, provider, max_rounds_per_call)
+        with self.store.exclusive(run.collection_id):
+            run = self.store.get(run.collection_id)
+            if run.state in TERMINAL_COLLECTION_STATES:
+                return run
+            package = ProjectPackage.model_validate(run.package_content)
+            self._validate_location_provider(package)
+            self._validate_spatial_objective(package, run.discovery_objective)
+            self.application.require_evidence_route(
+                package, run.approval, provider.evidence_route, max_rounds=run.budget.max_rounds,
+            )
+            return self._advance(run, package, provider, max_rounds_per_call)
 
     def _validate_location_provider(self, package: ProjectPackage) -> None:
         if (
@@ -158,92 +179,140 @@ class CollectionCoordinator:
         self.store.save(current)
         requires_geocoding = package.location_resolution_policy is not None
         for _ in range(permitted):
-            if not self._has_budget_for_round(
-                current, requires_geocoding=requires_geocoding
+            round_number = len(current.rounds) + 1
+            pending, retained_discovery = self.store.acquisition_checkpoint(current.collection_id, round_number)
+            spent = _with_acquisition_usage(current, pending)
+            try:
+                self.application.authorize_collection(package, current.approval, current.package_digest)
+            except (KeyError, ValueError) as exc:
+                return self._stop(spent, CollectionRunState.FAILED, "package_authorization_changed", error=str(exc))
+            workflow_run_id = f"{current.collection_id}-round-{round_number}"
+            archived_round = self.application.has_workflow_artifacts(workflow_run_id)
+            if archived_round and retained_discovery is None:
+                return self._stop(spent, CollectionRunState.FAILED, "workflow_identity_collision")
+            staged = {}
+            required_requests = 2
+            if retained_discovery is not None and not archived_round:
+                try:
+                    staged = self.store.staged_retrievals(current.collection_id, round_number)
+                except ValueError as exc:
+                    return self._stop(spent, CollectionRunState.FAILED, "staged_evidence_invalid", error=str(exc))
+                missing = sum(source.uri not in staged for source in retained_discovery.selected)
+                available_requests = current.budget.max_acquisition_requests - spent.acquisition_requests
+                if staged and (missing > available_requests or spent.acquisition_bytes >= current.budget.max_acquisition_bytes):
+                    retained_discovery = retained_discovery.model_copy(update={
+                        "selected": tuple(source for source in retained_discovery.selected if source.uri in staged),
+                    })
+                    missing = 0
+                required_requests = min(missing, 1)
+            if not archived_round and not self._has_budget_for_round(
+                spent, requires_geocoding=requires_geocoding, required_requests=required_requests,
+                needs_search=retained_discovery is None,
             ):
                 return self._stop(
-                    current,
+                    spent,
                     CollectionRunState.BUDGET_EXHAUSTED,
                     "execution_budget_exhausted",
                 )
-            round_number = len(current.rounds) + 1
             targeted = self._targeted_gaps(current)
-            objective = self._round_objective(current.discovery_objective, targeted)
+            objective = self._round_objective(
+                current.discovery_objective, targeted, known_context=self._component_context(current, targeted),
+            )
+            if retained_discovery is not None:
+                objective = retained_discovery.objective
+            else:
+                current, decision = self._operational_decision(current, targeted, objective)
+                if decision is not None and decision.action is OperationalAction.SEARCH:
+                    targeted = tuple(gap for gap in targeted if gap.gap_id == decision.gap_id)
+                    objective = self._round_objective(
+                        current.discovery_objective, targeted, known_context=self._component_context(current, targeted),
+                    )
+                    objective = objective.model_copy(update={
+                        "terminology": tuple(dict.fromkeys((*objective.terminology, *decision.search_terms))),
+                    })
+                elif decision is not None and decision.action is not None:
+                    state = (
+                        CollectionRunState.REQUIRES_HUMAN_INPUT
+                        if decision.action in {OperationalAction.REQUEST_CLARIFICATION, OperationalAction.RECOMMEND_ABSTENTION}
+                        else CollectionRunState.NO_NEW_INFORMATION
+                    )
+                    return self._stop(_with_acquisition_usage(current, pending), state, f"planner_{decision.action.value}")
             self._validate_spatial_objective(package, objective)
             round_task = current.task.model_copy(
                 update={
                     "task_id": f"{current.task.task_id}-round-{round_number}",
                 }
             )
-            workflow_run_id = f"{current.collection_id}-round-{round_number}"
-            before_usage = _acquisition_usage(provider)
             prior_probes = tuple(
                 probe for item in current.rounds for probe in item.search_probes
             )
             prior_acquired_uris = tuple(
                 uri for item in current.rounds for uri in item.acquired_source_uris
             )
-            execution_budget = (
-                ExecutionBudget(
-                    max_reasoning_calls=(
-                        current.budget.max_reasoning_calls - current.reasoning_calls
-                    ),
-                    max_tool_calls=current.budget.max_tool_calls - current.tool_calls,
-                )
-                if requires_geocoding
-                else None
+            execution_budget = ExecutionBudget(
+                max_reasoning_calls=current.budget.max_reasoning_calls - current.reasoning_calls,
+                max_tool_calls=current.budget.max_tool_calls - current.tool_calls,
             )
             acquisition_error: AcquisitionError | None = None
+            workflow = None
+            artifact_ids = ()
             try:
-                outcome = self.application.execute_discovery(
-                    package,
-                    round_task,
-                    provider=provider,
-                    objective=objective,
-                    run_id=workflow_run_id,
-                    approval=current.approval,
-                    budget=execution_budget,
-                    prior_probes=prior_probes,
-                    prior_acquired_uris=prior_acquired_uris,
-                    max_acquisition_requests=(
-                        current.budget.max_acquisition_requests
-                        - current.acquisition_requests
-                    ),
-                    max_acquisition_results=(
-                        current.budget.max_acquisition_results
-                        - current.acquisition_results
-                    ),
-                    max_acquisition_bytes=(
-                        current.budget.max_acquisition_bytes - current.acquisition_bytes
-                    ),
-                )
-                discovery = outcome.discovery
-                execution = outcome.execution
+                if archived_round:
+                    assert retained_discovery is not None
+                    discovery = retained_discovery
+                    objective = discovery.objective
+                    workflow = self.application.resume_discovery_round(
+                        workflow_run_id, package, round_task, collection_id=current.collection_id, approval=current.approval,
+                        budget=execution_budget,
+                    )
+                    artifact_ids = self.application.workflow_artifact_ids(workflow_run_id)
+                else:
+                    outcome = self.application.execute_discovery(
+                        package,
+                        round_task,
+                        provider=provider,
+                        objective=objective,
+                        run_id=workflow_run_id,
+                        approval=current.approval,
+                        _collection_id=current.collection_id,
+                        budget=execution_budget,
+                        prior_probes=prior_probes,
+                        prior_acquired_uris=prior_acquired_uris,
+                        max_acquisition_requests=current.budget.max_acquisition_requests - spent.acquisition_requests,
+                        max_acquisition_results=current.budget.max_acquisition_results - spent.acquisition_results,
+                        max_acquisition_bytes=current.budget.max_acquisition_bytes - spent.acquisition_bytes,
+                        on_acquisition_usage=lambda metric, count: self.store.debit_acquisition(
+                            current.collection_id, round_number, metric, count,
+                        ),
+                        on_discovered=lambda result: self.store.record_discovery(
+                            current.collection_id, round_number, result,
+                        ),
+                        on_retrieved=lambda uri, artifact: self.store.stage_retrieval(
+                            current.collection_id, round_number, uri, artifact,
+                        ),
+                        retained_discovery=retained_discovery,
+                        staged_retrievals=staged,
+                    )
+                    discovery = outcome.discovery
+                    workflow = outcome.execution.workflow
+                    artifact_ids = outcome.execution.artifact_ids
             except DiscoveryNoSources as exc:
                 discovery = exc.result
-                execution = None
             except DiscoveryAcquisitionError as exc:
                 discovery = exc.result
-                execution = None
                 acquisition_error = exc.cause
             except AcquisitionError as exc:
-                current = _account_acquisition_failure(current, provider, before_usage)
-                if package.search_probe_policy is not None:
-                    return self._stop_acquisition_failure(current, exc)
-                return self._stop(
-                    current,
-                    CollectionRunState.BUDGET_EXHAUSTED,
-                    "acquisition_budget_or_provider_failure",
-                    error=str(exc),
-                )
+                incurred, _ = self.store.acquisition_checkpoint(current.collection_id, round_number)
+                return self._stop_acquisition_failure(_with_acquisition_usage(current, incurred), exc)
             except (OSError, RuntimeError, TypeError, ValueError, sqlite3.Error) as exc:
+                incurred, _ = self.store.acquisition_checkpoint(current.collection_id, round_number)
                 return self._stop(
-                    _account_acquisition_failure(current, provider, before_usage),
+                    _with_acquisition_usage(current, incurred),
                     CollectionRunState.FAILED,
                     "workflow_failure",
                     error=str(exc),
                 )
-            workflow = execution.workflow if execution is not None else None
+            incurred, _ = self.store.acquisition_checkpoint(current.collection_id, round_number)
             coverage_run_ids = tuple(
                 item.workflow_run_id
                 for item in current.rounds
@@ -255,10 +324,26 @@ class CollectionCoordinator:
                 observation_ids = tuple(
                     item.observation_id
                     for item in self.application.repository.list_observations(
-                        workflow_run_id=workflow_run_id
+                        workflow_run_id=workflow_run_id, package_digest=current.package_digest,
                     )
                 )
-            report, has_new_evidence = self._coverage_for_run_ids(package, coverage_run_ids)
+            working = WorkingObservationSet(
+                self.application.repository, self.application.review,
+                prior_run_ids=coverage_run_ids, package_digest=current.package_digest,
+            )
+            working.persist_revalidation()
+            working_state = working.snapshot()
+            if workflow is not None:
+                for operation_id in ("evidence-synthesis", "deterministic-transformation"):
+                    operation = workflow.operations.get(operation_id)
+                    if operation is not None and operation.output is not None:
+                        working_state = working_state.model_copy(update={
+                            "rule_abstentions": tuple(operation.output.get("rule_abstentions", ())),
+                        })
+                        break
+            report, has_new_evidence = self._coverage_for_run_ids(
+                package, coverage_run_ids, excluded_ids=set(working_state.revalidation_required_ids),
+            )
             collection_round = CollectionRound(
                 round_number=round_number,
                 workflow_run_id=workflow_run_id if workflow is not None else None,
@@ -269,18 +354,19 @@ class CollectionCoordinator:
                 search_probes=discovery.search_probes,
                 acquired_source_uris=(
                     tuple(item.uri for item in discovery.selected)
-                    if execution is not None
+                    if workflow is not None
                     else ()
                 ),
-                artifact_ids=execution.artifact_ids if execution is not None else (),
+                artifact_ids=artifact_ids,
                 observation_ids=observation_ids,
                 coverage_report=report,
+                working_state=working_state,
                 workflow_state=(
                     workflow.state if workflow is not None else WorkflowState.SKIPPED
                 ),
                 reasoning_calls=workflow.reasoning_calls if workflow is not None else 0,
                 tool_calls=workflow.tool_calls if workflow is not None else 0,
-                **_acquisition_delta(provider, before_usage),
+                **incurred,
             )
             no_new_information = workflow is None or not has_new_evidence
             continue_probing = no_new_information and discovery.has_untried_probes
@@ -300,27 +386,23 @@ class CollectionCoordinator:
                 "reasoning_calls": current.reasoning_calls
                 + collection_round.reasoning_calls,
                 "tool_calls": current.tool_calls + collection_round.tool_calls,
-                "acquisition_requests": current.acquisition_requests
-                + collection_round.acquisition_requests,
-                "acquisition_results": current.acquisition_results
-                + collection_round.acquisition_results,
-                "acquisition_bytes": current.acquisition_bytes
-                + collection_round.acquisition_bytes,
+                **{metric: getattr(current, metric) + value for metric, value in incurred.items()},
                 "updated_at": _now(),
             }
             current = current.model_copy(update=updated)
             if acquisition_error is not None:
                 return self._stop_acquisition_failure(current, acquisition_error)
             self.store.save(current)
-            if (
-                requires_geocoding
-                and collection_round.workflow_state is WorkflowState.BUDGET_EXHAUSTED
-            ):
+            if collection_round.workflow_state is WorkflowState.BUDGET_EXHAUSTED:
                 return self._stop(
                     current,
                     CollectionRunState.BUDGET_EXHAUSTED,
                     "execution_budget_exhausted",
                 )
+            failure = next((record for record in workflow.operations.values()
+                            if record.state is WorkflowState.TERMINAL_FAILURE), None) if workflow is not None else None
+            if failure is not None:
+                return self._stop(current, CollectionRunState.FAILED, "workflow_failure", error=failure.error)
             if report.satisfied:
                 return self._stop(
                     current,
@@ -358,15 +440,16 @@ class CollectionCoordinator:
         return paused
 
     def _has_budget_for_round(
-        self, run: CollectionRun, *, requires_geocoding: bool
+        self, run: CollectionRun, *, requires_geocoding: bool,
+        required_requests: int, needs_search: bool,
     ) -> bool:
         required_tool_calls = 1 if requires_geocoding else 0
         return (
             run.reasoning_calls < run.budget.max_reasoning_calls
             and run.tool_calls + required_tool_calls <= run.budget.max_tool_calls
-            and run.acquisition_requests + 2 <= run.budget.max_acquisition_requests
-            and run.acquisition_results < run.budget.max_acquisition_results
-            and run.acquisition_bytes < run.budget.max_acquisition_bytes
+            and run.acquisition_requests + required_requests <= run.budget.max_acquisition_requests
+            and (not needs_search or run.acquisition_results < run.budget.max_acquisition_results)
+            and (required_requests == 0 or run.acquisition_bytes < run.budget.max_acquisition_bytes)
         )
 
     def _targeted_gaps(self, run: CollectionRun) -> tuple[CoverageGap, ...]:
@@ -376,6 +459,78 @@ class CollectionCoordinator:
             item.gap_id: item for item in run.rounds[-1].coverage_report.gaps
         }
         return tuple(by_id[item] for item in run.next_gap_ids if item in by_id)
+
+    def _component_context(
+        self, run: CollectionRun, gaps: tuple[CoverageGap, ...],
+    ) -> dict[str, dict[str, str]]:
+        state = run.rounds[-1].working_state if run.rounds else None
+        if state is None:
+            return {}
+        component_gaps = tuple(gap for gap in gaps if gap.missing_attribute_ids)
+        if not component_gaps:
+            return {}
+        observations = tuple(self.application.repository.get_observation(oid) for oid in state.eligible_observation_ids)
+        context: dict[str, dict[str, str]] = {}
+        for gap in component_gaps:
+            values: dict[str, set[str]] = {}
+            configured = run.package_content.get("coverage_objective", {}).get("derivation_components", {})
+            components = configured.get(gap.derived_attribute_id, ())
+            for observation in observations:
+                if observation.entity_id != gap.entity_id or observation.attribute_id not in components:
+                    continue
+                for fields, raw in (
+                    (("period", "date", "year"), observation.temporal_context),
+                    (("region", "geographic_unit", "country"), observation.geographic_context),
+                    (("facility_type", "population", "method"), observation.scientific_context),
+                ):
+                    for field in fields:
+                        value = raw.get(field)
+                        if isinstance(value, str) and value.strip() and re.fullmatch(r"[\w./,' -]{1,80}", value):
+                            values.setdefault(field, set()).add(value)
+            context[gap.gap_id] = {field: next(iter(items)) for field, items in values.items() if len(items) == 1}
+        return context
+
+    def _operational_decision(
+        self, run: CollectionRun, gaps: tuple[CoverageGap, ...], objective: DiscoveryObjective,
+    ) -> tuple[CollectionRun, OperationalDecision | None]:
+        round_number = len(run.rounds) + 1
+        existing = next((item for item in run.planning_decisions if item.round_number == round_number), None)
+        if existing is not None or self.planning_backend is None or run.strategy is CollectionStrategy.DETERMINISTIC:
+            return run, existing
+        state = run.rounds[-1].working_state if run.rounds else None
+        observations = ()
+        if state is not None:
+            relevant_entities = {gap.entity_id for gap in gaps if gap.entity_id}
+            observations = tuple(
+                PlanningObservation(
+                    observation_id=item.observation_id, entity_id=item.entity_id,
+                    attribute_id=item.attribute_id, evidence_fragment_ids=item.evidence_fragment_ids[:6],
+                    disposition=("eligible" if item.observation_id in state.eligible_observation_ids else "unresolved"),
+                    context={"temporal": item.temporal_context, "geographic": item.geographic_context,
+                             "scientific": item.scientific_context, "unit": item.unit},
+                )
+                for identifier in state.observation_ids[-24:]
+                if (item := self.application.repository.get_observation(identifier))
+                and (not relevant_entities or item.entity_id in relevant_entities)
+            )
+
+        def reserve(placeholder: OperationalDecision) -> None:
+            nonlocal run
+            run = run.model_copy(update={
+                "reasoning_calls": run.reasoning_calls + 1,
+                "planning_decisions": (*run.planning_decisions, placeholder),
+                "updated_at": _now(),
+            })
+            self.store.save(run)
+
+        decision = plan_follow_up(
+            self.planning_backend, run, gaps, objective, scientific_context=observations,
+            reserve_attempt=reserve,
+        )
+        if decision is not None:
+            run = run.model_copy(update={"planning_decisions": (*run.planning_decisions[:-1], decision)})
+            self.store.save(run)
+        return run, decision
 
     @staticmethod
     def _select_follow_up_gaps(
@@ -391,32 +546,40 @@ class CollectionCoordinator:
 
     @staticmethod
     def _round_objective(
-        base: DiscoveryObjective, gaps: tuple[CoverageGap, ...]
+        base: DiscoveryObjective, gaps: tuple[CoverageGap, ...], *,
+        known_context: dict[str, dict[str, str]] | None = None,
     ) -> DiscoveryObjective:
         if not gaps:
             return base
         terms = list(base.terminology)
+        derived = {gap.derived_attribute_id for gap in gaps if gap.missing_attribute_ids}
+        attributes = list(base.required_attributes)
+        geographic_constraints = list(base.geographic_constraints)
+        temporal_constraints = list(base.temporal_constraints)
         for gap in gaps:
-            for value in (gap.attribute_id, gap.entity_id):
+            selected = gap.missing_attribute_ids or tuple(
+                item for item in (gap.attribute_id,) if item and item not in derived
+            )
+            for value in (*selected, gap.entity_id):
                 if value and value not in terms:
                     terms.append(value)
-        required_attributes = list(base.required_attributes)
-        for gap in gaps:
-            if gap.attribute_id and gap.attribute_id not in required_attributes:
-                required_attributes.append(gap.attribute_id)
+            attributes.extend(value for value in selected if value not in attributes)
+            if gap.kind is CoverageGapKind.MISSING_GEOGRAPHY and gap.target not in geographic_constraints:
+                geographic_constraints.append(gap.target)
+            if gap.kind is CoverageGapKind.MISSING_TIME_PERIOD and gap.target not in temporal_constraints:
+                temporal_constraints.append(gap.target)
         spatial_gap = next(
             (item.spatial_target for item in gaps if item.spatial_target is not None),
             None,
         )
         spatial_target = None
-        geographic_constraints = list(base.geographic_constraints)
         if spatial_gap is not None:
             geographic_label = spatial_bounds_label(spatial_gap.bounds_wgs84)
             spatial_target = SpatialDiscoveryTarget(
                 cell_id=spatial_gap.cell_id,
                 centroid=spatial_gap.centroid,
                 bounds_wgs84=spatial_gap.bounds_wgs84,
-                required_attributes=tuple(required_attributes),
+                required_attributes=tuple(attributes),
                 geographic_label=geographic_label,
             )
             if geographic_label not in geographic_constraints:
@@ -427,18 +590,28 @@ class CollectionCoordinator:
                     item.follow_up_objective for item in gaps
                 ),
                 "terminology": tuple(terms),
-                "required_attributes": tuple(required_attributes),
+                "required_attributes": tuple(attributes),
+                "derivation_needs": tuple(
+                    DerivationComponentNeed(
+                        derived_attribute_id=gap.derived_attribute_id,
+                        missing_attribute_ids=gap.missing_attribute_ids, entity_id=gap.entity_id,
+                        known_context=(known_context or {}).get(gap.gap_id, {}),
+                    )
+                    for gap in gaps if gap.missing_attribute_ids and gap.derived_attribute_id is not None
+                ),
                 "geographic_constraints": tuple(geographic_constraints),
+                "temporal_constraints": tuple(temporal_constraints),
                 "spatial_target": spatial_target,
             }
         )
 
     def _coverage_for_run_ids(
-        self, package: ProjectPackage, run_ids: tuple[str, ...]
+        self, package: ProjectPackage, run_ids: tuple[str, ...], *, excluded_ids: set[str],
     ) -> tuple[CoverageReport, bool]:
         objective = package.coverage_objective
         if objective is None:
             raise ValueError("collection package has no coverage objective")
+        digest = package_content_digest(package_document(package))
         records: dict[str, CoverageRecord] = {}
         has_new_evidence = False
         for run_id in run_ids:
@@ -456,7 +629,7 @@ class CollectionCoordinator:
                 )
             )
             for observation in self.application.repository.list_observations(
-                workflow_run_id=run_id
+                workflow_run_id=run_id, package_digest=digest,
             ):
                 if observation.observation_id in superseded:
                     continue
@@ -503,6 +676,7 @@ class CollectionCoordinator:
                 derivation = self.application.repository.derivation_for_output(
                     observation.observation_id
                 )
+                review_status = self.application.review.status(observation.observation_id).value
                 derivation_attributes = ()
                 if derivation is not None:
                     derivation_attributes = tuple(
@@ -533,11 +707,18 @@ class CollectionCoordinator:
                         "period",
                         "date",
                     ),
-                    review_status=self.application.review.status(
-                        observation.observation_id
-                    ).value,
-                    supported=disposition == ValidationDisposition.SUPPORTED_DRAFT.value,
-                    conflicting=disposition == ValidationDisposition.CONFLICTING_EVIDENCE.value,
+                    review_status=review_status,
+                    supported=(
+                        observation.observation_id not in excluded_ids
+                        and (disposition == ValidationDisposition.SUPPORTED_DRAFT.value
+                             or review_status == "accepted")
+                        and review_status in {"draft", "accepted"}
+                        and not any(not item.technical_valid for item in validations)
+                    ),
+                    conflicting=(
+                        observation.observation_id in excluded_ids
+                        or disposition == ValidationDisposition.CONFLICTING_EVIDENCE.value
+                    ),
                     derivation_input_attributes=derivation_attributes,
                     coordinate=_coordinate(observation.geographic_context),
                     spatial_resolution_status=spatial_statuses.get(observation.observation_id),
@@ -581,24 +762,7 @@ class CollectionCoordinator:
         )
 
 
-def _acquisition_usage(provider: AcquisitionProvider) -> dict[str, int]:
-    return {
-        "acquisition_requests": provider.budget.requests,
-        "acquisition_results": provider.budget.results,
-        "acquisition_bytes": provider.budget.bytes,
-    }
-
-
-def _acquisition_delta(
-    provider: AcquisitionProvider, before: dict[str, int],
-) -> dict[str, int]:
-    return {name: value - before[name] for name, value in _acquisition_usage(provider).items()}
-
-
-def _account_acquisition_failure(
-    run: CollectionRun, provider: AcquisitionProvider, before: dict[str, int],
-) -> CollectionRun:
-    incurred = _acquisition_delta(provider, before)
+def _with_acquisition_usage(run: CollectionRun, incurred: dict[str, int]) -> CollectionRun:
     return run.model_copy(
         update={name: getattr(run, name) + value for name, value in incurred.items()}
     )

@@ -1,5 +1,12 @@
 # HIKARI Development Log
 
+## 2026-12-02 — Scientific working state
+
+- Added collection-scoped derivation and revalidation over the existing scientific repository.
+- Targeted missing operands in replay and added an opt-in bounded Codex action proposal.
+- Added cumulative attempt checkpoints and post-induction review of the compiled workflow.
+- Recorded controlled diagnostics, actual Codex planning results, and study limitations in the [phase report](scientific_working_state.md).
+
 ## 2026-12-01 — Saved project library
 
 - Replaced persistent project tabs with New project and Load project.

@@ -2,6 +2,15 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Scientific working state and operational strategy
+
+- [x] Reproduce the audit findings on the `8b37060` baseline.
+- [x] Scope working state to the collection task and approved package. Verify compatible and incompatible cross-round calculations, dependent revalidation, and isolation.
+- [x] Target missing operands explicitly and compare optional reasoning-assisted planning against the deterministic strategy.
+- [x] Enforce cumulative budgets across rounds and display actual compiled operations before guided approval.
+- [x] Record synthetic diagnostics, actual Codex results, and separate readiness conditions for fixed-evidence and autonomous acquisition studies in the [phase report](docs/scientific_working_state.md).
+- [ ] Run independent evaluation of operational planning with a fixed evidence-access protocol, verified lineage adjudication, and comparable resource budgets.
+
 ## Final experimental readiness sprint
 
 The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit findings to implementation, observed results, and remaining freeze conditions. The next study uses an owner-approved development bundle and fixed evidence. Independent references stay with the evaluator.

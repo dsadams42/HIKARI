@@ -465,10 +465,23 @@ Existing reasoning-transfer permissions still apply.
 Use distinct task and run IDs for separate runs of one approved package. HIKARI assigns internal
 observation IDs scoped to the run and retains model-local identifiers for provenance and rule
 binding. Use the persisted observation ID shown in the workbench or run output for review and
-correction. Guided collection retains the approved scientific objective between rounds. A gap
-changes discovery queries, and attempted provider requests are recorded even if the following
-workflow cannot start. Supply the inputs of a multi-source derivation in one evidence run.
-Cross-round derivation has been deferred until a live-acquisition study needs it.
+correction. Guided collection retains the approved scientific objective between rounds. Missing
+components change discovery queries, and attempted provider requests are recorded even if the
+following workflow cannot start. Compatible observations from earlier rounds of the same
+collection can support approved calculations. Conflict flags reopen review while preserving the
+earlier evidence and decision. Inspect round queries, state, gaps, and stop reasons with
+`collection-status`.
+
+Collection defaults to deterministic follow-up. To allow a bounded Codex planning call for a
+consequential gap, pass `--strategy reasoning_assisted` to `run-collection` with the existing
+explicit reasoning-transfer authorization. Replay remains available for acquisition. The
+selected strategy persists across `resume-collection`.
+
+For guided approval, review the preliminary proposal and the separate compiled workflow. The
+workbench requests explicit acknowledgment when they differ materially. CLI users can inspect
+`candidate-workflow-review.json` and pass its digest to
+`hikari intake --workspace <workspace> approve --workflow-review-digest <digest>` along
+with the package, actor, and rationale.
 
 For a package with `coverage_objective.spatial_policy`, the ordinary replay commands are also
 the spatial workflow commands. The replay corpus must contain search results whose query terms

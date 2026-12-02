@@ -44,6 +44,7 @@ class OperationResult(WorkflowModel):
             WorkflowState.COMPLETED,
             WorkflowState.RETRYABLE_FAILURE,
             WorkflowState.TERMINAL_FAILURE,
+            WorkflowState.BUDGET_EXHAUSTED,
         }
         if self.state not in allowed:
             raise ValueError("operation handlers may only return completed or failure states")
@@ -85,6 +86,8 @@ class OperationContext(WorkflowModel):
     operation: WorkflowOperation
     attempt_number: int = Field(gt=0)
     idempotency_key: str = Field(min_length=1)
+    remaining_reasoning_calls: int | None = Field(default=None, ge=0)
+    remaining_tool_calls: int | None = Field(default=None, ge=0)
 
 
 class OperationRecord(WorkflowModel):

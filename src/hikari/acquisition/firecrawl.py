@@ -55,6 +55,8 @@ class FirecrawlConfig:
 
 
 class FirecrawlProvider(AcquisitionProvider):
+    evidence_route = "firecrawl"
+
     def __init__(
         self,
         config: FirecrawlConfig,
@@ -71,7 +73,7 @@ class FirecrawlProvider(AcquisitionProvider):
         self._authorize()
         if _SENSITIVE.search(request.query):
             raise AcquisitionDenied("search query appears to contain sensitive material")
-        self.budget.begin_request()
+        self.budget.begin_request("search")
         cache_payload = request.model_dump(mode="json")
         cache_key = self.cache.key("firecrawl-search", cache_payload)
         cached = self.cache.get_json(cache_key)
@@ -145,7 +147,7 @@ class FirecrawlProvider(AcquisitionProvider):
     def retrieve(self, request: RetrievalRequest) -> RetrievedArtifact:
         self._authorize()
         _require_public_http_uri(request.uri)
-        self.budget.begin_request()
+        self.budget.begin_request("retrieval")
         cache_payload = request.model_dump(mode="json")
         cache_key = self.cache.key("firecrawl-retrieve", cache_payload)
         cached = self.cache.get_json(cache_key)

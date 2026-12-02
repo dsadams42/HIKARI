@@ -5,9 +5,17 @@ from hikari.collection.models import (
     CollectionRound,
     CollectionRun,
     CollectionRunState,
+    CollectionStrategy,
 )
-from hikari.collection.service import CollectionCoordinator
 from hikari.collection.store import CollectionStore
+
+
+def __getattr__(name: str):
+    if name == "CollectionCoordinator":
+        from hikari.collection.service import CollectionCoordinator
+
+        return CollectionCoordinator
+    raise AttributeError(name)
 
 __all__ = [
     "CollectionBudget",
@@ -15,5 +23,6 @@ __all__ = [
     "CollectionRound",
     "CollectionRun",
     "CollectionRunState",
+    "CollectionStrategy",
     "CollectionStore",
 ]

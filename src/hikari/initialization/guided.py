@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -22,6 +23,7 @@ from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.material_review import HistoricalPair, validated_historical_pairs
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
+from hikari.initialization.workflow_feasibility import require_candidate_workflow_review, review_candidate_workflow
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
@@ -136,14 +138,30 @@ def build_guided_workflow(
     engine.assert_current_transfer_scope(session)
     (output / "project-package.json").write_text(outcome.package.model_dump_json(indent=2), encoding="utf-8")
     (output / "knowledge-ledger.json").write_text(outcome.ledger.model_dump_json(indent=2), encoding="utf-8")
+    review = review_candidate_workflow(outcome.package)
+    if review is not None:
+        (output / "candidate-workflow-review.json").write_text(
+            json.dumps(review, indent=2, ensure_ascii=False), encoding="utf-8",
+        )
+        if review["blockers"]:
+            outcome = outcome.model_copy(update={
+                "formulation_report": outcome.formulation_report.model_copy(update={
+                    "executable_with_current_capabilities": False, "safe_for_supervised_pilot": False,
+                }) if outcome.formulation_report else None,
+                "adaptation_report": outcome.adaptation_report.model_copy(update={
+                    "executable_with_current_capabilities": False,
+                }) if outcome.adaptation_report else None,
+            })
     return outcome, brief
 
 
 def approve_workflow_candidate(
     registry: PackageLifecycleRegistry, package: ProjectPackage, *, actor: str, rationale: str, pilot: bool = False,
+    workflow_review_digest: str | None = None,
 ) -> str:
     if not actor.strip() or not rationale.strip():
         raise ValueError("Approval requires your reviewer name and rationale.")
+    require_candidate_workflow_review(package, workflow_review_digest)
     intent = package.extensions.get("scientific_intent", {})
     if intent.get("intake_capability_gaps"):
         raise ValueError("Resolve the workflow capability gaps before approving execution.")
@@ -165,10 +183,20 @@ def approve_workflow_candidate(
         state = registry.mark_executable(digest, available_capabilities=available, actor=actor, rationale=rationale)
     if pilot:
         if state.state is PackageState.EXECUTABLE:
-            registry.approve_pilot(digest, actor=actor, rationale=rationale)
+            registry.approve_pilot(digest, actor=actor, rationale=rationale, workflow_review_digest=workflow_review_digest)
         elif state.state is not PackageState.APPROVED_PILOT:
             raise ValueError("This version already has a different approval state. Review or revise it before choosing a pilot.")
     elif state.state in {PackageState.EXECUTABLE, PackageState.APPROVED_PILOT}:
-        registry.approve(digest, actor=actor, rationale=rationale)
+        registry.approve(digest, actor=actor, rationale=rationale, workflow_review_digest=workflow_review_digest)
     registry.select_for_execution(digest, actor=actor, rationale=rationale)
     return digest
+
+
+def require_current_intake_for_approval(engine: Elicitation, package: ProjectPackage) -> None:
+    intent = package.extensions.get("scientific_intent", {})
+    if intent.get("pre_induction_proposal") is None:
+        return
+    session = engine.load(intent["session_id"])
+    feasibility = engine.current_feasibility(session)
+    if feasibility is None or feasibility.basis_sha256 != intent["feasibility_basis_sha256"]:
+        raise ValueError("Scientific intake changed after the preliminary feasibility check. Reassess and build a new draft.")

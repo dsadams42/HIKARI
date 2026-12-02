@@ -521,13 +521,22 @@ class ScientificTransaction:
     def add_derivation(
         self, derivation: Derivation, context: ScientificRecordContext
     ) -> str:
+        content, provenance = _dump(derivation), _dump(context)
+        existing = self.connection.execute(
+            "SELECT content_json, context_json FROM derivations WHERE derivation_id = ?",
+            (derivation.derivation_id,),
+        ).fetchone()
+        if existing is not None:
+            if existing["content_json"] == content and existing["context_json"] == provenance:
+                return derivation.derivation_id
+            raise IdempotencyConflictError(f"derivation {derivation.derivation_id} already represents other inputs")
         self.connection.execute(
             "INSERT INTO derivations VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
                 derivation.derivation_id,
                 derivation.output_observation_id,
-                _dump(derivation),
-                _dump(context),
+                content,
+                provenance,
                 derivation.rule_id,
                 context.package_digest,
                 context.workflow_run_id,
@@ -551,6 +560,38 @@ class ScientificTransaction:
             (event.event_id, event.observation_id, _dump(event)),
         )
         return event.event_id
+
+    def flag_collection_dependents(
+        self, observation_id: str, context: ScientificRecordContext, *, review_event_id: str,
+    ) -> None:
+        if context.collection_id is None:
+            return
+        rows = self.connection.execute(
+            """
+            WITH RECURSIVE dependent(id) AS (
+                SELECT ?
+                UNION
+                SELECT d.output_observation_id
+                FROM dependent p JOIN derivation_inputs i ON i.input_observation_id = p.id
+                JOIN derivations d USING (derivation_id)
+                WHERE d.package_digest = ? AND json_extract(d.context_json, '$.collection_id') = ?
+            )
+            SELECT id FROM dependent WHERE id != ?
+            """,
+            (observation_id, context.package_digest, context.collection_id, observation_id),
+        ).fetchall()
+        for row in rows:
+            record = ValidationRecord(
+                validation_id=f"revalidation-{review_event_id}:{row['id']}",
+                target_id=row["id"], technical_valid=True,
+                scientific_outcome="requires_human_review",
+                details={"collection_revalidation": True, "changed_claim_ids": [observation_id],
+                         "review_event_id": review_event_id},
+            )
+            self.connection.execute(
+                "INSERT INTO validation_records VALUES (?, ?, ?)",
+                (record.validation_id, record.target_id, _dump(record)),
+            )
 
     def add_correction(self, correction: CorrectionRecord) -> str:
         self.connection.execute(

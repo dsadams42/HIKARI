@@ -21,6 +21,8 @@ from hikari.acquisition.models import (
 
 
 class ReplayAcquisitionProvider(AcquisitionProvider):
+    evidence_route = "replay"
+
     def __init__(
         self, fixture: Path, *, cache_root: Path, budget: AcquisitionBudget
     ) -> None:
@@ -32,7 +34,7 @@ class ReplayAcquisitionProvider(AcquisitionProvider):
         self._content_uris: dict[str, str] = {}
 
     def search(self, request: SearchRequest) -> SearchResponse:
-        self.budget.begin_request()
+        self.budget.begin_request("search")
         parameters = request.model_dump(mode="json")
         key = self.cache.key("search", parameters)
         cached = self.cache.get_json(key)
@@ -70,7 +72,7 @@ class ReplayAcquisitionProvider(AcquisitionProvider):
         return response
 
     def retrieve(self, request: RetrievalRequest) -> RetrievedArtifact:
-        self.budget.begin_request()
+        self.budget.begin_request("retrieval")
         parameters = request.model_dump(mode="json")
         errors = self.fixture.get("errors", {})
         if request.uri in errors:

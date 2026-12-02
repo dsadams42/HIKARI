@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import datetime, timezone
 from typing import Any
 
 from hikari.compiler.models import WorkflowDefinition
 from hikari.persistence.database import Database
-from hikari.workflow.models import OperationRecord, WorkflowRun, WorkflowState
+from hikari.workflow.models import OperationContext, OperationRecord, WorkflowRun, WorkflowState
 
 
 _SCHEMA = (
@@ -50,6 +51,24 @@ _SCHEMA = (
         FOREIGN KEY (run_id, operation_id)
             REFERENCES workflow_operations(run_id, operation_id) ON DELETE CASCADE
     )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS workflow_dispatches (
+        dispatch_id INTEGER PRIMARY KEY,
+        run_id TEXT NOT NULL,
+        operation_id TEXT NOT NULL,
+        attempt_number INTEGER NOT NULL,
+        request_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('reasoning', 'tool')),
+        usage_json TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (run_id, operation_id)
+            REFERENCES workflow_operations (run_id, operation_id) ON DELETE CASCADE
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS workflow_dispatch_attempt_idx
+    ON workflow_dispatches (run_id, operation_id, attempt_number)
     """,
 )
 
@@ -140,6 +159,9 @@ class WorkflowStore:
     ) -> None:
         now = _now()
         with self.database.transaction() as connection:
+            reasoning_calls, tool_calls = _unreserved_counts(
+                connection, run_id, operation_id, attempt_number, reasoning_calls, tool_calls,
+            )
             connection.execute(
                 """
                 INSERT INTO workflow_attempts
@@ -181,6 +203,42 @@ class WorkflowStore:
                 WHERE run_id = ?
                 """,
                 (reasoning_calls, tool_calls, now, run_id),
+            )
+
+    def reserve_dispatch(self, context: OperationContext, *, kind: str, request_id: str) -> int | None:
+        """Debit an external call before dispatch, including when the process is interrupted."""
+        column, limit = {
+            "reasoning": ("reasoning_calls", context.workflow.budget.max_reasoning_calls),
+            "tool": ("tool_calls", context.workflow.budget.max_tool_calls),
+        }[kind]
+        with self.database.transaction() as connection:
+            changed = connection.execute(
+                f"UPDATE workflow_runs SET {column} = {column} + 1 WHERE run_id = ? AND {column} < ?",
+                (context.run_id, limit),
+            )
+            if changed.rowcount != 1:
+                return None
+            row = connection.execute(
+                """
+                INSERT INTO workflow_dispatches
+                    (run_id, operation_id, attempt_number, request_id, kind, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (context.run_id, context.operation.operation_id, context.attempt_number, request_id, kind, _now()),
+            )
+            return row.lastrowid
+
+    def record_dispatch_usage(self, dispatch_id: int, usage: dict[str, Any]) -> None:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "UPDATE workflow_dispatches SET usage_json = ? WHERE dispatch_id = ?",
+                (_json(usage), dispatch_id),
+            )
+
+    def dispatch_adjusted_calls(self, context: OperationContext, *, reasoning: int, tool: int) -> tuple[int, int]:
+        with self.database.connect() as connection:
+            return _unreserved_counts(
+                connection, context.run_id, context.operation.operation_id, context.attempt_number, reasoning, tool,
             )
 
     def set_operation_state(
@@ -235,6 +293,23 @@ class WorkflowStore:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _unreserved_counts(
+    connection: sqlite3.Connection, run_id: str, operation_id: str, attempt: int,
+    reasoning: int, tool: int,
+) -> tuple[int, int]:
+    if not reasoning and not tool:
+        return 0, 0
+    rows = connection.execute(
+        """
+        SELECT kind, COUNT(*) AS count FROM workflow_dispatches
+        WHERE run_id = ? AND operation_id = ? AND attempt_number = ? GROUP BY kind
+        """,
+        (run_id, operation_id, attempt),
+    ).fetchall()
+    reserved = {row["kind"]: row["count"] for row in rows}
+    return max(0, reasoning - reserved.get("reasoning", 0)), max(0, tool - reserved.get("tool", 0))
 
 
 def _json(value: Any) -> str:

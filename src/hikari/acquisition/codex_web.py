@@ -111,6 +111,8 @@ def _default_runner(
 
 
 class CodexWebSearchProvider(AcquisitionProvider):
+    evidence_route = "codex-web"
+
     def __init__(
         self,
         config: CodexWebConfig,
@@ -129,7 +131,7 @@ class CodexWebSearchProvider(AcquisitionProvider):
         self._authorize()
         if _SENSITIVE.search(request.query):
             raise AcquisitionDenied("search query appears to contain sensitive material")
-        self.budget.begin_request()
+        self.budget.begin_request("search")
         parameters = request.model_dump(mode="json")
         key = self.cache.key("codex-web-search", parameters)
         cached = self.cache.get_json(key)
@@ -179,7 +181,7 @@ class CodexWebSearchProvider(AcquisitionProvider):
         self._authorize()
         _require_public_http_uri(request.uri)
         self._require_allowed_domain(request.uri)
-        self.budget.begin_request()
+        self.budget.begin_request("retrieval")
         parameters = request.model_dump(mode="json")
         key = self.cache.key("codex-web-retrieve", parameters)
         cached = self.cache.get_json(key)

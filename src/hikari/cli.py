@@ -21,7 +21,7 @@ from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, Res
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.codex_cli import CodexCliBackend, CodexCliConfig
 from hikari.backends.mock import MockReasoningBackend
-from hikari.collection.models import CollectionBudget
+from hikari.collection.models import CollectionBudget, CollectionStrategy
 from hikari.collection.service import CollectionCoordinator
 from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
@@ -238,6 +238,11 @@ def _collection_arguments(
         parser.add_argument("--terminology", action="append", required=True)
         parser.add_argument("--preferred-category", action="append", default=[])
         parser.add_argument("--preferred-domain", action="append", default=[])
+        parser.add_argument(
+            "--strategy", type=CollectionStrategy, choices=tuple(item.value for item in CollectionStrategy),
+            default=CollectionStrategy.DETERMINISTIC,
+            help="use deterministic follow-ups or allow bounded reasoning on consequential gaps",
+        )
     parser.add_argument(
         "--provider", choices=("replay", "codex-web"), default="replay"
     )
@@ -886,7 +891,7 @@ def main(
                 translation_provider=multilingual[1] if multilingual else None,
             )
             provider = _collection_provider(arguments, workspace)
-            coordinator = CollectionCoordinator(application)
+            coordinator = CollectionCoordinator(application, planning_backend=backend)
             if arguments.command == "resume-collection":
                 collection_result = coordinator.resume(
                     arguments.collection_id,
@@ -916,6 +921,7 @@ def main(
                     ),
                     collection_id=arguments.collection_id,
                     approval=ExecutionApproval.APPROVED,
+                    strategy=arguments.strategy,
                     budget=CollectionBudget(
                         max_rounds=arguments.max_rounds,
                         max_follow_up_objectives=arguments.max_follow_up_objectives,

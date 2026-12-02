@@ -171,6 +171,13 @@ class ScientificExporter:
                 key: list(value)
                 for key, value in vars(lineage).items()
             }
+            revalidations = [
+                item.model_dump(mode="json")
+                for item in self.repository.validations_for(observation.observation_id)
+                if item.details.get("collection_revalidation")
+            ]
+            if revalidations:
+                observations[observation.observation_id]["collection_revalidations"] = revalidations
             for translation_id in lineage.translation_ids:
                 translations[translation_id] = self.repository.get_translation(
                     translation_id

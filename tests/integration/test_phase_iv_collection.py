@@ -8,7 +8,7 @@ import pytest
 from hikari.acquisition.base import AcquisitionProviderError
 from hikari.acquisition.models import AcquisitionBudget, SearchRequest, SearchResponse
 from hikari.acquisition.replay import ReplayAcquisitionProvider
-from hikari.application.services import ResearchApplication
+from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
 from hikari.collection.models import CollectionBudget, CollectionRunState
 from hikari.collection.service import CollectionCoordinator
@@ -763,7 +763,8 @@ def test_probe_collection_records_work_before_a_provider_failure(
     assert coordinator.store.get(run.collection_id) == run
 
 
-def test_probe_collection_reopen_enforces_remaining_byte_budget(tmp_path: Path) -> None:
+@pytest.mark.parametrize("use_probes", (False, True))
+def test_collection_reopen_enforces_remaining_byte_budget(tmp_path: Path, use_probes: bool) -> None:
     corpus = _corpus(tmp_path / "corpus.json")
     contents = json.loads(corpus.read_text(encoding="utf-8"))["documents"]
     first_bytes = len(contents["https://official.synthetic/round-one"]["content"].encode())
@@ -775,7 +776,8 @@ def test_probe_collection_reopen_enforces_remaining_byte_budget(tmp_path: Path) 
         allow_unregistered_experimental=True,
     )
     first = CollectionCoordinator(application).start(
-        _probe_package(SearchProbePolicy(query_templates=("{terminology} official report",))),
+        (_probe_package(SearchProbePolicy(query_templates=("{terminology} official report",)))
+         if use_probes else _package()),
         _task(),
         provider=_provider(corpus, tmp_path / "cache"),
         objective=_objective(),
@@ -809,3 +811,252 @@ def test_probe_collection_reopen_enforces_remaining_byte_budget(tmp_path: Path) 
     assert record.workflow_run_id is None
     assert record.acquired_source_uris == ()
     assert provider.budget.bytes == 0
+
+
+def test_collection_clips_request_and_result_budgets_without_probes(tmp_path: Path) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    payload = json.loads(corpus.read_text(encoding="utf-8"))
+    for index in range(3):
+        uri = f"https://official.synthetic/other-{index}"
+        payload["searches"]["nitrogen official report"].append({"uri": uri, "title": "Nitrogen source"})
+        payload["documents"][uri] = {"media_type": "text/plain", "content": "Nitrogen data."}
+    corpus.write_text(json.dumps(payload), encoding="utf-8")
+    provider = _provider(corpus, tmp_path / "cache")
+    app = ResearchApplication(
+        tmp_path / "workspace", extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+    run = CollectionCoordinator(app).start(
+        _package(), _task(), provider=provider,
+        objective=_objective().model_copy(update={"max_selected_sources": 4}),
+        collection_id="default-discovery-budget", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(
+            max_rounds=2, max_follow_up_objectives=3, max_reasoning_calls=4, max_tool_calls=0,
+            max_acquisition_requests=2, max_acquisition_results=1,
+        ),
+    )
+    assert run.acquisition_requests == provider.budget.requests == 2
+    assert run.acquisition_results == provider.budget.results == 1
+
+
+def test_collection_reasoning_budget_limits_semantic_calls_without_geocoding(tmp_path: Path) -> None:
+    requests = []
+
+    def reason(request: ReasoningRequest) -> dict[str, object]:
+        requests.append(request.request_id)
+        if request.request_id.startswith("semantic-validation-"):
+            return {"supported": True, "outcome": "supported", "reasons": ["Mock support."],
+                    "qualifiers_preserved": True, "misleading": False}
+        return _backend(request)
+
+    package = _package()
+    package = package.model_copy(update={"validation_policy": package.validation_policy.model_copy(
+        update={"semantic_validation_required": True}
+    )})
+    provider = _provider(_corpus(tmp_path / "corpus.json"), tmp_path / "cache")
+    app = ResearchApplication(tmp_path / "workspace", extraction_backend=MockReasoningBackend(reason),
+                              allow_unregistered_experimental=True)
+    run = CollectionCoordinator(app).start(
+        package, _task(), provider=provider, objective=_objective(),
+        collection_id="limited-semantic-budget", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(
+            max_rounds=3, max_follow_up_objectives=3, max_reasoning_calls=1, max_tool_calls=0,
+        ),
+    )
+    assert run.reasoning_calls == len(requests) == 1
+    (observation,) = app.observations()
+    (validation,) = app.repository.validations_for(observation.observation_id)
+    assert validation.scientific_outcome == "requires_human_review"
+
+
+class _SimulatedProcessInterruption(BaseException):
+    pass
+
+
+def test_collection_interruption_before_acquisition_completion_keeps_debit(tmp_path: Path) -> None:
+    class InterruptedProvider(ReplayAcquisitionProvider):
+        def search(self, request: SearchRequest) -> SearchResponse:
+            self.budget.begin_request("search")
+            raise _SimulatedProcessInterruption
+
+    corpus = _corpus(tmp_path / "corpus.json")
+    workspace = tmp_path / "workspace"
+    app = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                              allow_unregistered_experimental=True)
+    provisioned = AcquisitionBudget(max_requests=8, max_results=10, max_bytes=100_000)
+    with pytest.raises(_SimulatedProcessInterruption):
+        CollectionCoordinator(app).start(
+            _package(), _task(),
+            provider=InterruptedProvider(corpus, cache_root=tmp_path / "cache", budget=provisioned),
+            objective=_objective(), collection_id="interrupted-acquisition",
+            approval=ExecutionApproval.EXPERIMENTAL,
+            budget=CollectionBudget(max_rounds=2, max_follow_up_objectives=2,
+                                    max_reasoning_calls=3, max_tool_calls=0,
+                                    max_acquisition_requests=2),
+        )
+    provider = _provider(corpus, tmp_path / "new-cache")
+    stopped = CollectionCoordinator(app).resume("interrupted-acquisition", provider=provider)
+    assert stopped.state is CollectionRunState.BUDGET_EXHAUSTED
+    assert stopped.acquisition_requests == stopped.search_requests == 1
+    assert stopped.retrieval_requests == provider.budget.requests == 0
+
+
+def test_interrupted_collection_recovers_the_archived_round_without_retrieval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    workspace = tmp_path / "workspace"
+    app = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                              allow_unregistered_experimental=True)
+    execute_local = app.execute_local
+
+    def interrupt_after_archiving(*args, **kwargs):
+        execute_local(*args, **{**kwargs, "max_operations": 1})
+        raise _SimulatedProcessInterruption
+
+    monkeypatch.setattr(app, "execute_local", interrupt_after_archiving)
+    with pytest.raises(_SimulatedProcessInterruption):
+        CollectionCoordinator(app).start(
+            _package(), _task(), provider=_provider(corpus, tmp_path / "cache"),
+            objective=_objective(), collection_id="interrupted-archived-round",
+            approval=ExecutionApproval.EXPERIMENTAL,
+            budget=CollectionBudget(max_rounds=2, max_follow_up_objectives=2,
+                                    max_reasoning_calls=3, max_tool_calls=0,
+                                    max_acquisition_requests=2),
+        )
+    provider = _provider(corpus, tmp_path / "reopened-cache")
+    reopened = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                                   allow_unregistered_experimental=True)
+    stopped = CollectionCoordinator(reopened).resume("interrupted-archived-round", provider=provider)
+    (round_record,) = stopped.rounds
+    assert round_record.workflow_run_id == "interrupted-archived-round-round-1"
+    assert stopped.acquisition_requests == 2
+    assert stopped.search_requests == stopped.retrieval_requests == stopped.reasoning_calls == 1
+    assert provider.budget.requests == 0
+    assert len(reopened.observations()) == 1
+
+
+def test_interrupted_collection_rejects_an_unrelated_workflow_with_its_round_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    app = ResearchApplication(tmp_path / "workspace", extraction_backend=MockReasoningBackend(_backend),
+                              allow_unregistered_experimental=True)
+    original_local = app.execute_local
+
+    def interrupt_before_archiving(*args, **kwargs):
+        raise _SimulatedProcessInterruption
+
+    monkeypatch.setattr(app, "execute_local", interrupt_before_archiving)
+    coordinator = CollectionCoordinator(app)
+    with pytest.raises(_SimulatedProcessInterruption):
+        coordinator.start(
+            _package(), _task(), provider=_provider(corpus, tmp_path / "cache"), objective=_objective(),
+            collection_id="archive-collision", approval=ExecutionApproval.EXPERIMENTAL,
+            budget=CollectionBudget(max_rounds=2, max_follow_up_objectives=2,
+                                    max_reasoning_calls=3, max_tool_calls=0),
+        )
+    original_local(
+        _package(), _task().model_copy(update={"task_id": "unrelated-task"}),
+        (EvidenceInput(source_uri="local:unrelated", media_type="text/plain",
+                       content=b"Station 1 reported Nitrogen 3 mg/L."),),
+        run_id="archive-collision-round-1", approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    provider = _provider(corpus, tmp_path / "reopened-cache")
+    stopped = coordinator.resume("archive-collision", provider=provider)
+    assert stopped.state is CollectionRunState.FAILED
+    assert not stopped.rounds
+    assert stopped.acquisition_requests == 2 and provider.budget.requests == 0
+
+
+def test_collection_recovers_retrieved_bytes_before_workflow_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    workspace = tmp_path / "workspace"
+    app = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                              allow_unregistered_experimental=True)
+
+    def interrupt_before_archiving(*args, **kwargs):
+        raise _SimulatedProcessInterruption
+
+    monkeypatch.setattr(app, "execute_local", interrupt_before_archiving)
+    with pytest.raises(_SimulatedProcessInterruption):
+        CollectionCoordinator(app).start(
+            _package(), _task(), provider=_provider(corpus, tmp_path / "cache"), objective=_objective(),
+            collection_id="staged-retrieval", approval=ExecutionApproval.EXPERIMENTAL,
+            budget=CollectionBudget(max_rounds=2, max_follow_up_objectives=2,
+                                    max_reasoning_calls=3, max_tool_calls=0, max_acquisition_requests=2),
+        )
+    reopened = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                                   allow_unregistered_experimental=True)
+    provider = _provider(corpus, tmp_path / "empty-cache")
+    run = CollectionCoordinator(reopened).resume("staged-retrieval", provider=provider)
+    assert len(run.rounds) == 1
+    assert run.acquisition_requests == 2 and provider.budget.requests == 0
+    assert {obs.attribute_id for obs in reopened.observations()} == {"nitrogen"}
+
+
+def test_failed_workflow_keeps_acquisition_and_reasoning_attempts(tmp_path: Path) -> None:
+    provider = _provider(_corpus(tmp_path / "corpus.json"), tmp_path / "cache")
+    app = ResearchApplication(tmp_path / "workspace", extraction_backend=MockReasoningBackend({}),
+                              allow_unregistered_experimental=True)
+    coordinator = CollectionCoordinator(app)
+    run = coordinator.start(
+        _package(), _task(), provider=provider, objective=_objective(),
+        collection_id="failed-reasoning-attempt", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=2, max_follow_up_objectives=2,
+                                max_reasoning_calls=1, max_tool_calls=0),
+    )
+    assert run.state is CollectionRunState.FAILED
+    assert run.stop_reason == "workflow_failure"
+    assert run.reasoning_calls == run.search_requests == run.retrieval_requests == 1
+    assert run.acquisition_requests == 2
+    assert coordinator.resume(run.collection_id, provider=provider) == run
+
+
+def test_collection_resume_preserves_completed_validation_and_charges_interrupted_call(tmp_path: Path) -> None:
+    corpus = _corpus(tmp_path / "corpus.json")
+    payload = json.loads(corpus.read_text(encoding="utf-8"))
+    payload["documents"]["https://official.synthetic/round-one"]["content"] += " Phosphorus 0.4 mg/L."
+    corpus.write_text(json.dumps(payload), encoding="utf-8")
+    package = _package()
+    assert package.validation_policy is not None
+    package = package.model_copy(update={"validation_policy": package.validation_policy.model_copy(
+        update={"semantic_validation_required": True}
+    )})
+    attempted = []
+
+    def reason(request: ReasoningRequest) -> dict[str, object]:
+        attempted.append(request.request_id)
+        if not request.request_id.startswith("semantic-validation-"):
+            return _backend(request)
+        if len(attempted) == 3:
+            raise _SimulatedProcessInterruption
+        return {
+            "supported": True, "outcome": "supported", "reasons": ["Mock support."],
+            "qualifiers_preserved": True, "misleading": False,
+        }
+
+    workspace = tmp_path / "workspace"
+    backend = MockReasoningBackend(reason)
+    initial = ResearchApplication(workspace, extraction_backend=backend, allow_unregistered_experimental=True)
+    with pytest.raises(_SimulatedProcessInterruption):
+        CollectionCoordinator(initial).start(
+            package, _task(), provider=_provider(corpus, tmp_path / "cache"),
+            objective=_objective(), collection_id="interrupted-validation",
+            approval=ExecutionApproval.EXPERIMENTAL,
+            budget=CollectionBudget(max_rounds=2, max_follow_up_objectives=2,
+                                    max_reasoning_calls=3, max_tool_calls=0),
+        )
+    reopened = ResearchApplication(workspace, extraction_backend=backend, allow_unregistered_experimental=True)
+    provider = _provider(corpus, tmp_path / "reopened-cache")
+    completed = CollectionCoordinator(reopened).resume("interrupted-validation", provider=provider)
+    assert completed.reasoning_calls == len(attempted) == 3
+    assert completed.acquisition_requests == 2
+    assert provider.budget.requests == 0
+    verdicts = {
+        item.attribute_id: tuple(record.scientific_outcome for record in reopened.repository.validations_for(item.observation_id))
+        for item in reopened.observations()
+    }
+    assert verdicts == {"nitrogen": ("supported_draft",), "phosphorus": ("requires_human_review",)}

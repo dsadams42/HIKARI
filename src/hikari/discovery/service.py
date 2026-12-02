@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
@@ -36,6 +37,13 @@ class SpatialDiscoveryTarget(DiscoveryModel):
     geographic_label: str | None = None
 
 
+class DerivationComponentNeed(DiscoveryModel):
+    derived_attribute_id: str
+    missing_attribute_ids: tuple[str, ...]
+    entity_id: str | None = None
+    known_context: dict[str, str] = Field(default_factory=dict)
+
+
 class DiscoveryObjective(DiscoveryModel):
     scientific_need: str = Field(min_length=1)
     terminology: tuple[str, ...] = Field(min_length=1)
@@ -44,6 +52,7 @@ class DiscoveryObjective(DiscoveryModel):
     preferred_source_categories: tuple[str, ...] = ()
     preferred_domains: tuple[str, ...] = ()
     required_attributes: tuple[str, ...] = ()
+    derivation_needs: tuple[DerivationComponentNeed, ...] = ()
     spatial_target: SpatialDiscoveryTarget | None = None
     max_queries: int = Field(default=3, ge=1, le=10)
     max_selected_sources: int = Field(default=5, ge=1, le=20)
@@ -158,16 +167,19 @@ class ScientificDiscoveryService:
         max_selected_sources = objective.max_selected_sources
         request_capacity = None
         result_capacity = None
-        if probe_policy is not None and queries:
+        record_attempts = probe_policy is not None or (
+            max_acquisition_requests is not None or max_acquisition_results is not None
+        )
+        if record_attempts and queries:
             tracker = self.provider.budget
-            request_capacity = tracker.budget.max_requests - tracker.requests
+            request_capacity = tracker.remaining_requests
             if max_acquisition_requests is not None:
                 request_capacity = min(request_capacity, max_acquisition_requests)
             if request_capacity < 2:
                 raise AcquisitionBudgetExceeded(
                     "scientific discovery requires budget for search and retrieval"
                 )
-            result_capacity = tracker.budget.max_results - tracker.results
+            result_capacity = tracker.remaining_results
             if max_acquisition_results is not None:
                 result_capacity = min(result_capacity, max_acquisition_results)
             if result_capacity <= 0:
@@ -195,7 +207,7 @@ class ScientificDiscoveryService:
                     )
                 )
             except AcquisitionError as exc:
-                if probe_policy is None:
+                if not record_attempts:
                     raise
                 search_error = exc
                 search_probes.append(
@@ -226,10 +238,6 @@ class ScientificDiscoveryService:
                 unique[candidate.uri] = ranked_source
                 new_sources.append(ranked_source)
             duplicates.update(probe_duplicates)
-            if probe_policy is None:
-                if response.candidates:
-                    break
-                continue
             relevant_uris = tuple(
                 source.uri for source in new_sources if source.relevance_score > 0
             )
@@ -241,16 +249,19 @@ class ScientificDiscoveryService:
                 outcome = "no_relevant_candidates"
             else:
                 outcome = "relevant_candidates"
-            search_probes.append(
-                SearchProbeAttempt(
-                    query=query,
-                    outcome=outcome,
-                    candidate_count=len(response.candidates),
-                    new_candidate_uris=tuple(source.uri for source in new_sources),
-                    duplicate_uris=tuple(sorted(probe_duplicates)),
-                    relevant_candidate_uris=relevant_uris,
+            if record_attempts:
+                search_probes.append(
+                    SearchProbeAttempt(
+                        query=query,
+                        outcome=outcome,
+                        candidate_count=len(response.candidates),
+                        new_candidate_uris=tuple(source.uri for source in new_sources),
+                        duplicate_uris=tuple(sorted(probe_duplicates)),
+                        relevant_candidate_uris=relevant_uris,
+                    )
                 )
-            )
+            if probe_policy is None and response.candidates:
+                break
         ranked = tuple(
             sorted(
                 unique.values(),
@@ -282,21 +293,26 @@ class ScientificDiscoveryService:
         return result
 
     def acquire_selected(
-        self, result: DiscoveryResult
+        self, result: DiscoveryResult, *,
+        staged: dict[str, RetrievedArtifact] | None = None,
+        on_retrieved: Callable[[str, RetrievedArtifact], None] | None = None,
     ) -> tuple[RetrievedArtifact, ...]:
+        acquired = []
         try:
-            return tuple(
-                self.provider.retrieve(
-                    RetrievalRequest(
-                        request_id=f"discovery-retrieve-{index}", uri=source.uri
-                    )
-                )
-                for index, source in enumerate(result.selected, start=1)
-            )
+            for index, source in enumerate(result.selected, start=1):
+                artifact = (staged or {}).get(source.uri)
+                if artifact is None:
+                    artifact = self.provider.retrieve(RetrievalRequest(
+                        request_id=f"discovery-retrieve-{index}", uri=source.uri,
+                    ))
+                    if on_retrieved is not None:
+                        on_retrieved(source.uri, artifact)
+                acquired.append(artifact)
         except AcquisitionError as exc:
             if not result.search_probes:
                 raise
             raise DiscoveryAcquisitionError(result, exc) from exc
+        return tuple(acquired)
 
     @staticmethod
     def _geography(objective: DiscoveryObjective) -> tuple[str, ...]:
@@ -316,6 +332,11 @@ class ScientificDiscoveryService:
             (*objective.terminology, *cls._geography(objective))
         ).strip()
         values = [f"{core} official report".strip(), core]
+        scientific_constraints = tuple(dict.fromkeys(
+            value for need in objective.derivation_needs for value in need.known_context.values()
+        ))
+        if scientific_constraints:
+            values.insert(1, f"{core} {' '.join(scientific_constraints)}".strip())
         if objective.temporal_constraints:
             values.insert(
                 1, f"{core} {' '.join(objective.temporal_constraints)}".strip()

@@ -56,7 +56,7 @@ class CoverageService:
             )
         if objective.entity_evidence_alternatives:
             gaps.extend(_entity_evidence_gaps(objective, records))
-        for record in supported:
+        for record in records:
             if record.conflicting:
                 gaps.append(
                     _gap(
@@ -150,6 +150,7 @@ class CoverageService:
                             f"Acquire derivation components {', '.join(sorted(missing))} for {entity}.",
                             entity=entity,
                             attribute=derived_attribute,
+                            missing_attributes=tuple(sorted(missing)),
                         )
                     )
         if len(supported) < objective.minimum_supported_observations:
@@ -360,6 +361,7 @@ def _gap(
     *,
     entity: str | None = None,
     attribute: str | None = None,
+    missing_attributes: tuple[str, ...] = (),
 ) -> CoverageGap:
     material = f"{kind.value}:{target}"
     digest = hashlib.sha256(material.encode("utf-8")).hexdigest()[:12]
@@ -369,6 +371,8 @@ def _gap(
         priority=priority,
         entity_id=entity,
         attribute_id=attribute,
+        missing_attribute_ids=missing_attributes,
+        derived_attribute_id=attribute if missing_attributes else None,
         target=target,
         description=description,
         follow_up_objective=follow_up,

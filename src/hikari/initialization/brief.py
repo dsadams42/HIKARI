@@ -160,7 +160,7 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
             reason="The package executor exports observations. This deliverable needs an explicit operator tool or an execution adapter.",
             known_capability=deliverable in operator_operations,
         ))
-    handoff_ids = requested | {
+    handoff_ids = requested | gaps.keys() | {
         operator_operations[deliverable] for deliverable in brief.assessment.deliverables
         if deliverable in operator_operations
     }
@@ -185,6 +185,7 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
         "intake_capability_gaps": sorted(gaps),
         "operator_handoffs": handoffs,
         "feasibility_basis_sha256": brief.feasibility.basis_sha256 if brief.feasibility else None,
+        "pre_induction_proposal": brief.feasibility.proposal.model_dump(mode="json") if brief.feasibility else None,
     }}
     linked = ProjectPackage.model_validate({
         **package.model_dump(), "knowledge_rules": rules, "extensions": extensions,

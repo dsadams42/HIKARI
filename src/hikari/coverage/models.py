@@ -263,6 +263,8 @@ class CoverageGap(CoverageModel):
     priority: int = Field(ge=1, le=100)
     entity_id: str | None = None
     attribute_id: str | None = None
+    missing_attribute_ids: tuple[str, ...] = ()
+    derived_attribute_id: str | None = None
     target: str
     description: str
     follow_up_objective: str

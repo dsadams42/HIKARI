@@ -33,6 +33,7 @@ from hikari.initialization.guided import approve_workflow_candidate, build_guide
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import ClarificationResponse, OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
+from hikari.initialization.workflow_feasibility import review_candidate_workflow
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.loader import compare_packages, package_digest
@@ -260,6 +261,7 @@ class Workspace:
             "material_report": _read_json(material_report) if material_report.exists() else [],
             "candidate": candidate.model_dump(mode="json") if candidate is not None else None,
             "candidate_digest": package_digest(candidate.package) if candidate is not None else None,
+            "candidate_workflow_review": review_candidate_workflow(candidate.package) if candidate is not None else None,
             "active": active.model_dump(mode="json") if active is not None else None,
             "active_package": registry.load(active.package_digest).model_dump(mode="json") if active else None,
             "previous_package": previous.model_dump(mode="json") if previous else None,
@@ -375,14 +377,20 @@ class Workspace:
         )
         return self._save_candidate(root, revision)
 
-    def approve(self, project_id: str, digest: str, actor: str, rationale: str, *, pilot: bool = False) -> None:
+    def approve(
+        self, project_id: str, digest: str, actor: str, rationale: str, *, pilot: bool = False,
+        workflow_review_digest: str | None = None,
+    ) -> None:
         if not actor.strip() or not rationale.strip():
             raise ValueError("Approval requires your reviewer name and rationale.")
         root = self.project(project_id)
         candidate = self._current(root)
         if candidate is None or package_digest(candidate.package) != digest:
             raise ValueError("Refresh the project and review the current workflow draft.")
-        approve_workflow_candidate(self._registry(root), candidate.package, actor=actor, rationale=rationale, pilot=pilot)
+        approve_workflow_candidate(
+            self._registry(root), candidate.package, actor=actor, rationale=rationale, pilot=pilot,
+            workflow_review_digest=workflow_review_digest,
+        )
 
     def application(self, root: Path, *, live: bool = False, geocoding_contact: str = "") -> ResearchApplication:
         geocoder = (

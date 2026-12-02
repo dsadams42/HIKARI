@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 from abc import ABC, abstractmethod
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -48,39 +48,79 @@ class BudgetTracker:
         self.requests = 0
         self.results = 0
         self.bytes = 0
-        self._byte_cap: ContextVar[int | None] = ContextVar("acquisition_byte_cap", default=None)
+        self._caps: ContextVar[dict[str, int]] = ContextVar("acquisition_caps", default={})
+        self._usage_callback: ContextVar[Callable[[str, int], None] | None] = ContextVar(
+            "acquisition_usage_callback", default=None
+        )
 
-    def begin_request(self) -> None:
-        if self.requests >= self.budget.max_requests:
+    def begin_request(self, operation: str = "request") -> None:
+        if self.remaining_requests == 0:
             raise AcquisitionBudgetExceeded("acquisition request budget exhausted")
+        self._record(operation, 1)
         self.requests += 1
 
     def add_results(self, count: int) -> None:
-        if self.results + count > self.budget.max_results:
+        if count > self.remaining_results:
             raise AcquisitionBudgetExceeded("acquisition result budget exhausted")
+        self._record("results", count)
         self.results += count
 
     def add_bytes(self, count: int) -> None:
         if count > self.remaining_bytes:
             raise AcquisitionBudgetExceeded("acquisition byte budget exhausted")
+        self._record("bytes", count)
         self.bytes += count
+
+    def _record(self, metric: str, count: int) -> None:
+        if count < 0:
+            raise ValueError("acquisition usage cannot be negative")
+        callback = self._usage_callback.get()
+        if callback is not None and count:
+            callback(metric, count)
+
+    def _remaining(self, name: str) -> int:
+        capacity = getattr(self.budget, f"max_{name}")
+        maximum = min(capacity, self._caps.get().get(name, capacity))
+        return max(0, maximum - getattr(self, name))
+
+    @property
+    def remaining_requests(self) -> int:
+        return self._remaining("requests")
+
+    @property
+    def remaining_results(self) -> int:
+        return self._remaining("results")
 
     @property
     def remaining_bytes(self) -> int:
-        cap = self._byte_cap.get()
-        maximum = self.budget.max_bytes if cap is None else min(cap, self.budget.max_bytes)
-        return max(0, maximum - self.bytes)
+        return self._remaining("bytes")
 
     @contextmanager
     def limit_bytes(self, remaining: int) -> Generator[None]:
         """Apply an additional bound for one caller without replacing provider policy."""
-        if remaining < 0:
-            raise ValueError("remaining acquisition bytes cannot be negative")
-        token = self._byte_cap.set(self.bytes + min(remaining, self.remaining_bytes))
+        with self.limit(bytes_=remaining):
+            yield
+
+    @contextmanager
+    def limit(
+        self, *, requests: int | None = None, results: int | None = None,
+        bytes_: int | None = None, on_usage: Callable[[str, int], None] | None = None,
+    ) -> Generator[None]:
+        """Apply the caller's remaining allowance and record debits before work."""
+        caps = self._caps.get().copy()
+        for name, allowance in (("requests", requests), ("results", results), ("bytes", bytes_)):
+            if allowance is None:
+                continue
+            if allowance < 0:
+                raise ValueError(f"remaining acquisition {name} cannot be negative")
+            caps[name] = getattr(self, name) + min(allowance, self._remaining(name))
+        token = self._caps.set(caps)
+        callback_token = self._usage_callback.set(on_usage or self._usage_callback.get())
         try:
             yield
         finally:
-            self._byte_cap.reset(token)
+            self._usage_callback.reset(callback_token)
+            self._caps.reset(token)
 
 
 class AcquisitionCache:
@@ -130,6 +170,8 @@ class AcquisitionCache:
 
 
 class AcquisitionProvider(ABC):
+    evidence_route: str | None = None
+
     def __init__(self, *, cache_root: Path, budget: AcquisitionBudget) -> None:
         self.cache = AcquisitionCache(cache_root)
         self.budget = BudgetTracker(budget)

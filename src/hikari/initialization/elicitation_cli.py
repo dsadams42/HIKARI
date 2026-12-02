@@ -14,7 +14,7 @@ from hikari.initialization.elicitation import Elicitation, MAX_ARTIFACT_BYTES
 from hikari.initialization.elicitation_models import (
     IntakeInput, IntakeResource, IntakeSession, ProjectConventions, ScientistResponse,
 )
-from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow
+from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, require_current_intake_for_approval
 from hikari.initialization.exploration import explore_intake
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry
@@ -34,6 +34,7 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
     approve.add_argument("--actor", required=True)
     approve.add_argument("--rationale", required=True)
     approve.add_argument("--pilot", action="store_true")
+    approve.add_argument("--workflow-review-digest", help="Reviewed digest from candidate-workflow-review.json")
     for name in ("show", "history", "recover", "advance", "feasibility", "respond", "attach", "classify", "revise", "brief", "build",
                  "adopt-conventions", "explore"):
         command = commands.add_parser(name)
@@ -79,9 +80,11 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
         package = load_project_package(args.package)
         if not package.extensions.get("scientific_intent"):
             raise ValueError("Supply a candidate produced from a guided task brief.")
+        require_current_intake_for_approval(Elicitation(args.workspace), package)
         registry = PackageLifecycleRegistry(Database(args.workspace.resolve() / "lifecycle.sqlite3"))
         return {"package_digest": approve_workflow_candidate(
             registry, package, actor=args.actor, rationale=args.rationale, pilot=args.pilot,
+            workflow_review_digest=args.workflow_review_digest,
         )}
     if command in {"advance", "feasibility", "build"} and args.authorize_external_transfer and backend is None:
         backend = codex_backend(args.workspace, authorized=True)
@@ -146,7 +149,10 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
             engine, args.session_id, project_name=args.project_name, authorized=args.authorize_external_transfer,
             acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions, output=args.output, backend=backend,
         )
-        return {"package": str(args.output / "project-package.json"), "version": outcome.package.package_version}
+        return {
+            "package": str(args.output / "project-package.json"), "version": outcome.package.package_version,
+            "workflow_review": str(args.output / "candidate-workflow-review.json"),
+        }
     elif command == "history":
         return engine.history(args.session_id)
     else:

@@ -1,4 +1,4 @@
-import {workflowDiagram} from "./workflow-diagram.mjs";
+import {compiledWorkflowDiagram, workflowDiagram} from "./workflow-diagram.mjs";
 import {droppedFiles, hidesIntakeUpload, historicalExamplesForAssessment, intakeFolderGroups, intakeRole, intakeUploadPath, ISOLATED_ROLES,
   MAX_INTAKE_FILES, recommendedForAssessment, selectedFiles, stageUploads, suggestHistoricalPairs,
   validateIntakeUpload} from "./upload-files.mjs";
@@ -466,15 +466,62 @@ function approval(current) {
   if ((isGuided || provisional) && !pilotApproved) options.push(["pilot", "Approve a bounded supervised pilot"]);
   if (!provisional) options.push(["recurring", "Approve supervised recurring runs"]);
   const scope = select("Approval scope", options);
-  form.append(actor.wrapper, rationale.wrapper, scope.wrapper, element("button", "Record approval", {type: "submit"}));
+  form.append(actor.wrapper, rationale.wrapper, scope.wrapper);
+  const review = current.candidate_workflow_review;
+  const acknowledgement = review?.requires_acknowledgement
+    ? check("I reviewed the compiled graph and its differences from the preliminary plan.") : null;
+  if (acknowledgement) {
+    acknowledgement.input.required = true;
+    form.append(acknowledgement.wrapper);
+  }
+  form.append(element("button", "Record approval", {type: "submit"}));
   submit(form, async () => {
     await api(projectUrl(current.id) + "/approve", {
       digest: current.candidate_digest, actor: actor.input.value, rationale: rationale.input.value,
       pilot: scope.input.value === "pilot",
+      ...(acknowledgement?.input.checked ? {workflow_review_digest: review.digest} : {}),
     });
     await openProject(current.id);
   });
   return form;
+}
+
+function compiledReview(review) {
+  const section = disclosure("Compiled workflow and requirements");
+  section.open = true;
+  const diagram = compiledWorkflowDiagram(review);
+  if (diagram) section.append(diagram);
+  if (review.blockers.length) {
+    section.append(element("h3", "Approval is blocked"), list(review.blockers));
+  }
+  section.append(element("p", "Required evidence · " + review.required_evidence));
+  if (review.placeholder_input_paths.length) {
+    section.append(element("p", "Preview uses placeholder values for " + review.placeholder_input_paths.map(labelize).join(", ") + "."));
+  }
+  if (review.application_steps.length) section.append(disclosure("Evidence preparation outside the compiled graph",
+    list(review.application_steps.map((item) => labelize(item.capability_id) + " → " + item.outputs.map(labelize).join(", ")))));
+  if (review.operations.length) section.append(disclosure("Operation inputs and outputs",
+    list(review.operations.map((item) => labelize(item.capability_id) + " · " +
+      (item.inputs.map(labelize).join(", ") || "No artifact input") + " → " +
+      (item.outputs.map(labelize).join(", ") || "No artifact output")))));
+  const differences = [
+    ...review.added_capabilities.map((name) => "Added in compilation · " + labelize(name)),
+    ...review.missing_proposed_capabilities.map((name) => "Unavailable in compilation · " + labelize(name)),
+    ...review.changed_dependency_edges.map(([from, to]) => "Proposed direct dependency changed · " + labelize(from) + " → " + labelize(to)),
+    ...review.added_dependency_edges.map(([from, to]) => "Compiler added a dependency · " + labelize(from) + " → " + labelize(to)),
+  ];
+  if (differences.length) section.append(element("h3", "Differences from the preliminary plan"), list(differences));
+  if (review.rules.length) section.append(disclosure("Executable calculations",
+    element("p", "Conditions shown for this preview depend on the task values supplied at launch."),
+    list(review.rules.map((rule) => rule.rule_id + " · " + labelize(rule.operator) + " · " +
+      [...rule.input_attribute_ids, ...rule.input_observation_ids].map(labelize).join(", ") +
+      " → " + labelize(rule.output_attribute_id) + (rule.output_unit ? " (" + rule.output_unit + ")" : "") + " · " +
+      (rule.active_for_preview ? "Active for preview task" : "Inactive or unavailable for preview task")))));
+  if (review.validation_policy) section.append(disclosure("Executable validation policy", code(review.validation_policy)));
+  if (review.reasoning_context.length) section.append(disclosure("Scientific requirements recorded as prose",
+    list(review.reasoning_context)));
+  if (review.warnings.length) section.append(disclosure("Compiler warnings", list(review.warnings)));
+  return section;
 }
 
 function revision(current) {
@@ -581,6 +628,9 @@ function workflowPanel(current, busy) {
   }
   const {package: pkg, ledger, formulation_report: report, adaptation_report: adaptation} = current.candidate;
   const scopeChanged = packageScopeChanged(current, pkg);
+  const intent = pkg.extensions?.scientific_intent;
+  const intakeChanged = Boolean(intent?.pre_induction_proposal && current.intake &&
+    intent.feasibility_basis_sha256 !== current.intake.feasibility?.basis_sha256);
   const approved = current.active?.package_digest === current.candidate_digest;
   const pilotApproved = approved && current.active?.state === "approved_for_bounded_pilot";
   const provisional = pkg.extensions?.scientific_intent?.pilot_only
@@ -590,15 +640,22 @@ function workflowPanel(current, busy) {
       + " · v" + pkg.package_version, {className: "tag"}),
     element("p", adaptation?.project_summary || report?.project_summary || pkg.objective));
   if (scopeChanged) work.append(element("p", "File permissions changed. Assess the current materials and build a new draft before using this workflow."));
+  if (intakeChanged && !scopeChanged) {
+    work.append(element("p", "Scientific intake changed. Check feasibility and build a new draft before recording an approval."));
+  }
   const fieldNames = Object.keys(pkg.output_schema.properties || {});
-  if (fieldNames.length) work.append(element("h3", "Expected output"), list(fieldNames.map(labelize)));
+  if (fieldNames.length) work.append(element("h3", "Expected output"), list(fieldNames.map((name) =>
+    labelize(name) + (pkg.output_schema.required?.includes(name) ? " · Required" : ""))));
   if (pkg.task_variables.length) work.append(disclosure("Inputs for a new task",
-    list(pkg.task_variables.map((item) => labelize(item.input_path) + " · " + item.description))));
-  if (pkg.workflow.steps?.length) work.append(disclosure("Workflow steps", list(pkg.workflow.steps.map(labelize))));
+    list(pkg.task_variables.map((item) => labelize(item.input_path) +
+      (item.required ? " · Required · " : " · Optional · ") + item.description))));
+  const review = current.candidate_workflow_review;
+  if (review) work.append(compiledReview(review));
+  else if (pkg.workflow.steps?.length) work.append(disclosure("Package capability requests", list(pkg.workflow.steps.map(labelize))));
   const feasibility = current.intake?.feasibility;
   if (feasibility && pkg.extensions?.scientific_intent?.feasibility_basis_sha256 === feasibility.basis_sha256) {
     const diagram = workflowDiagram(feasibility);
-    if (diagram) work.append(disclosure("Workflow diagram", diagram));
+    if (diagram) work.append(disclosure("Preliminary workflow proposal", diagram));
   }
   if (pkg.unresolved.length) work.append(element("h3", "Open scientific questions"));
   const questions = new Map((report?.clarification_questions || []).map((item) => [item.question_id, item]));
@@ -619,7 +676,8 @@ function workflowPanel(current, busy) {
   if (comparison) work.append(comparison);
   if (!busy) {
     if (!current.intake) work.append(revision(current));
-    if (!scopeChanged && (!approved || (pilotApproved && !provisional)) &&
+    if (!scopeChanged && !intakeChanged && (!approved || (pilotApproved && !provisional)) &&
+        !review?.blockers.length &&
         !pkg.extensions?.scientific_intent?.intake_capability_gaps?.length &&
         !pkg.capability_gaps.some((gap) => !pkg.required_capabilities.includes(gap.capability_id))) {
       const approvePanel = disclosure("Approve this workflow", approval(current));

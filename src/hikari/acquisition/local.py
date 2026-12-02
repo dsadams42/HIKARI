@@ -19,6 +19,8 @@ from hikari.acquisition.models import (
 
 
 class LocalAcquisitionProvider(AcquisitionProvider):
+    evidence_route = "local"
+
     def __init__(
         self, root: Path, *, cache_root: Path, budget: AcquisitionBudget
     ) -> None:

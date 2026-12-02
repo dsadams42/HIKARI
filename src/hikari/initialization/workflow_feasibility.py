@@ -7,11 +7,17 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, workflow_capability_order
-from hikari.core.capability_registry import CapabilityStatus, default_capability_registry
+from hikari.compiler.compiler import (
+    PRE_WORKFLOW_CAPABILITY_ORDER, ProjectExecutionCompiler, workflow_capability_order,
+)
+from hikari.compiler.conditions import evaluate_condition, matches_task_type, task_type_name
+from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.core.capability_registry import CapabilityRegistry, CapabilityStatus, default_capability_registry
 from hikari.initialization.workflow_plan_models import (
     FeasibilityFinding, FindingKind, ProposedWorkflow, StepExecution, VerifiedStep, WorkflowFeasibilityReport,
 )
+from hikari.projects.loader import package_digest
+from hikari.projects.models import ProjectPackage
 
 if TYPE_CHECKING:
     from hikari.initialization.elicitation_models import IntakeSession
@@ -27,6 +33,7 @@ class ArtifactContract:
 # Coarse artifact boundaries of the current runtime and existing CLI operators.
 # Artifacts in operator_inputs can be furnished explicitly at pilot launch.
 _CONTRACTS = {
+    "task_binding": ArtifactContract(("task_parameters",), ("bound_task_parameters",)),
     "information_discovery": ArtifactContract((), ("source_candidates",)),
     "information_acquisition": ArtifactContract(("source_candidates",), ("source_documents",)),
     "document_parsing": ArtifactContract(("source_documents",), ("evidence_bundle",)),
@@ -39,6 +46,7 @@ _CONTRACTS = {
     "deterministic_transformation": ArtifactContract(("observations",), ("observations",)),
     "evidence_synthesis": ArtifactContract(("observations",), ("observations",)),
     "scientific_validation": ArtifactContract(("observations",), ("observations",)),
+    "geocoding": ArtifactContract(("observations",), ("observations", "location_candidates")),
     "spatial_coverage_planning": ArtifactContract(("observations",), ("coverage_assessment",)),
     "coverage_assessment": ArtifactContract(("observations",), ("coverage_assessment",)),
     "human_review": ArtifactContract(("observations",), ("reviewed_reference_run",)),
@@ -57,6 +65,166 @@ _CONTRACTS = {
         ("assessment_policy", "dated_evidence_bundle"),
     ),
 }
+
+
+def _preview_parameters(package: ProjectPackage) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """Use observed values or labeled placeholders solely to ask the real compiler for a graph."""
+    values = {"string": "preview", "integer": 0, "number": 0.0, "boolean": False, "array": [], "object": {}}
+    parameters: dict[str, Any] = {}
+    placeholders: list[str] = []
+    for variable in sorted(package.task_variables, key=lambda item: item.input_path.count(".")):
+        kind = task_type_name(variable.data_type)
+        observed = next((item for item in variable.observed_values if matches_task_type(item, kind)), None)
+        if observed is None:
+            if not variable.required or kind not in values:
+                continue
+            observed = values[kind]
+            placeholders.append(variable.input_path)
+        nested = parameters
+        parts = variable.input_path.split(".")
+        for part in parts[:-1]:
+            next_value = nested.setdefault(part, {})
+            if not isinstance(next_value, dict):
+                break
+            nested = next_value
+        else:
+            nested[parts[-1]] = observed.copy() if isinstance(observed, (dict, list)) else observed
+    return parameters, tuple(placeholders)
+
+
+def review_candidate_workflow(package: ProjectPackage) -> dict[str, Any] | None:
+    """Reassess the induced package using a compile-only preview, with no scientific execution."""
+    intent = package.extensions.get("scientific_intent", {})
+    proposal_data = intent.get("pre_induction_proposal")
+    if proposal_data is None:
+        return None  # Previous package versions retain their original approval contract.
+    proposal = ProposedWorkflow.model_validate(proposal_data)
+    registry = default_capability_registry()
+    if package.location_resolution_policy is not None:
+        # Preview the operation contract; provider permissions still belong to launch.
+        registry = CapabilityRegistry([
+            item.model_copy(update={"status": CapabilityStatus.IMPLEMENTED})
+            if item.capability_id == "geocoding" else item
+            for item in registry.definitions()
+        ])
+    external = ("information_acquisition", "document_parsing") if proposal.evidence_mode == "local" else PRE_WORKFLOW_CAPABILITY_ORDER
+    parameters, placeholders = _preview_parameters(package)
+    compilation = ProjectExecutionCompiler(registry).compile(
+        package, ScientificTask(task_id="workflow-review", objective=package.objective, parameters=parameters),
+        approval=ExecutionApproval.EXPERIMENTAL, externally_satisfied_capabilities=external,
+    )
+    operations: list[dict[str, Any]] = []
+    for operation in compilation.workflow.operations if compilation.workflow else ():
+        contract = _CONTRACTS[operation.capability_id]
+        operations.append({
+            "operation_id": operation.operation_id, "capability_id": operation.capability_id,
+            "depends_on": operation.dependencies, "kind": operation.kind.value,
+            "purpose": (
+                "Validate the task parameters." if operation.capability_id == "task_binding" else
+                "Review the scientific observations." if operation.capability_id == "human_review" else
+                registry.get(operation.capability_id).purpose
+            ),
+            "inputs": contract.inputs, "outputs": contract.outputs,
+        })
+    planned_ids = {step.step_id: step.capability_id for step in proposal.steps}
+    planned_capabilities = set(planned_ids.values())
+    compiled_capabilities = {item["capability_id"] for item in operations}
+    control = {"task_binding", "task_planning", "human_review"}
+    added = [item["capability_id"] for item in operations
+             if item["capability_id"] not in planned_capabilities | control]
+    missing = sorted(planned_capabilities - compiled_capabilities - set(external))
+    operation_capabilities = {item["operation_id"]: item["capability_id"] for item in operations}
+    actual_links = {
+        (operation_capabilities[dependency], item["capability_id"])
+        for item in operations for dependency in item["depends_on"]
+    }
+    planned_links = {
+        (planned_ids[dependency], step.capability_id)
+        for step in proposal.steps for dependency in step.depends_on
+        if dependency in planned_ids and {planned_ids[dependency], step.capability_id} <= compiled_capabilities
+    }
+    removed_links = sorted(planned_links - actual_links)
+    added_links = sorted({
+        edge for edge in actual_links if set(edge) <= planned_capabilities
+    } - planned_links)
+    errors = list(compilation.report.errors)
+    errors.extend(f"{gap.capability_id}: {gap.reason}" for gap in compilation.report.capability_gaps)
+    errors.extend(f"{gap.requirement} {gap.reason}" for gap in package.capability_gaps)
+    calculation_steps = {"deterministic_transformation", "evidence_synthesis"}
+    if (planned_capabilities | compiled_capabilities) & calculation_steps and not package.declarative_rules:
+        errors.append("The scientific workflow calls for transformation or synthesis but contains no executable calculation.")
+    if package.declarative_rules and not compilation.workflow:
+        errors.append("Resolve compilation blockers before exercising the proposed calculations.")
+    elif package.declarative_rules and not compiled_capabilities & calculation_steps:
+        errors.append("The package contains calculations without a scheduled runtime consumer.")
+    linked = {item.assertion_id for item in package.induced_scientific_rules}
+    initialization = package.extensions.get("initialization", {})
+    context_categories = ("evidence_requirements", "validation_requirements", "transformation_proposals", "derivation_proposals")
+    narrative = [
+        *(item.statement for item in package.knowledge_rules if item.rule_id not in linked),
+        *(item.requirement for item in package.conditional_requirements if item.executable_rule_id is None),
+        *(item for category in context_categories for item in initialization.get(category, ())),
+        *intent.get("acceptance_checks", ()),
+        *intent.get("completion_criteria", ()),
+    ]
+    active_rules = []
+    for rule in package.declarative_rules:
+        try:
+            active = rule.condition is None or evaluate_condition(rule.condition, parameters)
+        except ValueError:
+            active = False
+        active_rules.append({
+            **rule.model_dump(mode="json"), "active_for_preview": active and bool(compiled_capabilities & calculation_steps),
+        })
+    validation_policy = package.validation_policy
+    payload = {
+        "package_digest": package_digest(package),
+        "preliminary_feasibility_digest": intent["feasibility_basis_sha256"],
+        "status": "blocked" if errors else "ready_for_review",
+        "evidence_mode": proposal.evidence_mode,
+        "required_evidence": {"local": "Bounded source files", "replay": "Bounded replay corpus",
+                              "live": "Separately authorized live provider"}[proposal.evidence_mode],
+        "task_inputs": [item.model_dump(mode="json", exclude={"observed_values"}) for item in package.task_variables],
+        "placeholder_input_paths": placeholders,
+        "output_fields": sorted(package.output_schema.get("properties", {})),
+        "deliverables": tuple(intent.get("deliverables", ())),
+        "operations": operations,
+        "application_steps": tuple(
+            {"capability_id": item, "inputs": _CONTRACTS[item].inputs, "outputs": _CONTRACTS[item].outputs}
+            for item in external if item != "information_acquisition" or proposal.evidence_mode != "local"
+        ),
+        "rules": active_rules,
+        "validation_policy": validation_policy.model_dump(mode="json") if validation_policy else None,
+        "reasoning_context": list(dict.fromkeys(narrative)),
+        "operator_handoffs": intent.get("operator_handoffs", ()),
+        "added_capabilities": added,
+        "missing_proposed_capabilities": missing,
+        "changed_dependency_edges": removed_links,
+        "added_dependency_edges": added_links,
+        "blockers": list(dict.fromkeys(errors)),
+        "warnings": compilation.report.warnings,
+        "requires_acknowledgement": bool(
+            added or missing or removed_links or added_links or active_rules or package.induced_scientific_rules
+            or (validation_policy and (validation_policy.quote_requirements or validation_policy.applicability_requirements))
+            or package.language_policy is not None
+            or package.search_probe_policy is not None or package.location_resolution_policy is not None
+        ),
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    return {**payload, "digest": hashlib.sha256(encoded).hexdigest()}
+
+
+def require_candidate_workflow_review(package: ProjectPackage, reviewed_digest: str | None) -> bool:
+    review = review_candidate_workflow(package)
+    if review is None:
+        return False
+    if review["blockers"]:
+        raise ValueError("Reassessed compiled workflow is blocked. " + " ".join(review["blockers"]))
+    if not review["requires_acknowledgement"]:
+        return False
+    if reviewed_digest != review["digest"]:
+        raise ValueError("Reassessed compiled workflow differs materially. Review and acknowledge the current graph.")
+    return True
 
 _INPUT_LABELS = {
     "source_documents": "bounded local source files",

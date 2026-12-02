@@ -276,6 +276,7 @@ def _compiled(
     assert registry is not None
     digest = approve_workflow_candidate(
         registry, package, actor=approval.actor, rationale=approval.rationale, pilot=approval.pilot_only,
+        workflow_review_digest=approval.workflow_review_digest,
     )
     if spec.partition == "holdout":
         registry.freeze_for_evaluation(digest, actor=approval.actor, rationale=approval.rationale)

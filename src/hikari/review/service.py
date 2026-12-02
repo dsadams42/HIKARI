@@ -55,7 +55,22 @@ class ReviewService:
     def status(self, observation_id: str) -> ReviewStatus:
         self.repository.get_observation(observation_id)
         history = self.history(observation_id)
+        if self.pending_revalidation(observation_id, history=history):
+            return ReviewStatus.DEFERRED
         return history[-1].resulting_status if history else ReviewStatus.DRAFT
+
+    def pending_revalidation(
+        self, observation_id: str, *, history: tuple[ReviewEvent, ...] | None = None
+    ) -> bool:
+        history = self.history(observation_id) if history is None else history
+        latest = history[-1] if history else None
+        if latest and latest.resulting_status in {ReviewStatus.REJECTED, ReviewStatus.CORRECTED}:
+            return False
+        return any(
+            record.details.get("collection_revalidation")
+            and (latest is None or record.created_at > latest.decided_at)
+            for record in self.repository.validations_for(observation_id)
+        )
 
     def reviewable_observations(self, workflow_run_id: str) -> tuple[Observation, ...]:
         superseded_inputs = set(self.repository.entity_normalization_input_ids(
@@ -73,6 +88,7 @@ class ReviewService:
             observation.observation_id
             for observation in self.reviewable_observations(workflow_run_id)
             if self.status(observation.observation_id) is ReviewStatus.DRAFT
+            or self.pending_revalidation(observation.observation_id)
         )
 
     def history(self, observation_id: str) -> tuple[ReviewEvent, ...]:
@@ -236,6 +252,7 @@ class ReviewService:
             )
             transaction.add_review_event(event)
             transaction.add_correction(correction)
+            transaction.flag_collection_dependents(observation_id, original_context, review_event_id=event.event_id)
         return event
 
     def _record(
@@ -256,7 +273,13 @@ class ReviewService:
             rationale=rationale,
             decided_at=decided_at,
         )
-        self.repository.add_review_event(event)
+        if action is ReviewAction.REJECT:
+            context = self.repository.get_observation_context(observation_id)
+            with self.repository.atomic() as transaction:
+                transaction.add_review_event(event)
+                transaction.flag_collection_dependents(observation_id, context, review_event_id=event.event_id)
+        else:
+            self.repository.add_review_event(event)
         return event
 
     def _check_transition(
@@ -274,7 +297,7 @@ class ReviewService:
             raise InvalidReviewTransition(
                 f"cannot {action.value} an observation with terminal status {previous.value}"
             )
-        if previous is ReviewStatus.DEFERRED and action is ReviewAction.DEFER:
+        if previous is ReviewStatus.DEFERRED and action is ReviewAction.DEFER and not self.pending_revalidation(observation_id):
             raise InvalidReviewTransition("observation is already deferred")
         if action is ReviewAction.ACCEPT:
             self.require_technically_acceptable(self.repository.get_observation(observation_id))

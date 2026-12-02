@@ -238,18 +238,37 @@ class PackageLifecycleRegistry:
             digest, PackageState.EXECUTABLE, actor=actor, rationale=rationale
         )
 
-    def approve(self, digest: str, *, actor: str, rationale: str) -> PackageDescriptor:
-        if self.load(digest).has_provisional_induced_rules:
+    def approve(
+        self, digest: str, *, actor: str, rationale: str, workflow_review_digest: str | None = None,
+    ) -> PackageDescriptor:
+        package = self.load(digest)
+        if package.has_provisional_induced_rules:
             raise InvalidPackageTransition("Confirm induced scientific rules before approving recurring runs.")
         return self._transition(
             digest,
             PackageState.APPROVED_SUPERVISED,
             actor=actor,
-            rationale=rationale,
+            rationale=self._approval_rationale(package, rationale, workflow_review_digest),
         )
 
-    def approve_pilot(self, digest: str, *, actor: str, rationale: str) -> PackageDescriptor:
-        return self._transition(digest, PackageState.APPROVED_PILOT, actor=actor, rationale=rationale)
+    def approve_pilot(
+        self, digest: str, *, actor: str, rationale: str, workflow_review_digest: str | None = None,
+    ) -> PackageDescriptor:
+        return self._transition(
+            digest, PackageState.APPROVED_PILOT, actor=actor,
+            rationale=self._approval_rationale(self.load(digest), rationale, workflow_review_digest),
+        )
+
+    @staticmethod
+    def _approval_rationale(package: ProjectPackage, rationale: str, workflow_review_digest: str | None) -> str:
+        if not rationale.strip():
+            raise ValueError("package state changes require a rationale")
+        if package.extensions.get("scientific_intent", {}).get("pre_induction_proposal") is not None:
+            from hikari.initialization.workflow_feasibility import require_candidate_workflow_review
+
+            if require_candidate_workflow_review(package, workflow_review_digest):
+                return f"{rationale.strip()} (Compiled workflow review {workflow_review_digest})"
+        return rationale
 
     def reject(self, digest: str, *, actor: str, rationale: str) -> PackageDescriptor:
         return self._transition(
