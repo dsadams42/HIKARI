@@ -178,6 +178,8 @@ version, deliverable, acceptance checks, evidence modes, and execution gaps.
 New guided packages also record the basis digest of their pre-build feasibility
 report. The exact plan is retained in the saved scientific task brief.
 Intake recommendations describe a source file's possible role and usefulness.
+The browser's historical example selection records eligibility for both files
+in each selected pair. Assessment and build use separate authorization.
 Selected supporting excerpts may inform the candidate, while the brief retains
 the recommendation and the resource identifier for review.
 Packages keep the existing version and digest contracts. Confirmed scientist

@@ -96,10 +96,10 @@ data to the inventory, and orchestrated bulk acquisition require separate integr
 
 ## Guided scientific intake
 
-Open **Get started**, name the project and describe what you need to produce or
+Open **New project**, name the project and describe what you need to produce or
 decide. Add downstream use and context if you know them. Optional uploads can be
 historical pairs, a baseline, a template, evidence or another scientific role.
-Use **Start guided intake** to save the project locally. Open the workflow and
+Use **Save and continue** to save the intake locally. Open the workflow and
 authorize **Assess scientific intent** when ready to submit its approved
 scientific description and resource excerpts to Codex.
 
@@ -222,17 +222,15 @@ within the workbench for each operation.
 
 ### Upload-first browser workbench
 
-1. Open **Get started** and name the project. Start with a research objective, past
+1. Open **New project** and name the project. Start with a research objective, past
    examples, or both. Drop files or folders, or use the browse controls. HIKARI
    suggests pairs for canonical `input.json`/`output.csv` files and unambiguous
    matching filenames. Attach up to 480 files, each up to 8 MiB.
-2. **Start guided intake** saves a local draft and records individual upload
-   outcomes. In **Review materials**, inspect the proposed pairs and original file
-   paths, add more files or a folder, pair unmatched files, or replace a failed file.
-   Ordinary files can be uploaded without choosing a role. Open the optional
-   file settings to mark restricted material before granting any transfer.
-   Use **Set file eligibility in bulk** to select a folder, subfolder, or all
-   non-isolated files. Eligibility decisions are separate from approval to use Codex.
+2. **Save and continue** saves a local draft and records individual upload
+   outcomes. **Use historical examples** selects the detected input and output
+   pairs together. For a custom selection, choose **Choose individual files**.
+   **Files and permissions** also lets you inspect the original files, add or
+   replace a file, and pair unmatched files. Saving the selection is a local action.
    Mark development, holdout, and operational files before uploading them. Access
    corrections preserve the isolation boundary. Revoking access can invalidate
    earlier assessments and drafts for further use. Their historical records remain.
@@ -251,12 +249,17 @@ within the workbench for each operation.
    For a supported compiled pilot, authorize processing for **Build my workflow**.
    Before authorization, review which historical pairs will be used. A build uses
    full redacted historical JSON, CSV profiles and representative rows, and selected
-   supporting excerpts. The project tab tracks the build and presents the new draft
+   supporting excerpts. The open project tracks the build and presents the new draft
    for review. Inspect its outputs, rules, evidence requirements, and workflow diagram
    before approving a version.
 4. Choose an evidence source under **New scientific task**, fill in the project-specific fields,
    and launch a supervised run. Use **Run history** to inspect results, review observations
    against their sources, and prepare a status-separated export and provenance file.
+
+Use **Load project** to open projects that have a saved workflow draft or approved
+workflow. The library opens the most recently saved workflow for each project.
+Use **Archive** to move an entry to **Archived only**, where you can restore it.
+An unfinished intake can be reopened from its original browser address.
 
 To start the browser workbench manually, run
 `uv run python -m hikari.workbench.browser.server --port 8501`. Add `--no-browser` for terminal

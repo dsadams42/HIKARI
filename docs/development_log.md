@@ -1,5 +1,17 @@
 # HIKARI Development Log
 
+## 2026-12-01 — Saved project library
+
+- Replaced persistent project tabs with New project and Load project.
+- The library lists projects with a saved workflow output and supports search,
+  archiving and restore.
+
+## 2026-12-01 — Guided file selection
+
+- Added a single local selection for detected historical examples before the
+  Codex assessment step. Individual file settings remain available.
+- Preserved pairing for task folders with long relative paths.
+
 ## 2026-12-01 — Assessment-first file roles
 
 - Made upload-time scientific roles optional and moved routine correction into

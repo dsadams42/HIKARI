@@ -1,6 +1,6 @@
 # Browser workbench handoff
 
-HIKARI's original Streamlit collection page in `src/hikari/workbench/app_pages/collection.py` calls the scientific workflow synchronously inside a spinner. The loopback browser workbench in `src/hikari/workbench/browser/` implements the upload-first experience and retains project tabs for draft review and supervised runs. The [operator runbook](operator_runbook.md) covers the default launcher and the legacy Streamlit option. Use the [HIKARI identity](project_identity.md) for the visual design.
+HIKARI's original Streamlit collection page in `src/hikari/workbench/app_pages/collection.py` calls the scientific workflow synchronously inside a spinner. The loopback browser workbench in `src/hikari/workbench/browser/` implements the upload-first experience and a library for reopening saved projects. The [operator runbook](operator_runbook.md) covers the default launcher and the legacy Streamlit option. Use the [HIKARI identity](project_identity.md) for the visual design.
 
 ## OASIS implementation reference
 
@@ -27,14 +27,14 @@ Use a synthetic replay or local-evidence run. Select a project package and start
 
 The drop zone accepts paired historical JSON/CSV examples, downstream requirements, and
 supporting materials. Filename matches suggest demonstration pairs and ambiguous files require
-a role selection. **Build my workflow** creates a named project tab with observable build stages.
-Each project tab exposes the proposed workflow, clarification or revision, approval, task
+a role selection. **Build my workflow** saves the draft and makes the project available in **Load project**.
+The open project exposes the proposed workflow, clarification or revision, approval, task
 inputs derived from the active package, run history, and evidence-backed review. Previous
 workflow versions and research records retain their immutable identifiers.
 
 ## Run review layout
 
-Project tabs have separate Workflow and Runs views. Runs keeps the historical package version
+Open projects have separate Workflow and Runs views. Runs keeps the historical package version
 and run status visible above the operation rail, observation table, and evidence inspector.
 The inspector sits beside the table on wide screens and below it on narrow screens. The
 browser restores the selected run and observation within the current project and workflow.

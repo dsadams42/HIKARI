@@ -285,6 +285,9 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     prefix = f"/api/projects/{project_id}"
     workflow = "?workflow=daily-readings"
     action = prefix + "/intakes/" + intake["session_id"]
+    library = "/api/projects?saved=1"
+    assert send("GET", library) == (200, [])
+    assert send("POST", prefix + "/archive", data={"archived": True})[0] == 400
     status, intake = send("POST", action + "/attach", data={
         "name": "methods.txt", "roles": ["context"], "transfer_allowed": True,
     }, files=[("methods.txt", b"Prefer direct measurements.")])
@@ -304,11 +307,17 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     _finished(send, prefix + "/jobs/" + job["id"] + workflow)
     _, state = send("GET", prefix + workflow)
     assert state["intake"]["feasibility"]["verdict"] == "pilot_ready"
+    assert send("GET", library) == (200, [])
     status, job = send("POST", action + "/build", data={"revision": state["intake"]["revision"], "authorized": True})
     assert status == 202, job
     _finished(send, prefix + "/jobs/" + job["id"] + workflow)
     _, state = send("GET", prefix + workflow)
     package = state["candidate"]["package"]
+    saved, = send("GET", library)[1]
+    assert saved["id"] == project_id
+    assert saved["name"] == "Stations"
+    assert saved["workflow_id"] == "daily-readings"
+    assert saved["saved_at"] and not saved["archived"]
     assert package["extensions"]["scientific_intent"]["workflow_id"] == "daily-readings"
     assert package["extensions"]["scientific_intent"]["feasibility_basis_sha256"] == state["intake"]["feasibility"]["basis_sha256"]
     proposal = next(item for item in state["candidate"]["ledger"]["assertions"]
@@ -328,6 +337,15 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     other = send("GET", prefix + "?workflow=station-audit")[1]
     assert other["active_package"] is None
     assert len(other["intakes"]) == 2
+    assert send("GET", library)[1][0]["workflow_id"] == "daily-readings"
+    status, archived = send("POST", prefix + "/archive", data={"archived": True})
+    assert status == 200 and archived["archived"]
+    assert send("GET", library) == (200, [])
+    assert send("GET", library + "&include_archived=1")[1][0]["archived"]
+    assert send("GET", prefix + workflow)[1]["candidate_digest"] == state["candidate_digest"]
+    status, restored = send("POST", prefix + "/archive", data={"archived": False})
+    assert status == 200 and not restored["archived"]
+    assert send("GET", library)[1] == [saved]
     status, job = send("POST", prefix + "/runs" + workflow, data={
         "request_id": str(uuid4()), "digest": state["candidate_digest"], "authorized": True,
         "objective": package["objective"], "parameters": {"region": "east"}, "rounds": 1,
@@ -478,7 +496,7 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
 
 def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None:
     send, exposed = browser_api
-    assert b"Start guided intake" in send("GET", "/")[1]
+    assert b"Save and continue" in send("GET", "/")[1]
     upload = [
         ("north-input.json", b'{"region":"north"}'),
         ("north-output.csv", b"temperature\n12\n"),
@@ -507,6 +525,14 @@ def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None
     assert same["job"]["id"] == job_id
     _finished(send, prefix + "/jobs/" + job_id)
     _, project = send("GET", prefix)
+    saved, = send("GET", "/api/projects?saved=1")[1]
+    assert (saved["id"], saved["workflow_id"]) == (project_id, "")
+    status, guided = send("POST", prefix + "/intakes", data={
+        "workflow_id": "new-station-workflow", "objective": "Compare station measurements.",
+    })
+    assert status == 201, guided
+    status, child = send("GET", prefix + "?workflow=new-station-workflow")
+    assert status == 200 and child["root_workflow_saved"]
     assert len(exposed) == 1
     assert "evidence_status" in exposed[0]["supplementary_context"]
     assert project["name"] == "Station inventory.exe"

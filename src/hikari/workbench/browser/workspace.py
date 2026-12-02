@@ -8,6 +8,7 @@ import re
 import shutil
 from collections.abc import Callable
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -86,6 +87,67 @@ class Workspace:
             metadata = _read_json(path)
             output.append({"id": path.parent.name, "name": metadata["name"]})
         return output
+
+    @staticmethod
+    def _saved_output_time(root: Path) -> float | None:
+        pointer = root / "browser-candidate.json"
+        try:
+            digest = _read_json(pointer)["digest"]
+            if isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest):
+                if (root / "candidates" / f"{digest}.json").is_file():
+                    return pointer.stat().st_mtime
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return None
+
+    def _saved_project(self, root: Path) -> dict[str, Any] | None:
+        outputs = []
+        own_output = self._saved_output_time(root)
+        if own_output is not None:
+            outputs.append((own_output, ""))
+        for child in (root / "guided-workflows").glob(f"*/projects/{root.name}"):
+            workflow_id = child.parent.parent.name
+            if child.resolve() != child or not _ID.fullmatch(workflow_id) or not (child / "browser-project.json").is_file():
+                continue
+            saved_at = self._saved_output_time(child)
+            if saved_at is not None:
+                outputs.append((saved_at, workflow_id))
+        if not outputs:
+            return None
+        saved_at, workflow_id = max(outputs)
+        metadata = _read_json(root / "browser-project.json")
+        return {
+            "id": root.name,
+            "name": metadata["name"],
+            "workflow_id": workflow_id,
+            "saved_at": datetime.fromtimestamp(saved_at, tz=timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "archived": metadata.get("archived", False),
+        }
+
+    def has_saved_workflow(self, project_id: str) -> bool:
+        return self._saved_output_time(self.project(project_id)) is not None
+
+    def saved_projects(self, *, include_archived: bool = False) -> list[dict[str, Any]]:
+        saved = []
+        for path in (self.root / "projects").glob("*/browser-project.json"):
+            root = path.parent
+            if root.resolve() != root or not _ID.fullmatch(root.name):
+                continue
+            entry = self._saved_project(root)
+            if entry is not None and (include_archived or not entry["archived"]):
+                saved.append(entry)
+        return sorted(saved, key=lambda item: (item["saved_at"], item["id"]), reverse=True)
+
+    def set_project_archived(self, project_id: str, *, archived: bool) -> dict[str, Any]:
+        root = self.project(project_id)
+        entry = self._saved_project(root)
+        if entry is None:
+            raise ValueError("Build a workflow output before archiving this project.")
+        path = root / "browser-project.json"
+        metadata = _read_json(path)
+        if entry["archived"] != archived:
+            _write_json(path, {**metadata, "archived": archived})
+        return {**entry, "archived": archived}
 
     def scoped(self, project_id: str, workflow_id: str | None) -> Workspace:
         if not workflow_id:

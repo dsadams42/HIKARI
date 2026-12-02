@@ -50,6 +50,15 @@ execution and the browser workbench currently use their existing entry points.
 
 ## Scientific intent and guided intake
 
+The browser offers detected historical pairs as a single local selection. It
+uses the existing pair and transfer-eligibility endpoints, then presents a
+separate authorization for assessment. Individual files remain configurable
+under Files and permissions.
+
+The project library indexes persisted browser candidates across workflow scopes.
+It opens the newest saved output for each project. Archiving marks the project
+metadata and leaves the candidate and run records accessible by their IDs.
+
 `Elicitation` persists versioned intent, resources, assessments and scientist
 responses in SQLite. A `ScientificTaskBrief` enters the existing initialization
 service and links to the resulting package and knowledge ledger. The compiler

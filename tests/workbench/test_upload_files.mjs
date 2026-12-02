@@ -82,6 +82,74 @@ test("suggests only matching JSON input and CSV output files in the same directo
   assert.deepEqual([...ambiguous], files.slice(6, 10));
 });
 
+test("suggests bounded, distinct pair names even when long folders share a leaf name", () => {
+  const roots = ["east", "west"].map((region) => `${region}/${"regional-station-archive-".repeat(4)}task`);
+  const files = roots.flatMap((root) => [upload(`${root}/input.json`), upload(`${root}/output.csv`)]);
+
+  const {suggested, ambiguous} = uploads.suggestHistoricalPairs(files);
+  const names = files.map((file) => suggested.get(file)?.pair);
+  assert.equal(suggested.size, 4);
+  assert.equal(ambiguous.size, 0);
+  assert.ok(names.every((name) => name.length <= 80));
+  assert.equal(names[0], names[1]);
+  assert.equal(names[2], names[3]);
+  assert.notEqual(names[0], names[2]);
+});
+
+test("the guided selection includes saved examples and recovers unassigned pairs only", () => {
+  const record = (id, path, roles = [], pair = "") => ({
+    resource_id: id, byte_count: 30,
+    resource: {name: path.split("/").at(-1), source_path: path, roles, pair},
+  });
+  const long = `archive/${"regional-station-archive-".repeat(4)}task`;
+  const records = [
+    record("previous-in", "archive/one/input.json", ["historical_input"], "one"),
+    record("previous-out", "archive/one/output.csv", ["historical_output"], "one"),
+    record("recovered-in", `${long}/input.json`), record("recovered-out", `${long}/output.csv`),
+    record("holdout-in", "archive/holdout/input.json"), record("holdout-out", "archive/holdout/output.csv"),
+    record("restricted-in", "archive/other/input.json", ["holdout_reference"]),
+    record("restricted-out", "archive/other/output.csv"),
+    record("unmatched-in", "archive/unmatched/input.json"),
+    record("notes", "archive/project_context.md"),
+    record("other-json", "archive/support/summary.json"), record("other-csv", "archive/support/summary.csv"),
+  ];
+
+  assert.deepEqual(uploads.historicalExamplesForAssessment(records).map(({inputId, outputId, needsPair}) =>
+    [inputId, outputId, needsPair]), [
+    ["previous-in", "previous-out", false],
+    ["recovered-in", "recovered-out", true],
+  ]);
+});
+
+test("the guided selection confirms a pair when either saved half is unassigned", () => {
+  const input = {
+    resource_id: "saved-in", byte_count: 30,
+    resource: {name: "input.json", source_path: "archive/task/input.json",
+      roles: ["historical_input"], pair: "archive/task"},
+  };
+  const output = {
+    resource_id: "saved-out", byte_count: 30,
+    resource: {name: "output.csv", source_path: "archive/task/output.csv", roles: [], pair: ""},
+  };
+  for (const files of [[input, output], [output, input]]) {
+    const [example] = uploads.historicalExamplesForAssessment(files);
+    assert.equal(example.needsPair, true);
+  }
+});
+
+test("the guided selection skips an entire pair with an ambiguous saved role", () => {
+  const files = [
+    ["ambiguous", "archive/task/source.json", ["historical_input", "historical_output"]],
+    ["input", "archive/task/input.json", ["historical_input"]],
+    ["output", "archive/task/output.csv", ["historical_output"]],
+  ].map(([id, path, roles]) => ({
+    resource_id: id, byte_count: 30,
+    resource: {name: path.split("/").at(-1), source_path: path, roles, pair: "archive/task"},
+  }));
+  assert.deepEqual(uploads.historicalExamplesForAssessment([files[0], files[2]]), []);
+  assert.deepEqual(uploads.historicalExamplesForAssessment(files), []);
+});
+
 test("leaves competing candidates and intentional classifications for the scientist", () => {
   const files = [
     upload("box/a/north-input.json"), upload("box/a/north-task.json"), upload("box/a/north-output.csv"),

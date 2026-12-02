@@ -24,6 +24,8 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 - [ ] Execute a frozen transfer benchmark using independently authored requirements and evidence.
 
 - [x] Add mixed upload onboarding, background workflow drafts, and persistent project tabs.
+- [x] Guide folder users from local upload through example selection and authorized assessment.
+- [x] Give saved workflow projects a searchable library with archive and restore.
 - [x] Accept task folders and review eligible file previews for usefulness during guided intake.
 - [x] Group the local intake inventory, update excerpt eligibility in bulk, and assess large folders in bounded batches.
 - [x] Review the learning set locally before reasoning, including historical pair validation and stage-specific transfer scope.

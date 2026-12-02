@@ -102,6 +102,10 @@ class GuidedProjectRequest(WireModel):
     intent: IntakeInput
 
 
+class ProjectArchiveRequest(WireModel):
+    archived: bool
+
+
 class IntakeReasoningRequest(WireModel):
     authorized: Literal[True]
     revision: int = Field(ge=1)
@@ -307,6 +311,10 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
     async def projects(request: Request) -> Response:
         if request.method == "GET":
+            if request.query_params.get("saved") == "1":
+                return JSONResponse(workspace.saved_projects(
+                    include_archived=request.query_params.get("include_archived") == "1",
+                ))
             return JSONResponse(workspace.projects())
         metadata, uploads = await _multipart(request, ProjectRequest)
         assert isinstance(metadata, ProjectRequest)
@@ -324,6 +332,12 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         )
         return JSONResponse({"project_id": project_id, "job": job}, status_code=202)
 
+    async def archive_project(request: Request) -> Response:
+        payload = ProjectArchiveRequest.model_validate(await request.json())
+        return JSONResponse(workspace.set_project_archived(
+            request.path_params["project_id"], archived=payload.archived,
+        ))
+
     async def detail(request: Request) -> Response:
         project_id = request.path_params["project_id"]
         engine = workspace.intake(project_id)
@@ -332,6 +346,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         current = next((item for item in sessions if item.intent.workflow_id == workflow_id), None)
         return JSONResponse({
             **scoped(request, project_id).details(project_id),
+            "root_workflow_saved": workspace.has_saved_workflow(project_id),
             "jobs": job_store(request).for_project(job_scope(request, project_id)),
             "intakes": [{"session_id": item.session_id, "workflow_id": item.intent.workflow_id,
                          "objective": item.intent.objective} for item in sessions],
@@ -722,6 +737,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route("/assets/{asset}", assets),
             Route("/api/projects", projects, methods=["GET", "POST"]),
             Route("/api/intake-projects", guided_project, methods=["POST"]),
+            Route(project + "/archive", archive_project, methods=["POST"]),
             Route(project, detail),
             Route(project + "/intakes", new_intake, methods=["POST"]),
             Route(project + "/conventions", confirm_conventions, methods=["POST"]),

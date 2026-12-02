@@ -11,8 +11,8 @@
   --midnight: #0b1120;
   --slate: #1e293b;
   --masthead-height: 3.65rem;
-  --workspace-tabs-height: 2.9rem;
-  --site-chrome-height: calc(var(--masthead-height) + var(--workspace-tabs-height));
+  --workspace-nav-height: 2.9rem;
+  --site-chrome-height: calc(var(--masthead-height) + var(--workspace-nav-height));
   --chrome-frame: 1160px;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font: 16px/1.55 "Avenir Next", "Segoe UI", system-ui, sans-serif;
@@ -24,9 +24,9 @@ body { margin: 0; background: var(--page); color: var(--ink); }
 .masthead { display: flex; align-items: center; gap: 1.3rem; height: var(--masthead-height); padding: .5rem max(1rem, calc((100vw - var(--chrome-frame)) / 2)); color: #f8fafc; background: var(--midnight); }
 .brand { display: inline-flex; align-items: center; gap: .65rem; color: inherit; text-decoration: none; letter-spacing: .2em; }
 .masthead-note { color: #cbd5e1; font-size: .88rem; }
-.tabs { display: flex; align-items: stretch; gap: .55rem; height: var(--workspace-tabs-height); padding: 0 max(1rem, calc((100vw - var(--chrome-frame)) / 2)); overflow-x: auto; border-bottom: 1px solid var(--line); background: var(--paper); scrollbar-width: thin; }
-.tabs a { flex: 0 0 auto; max-width: min(75vw, 26rem); overflow: hidden; text-overflow: ellipsis; align-content: center; padding: 0 .65rem; border-bottom: 3px solid transparent; text-decoration: none; white-space: nowrap; color: var(--muted); font-size: .92rem; }
-.tabs a[aria-current="page"] { border-color: var(--primary); color: var(--ink); font-weight: 700; }
+.workspace-nav { display: flex; align-items: stretch; gap: .55rem; height: var(--workspace-nav-height); padding: 0 max(1rem, calc((100vw - var(--chrome-frame)) / 2)); overflow-x: auto; border-bottom: 1px solid var(--line); background: var(--paper); scrollbar-width: thin; }
+.workspace-nav a { flex: 0 0 auto; align-content: center; padding: 0 .65rem; border-bottom: 3px solid transparent; text-decoration: none; white-space: nowrap; color: var(--muted); font-size: .92rem; }
+.workspace-nav a[aria-current="page"] { border-color: var(--primary); color: var(--ink); font-weight: 700; }
 main { max-width: 1192px; margin: auto; padding: 1.6rem 1rem 4rem; }
 main:has(#runs-view:not([hidden])) { max-width: 1460px; }
 body:has(#runs-view:not([hidden])) { --chrome-frame: 1428px; }
@@ -92,9 +92,17 @@ th { background: var(--page); }
 td { vertical-align: top; }
 a { color: var(--primary); }
 .about-copy { max-width: 65ch; }
+.project-library { max-width: 53rem; }
+.project-library-toolbar, .saved-project-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
+.project-library-toolbar > label:first-child { flex: 1 1 15rem; }
+.saved-project-row { padding-block: 1rem; border-top: 1px solid var(--line); }
+.saved-project-row:last-child { padding-bottom: 0; }
+.saved-project-row h2, .saved-project-row p, .saved-project-list > p { margin: 0; }
+.saved-project-row h2 { margin-bottom: .2rem; }
 .folder-file-choices { display: grid; gap: .35rem; max-height: min(50vh, 24rem); overflow: auto; overflow-wrap: anywhere; margin-top: .5rem; }
-.intake-next:not(:empty) { margin-block: .85rem 1rem; padding: .75rem .9rem; border-inline-start: 3px solid var(--primary); background: var(--soft); }
-.intake-next > p, .material-stage > p { margin: 0; }
+.intake-next:not(:empty) { display: grid; gap: .7rem; margin-block: .85rem 1rem; padding: .9rem 1rem; border-inline-start: 3px solid var(--primary); border-radius: .3rem; background: var(--soft); }
+.intake-next :is(h3, p), .material-stage > p { margin: 0; }
+.intake-next li { overflow-wrap: anywhere; }
 .material-review { margin-block: 1rem; }
 .material-stage { margin-block: .45rem; }
 .workflow-diagram { margin: 0 0 1.25rem; }
@@ -250,7 +258,7 @@ a { color: var(--primary); }
   .inspector-back { display: block; margin: 0 0 .68rem; padding: .23rem .55rem; font-size: .78rem; }
 }
 @media (max-width: 540px) {
-  :root { --masthead-height: 3.25rem; --workspace-tabs-height: 2.65rem; }
+  :root { --masthead-height: 3.25rem; --workspace-nav-height: 2.65rem; }
   .run-header { padding: .65rem .7rem; }
   .run-header-status { gap: .18rem .45rem; }
   .run-picker { display: grid; }

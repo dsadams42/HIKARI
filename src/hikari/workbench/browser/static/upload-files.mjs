@@ -39,6 +39,14 @@ export function validateIntakeUpload({file, path = "", error}) {
   return "";
 }
 
+function boundedPairName(path) {
+  if (Array.from(path).length <= 80) return path;
+  const leaf = Array.from(path.split("/").at(-1)).slice(0, 71).join("");
+  let hash = 2166136261;
+  for (const char of path.toLowerCase()) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+  return `${leaf}-${(hash >>> 0).toString(16).padStart(8, "0")}`;
+}
+
 export function suggestHistoricalPairs(uploads) {
   const groups = new Map();
   const explicit = new Map();
@@ -65,20 +73,20 @@ export function suggestHistoricalPairs(uploads) {
     }
     const conventional = stem === role;
     const label = conventional ? null : (matched || stem);
-    const pair = conventional ? directory : [directory, label].filter(Boolean).join("/");
+    const pair = boundedPairName(conventional ? directory : [directory, label].filter(Boolean).join("/"));
     const key = JSON.stringify([directory, label]);
-    if (!groups.has(key)) groups.set(key, {pair, input: [], output: []});
+    if (!groups.has(key)) groups.set(key, {pair, directory, input: [], output: []});
     const named = Boolean(matched) || conventional || new RegExp(`^(?:${roleAliases[role]})$`).test(stem);
     groups.get(key)[role].push({item, named});
   }
   const proposed = new Map();
-  for (const {pair, input, output} of groups.values()) {
+  for (const {pair, directory, input, output} of groups.values()) {
     const named = [...input, ...output].some((candidate) => candidate.named);
     if (!named && !(input.length && output.length)) continue;
     const agrees = (item, role) => !Object.hasOwn(item, "role") ||
       item.role === role && item.pair?.trim().toLowerCase() === pair.toLowerCase();
-    if (pair && Array.from(pair).length <= 80 && input.length === 1 && output.length === 1 &&
-        input[0].named === output[0].named && (named || pair.includes("/")) &&
+    if (pair && input.length === 1 && output.length === 1 &&
+        input[0].named === output[0].named && (named || Boolean(directory)) &&
         agrees(input[0].item, "input") && agrees(output[0].item, "output")) {
       const {item: inputItem} = input[0];
       const {item: outputItem} = output[0];
@@ -113,6 +121,35 @@ async function digestFile(file) {
 
 const storedUpload = ({resource, byte_count}) => ({file: {name: resource.name, size: byte_count},
   path: resource.source_path, role: resource.roles.map(uploadRole).find(Boolean) || "", pair: resource.pair});
+
+export function historicalExamplesForAssessment(resources) {
+  const ambiguousPairs = new Set(resources.filter(({resource}) => resource.roles.includes("historical_input") &&
+    resource.roles.includes("historical_output") && resource.pair)
+    .map(({resource}) => resource.pair.trim().toLowerCase()));
+  const candidates = resources.filter(({resource}) => recommendedForAssessment(resource) &&
+    !resource.roles.some((role) => ISOLATED_ROLES.includes(role))).map((record) => {
+    const upload = {...storedUpload(record), id: record.resource_id};
+    if (!record.resource.roles.length && /^(input\.json|output\.csv)$/i.test(record.resource.name)) delete upload.role;
+    return upload;
+  });
+  const {suggested} = suggestHistoricalPairs(candidates);
+  const groups = new Map();
+  for (const candidate of candidates) {
+    const inferred = suggested.get(candidate);
+    const {pair, role} = inferred || candidate;
+    if (!pair || !((role === "input" && /\.json$/i.test(candidate.file.name)) ||
+        (role === "output" && /\.csv$/i.test(candidate.file.name)))) continue;
+    const key = pair.toLowerCase();
+    if (ambiguousPairs.has(key)) continue;
+    if (!groups.has(key)) groups.set(key, {name: pair, input: [], output: [], needsPair: false});
+    const group = groups.get(key);
+    group[role].push(candidate.id);
+    group.needsPair ||= Boolean(inferred);
+  }
+  return [...groups.values()].filter(({input, output}) => input.length === 1 && output.length === 1 &&
+    input[0] !== output[0]).map(({name, input, output, needsPair}) =>
+    ({name, inputId: input[0], outputId: output[0], needsPair}));
+}
 
 async function stagingSuggestions(uploads, records, knownDigests, classify) {
   if (!records.length) return suggestHistoricalPairs(uploads).suggested;
