@@ -99,7 +99,7 @@ if (typeof customElements !== "undefined") {
   });
 }
 
-export function workflowDiagram(report, {compiled = false} = {}) {
+export function workflowDiagram(report, {compiled = false, onSelect = null} = {}) {
   const {nodes, edges} = diagramModel(report);
   if (!nodes.length) return null;
   const figure = html("figure", "workflow-diagram");
@@ -118,8 +118,19 @@ export function workflowDiagram(report, {compiled = false} = {}) {
     const badges = html("div", "workflow-node-badges");
     badges.append(html("span", "workflow-kind", operationTypes[node.kind]));
     for (const status of node.status) badges.append(html("span", "workflow-status", status));
-    card.append(html("strong", "workflow-node-title", node.title), badges, html("p", "", node.purpose));
-    if (node.kind === "validation") {
+    const title = html(onSelect ? "button" : "strong", "workflow-node-title", node.title);
+    if (onSelect) {
+      title.type = "button";
+      title.setAttribute("aria-pressed", "false");
+      title.onclick = () => {
+        for (const other of cards.values()) other.querySelector("button")?.setAttribute("aria-pressed", "false");
+        title.setAttribute("aria-pressed", "true");
+        onSelect(node.id);
+      };
+    }
+    card.append(title, badges);
+    if (!onSelect) card.append(html("p", "", node.purpose));
+    if (!onSelect && node.kind === "validation") {
       card.append(html("small", "muted", "If enabled, AI review uses a fresh request with the draft, evidence, and validation policy. It may use the same model as extraction."));
     }
     if (node.dependencies.length) {

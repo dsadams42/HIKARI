@@ -32,6 +32,7 @@ from hikari.acquisition.models import (
     SearchResponse,
 )
 from hikari.backends.codex_cli import _strict_output_schema
+from hikari.core.processes import run_process
 
 Runner = Callable[[list[str], str, float], subprocess.CompletedProcess[str]]
 
@@ -98,16 +99,7 @@ class CodexWebConfig:
 def _default_runner(
     args: list[str], input_text: str, timeout_seconds: float
 ) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        args,
-        input=input_text,
-        text=True,
-        encoding="utf-8",
-        capture_output=True,
-        timeout=timeout_seconds,
-        check=False,
-        shell=False,
-    )
+    return run_process(args, input_text, timeout_seconds)
 
 
 class CodexWebSearchProvider(AcquisitionProvider):

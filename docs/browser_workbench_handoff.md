@@ -32,6 +32,14 @@ The open project exposes the proposed workflow, clarification or revision, appro
 inputs derived from the active package, run history, and evidence-backed review. Previous
 workflow versions and research records retain their immutable identifiers.
 
+The guided workspace follows OASIS's single launch action and transition into progress.
+It opens on the next decision, with chat alongside the current proposal and graph.
+**Workflow details** holds the material inventory, example coverage, output mappings,
+planning, readiness, and approval controls. **Prepare proposal** checks feasibility
+and builds the draft. **Approve and run** launches the reviewed evidence route for
+one case and opens the Runs view. A web proposal names the search authorization
+at launch. The task stays in analyst review until the observations are reviewed.
+
 ## Run review layout
 
 Open projects have separate Workflow and Runs views. Runs keeps the historical package version

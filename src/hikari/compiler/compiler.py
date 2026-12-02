@@ -27,6 +27,7 @@ from hikari.compiler.models import (
 from hikari.core.capability_registry import CapabilityGapDefinition, CapabilityRegistry, CapabilityStatus
 from hikari.core.contracts import ExecutionBudget
 from hikari.coverage.models import SpatialPolicyStatus
+from hikari.demonstrations.coverage import scope_errors
 from hikari.projects.loader import package_digest
 from hikari.projects.models import KnowledgeStatus, ProjectPackage, TaskVariable
 from hikari.transformations.models import ordered_scientific_rules
@@ -88,6 +89,8 @@ class ProjectExecutionCompiler:
         bound, missing, type_errors = _bind_variables(package.task_variables, task.parameters)
         errors.extend(type_errors)
         errors.extend(f"Missing required task variable: {path}" for path in missing)
+
+        errors.extend(error for error in scope_errors(package.extensions, task.parameters) if error not in errors)
 
         allowed_paths = {variable.input_path for variable in package.task_variables}
         unknown = tuple(sorted(_leaf_paths(task.parameters) - allowed_paths))

@@ -57,6 +57,11 @@ uses the existing pair and transfer-eligibility endpoints, then presents a
 separate authorization for assessment. Individual files remain configurable
 under Files and permissions.
 
+The browser renders intake as a conversation derived from saved assessments,
+open issues, and scientist responses. It presents one required decision at a
+time. Previous prompts are recovered from intake revisions. The chat uses the
+existing response and authorization endpoints.
+
 The project library indexes persisted browser candidates across workflow scopes.
 It opens the newest saved output for each project. Archiving marks the project
 metadata and leaves the candidate and run records accessible by their IDs.
@@ -250,9 +255,41 @@ JavaScript assets. Its SQLite job records track browser-requested builds and run
 from HIKARI's scientific state. The workbench uses the project package to render the task form
 and uses the existing initialization, lifecycle, collection, evidence, and export services.
 The server binds to loopback and checks allowed host names and request origins before mutation.
+On quit, the browser server records queued and running jobs as interrupted, cancels
+queued work, stops owned provider processes, and releases its workspace lock on exit.
 The workflow diagram uses the verified intake feasibility report as a read-only view of
 proposed dependencies, capability gaps, and review boundaries. It loads from local workbench
 assets and does not compile or execute the proposal.
+
+The browser derives example coverage from validated, deduplicated historical JSON/CSV
+pairs. It profiles observed categorical inputs, output rows, source fields, and recorded
+review labels. A scientist can adjust the suggested scope fields before drafting. Guided
+adaptation saves the selected combinations with their demonstration identifiers and
+requires the caller to supply those fields. The compiler and discovery entry points
+validate the combination before execution. Linked source and review previews use the
+current eligible material selection and the existing redaction and transfer boundaries.
+
+The guided workspace uses persisted intake and package state to show the next
+decision, the proposed workflow graph, and run progress. The detailed stages remain
+accessible on demand. The planned evidence route is a scientific
+design parameter. The assessment can propose it from selected evidence or context,
+and the scientist can set it before feasibility planning. A route edit can rewire
+an existing source entry and run the feasibility verifier locally. Stage chat
+proposes typed draft edits under a revision check. The local apply action uses
+the normal intake mutations and records the accepted turn in the intake history.
+The combined approval and launch requires the current compiled review digest, a
+demonstrated task scope, and explicit execution authorization. A bounded pilot may
+use one planned web discovery round from this reviewed proposal, with analyst review
+still required. Repeated execution uses the existing package approval lifecycle.
+
+The Output fields stage confirms a scientist-reviewed measurement vocabulary and
+the desired export columns before planning. A validated chat edit saves a revised
+draft in the intake history. The scientist reviews its mappings and proposed scope
+exclusions before either enters planning. The confirmed mappings project each
+historical output to the selected measurements, a historical entity label when
+provided, and source references. The package uses the selected measurement schema
+during extraction. The exporter generates identity and source columns from
+resolved observations and archived fragment locators.
 
 The implemented runtime uses Python 3.12, Pydantic, JSON Schema, PyYAML, SQLite from the standard library, pypdf, Pint, Shapely, pyproj, and the locally installed Codex CLI. The orchestration layer is custom. Shapely package metadata declares BSD-3-Clause and pyproj declares MIT; they provide the native vector geometry and CRS operations respectively. Codex native search uses the existing authenticated CLI and does not require a Firecrawl key. Firecrawl v2 remains an optional credential-gated HTTP provider rather than a required runtime dependency. No external agent framework or graph database is required.
 

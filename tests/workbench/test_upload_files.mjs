@@ -272,3 +272,31 @@ test("keeps readable dropped files when one entry cannot be read", async () => {
   assert.match(result[0].error, /could not read/i);
   assert.equal(result[1].file.name, "usable.md");
 });
+
+test("labels a project context Markdown file on upload while keeping transfer off", async () => {
+  const incoming = [upload("bundle/project_context.md"), upload("bundle/README.md")];
+  const staged = [];
+  const result = await uploads.stageUploads(incoming, {
+    attach: async (_, resource) => {
+      staged.push(resource);
+      return {resource_id: resource.name};
+    },
+  });
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(staged.map(({roles, transfer_allowed}) => [roles, transfer_allowed]),
+    [[["context"], false], [[], false]]);
+});
+
+test("recommends project context already staged without a role", () => {
+  const record = (resource_id, source_path, roles = []) =>
+    ({resource_id, resource: {name: source_path.split("/").at(-1), source_path, roles, transfer_allowed: false}});
+  const resources = [
+    record("context-old", "bundle/project_context.md"),
+    record("context-explicit", "bundle/research-notes.pdf", ["context"]),
+    record("just-markdown", "bundle/README.md"),
+    record("isolated-context", "bundle/holdout/project_context.md"),
+    record("different-role", "bundle/task_context.md", ["scientific_policy"]),
+  ];
+  assert.deepEqual(uploads.contextFilesForAssessment(resources).map(({resource_id}) => resource_id),
+    ["context-old", "context-explicit"]);
+});

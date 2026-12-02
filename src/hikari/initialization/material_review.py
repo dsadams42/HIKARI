@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from collections import OrderedDict, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING, Any
 
+from hikari.adaptation.single_pass import _redact, _redact_text, _safe_categorical_fields, _safe_table_profile
+from hikari.demonstrations.coverage import categorical_fields, coverage_axes
 from hikari.demonstrations.ingestion import (
     DemonstrationIngestionError,
     validate_historical_input,
@@ -27,6 +30,10 @@ class HistoricalPair:
     task_output: ResourceRecord
     output_records: int
     representative_records: int
+    input_fields: dict[str, str]
+    output_fields: tuple[str, ...]
+    source_fields: tuple[str, ...]
+    review_labels: dict[str, dict[str, int]]
 
 
 @dataclass(frozen=True)
@@ -34,6 +41,10 @@ class _FormatSummary:
     output_records: int = 0
     representative_records: int = 0
     problems: tuple[tuple[str, str], ...] = ()
+    input_fields: dict[str, str] = field(default_factory=dict)
+    output_fields: tuple[str, ...] = ()
+    source_fields: tuple[str, ...] = ()
+    review_labels: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
 _FormatKey = tuple[Path, str, str, int, int, int, int]
@@ -62,11 +73,33 @@ def _format_summary(
     path = _location(record)
     try:
         if role == "historical_input":
-            validate_historical_input(path, content)
-            summary = _FormatSummary()
+            parsed, _ = validate_historical_input(path, content)
+            summary = _FormatSummary(input_fields=_safe_categorical_fields(parsed))
         else:
             profile = validate_historical_output(path, content)
-            summary = _FormatSummary(profile.record_count, len(profile.representative_records))
+            source_fields = []
+            review_labels = {}
+            for column in profile.columns:
+                parts = set(column.name.lower().replace("-", "_").split("_"))
+                if column.missing_count < profile.record_count and (
+                    "source_url" in column.candidate_roles or parts & {"excerpt", "quote", "quotation", "citation"}
+                ):
+                    source_fields.append(column.name)
+                if parts & {"review", "approval", "disposition", "validation", "qa", "qc", "qaqc"} and parts & {
+                    "status", "decision", "disposition",
+                }:
+                    labels = {
+                        value: count for value, count in column.categorical_values.items()
+                        if categorical_fields({"label": value}) and _redact_text(value) == value
+                        and _redact(value, parent_key=column.name) == value
+                    }
+                    if labels:
+                        review_labels[column.name] = labels
+            summary = _FormatSummary(
+                profile.record_count, len(profile.representative_records),
+                output_fields=tuple(column.name for column in profile.columns),
+                source_fields=tuple(source_fields), review_labels=review_labels,
+            )
     except DemonstrationIngestionError as exc:
         summary = _FormatSummary(problems=tuple(
             (issue.code, issue.message.removesuffix(f": {path}")) for issue in exc.issues
@@ -125,7 +158,7 @@ def _inspect_pair(
         "input_resource_id": None, "output_resource_id": None, "duplicate_of": None,
     }
     status = "excluded" if not eligible else "invalid" if issues else "complete"
-    output_records = representative_records = 0
+    input_summary = output_summary = _FormatSummary()
     for role, label, extension, key in (
         ("historical_input", "JSON input", ".json", "input_resource_id"),
         ("historical_output", "CSV output", ".csv", "output_resource_id"),
@@ -178,8 +211,9 @@ def _inspect_pair(
                     issues.extend(_issue(code, f"{message}: {path}", name, [record]) for code, message in summary.problems)
                     status = "invalid"
                 elif role == "historical_output":
-                    output_records = summary.output_records
-                    representative_records = summary.representative_records
+                    output_summary = summary
+                else:
+                    input_summary = summary
 
     validated = None
     if status == "complete":
@@ -188,7 +222,11 @@ def _inspect_pair(
         fingerprint = (task_input.sha256, task_output.sha256)
         original = seen.get(fingerprint)
         if original is None:
-            validated = HistoricalPair(name, task_input, task_output, output_records, representative_records)
+            validated = HistoricalPair(
+                name, task_input, task_output, output_summary.output_records, output_summary.representative_records,
+                input_summary.input_fields, output_summary.output_fields,
+                output_summary.source_fields, output_summary.review_labels,
+            )
             seen[fingerprint] = validated
         else:
             pair["duplicate_of"] = original.name
@@ -305,8 +343,81 @@ def _inspect(
     return {
         "revision": session.revision, "counts": counts, "resources": resources, "pairs": pairs,
         "issues": issues, "stages": stages,
+        "example_coverage": example_coverage(session, tuple(valid_pairs)),
         "has_blockers": any(issue["severity"] == "error" for issue in issues),
     }, tuple(valid_pairs)
+
+
+_REVIEW_ROLES = {"reviewed_example", "rejected_example", "correction"}
+_SOURCE_ROLES = {"execution_evidence", "exploratory_evidence"}
+
+
+def _companions(session: IntakeSession, pair: HistoricalPair) -> tuple[ResourceRecord, ...]:
+    input_dir = Path(pair.task_input.resource.source_path).parent
+    output_dir = Path(pair.task_output.resource.source_path).parent
+    return tuple(
+        record for record in session.resources
+        if record.eligible_for_reasoning and (
+            (record.resource.pair and record.resource.pair.casefold() == pair.name.casefold())
+            or (not record.resource.pair and record.resource.source_path and input_dir == output_dir
+                and input_dir != Path(".") and input_dir in Path(record.resource.source_path).parents)
+        )
+        and set(record.resource.roles) & (_REVIEW_ROLES | _SOURCE_ROLES)
+    )
+
+
+def example_coverage(session: IntakeSession, pairs: tuple[HistoricalPair, ...]) -> dict[str, Any]:
+    fields, choices, missing = coverage_axes(tuple(pair.input_fields for pair in pairs), session.intent.example_scope_fields)
+    examples = []
+    for pair in pairs:
+        companions = _companions(session, pair)
+        examples.append({
+            "name": pair.name, "input_resource_id": pair.task_input.resource_id,
+            "output_resource_id": pair.task_output.resource_id,
+            "fields": {name: pair.input_fields[name] for name in choices},
+            "output_rows": pair.output_records, "output_fields": list(pair.output_fields),
+            "source_fields": list(pair.source_fields), "review_labels": pair.review_labels,
+            "source_file_count": sum(bool(set(record.resource.roles) & _SOURCE_ROLES) for record in companions),
+            "review_file_count": sum(bool(set(record.resource.roles) & _REVIEW_ROLES) for record in companions),
+        })
+    return {
+        "scope_fields": fields, "available_fields": choices, "missing_fields": missing,
+        "automatic": session.intent.example_scope_fields is None, "examples": examples,
+    }
+
+
+def review_example(engine: Elicitation, session: IntakeSession, input_id: str) -> dict[str, Any]:
+    """Return a bounded, redacted local preview for a currently eligible example."""
+    _, pairs = _inspect(engine, session)
+    for pair in pairs:
+        if pair.task_input.resource_id == input_id:
+            break
+    else:
+        raise KeyError("Eligible example not found.")
+    parsed, _ = validate_historical_input(_location(pair.task_input), engine.approved_content(pair.task_input))
+    table = validate_historical_output(_location(pair.task_output), engine.approved_content(pair.task_output))
+    safe_table = _safe_table_profile(table)
+    companion_ids = {record.resource_id for record in _companions(session, pair)}
+    companions = engine.supporting_materials(session, resource_ids=companion_ids)
+    engine.assert_current_transfer_scope(session)
+    if engine.load(session.session_id).revision != session.revision:
+        raise ValueError("The files changed. Reopen example coverage and try again.")
+    return {
+        "name": pair.name, "input_name": _location(pair.task_input), "output_name": _location(pair.task_output),
+        "input_preview": _redact_text(json.dumps(_redact(parsed), ensure_ascii=False, indent=2))[:8000],
+        "output_rows": table.record_count, "output_fields": pair.output_fields,
+        "representative_rows": [
+            {"row_number": record["row_number"], "values": {
+                name: _redact_text(value)[:500] for name, value in record["values"].items() if isinstance(value, str) and value
+            }}
+            for record in safe_table["representative_records"][:3]
+        ],
+        "supporting_materials": [
+            {"name": item["source_path"] or item["name"], "roles": item["roles"],
+             "preview": item["excerpts"] or item["deterministic_profile"]}
+            for item in companions
+        ],
+    }
 
 
 def review_materials(engine: Elicitation, session: IntakeSession) -> dict[str, Any]:
@@ -317,6 +428,8 @@ def review_materials(engine: Elicitation, session: IntakeSession) -> dict[str, A
 
 def _raise_for_blockers(report: dict[str, Any], session: IntakeSession, *, require_learning_source: bool) -> None:
     problems = [issue["message"] for issue in report["issues"] if issue["severity"] == "error"]
+    if require_learning_source and report["example_coverage"]["missing_fields"]:
+        raise ValueError("Update example coverage. The selected scope fields must appear in every complete example.")
     if problems:
         raise ValueError("Resolve the historical material issues before continuing. " + " ".join(problems))
     if require_learning_source and not (report["counts"]["complete_pairs"] or session.intent.objective):

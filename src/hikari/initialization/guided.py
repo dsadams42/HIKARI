@@ -20,7 +20,7 @@ from hikari.initialization.elicitation_models import (
     Dimension, Interpretation, ScientificIssue, ScientificTaskBrief,
 )
 from hikari.initialization.formulation import ProjectFormulationService
-from hikari.initialization.material_review import HistoricalPair, validated_historical_pairs
+from hikari.initialization.material_review import HistoricalPair, example_coverage, validated_historical_pairs
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
 from hikari.initialization.workflow_feasibility import require_candidate_workflow_review, review_candidate_workflow
@@ -86,7 +86,12 @@ def build_guided_workflow(
     output.mkdir(parents=True, exist_ok=False)
     # Record the exact reviewed brief even if preparation or reasoning subsequently fails.
     (output / "scientific-task-brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
+    fields = example_coverage(session, pairs)["scope_fields"]
     collection = _demonstrations(engine, session, output, pairs)
+    if collection is not None and fields:
+        collection = collection.model_copy(update={
+            "metadata": {**collection.metadata, "example_scope_fields": fields},
+        })
     if collection is not None:
         mode = OnboardingMode.HYBRID if session.intent.objective else OnboardingMode.DEMONSTRATION_DRIVEN
     elif session.intent.mode is OnboardingMode.HYBRID and (supporting or session.intent.context):

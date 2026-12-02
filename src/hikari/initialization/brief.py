@@ -10,6 +10,7 @@ from hikari.adaptation.single_pass import _redact_text
 from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, workflow_capability_order
 from hikari.core.capability_registry import CapabilityStatus, default_capability_registry
 from hikari.initialization.elicitation_models import ScientificTaskBrief
+from hikari.projects.output_design import OUTPUT_DESIGN_KEY
 from hikari.projects.models import CapabilityGap, KnowledgeRule, KnowledgeStatus, ProjectPackage
 
 if TYPE_CHECKING:
@@ -123,7 +124,7 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
     gaps = {item.capability_id: item for item in package.capability_gaps}
     requested = (
         {item.step.capability_id for item in brief.feasibility.steps}
-        - {*PRE_WORKFLOW_CAPABILITY_ORDER, "human_review"}
+        - {*PRE_WORKFLOW_CAPABILITY_ORDER, "task_binding", "human_review"}
         if brief.feasibility else set(brief.assessment.operations)
     )
     definitions = {item.capability_id: item for item in default_capability_registry().definitions()}
@@ -187,6 +188,8 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
         "feasibility_basis_sha256": brief.feasibility.basis_sha256 if brief.feasibility else None,
         "pre_induction_proposal": brief.feasibility.proposal.model_dump(mode="json") if brief.feasibility else None,
     }}
+    if brief.intent.output_design:
+        extensions[OUTPUT_DESIGN_KEY] = brief.intent.output_design.model_dump(mode="json")
     linked = ProjectPackage.model_validate({
         **package.model_dump(), "knowledge_rules": rules, "extensions": extensions,
         "capability_gaps": tuple(gaps.values()),

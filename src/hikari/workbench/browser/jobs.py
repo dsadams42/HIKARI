@@ -10,7 +10,10 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock
 from typing import Any
+
+from hikari.core.processes import ProcessScope
 
 
 JobAction = Callable[[Callable[[str], None]], dict[str, Any]]
@@ -23,6 +26,9 @@ def _now() -> str:
 class Jobs:
     def __init__(self, root: Path) -> None:
         self.path = root / "browser-jobs.sqlite3"
+        self._lifecycle = Lock()
+        self._processes = ProcessScope()
+        self.stopping = False
         with self._connection() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS jobs (
@@ -47,7 +53,23 @@ class Jobs:
             yield db
 
     def close(self) -> None:
+        self.interrupt()
         self.executor.shutdown(wait=True)
+
+    def interrupt(self) -> int:
+        with self._lifecycle:
+            if self.stopping:
+                return 0
+            with self._connection() as db:
+                interrupted = db.execute("""
+                    UPDATE jobs SET state='interrupted', stage='Interrupted', updated_at=?,
+                    result=NULL, error='HIKARI quit before this job finished.'
+                    WHERE state IN ('queued', 'running')
+                """, (_now(),)).rowcount
+            self.stopping = True
+            self.executor.shutdown(wait=False, cancel_futures=True)
+            self._processes.stop()
+        return interrupted
 
     def get(self, project_id: str, job_id: str) -> dict[str, Any]:
         with self._connection() as db:
@@ -73,30 +95,35 @@ class Jobs:
         return document
 
     def submit(self, project_id: str, job_id: str, kind: str, action: JobAction) -> dict[str, Any]:
-        try:
-            with self._connection() as db:
-                db.execute("""
-                    INSERT INTO jobs (id, project_id, kind, state, stage, updated_at)
-                    VALUES (?, ?, ?, 'queued', 'Queued', ?)
-                """, (job_id, project_id, kind, _now()))
-        except sqlite3.IntegrityError as exc:
+        with self._lifecycle:
+            if self.stopping:
+                raise ValueError("HIKARI is shutting down.")
             try:
-                existing = self.get(project_id, job_id)
-                if existing["kind"] == kind:
-                    return existing
-            except KeyError:
-                pass
-            raise ValueError("A job is already active for this project, or that job ID is in use.") from exc
-        self.executor.submit(self._run, job_id, action)
+                with self._connection() as db:
+                    db.execute("""
+                        INSERT INTO jobs (id, project_id, kind, state, stage, updated_at)
+                        VALUES (?, ?, ?, 'queued', 'Queued', ?)
+                    """, (job_id, project_id, kind, _now()))
+            except sqlite3.IntegrityError as exc:
+                try:
+                    existing = self.get(project_id, job_id)
+                    if existing["kind"] == kind:
+                        return existing
+                except KeyError:
+                    pass
+                raise ValueError("A job is already active for this project, or that job ID is in use.") from exc
+            self.executor.submit(self._run, job_id, action)
         return self.get(project_id, job_id)
 
     def _run(self, job_id: str, action: JobAction) -> None:
         def progress(stage: str) -> None:
-            self._update(job_id, "running", stage)
+            if not self._update(job_id, "running", stage):
+                raise InterruptedError("HIKARI interrupted the job.")
 
         try:
             progress("Starting")
-            result = action(progress)
+            with self._processes.bind():
+                result = action(progress)
         except (ValueError, RuntimeError, OSError, KeyError) as exc:
             self._update(job_id, "failed", "Needs attention", error=str(exc)[:1500])
         except Exception:
@@ -107,8 +134,9 @@ class Jobs:
 
     def _update(
         self, job_id: str, state: str, stage: str, *, result: str | None = None, error: str | None = None,
-    ) -> None:
+    ) -> bool:
         with self._connection() as db:
-            db.execute("""
-                UPDATE jobs SET state=?, stage=?, updated_at=?, result=?, error=? WHERE id=?
-            """, (state, stage, _now(), result, error, job_id))
+            return bool(db.execute("""
+                UPDATE jobs SET state=?, stage=?, updated_at=?, result=?, error=?
+                WHERE id=? AND state IN ('queued', 'running')
+            """, (state, stage, _now(), result, error, job_id)).rowcount)

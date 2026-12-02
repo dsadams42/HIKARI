@@ -177,3 +177,30 @@ def test_managed_file_change_invalidates_cached_review(tmp_path):
     issues = review_materials(engine, session)["issues"]
     assert [issue["code"] for issue in issues] == ["unreadable_historical_file"]
     assert issues[0]["resources"][0]["source_path"] == "sample/values.csv"
+
+
+def test_coverage_counts_paired_examples_and_keeps_review_and_source_coverage_separate(tmp_path):
+    engine, session = start(tmp_path)
+    for name, category, method in (
+        ("first", "alpha", "direct"), ("second", "beta", "derived"), ("copy", "alpha", "direct"),
+    ):
+        session = attach(engine, session, name, "input.json", "historical_input", json.dumps({
+            "site_category": category, "sampling_method": method, "password": "PRIVATE-VALUE",
+        }).encode())
+        session = attach(engine, session, name, "output.csv", "historical_output",
+                         b"value,source_excerpt,review_status\n10,Observed ten,held\n")
+    session = attach(engine, session, "first", "review.txt", "reviewed_example", b"Reviewer held this row.")
+    session = attach(engine, session, "first", "holdout.txt", "holdout_reference", b"SCORING-REFERENCE")
+
+    coverage = review_materials(engine, session)["example_coverage"]
+
+    assert coverage["scope_fields"] == ["site_category", "sampling_method"]
+    assert [(e["name"], e["fields"], e["output_rows"]) for e in coverage["examples"]] == [
+        ("first", {"site_category": "alpha", "sampling_method": "direct"}, 1),
+        ("second", {"site_category": "beta", "sampling_method": "derived"}, 1),
+    ]
+    first, second = coverage["examples"]
+    assert first["source_fields"] == ["source_excerpt"]
+    assert first["review_labels"] == {"review_status": {"held": 1}}
+    assert first["review_file_count"] == 1 and second["review_file_count"] == 0
+    assert "PRIVATE-VALUE" not in json.dumps(coverage) and "SCORING-REFERENCE" not in json.dumps(coverage)

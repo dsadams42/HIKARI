@@ -114,6 +114,25 @@ export function suggestHistoricalPairs(uploads) {
   return {suggested, ambiguous};
 }
 
+function hasContextFilename(resource) {
+  return /^(?:(?:project|research|scientific|task)[ _-]+)?context\.(?:md|txt)$/i.test(resource.name)
+    && recommendedForAssessment(resource);
+}
+
+export function suggestedUploadSelection(item, historical) {
+  if (historical.has(item)) return historical.get(item);
+  if (item.file && !Object.hasOwn(item, "role") && hasContextFilename({name: item.file.name, source_path: item.path})) {
+    return {role: "context"};
+  }
+  return item;
+}
+
+export function contextFilesForAssessment(resources) {
+  return resources.filter(({resource}) =>
+    recommendedForAssessment(resource) && !resource.roles.some((role) => ISOLATED_ROLES.includes(role)) &&
+    (resource.roles.includes("context") || !resource.roles.length && hasContextFilename(resource)));
+}
+
 async function digestFile(file) {
   const bytes = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -198,7 +217,7 @@ export async function stageUploads(uploads, {resources = [], attach, classify, o
     try {
       const problem = validateIntakeUpload(item);
       if (problem) throw new Error(problem);
-      const selection = suggested.get(item) || item;
+      const selection = suggestedUploadSelection(item, suggested);
       const roles = selection.role ? [intakeRole(selection.role)] : [];
       const pair = roles.some((role) => ["historical_input", "historical_output"].includes(role)) ?
         selection.pair?.trim() || "" : "";

@@ -631,3 +631,31 @@ def test_condition_evaluator_rejects_unknown_operator() -> None:
             {"input_path": "region", "operator": "run_python", "value": "north"},
             {"region": "north"},
         )
+
+
+@pytest.mark.parametrize(("group", "method", "expected_error"), [
+    ("alpha", "direct", None),
+    ("alpha", None, "Missing required task variable: sampling_method"),
+    ("alpha", "derived", "outside the demonstrated scope"),
+])
+def test_compiler_checks_observed_combinations_for_scoped_packages(group, method, expected_error):
+    base = _package()
+    package = base.model_copy(update={
+        "task_variables": (*base.task_variables,
+                           TaskVariable(variable_id="site-category", input_path="site_category", description="Category", data_type="string"),
+                           TaskVariable(variable_id="sampling-method", input_path="sampling_method", description="Method", data_type="string")),
+        "extensions": {"demonstration_scope": {
+            "fields": ["site_category", "sampling_method"],
+            "cases": [{"values": ["alpha", "direct"], "demonstration_ids": ["demo-a"]},
+                      {"values": ["beta", "derived"], "demonstration_ids": ["demo-b"]}],
+        }},
+    })
+    parameters = {"region": "north", "request": {"indicator": "temperature"}, "site_category": group}
+    if method is not None:
+        parameters["sampling_method"] = method
+    result = ProjectExecutionCompiler(_registry()).compile(package, _task(**parameters), approval=ExecutionApproval.APPROVED)
+    if expected_error is None:
+        assert result.workflow is not None, result.report
+    else:
+        assert result.workflow is None
+        assert any(expected_error in message for message in result.report.errors)

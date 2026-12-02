@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.applications import Starlette
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.middleware import Middleware
@@ -27,13 +28,17 @@ from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.initialization.elicitation_cli import session_view
 from hikari.initialization.elicitation_models import (
-    MAX_INTAKE_RESOURCES, Deliverable, Id, IntakeInput, IntakeResource, ProjectConventions, Role, ScientistResponse,
+    MAX_INTAKE_RESOURCES, Deliverable, Id, IntakeInput, IntakeResource, ProjectConventions, Role, ScientistResponse, WorkflowStage,
 )
 from hikari.initialization.exploration import explore_intake
 from hikari.initialization.guided import require_current_intake_for_approval
-from hikari.initialization.material_review import review_materials, validate_learning_materials
+from hikari.demonstrations.coverage import ScopeField, scope_errors
+from hikari.initialization.material_review import review_example, review_materials, validate_learning_materials
 from hikari.initialization.models import ClarificationResponse
+from hikari.initialization.workflow_feedback import WorkflowAssistant
+from hikari.initialization.workflow_plan_models import EvidenceRoute
 from hikari.projects.models import ProjectPackage
+from hikari.projects.output_design import OutputDesign
 from hikari.workbench.browser.jobs import Jobs
 from hikari.workbench.browser.materials import (
     MAX_FILE_BYTES, MAX_FILES, MAX_REQUEST_BYTES, Upload, UploadRole, safe_upload_name,
@@ -74,6 +79,7 @@ class RunRequest(WireModel):
     allowed_domains: tuple[str, ...] = Field(default=(), max_length=12)
     rounds: int = Field(default=2, ge=1, le=4)
     authorized: Literal[True]
+    proposal_review_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     web_authorized: bool = False
     geocoding_contact: str = Field(default="", max_length=240)
     geocoding_authorized: bool = False
@@ -112,6 +118,7 @@ class IntakeReasoningRequest(WireModel):
     authorized: Literal[True]
     revision: int = Field(ge=1)
     acknowledge_pilot_assumptions: bool = False
+    use_suggested_fields: bool = False
 
 
 class IntakeRevisionRequest(WireModel):
@@ -123,6 +130,35 @@ class IntakeRevisionRequest(WireModel):
     max_resources: int | None = None
     max_reasoning_calls: int | None = None
     max_feasibility_calls: int | None = None
+
+
+class IntakeOutputDesignRequest(WireModel):
+    revision: int = Field(ge=1)
+    design: OutputDesign
+    out_of_scope_issue_ids: tuple[Id, ...] = Field(default=(), max_length=16)
+
+
+class IntakeEvidenceRouteRequest(WireModel):
+    revision: int = Field(ge=1)
+    route: EvidenceRoute
+
+
+class IntakeFeedbackRequest(WireModel):
+    revision: int = Field(ge=1)
+    authorized: Literal[True]
+    stage: WorkflowStage
+    message: str = Field(min_length=1, max_length=2500)
+    step_id: Id | None = None
+
+
+class ApplyIntakeFeedbackRequest(WireModel):
+    revision: int = Field(ge=1)
+    turn_id: Id
+
+
+class IntakeExampleScopeRequest(WireModel):
+    revision: int = Field(ge=1)
+    fields: tuple[ScopeField, ...] | None = Field(max_length=2)
 
 
 class IntakeTransferRequest(WireModel):
@@ -196,6 +232,9 @@ class LoopbackGuard(BaseHTTPMiddleware):
             ):
                 return JSONResponse({"error": "This request must come from the local workbench."}, status_code=403)
             path = request.url.path
+            jobs = getattr(request.app.state, "jobs", None)
+            if jobs is not None and jobs.stopping and path != "/api/app/quit":
+                return JSONResponse({"error": "HIKARI is shutting down."}, status_code=503)
             limit = 64_000
             if path == "/api/projects" or path.endswith("/runs"):
                 limit = MAX_REQUEST_BYTES
@@ -299,6 +338,14 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
     async def home(_: Request) -> Response:
         return FileResponse(STATIC / "index.html", media_type="text/html")
 
+    async def quit_app(request: Request) -> Response:
+        shutdown = getattr(request.app.state, "request_shutdown", None)
+        if shutdown is None:
+            return JSONResponse({"error": "Quit is available when HIKARI manages the browser server."}, status_code=409)
+        interrupted = await run_in_threadpool(job_store(request).interrupt)
+        return JSONResponse({"shutting_down": True, "interrupted_jobs": interrupted}, status_code=202,
+                            background=BackgroundTask(shutdown))
+
     async def assets(request: Request) -> Response:
         filename = request.path_params["asset"]
         assets = {
@@ -306,6 +353,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             "app.js": (STATIC / "app.js", "text/javascript"),
             "workflow-diagram.mjs": (STATIC / "workflow-diagram.mjs", "text/javascript"),
             "upload-files.mjs": (STATIC / "upload-files.mjs", "text/javascript"),
+            "intake-conversation.mjs": (STATIC / "intake-conversation.mjs", "text/javascript"),
             "emblem.svg": (PROJECT_ROOT / "assets" / "branding" / "hikari-emblem.svg", "image/svg+xml"),
         }
         path, media_type = assets[filename]
@@ -392,6 +440,13 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             raise ValueError("This intake belongs to another workflow.")
         return JSONResponse(await run_in_threadpool(review_materials, engine, session))
 
+    async def intake_example(request: Request) -> Response:
+        engine = workspace.intake(request.path_params["project_id"])
+        session = engine.load(request.path_params["session_id"])
+        if request.query_params.get("workflow", session.intent.workflow_id) != session.intent.workflow_id:
+            raise ValueError("This intake belongs to another workflow.")
+        return JSONResponse(await run_in_threadpool(review_example, engine, session, request.path_params["input_id"]))
+
     async def intake_action(request: Request) -> Response:
         project_id, session_id, action = (request.path_params[key] for key in ("project_id", "session_id", "action"))
         engine = workspace.intake(project_id)
@@ -406,7 +461,22 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                 raise ValueError("Wait for the workflow’s current operation to finish.")
 
         check_idle()
-        if action in {"advance", "feasibility", "build"}:
+        if action == "workflow-feedback":
+            feedback = IntakeFeedbackRequest.model_validate(await request.json())
+            if feedback.revision != session.revision:
+                raise ValueError("Review the latest workflow before sending feedback.")
+            check_idle()
+
+            def discuss(progress: Any) -> dict[str, Any]:
+                progress("Reviewing your workflow feedback")
+                updated = WorkflowAssistant(workspace.intake(project_id, live=True)).discuss(
+                    session_id, **feedback.model_dump(),
+                )
+                return {"revision": updated.revision}
+
+            job_id = f"intake-{uuid4().hex}"
+            return JSONResponse(jobs.submit(scope, job_id, "intake-workflow-feedback", discuss), status_code=202)
+        if action in {"advance", "feasibility", "build", "prepare"}:
             payload = IntakeReasoningRequest.model_validate(await request.json())
             if payload.revision != session.revision:
                 raise ValueError("Review the latest intake revision before proceeding.")
@@ -418,6 +488,17 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             check_idle()
             if engine.load(session_id).revision != session.revision:
                 raise ValueError("The files changed during validation. Review the updated intake before proceeding.")
+            if action == "prepare" and (session.assessment is None or session.input_changed):
+                raise ValueError("Assess the latest materials before preparing a proposal.")
+            staged = session.output_design_draft
+            suggested = (staged.design if staged else session.assessment.output_design_proposal
+                         if session.assessment else None)
+            accept_fields = action == "prepare" and payload.use_suggested_fields and suggested is not None
+            if (action != "advance" and session.needs_output_design
+                    and engine.current_feasibility(session) is None and not accept_fields):
+                raise ValueError("Confirm the output fields before checking feasibility or building.")
+            if action != "advance" and session.needs_evidence_route:
+                raise ValueError("Choose how runs get evidence before checking workflow feasibility or building.")
             if action == "build":
                 report = engine.current_feasibility(session)
                 if report is None or report.verdict != "pilot_ready":
@@ -438,17 +519,26 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                         if not updated.pending_resource_ids or updated.reasoning_calls >= updated.intent.limits.max_reasoning_calls:
                             break
                     return {"revision": updated.revision, "readiness": updated.readiness}
-                if action == "feasibility":
+                updated = session
+                if accept_fields and session.needs_output_design:
+                    updated = engine.confirm_output_design(
+                        session_id, suggested, revision=session.revision,
+                        out_of_scope_issue_ids=staged.out_of_scope_issue_ids if staged else (),
+                    )
+                if action == "feasibility" or (
+                    action == "prepare" and getattr(engine.current_feasibility(updated), "verdict", None) != "pilot_ready"
+                ):
                     progress("Checking the proposed workflow against available tools")
                     updated = workspace.intake(project_id, live=True).assess_feasibility(
-                        session_id, authorized=payload.authorized, expected_revision=session.revision,
+                        session_id, authorized=payload.authorized, expected_revision=updated.revision,
                     )
-                    return {"revision": updated.revision,
-                            "feasibility": updated.feasibility.model_dump(mode="json") if updated.feasibility else None}
+                    if action == "feasibility" or not updated.feasibility or updated.feasibility.verdict != "pilot_ready":
+                        return {"revision": updated.revision,
+                                "feasibility": updated.feasibility.model_dump(mode="json") if updated.feasibility else None}
                 return workspace.build_intake(
                     project_id, session_id, job_id,
                     acknowledge_pilot_assumptions=payload.acknowledge_pilot_assumptions, progress=progress,
-                    expected_revision=session.revision,
+                    expected_revision=updated.revision,
                 )
 
             return JSONResponse(jobs.submit(scope, job_id, f"intake-{action}", process), status_code=202)
@@ -548,6 +638,22 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             response = ScientistResponse.model_validate(await request.json())
             check_idle()
             session = engine.respond(session_id, response)
+        elif action == "output-design":
+            update = IntakeOutputDesignRequest.model_validate(await request.json())
+            check_idle()
+            session = engine.confirm_output_design(session_id, **update.model_dump(exclude={"design"}), design=update.design)
+        elif action == "plan-route":
+            change = IntakeEvidenceRouteRequest.model_validate(await request.json())
+            check_idle()
+            session = engine.set_evidence_route(session_id, change.route, revision=change.revision)
+        elif action == "apply-feedback":
+            change = ApplyIntakeFeedbackRequest.model_validate(await request.json())
+            check_idle()
+            session = await run_in_threadpool(WorkflowAssistant(engine).apply, session_id, **change.model_dump())
+        elif action == "example-scope":
+            update = IntakeExampleScopeRequest.model_validate(await request.json())
+            check_idle()
+            session = await run_in_threadpool(engine.set_example_scope, session_id, update.fields, revision=update.revision)
         elif action == "revise":
             update = IntakeRevisionRequest.model_validate(await request.json())
             check_idle()
@@ -616,7 +722,10 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         assert isinstance(metadata, RunRequest)
         target = scoped(request, project_id)
         target.project(project_id)
-        require_current_scope(project_id, target.load_package(project_id, metadata.digest))
+        package = target.load_package(project_id, metadata.digest)
+        require_current_scope(project_id, package)
+        if errors := scope_errors(package.extensions, metadata.parameters):
+            raise ValueError(" ".join(errors))
         if metadata.mode == "local" and not uploads:
             raise ValueError("Add a source document for the local run.")
         if metadata.mode == "replay" and (
@@ -629,14 +738,25 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             raise ValueError("Authorize the external geocoding transfer.")
         run_id = f"run-{metadata.request_id.hex}"
         task = ScientificTask(task_id=run_id, objective=metadata.objective, parameters=metadata.parameters)
-
+        review_digest = metadata.proposal_review_digest
+        if review_digest:
+            target.validate_proposal_launch(project_id, package, review_digest, metadata.mode, task)
+            require_current_intake_for_approval(workspace.intake(project_id), package)
+            if metadata.rounds != 1 or metadata.geocoding_contact or metadata.objective != package.objective:
+                raise ValueError("Approve and run starts one run with the task and evidence source in the proposal.")
+            if metadata.mode != "local" and not metadata.terminology:
+                raise ValueError("Provide the search terms for this proposed run.")
         def execute(progress: Any) -> dict[str, Any]:
             require_current_scope(project_id, target.load_package(project_id, metadata.digest))
+            if review_digest:
+                require_current_intake_for_approval(workspace.intake(project_id), package)
+                progress("Approving the reviewed workflow")
+                target.approve_proposal_launch(project_id, package, review_digest, metadata.mode, task)
             return target.run(
                 project_id, run_id, task=task, digest=metadata.digest,
                 mode=metadata.mode, uploads=uploads, terminology=metadata.terminology,
                 allowed_domains=metadata.allowed_domains, geocoding_contact=metadata.geocoding_contact,
-                rounds=metadata.rounds, progress=progress,
+                rounds=metadata.rounds, progress=progress, reviewed_proposal=bool(review_digest),
             )
 
         job = job_store(request).submit(job_scope(request, project_id), run_id, "run", execute)
@@ -742,6 +862,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         routes=[
             Route("/", home),
             Route("/assets/{asset}", assets),
+            Route("/api/app/quit", quit_app, methods=["POST"]),
             Route("/api/projects", projects, methods=["GET", "POST"]),
             Route("/api/intake-projects", guided_project, methods=["POST"]),
             Route(project + "/archive", archive_project, methods=["POST"]),
@@ -749,6 +870,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route(project + "/intakes", new_intake, methods=["POST"]),
             Route(project + "/conventions", confirm_conventions, methods=["POST"]),
             Route(project + "/intakes/{session_id}/materials", intake_materials),
+            Route(project + "/intakes/{session_id}/examples/{input_id}", intake_example),
             Route(project + "/intakes/{session_id}/{action}", intake_action, methods=["POST"]),
             Route(project + "/jobs/{job_id}", job_status),
             Route(project + "/revision", revise, methods=["POST"]),
@@ -787,7 +909,19 @@ def main() -> None:
                     target=webbrowser.open, args=(f"http://127.0.0.1:{args.port}",), daemon=True,
                 ).start()
 
-    BrowserServer(uvicorn.Config(app, host="127.0.0.1", port=args.port, proxy_headers=False)).run()
+    server = BrowserServer(uvicorn.Config(app, host="127.0.0.1", port=args.port, proxy_headers=False))
+
+    def request_shutdown() -> None:
+        if server.should_exit:
+            return
+        server.should_exit = True
+        # A stuck worker must not keep the workspace lock after an explicit quit.
+        watchdog = threading.Timer(8, os._exit, args=(0,))
+        watchdog.daemon = True
+        watchdog.start()
+
+    app.state.request_shutdown = request_shutdown
+    server.run()
 
 
 if __name__ == "__main__":

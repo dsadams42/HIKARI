@@ -11,6 +11,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from hikari.persistence.repository import ScientificRepository
+from hikari.projects.output_design import OutputDesign
 from hikari.review.models import ExportManifest, InvalidReviewTransition, ReviewStatus
 from hikari.review.service import ReviewService
 
@@ -38,7 +39,10 @@ class ScientificExporter:
         output_schema: dict[str, Any],
         workflow_run_id: str,
         fixed_evidence: dict[str, Any] | None = None,
+        output_design: OutputDesign | None = None,
     ) -> ExportManifest:
+        if output_design is not None:
+            output_schema = output_design.export_schema()
         Draft202012Validator.check_schema(output_schema)
         destination.mkdir(parents=True, exist_ok=True)
         grouped: dict[str, list[Any]] = {name: [] for name in _EXPORT_GROUPS.values()}
@@ -66,7 +70,7 @@ class ScientificExporter:
 
         properties = list(output_schema.get("properties", {}))
         records = {
-            name: self._records_for(
+            name: self._designed_records(observations, output_design) if output_design else self._records_for(
                 observations,
                 include_entity_id="entity_id" in properties,
                 include_evidence_fragment_ids="evidence_fragment_ids" in properties,
@@ -91,7 +95,12 @@ class ScientificExporter:
                 json.dumps(group_records, indent=2, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
-            self._write_csv(csv_path, group_records, properties)
+            csv_records = (
+                [{name: json.dumps(value, ensure_ascii=False) if isinstance(value, list) else value
+                  for name, value in record.items()} for record in group_records]
+                if output_design else group_records
+            )
+            self._write_csv(csv_path, csv_records, properties)
             files[f"{group}_json"] = json_path.name
             files[f"{group}_csv"] = csv_path.name
 
@@ -117,6 +126,29 @@ class ScientificExporter:
             manifest.model_dump_json(indent=2) + "\n", encoding="utf-8"
         )
         return manifest
+
+    def _designed_records(self, observations: list[Any], design: OutputDesign) -> list[dict[str, Any]]:
+        """Keep each scientific observation and its own citations together."""
+        fields = {field.name: field for field in design.fields}
+        records = []
+        for observation in observations:
+            field = fields.get(observation.attribute_id)
+            if field is None:
+                continue
+            record = {design.entity_id_column: observation.entity_id} if design.entity_id_column else {}
+            record[field.name] = observation.value
+            if field.include_source:
+                sources = []
+                for fragment_id in dict.fromkeys(observation.evidence_fragment_ids):
+                    fragment = self.repository.get_fragment(fragment_id)
+                    artifact = self.repository.get_artifact(fragment.artifact_id)
+                    sources.append({
+                        "source_uri": artifact.source_uri, "fragment_id": fragment_id,
+                        "locator": fragment.location.model_dump(mode="json", exclude_none=True),
+                    })
+                record[field.source_column] = sources
+            records.append(record)
+        return records
 
     @staticmethod
     def _records_for(

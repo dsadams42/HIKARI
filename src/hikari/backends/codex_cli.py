@@ -24,6 +24,7 @@ from hikari.core.contracts import (
     TraceEvent,
     ValidationReport,
 )
+from hikari.core.processes import run_process
 
 
 Runner = Callable[[list[str], str, float], subprocess.CompletedProcess[str]]
@@ -75,16 +76,7 @@ class CodexCliConfig:
 def _default_runner(
     args: list[str], input_text: str, timeout_seconds: float
 ) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        args,
-        input=input_text,
-        text=True,
-        encoding="utf-8",
-        capture_output=True,
-        timeout=timeout_seconds,
-        check=False,
-        shell=False,
-    )
+    return run_process(args, input_text, timeout_seconds)
 
 
 def _terminal_failure(
@@ -123,14 +115,7 @@ class CodexCliBackend(ReasoningBackend):
 
     def _detect_version(self) -> str:
         try:
-            completed = subprocess.run(
-                [self.config.executable, "--version"],
-                text=True,
-                capture_output=True,
-                timeout=10,
-                check=False,
-                shell=False,
-            )
+            completed = run_process([self.config.executable, "--version"], None, 10)
         except (OSError, subprocess.TimeoutExpired):
             return "unavailable"
         version = completed.stdout.strip() or completed.stderr.strip()

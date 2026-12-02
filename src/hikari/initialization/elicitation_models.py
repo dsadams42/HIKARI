@@ -8,8 +8,10 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.demonstrations.coverage import ScopeField
 from hikari.initialization.models import OnboardingMode
-from hikari.initialization.workflow_plan_models import WorkflowFeasibilityReport
+from hikari.initialization.workflow_plan_models import EvidenceRoute, WorkflowFeasibilityReport
+from hikari.projects.output_design import OutputDesign
 
 
 Id = Annotated[str, Field(pattern=IDENTIFIER_PATTERN, max_length=100)]
@@ -77,6 +79,9 @@ class IntakeInput(IntakeModel):
     desired_deliverables: tuple[Deliverable, ...] = Field(default=(), max_length=7)
     mode: OnboardingMode = OnboardingMode.OBJECTIVE_DRIVEN
     allow_live_evidence: bool = False
+    evidence_route: EvidenceRoute | None = None
+    output_design: OutputDesign | None = None
+    example_scope_fields: tuple[ScopeField, ...] | None = Field(default=None, max_length=2)
     limits: IntakeLimits = Field(default_factory=IntakeLimits)
 
     @model_validator(mode="after")
@@ -187,6 +192,12 @@ class ResourceReview(IntakeModel):
     reason: str = Field(min_length=1, max_length=240)
 
 
+class EvidenceRouteProposal(IntakeModel):
+    route: EvidenceRoute
+    reason: Text
+    supporting_refs: tuple[Id, ...] = Field(default=(), max_length=8)
+
+
 class Understanding(IntakeModel):
     understanding: Text
     deliverables: tuple[Deliverable, ...] = Field(max_length=8)
@@ -199,6 +210,8 @@ class Understanding(IntakeModel):
     variable_parameters: tuple[Text, ...] = Field(default=(), max_length=12)
     completion_criteria: tuple[Text, ...] = Field(default=(), max_length=12)
     exploratory_objective: Text | None = None
+    evidence_route_proposal: EvidenceRouteProposal | None = None
+    output_design_proposal: OutputDesign | None = None
     proposed_resolutions: tuple[ResolutionCandidate, ...] = Field(default=(), max_length=12)
     resource_reviews: tuple[ResourceReview, ...] = Field(default=(), max_length=MAX_INTAKE_RESOURCES)
 
@@ -206,6 +219,8 @@ class Understanding(IntakeModel):
         payload = self.model_dump(mode="json")
         for key in ("proposed_resolutions", "resource_reviews"):
             payload[key] = [entry for entry in payload[key] if entry["resource_id"] in eligible_resource_ids]
+        if self.evidence_route_proposal and set(self.evidence_route_proposal.supporting_refs) - eligible_resource_ids:
+            payload["evidence_route_proposal"] = None
         return payload
 
     @model_validator(mode="after")
@@ -273,6 +288,57 @@ class ScientificTaskBrief(IntakeModel):
     feasibility: WorkflowFeasibilityReport | None = None
 
 
+WorkflowStage = Literal["materials", "coverage", "outputs", "plan", "readiness", "approval"]
+
+
+class EvidenceRouteEdit(IntakeModel):
+    kind: Literal["evidence_route"]
+    route: EvidenceRoute
+
+
+class ResourceRoleEdit(IntakeModel):
+    kind: Literal["resource_role"]
+    resource_id: Id
+    role: Role
+
+
+class ExampleScopeEdit(IntakeModel):
+    kind: Literal["example_scope"]
+    fields: tuple[ScopeField, ...] | None = Field(max_length=2)
+
+
+class IntentTextEdit(IntakeModel):
+    kind: Literal["intent_text"]
+    field: Literal["objective", "context", "downstream_use"]
+    value: str = Field(max_length=7000)
+
+
+class OutputDesignEdit(IntakeModel):
+    kind: Literal["output_design"]
+    design: OutputDesign
+    out_of_scope_issue_ids: tuple[Id, ...] = Field(default=(), max_length=16)
+
+
+WorkflowEdit = EvidenceRouteEdit | ResourceRoleEdit | ExampleScopeEdit | IntentTextEdit | OutputDesignEdit
+
+
+class WorkflowFeedbackReply(IntakeModel):
+    message: Text
+    edit: WorkflowEdit | None = None
+
+
+class WorkflowFeedbackTurn(IntakeModel):
+    turn_id: Id
+    stage: WorkflowStage
+    step_id: Id | None = None
+    message: Text
+    reply: WorkflowFeedbackReply
+    review_revision: int = Field(ge=1)
+    resource_refs: tuple[Id, ...] = Field(default=(), max_length=MAX_INTAKE_RESOURCES)
+    transfer_scope_revision: int = Field(ge=0)
+    applied: bool = False
+
+
 class IntakeSession(IntakeModel):
     session_id: Id
     revision: int = 1
@@ -287,6 +353,8 @@ class IntakeSession(IntakeModel):
     project_conventions: ProjectConventions = Field(default_factory=ProjectConventions)
     reasoning_calls: int = 0
     feasibility_calls: int = 0
+    feedback_turns: tuple[WorkflowFeedbackTurn, ...] = ()
+    output_design_draft: OutputDesignEdit | None = None
     feasibility: WorkflowFeasibilityReport | None = None
     pending_call: int | None = None
     input_changed: bool = True
@@ -295,6 +363,32 @@ class IntakeSession(IntakeModel):
     last_usage: dict[str, int | None] | None = None
     last_error: str | None = None
     last_warnings: tuple[str, ...] = ()
+
+    @property
+    def needs_output_design(self) -> bool:
+        return bool(
+            self.output_design_draft
+            or (self.assessment and "observations" in self.assessment.deliverables and self.intent.output_design is None)
+        )
+
+    @property
+    def planned_evidence_route(self) -> EvidenceRoute | None:
+        if self.intent.evidence_route is not None:
+            return self.intent.evidence_route
+        proposal = self.assessment.evidence_route_proposal if self.assessment and not self.input_changed else None
+        if proposal and (proposal.supporting_refs or self.intent.objective or self.intent.context):
+            eligible = {item.resource_id for item in self.resources if item.eligible_for_reasoning}
+            if set(proposal.supporting_refs) <= eligible:
+                return proposal.route
+        return None
+
+    @property
+    def needs_evidence_route(self) -> bool:
+        return self.planned_evidence_route is None and bool(
+            self.assessment and set(self.assessment.operations) & {
+                "information_discovery", "information_acquisition", "document_parsing", "evidence_extraction",
+            }
+        )
 
     @property
     def pending_resource_ids(self) -> tuple[str, ...]:

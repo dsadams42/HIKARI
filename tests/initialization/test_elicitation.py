@@ -53,6 +53,8 @@ def test_blocking_question_survives_model_omission_and_unknown_answer(tmp_path: 
     s = reopened.advance(s.session_id, authorized=True)
     assert s.readiness == "ready_for_candidate"
     assert len(reopened.history(s.session_id)) >= 8
+    assert not s.unresolved
+    assert reopened.response_questions(s) == {"stable-keys": "How should a split affect stable keys?"}
 
 
 def test_evaluation_resources_are_excluded_and_failed_calls_consume_budget(tmp_path: Path):

@@ -1,5 +1,47 @@
 # HIKARI Development Log
 
+## 2026-12-02 — Staged workflow workbench
+
+- Simplified the browser workbench to assessment, questions, proposal, and run
+  progress. Combined feasibility and build in proposal preparation, and added
+  one-click approval and launch for a reviewed single run, including planned web search.
+- Recorded a live guided pilot where web search returned four leads and the
+  ranking filter selected none. The [failure note](guided_pilot_failure.md)
+  describes the proposed testing and revision workflow before tested approval.
+
+- Recognized built-in task binding in readiness and treated its parameters as run inputs. Rechecked existing proposals against the current verifier when their scientific inputs matched.
+
+- Added an Output fields stage for scientist confirmation before planning. Confirmed fields limit induction and extraction and drive exports with a source column per selected value.
+- Connected chat feedback to editable Output fields drafts and included proposed scope exclusions in the same review.
+
+- Suggested recognized context files alongside historical pairs in the Materials stage, including files already saved without a role.
+
+- Put materials, coverage, the inspectable plan graph, readiness, and approval in the main workspace.
+- Added a post-assessment evidence-route decision and inferred an observations deliverable when appropriate.
+- Added stage-aware discussion and explicit application of typed intake edits.
+- Kept live execution authorization and scientific approval separate from the planned route.
+
+## 2026-12-02 — Demonstration coverage
+
+- Added a local matrix of paired task examples with output, evidence, and review summaries.
+- Made intake describe the workflow it can draft from the examples and moved optional
+  requests for new cases out of the required question flow.
+- Recorded observed scope combinations and demonstration references in guided packages.
+  The task form and execution preflight require explicit values within that scope.
+
+## 2026-12-02 — Conversational intake
+
+- Replaced intake question disclosures with a conversation that reports file
+  assessment progress and presents one required decision at a time.
+- Preserved question and answer history across reloads and added direct actions
+  for answer correction, file review, and workflow planning.
+
+## 2026-12-02 — Browser quit
+
+- Added a confirmed Quit HIKARI action that records interrupted jobs, stops owned
+  provider processes, and releases the workspace lock. The browser attempts to
+  close the current tab after the server acknowledges the request.
+
 ## 2026-12-02 — Scientific working state
 
 - Added collection-scoped derivation and revalidation over the existing scientific repository.

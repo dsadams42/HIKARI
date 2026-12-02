@@ -13,6 +13,7 @@
     <header class="masthead">
       <a class="brand" href="#start"><img src="/assets/emblem.svg" alt="" width="34" height="34"><strong>HIKARI</strong></a>
       <span class="masthead-note">Research workbench</span>
+      <button id="quit-hikari" class="masthead-quit" type="button">Quit HIKARI</button>
     </header>
     <nav id="workspace-navigation" aria-label="Workspace" class="workspace-nav">
       <a href="#start">New project</a>
@@ -22,6 +23,10 @@
   </div>
   <main>
     <div id="notice" role="alert" hidden></div>
+    <section id="quit-state" class="hero" hidden>
+      <h1 tabindex="-1">HIKARI is shutting down</h1>
+      <p>You can close this tab.</p>
+    </section>
     <section id="start" class="view">
       <div class="hero">
         <h1>Build a scientific workflow</h1>

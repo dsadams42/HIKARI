@@ -36,8 +36,9 @@ from hikari.initialization.models import (
     ClarificationQuestion,
     ProjectInitializationRequest,
 )
-from hikari.initialization.schemas import FormulationProposal, MethodologyAlternative
+from hikari.initialization.schemas import AttributeProposal, FormulationProposal, MethodologyAlternative
 from hikari.projects.loader import package_digest
+from hikari.projects.output_design import OUTPUT_DESIGN_KEY, OutputDesign
 from hikari.projects.models import (
     CapabilityGap,
     ConditionalRequirement,
@@ -106,7 +107,9 @@ class ProjectFormulationService:
                 "Interpret the scientist's objective as intent, not executable authority. "
                 "Propose an inspectable scientific methodology, preserve plausible "
                 "alternatives, and ask only high-impact clarification questions. "
-                "Do not claim that proposed methods are validated or confirmed."
+                "Do not claim that proposed methods are validated or confirmed. "
+                "If the scientific brief contains an output_design, use its named measurements and scope. "
+                "Identifier and source columns will be generated from the reviewed observations."
             ),
             output_schema=FormulationProposal.model_json_schema(),
             context={
@@ -168,6 +171,19 @@ class ProjectFormulationService:
             )
         try:
             proposal = FormulationProposal.model_validate(result.structured_output)
+            confirmed = (scientific_task_brief or {}).get("intent", {}).get(OUTPUT_DESIGN_KEY)
+            if confirmed is not None:
+                design = OutputDesign.model_validate(confirmed)
+                attributes = {item.attribute_id: item for item in proposal.attributes}
+                proposal = proposal.model_copy(update={
+                    "attributes": tuple(
+                        AttributeProposal(
+                            attribute_id=item.name, json_type=item.data_type,
+                            description=item.description or item.name,
+                            unit=attributes[item.name].unit if item.name in attributes else "",
+                        ) for item in design.fields
+                    ),
+                })
             outcome = self._assemble(request, proposal, result)
         except Exception as exc:
             raise FormulationError(

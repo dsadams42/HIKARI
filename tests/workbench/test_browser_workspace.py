@@ -2,8 +2,10 @@ from pathlib import Path
 from contextlib import closing
 import http.client
 import json
+import os
 import socket
 import sqlite3
+import sys
 import threading
 import time
 from uuid import uuid4
@@ -14,7 +16,7 @@ import uvicorn
 from hikari.backends.mock import MockReasoningBackend
 from hikari.workbench.browser.jobs import Jobs
 from hikari.workbench.browser.materials import Upload, UploadRole, prepare_materials
-from hikari.workbench.browser.server import create_app
+from hikari.workbench.browser.server import _workspace_lock, create_app
 
 
 def test_mixed_materials_keep_pairs_and_downstream_requirements_separate(tmp_path: Path) -> None:
@@ -65,12 +67,109 @@ def test_workbench_restart_surfaces_interrupted_job(tmp_path: Path) -> None:
         reopened.close()
 
 
-def synthetic_backend(exposed):
+def test_quit_interrupts_running_jobs_and_cancels_queued_jobs(tmp_path: Path) -> None:
+    jobs = Jobs(tmp_path)
+    started = [threading.Event(), threading.Event()]
+    release = threading.Event()
+    queued_started = threading.Event()
+
+    def work(progress, ready):
+        ready.set()
+        assert release.wait(5)
+        progress("Finishing")
+        return {"finished": True}
+
+    try:
+        for index, ready in enumerate(started):
+            jobs.submit(f"project-{index}", f"job-{index}", "run", lambda progress, ready=ready: work(progress, ready))
+        assert all(ready.wait(3) for ready in started)
+        jobs.submit("project-2", "job-2", "run", lambda progress: queued_started.set() or {})
+        assert jobs.interrupt() == 3
+        assert jobs.interrupt() == 0
+        with pytest.raises(ValueError, match="shutting down"):
+            jobs.submit("project-3", "job-3", "run", lambda progress: {})
+    finally:
+        release.set()
+        jobs.close()
+    assert not queued_started.is_set()
+    for index in range(3):
+        assert jobs.get(f"project-{index}", f"job-{index}")["state"] == "interrupted"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="This regression checks POSIX process groups.")
+def test_quit_stops_owned_command_and_its_child(tmp_path: Path) -> None:
+    from hikari.core.processes import run_process
+
+    jobs = Jobs(tmp_path)
+    marker = tmp_path / "child-started"
+    returned = threading.Event()
+    child = "import time; time.sleep(4)"
+    command = (
+        "from pathlib import Path; import subprocess, sys, time; "
+        f"subprocess.Popen([sys.executable, '-c', {child!r}]); "
+        "Path(sys.argv[1]).touch(); time.sleep(4)"
+    )
+
+    def work(progress):
+        try:
+            run_process([sys.executable, "-c", command, str(marker)], "", 5)
+        finally:
+            returned.set()
+        return {}
+
+    try:
+        jobs.submit("project-station", "job-station", "run", work)
+        for _ in range(125):
+            if marker.is_file():
+                break
+            time.sleep(0.02)
+        assert marker.is_file()
+        assert jobs.interrupt() == 1
+        # The child inherits the command's output pipes.
+        assert returned.wait(2)
+        assert jobs.get("project-station", "job-station")["state"] == "interrupted"
+    finally:
+        jobs.close()
+
+
+def synthetic_backend(exposed, *, include_binding=False):
     def respond(request):
+        if "-feedback-" in request.request_id:
+            context = request.context
+            message = context["scientist_message"]
+            if "Rename the output" in message:
+                return {"message": "Use a stable site ID and a cited temperature.", "edit": {
+                    "kind": "output_design",
+                    "design": {
+                        "entity_id_column": "site_id",
+                        "fields": [{
+                            "name": "air_temperature", "data_type": "number", "include_source": True,
+                            "historical_column": "unavailable" if "unavailable" in message else None,
+                        }],
+                        "scope_note": "Calibration decisions are outside this pilot.",
+                    },
+                    "out_of_scope_issue_ids": ["calibration"],
+                }}
+            if "source-note.txt" in message:
+                resource = next(item for item in context["resources"] if item["path"] == "source-note.txt")
+                return {"message": "This is a method note.", "edit": {
+                    "kind": "resource_role", "resource_id": resource["resource_id"], "role": "context",
+                }}
+            return {"message": "Add discovery and retrieval before parsing.", "edit": {
+                "kind": "evidence_route", "route": "live",
+            }}
         if "-feasibility-" in request.request_id:
-            return {"summary": "Read one supplied document.", "evidence_mode": "local", "steps": [
+            live = request.context["planned_evidence_route"] == "live"
+            return {"summary": "Find and read a station report." if live else "Read one supplied document.",
+                    "evidence_mode": "live" if live else "local", "steps": [
+                *([{"step_id": "bind", "capability_id": "task_binding", "purpose": "Bind the run parameters.",
+                    "depends_on": []}] if include_binding else []),
+                *([{"step_id": "discover", "capability_id": "information_discovery", "purpose": "Find a report.",
+                    "depends_on": []},
+                   {"step_id": "retrieve", "capability_id": "information_acquisition", "purpose": "Retrieve the report.",
+                    "depends_on": ["discover"]}] if live else []),
                 {"step_id": "parse", "capability_id": "document_parsing", "purpose": "Parse supplied evidence.",
-                 "depends_on": []},
+                 "depends_on": ["retrieve"] if live else []},
                 {"step_id": "read", "capability_id": "evidence_extraction", "purpose": "Read a cited measurement.",
                  "depends_on": ["parse"]},
             ]}
@@ -82,8 +181,22 @@ def synthetic_backend(exposed):
                     "requirement_id": "temperature-kind", "dimension": "scientific_semantics",
                     "knowledge_type": "semantic", "statement": "Extract a reported value.",
                     "origin": "model_proposal", "scope": "workflow",
-                }], "issues": [], "resource_requests": [],
+                }], "issues": [{
+                    "issue_id": "calibration", "question": "Which calibration should be used?",
+                    "severity": "blocking", "impact": 80, "why": "Calibration affects comparability.",
+                    "dimension": "scientific_semantics", "knowledge_type": "semantic",
+                    "requirement": "Select a calibration.",
+                    "alternatives": [
+                        {"interpretation": "Use absolute readings.", "consequence": "Preserve the recorded value."},
+                        {"interpretation": "Use relative readings.", "consequence": "Apply a baseline."},
+                    ],
+                }] if request.context["intent"]["objective"] == "Draft output fields." else [],
+                "resource_requests": [],
                 "acceptance_checks": ["Report only supported measurements."],
+                "output_design_proposal": {
+                    "entity_id_column": "station_id",
+                    "fields": [{"name": "temperature", "data_type": "number", "include_source": True}],
+                },
                 "resource_reviews": [
                     {"resource_id": item["resource_id"], "suggested_role": "data_dictionary",
                      "usefulness": "supporting", "reason": "Describes the meaning of a reported value."}
@@ -137,7 +250,8 @@ def synthetic_backend(exposed):
 def browser_api(tmp_path: Path):
     """Drive the real loopback server without external model or provider calls."""
     exposed = []
-    app = create_app(tmp_path, backend_factory=lambda _: synthetic_backend(exposed))
+    app = create_app(tmp_path, backend_factory=lambda _: synthetic_backend(exposed, include_binding=True))
+    app.state.request_shutdown = lambda: setattr(server, "should_exit", True)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -190,12 +304,12 @@ def browser_api(tmp_path: Path):
             assert not thread.is_alive()
 
 
-def _finished(send, url: str) -> dict:
+def _finished(send, url: str, *, expected_state: str = "finished") -> dict:
     for _ in range(150):
         status, payload = send("GET", url)
         assert status == 200, payload
         if payload["state"] not in {"queued", "running"}:
-            assert payload["state"] == "finished", payload
+            assert payload["state"] == expected_state, payload
             return payload
         time.sleep(0.03)
     pytest.fail("Browser job did not finish")
@@ -206,11 +320,28 @@ def test_browser_serves_workbench_modules(browser_api) -> None:
     assert b'type="module"' in send("GET", "/")[1]
     _, app = send("GET", "/assets/app.js")
     for name, export in (("workflow-diagram.mjs", b"function workflowDiagram"),
-                         ("upload-files.mjs", b"function droppedFiles")):
+                         ("upload-files.mjs", b"function droppedFiles"),
+                         ("intake-conversation.mjs", b"function intakeConversation")):
         assert f'from "./{name}"'.encode() in app
         status, script = send("GET", f"/assets/{name}")
         assert status == 200
         assert export in script
+
+
+def test_browser_quit_is_local_and_releases_the_workspace(browser_api, tmp_path: Path) -> None:
+    send, _ = browser_api
+    assert b"Quit HIKARI" in send("GET", "/")[1]
+    assert send("POST", "/api/app/quit", data={}, origin="https://unrelated.test")[0] == 403
+    status, payload = send("POST", "/api/app/quit", data={})
+    assert status == 202 and payload == {"shutting_down": True, "interrupted_jobs": 0}
+    for _ in range(125):
+        try:
+            with _workspace_lock(tmp_path.resolve()):
+                break
+        except RuntimeError:
+            time.sleep(0.02)
+    else:
+        pytest.fail("HIKARI did not release the workspace lock.")
 
 
 @pytest.mark.parametrize("action", ["attach", "explore"])
@@ -302,7 +433,18 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     assert state["intake"]["readiness"] == "ready_for_candidate"
     status, blocked = send("POST", action + "/build", data={"revision": state["intake"]["revision"], "authorized": True})
     assert status == 400 and "feasibility" in blocked["error"]
-    status, job = send("POST", action + "/feasibility", data={"revision": state["intake"]["revision"], "authorized": True})
+    status, blocked = send("POST", action + "/feasibility", data={"revision": state["intake"]["revision"], "authorized": True})
+    assert status == 400 and "output fields" in blocked["error"]
+    design = state["intake"]["assessment"]["output_design_proposal"]
+    status, designed = send("POST", action + "/output-design", data={
+        "revision": state["intake"]["revision"], "design": design,
+    })
+    assert status == 200 and not designed["needs_output_design"], designed
+    status, blocked = send("POST", action + "/feasibility", data={"revision": designed["revision"], "authorized": True})
+    assert status == 400 and "how runs get evidence" in blocked["error"]
+    status, scoped = send("POST", action + "/plan-route", data={"revision": designed["revision"], "route": "local"})
+    assert status == 200, scoped
+    status, job = send("POST", action + "/feasibility", data={"revision": scoped["revision"], "authorized": True})
     assert status == 202, job
     _finished(send, prefix + "/jobs/" + job["id"] + workflow)
     _, state = send("GET", prefix + workflow)
@@ -319,6 +461,7 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     assert saved["workflow_id"] == "daily-readings"
     assert saved["saved_at"] and not saved["archived"]
     assert package["extensions"]["scientific_intent"]["workflow_id"] == "daily-readings"
+    assert "task_binding" not in package["extensions"]["scientific_intent"]["intake_capability_gaps"]
     assert package["extensions"]["scientific_intent"]["feasibility_basis_sha256"] == state["intake"]["feasibility"]["basis_sha256"]
     workflow_review = state["candidate_workflow_review"]
     assert [item["capability_id"] for item in workflow_review["operations"]] == [
@@ -379,6 +522,14 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
         "action": "accept", "actor": "reader", "rationale": "Verified the fictional pilot source.",
     })
     assert status == 200, review
+    status, export = send("POST", prefix + "/runs/" + job["id"] + "/export" + workflow, data={})
+    assert status == 200, export
+    status, payload = send("GET", export["downloads"]["accepted_json"] + workflow)
+    assert status == 200
+    rows = json.loads(payload)
+    assert len(rows) == 1
+    assert set(rows[0]) == {"station_id", "temperature", "temperature_source"}
+    assert rows[0]["temperature_source"][0]["source_uri"] == "upload:unseen-station.txt"
     status, response = send("POST", prefix + "/approve" + workflow, data={
         "digest": state["candidate_digest"], "actor": "reader", "rationale": "Approved after reviewing the pilot.",
         "workflow_review_digest": workflow_review["digest"],
@@ -455,7 +606,7 @@ def test_browser_reviews_historical_material_before_allowing_model_assessment(br
     source_id = updated["resources"][0]["resource_id"]
     status, updated = send("POST", endpoint + "/replace", data={
         "revision": updated["revision"], "resource_id": source_id,
-    }, files=[("source-task.json", b'{"region":"north"}')])
+    }, files=[("source-task.json", b'{"region":"north","sampling_method":"direct"}')])
     assert status == 200, updated
     replacement = next(entry for entry in updated["resources"] if entry["resource"]["name"] == "source-task.json")
     assert replacement["resource"]["source_path"] == "reports/north/source-task.json"
@@ -464,7 +615,29 @@ def test_browser_reviews_historical_material_before_allowing_model_assessment(br
         "revision": updated["revision"], "resource_ids": [replacement["resource_id"]], "transfer_allowed": True,
     })
     assert status == 200, updated
-    assert send("GET", endpoint + "/materials")[1]["pairs"][0]["status"] == "complete"
+    report = send("GET", endpoint + "/materials")[1]
+    assert report["pairs"][0]["status"] == "complete"
+    example, = report["example_coverage"]["examples"]
+    url = endpoint + "/examples/" + example["input_resource_id"]
+    status, preview = send("GET", url)
+    assert status == 200, preview
+    assert json.loads(preview["input_preview"])["sampling_method"] == "direct"
+    assert preview["representative_rows"][0]["values"]["temperature"] == "12"
+    status, scoped = send("POST", endpoint + "/example-scope", data={
+        "revision": updated["revision"], "fields": ["region", "sampling_method"],
+    })
+    assert status == 200, scoped
+    assert scoped["reasoning_calls"] == 0
+    assert send("GET", endpoint + "/materials")[1]["example_coverage"]["scope_fields"] == ["region", "sampling_method"]
+    status, error = send("POST", endpoint + "/example-scope", data={
+        "revision": updated["revision"], "fields": None,
+    })
+    assert status == 400, error
+    status, scoped = send("POST", endpoint + "/transfer", data={
+        "revision": scoped["revision"], "resource_ids": [example["input_resource_id"]], "transfer_allowed": False,
+    })
+    assert status == 200, scoped
+    assert send("GET", url)[0] == 404
 
 
 @pytest.mark.parametrize("objective", ["", "Collect cited field measurements."])
@@ -473,6 +646,7 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     from hikari.initialization.elicitation_models import IntakeResource
     from hikari.initialization.guided import build_guided_workflow
     from hikari.initialization.models import OnboardingMode
+    from hikari.projects.output_design import OutputDesign
 
     observed = []
     base_backend = synthetic_backend(observed)
@@ -494,21 +668,33 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
         project_id="station-project", workflow_id="readings", objective=objective, mode=mode,
     ))
     for name, role, content in (
-        ("earlier.json", "historical_input", b'{"region": "fictional"}'),
-        ("records.csv", "historical_output", b"temperature\n12\n"),
+        ("earlier.json", "historical_input", b'{"region": "fictional", "sampling_method": "direct"}'),
+        ("records.csv", "historical_output", b"temperature,internal_status\n12,provisional\n"),
         ("review.txt", None, b"Observed value appears in the station report."),
     ):
         session = engine.attach(session.session_id, IntakeResource.model_validate({
             "name": name, "roles": [role] if role else [], "pair": "earlier" if role else "",
             "transfer_allowed": True,
         }), content)
-    engine.advance(session.session_id, authorized=True)
+    session = engine.advance(session.session_id, authorized=True)
+    session = engine.confirm_output_design(session.session_id, OutputDesign.model_validate({
+        "entity_id_column": "station_id",
+        "fields": [{"name": "reading", "data_type": "number", "historical_column": "temperature"}],
+    }), revision=session.revision)
     engine.assess_feasibility(session.session_id, authorized=True)
     outcome, brief = build_guided_workflow(
         engine, session.session_id, project_name="Fictional project", authorized=True,
         acknowledge_pilot_assumptions=False, output=tmp_path / "candidate", backend=backend,
     )
     assert outcome.mode == mode and outcome.package.demonstration_ids
+    assert set(outcome.package.output_schema["properties"]) == {"reading"}
+    assert outcome.package.extensions["output_design"]["entity_id_column"] == "station_id"
+    assert observed[0]["demonstrations"][0]["representative_output_records"][0]["values"] == {"reading": "12"}
+    scope = outcome.package.extensions["demonstration_scope"]
+    assert scope["fields"] == ["sampling_method"]
+    assert scope["cases"] == [{"values": ["direct"], "demonstration_ids": list(outcome.package.demonstration_ids)}]
+    variable, = [item for item in outcome.package.task_variables if item.input_path == "sampling_method"]
+    assert variable.required and variable.observed_values == ("direct",)
     assert observed[0]["scientific_task_brief"]["session_id"] == brief.session_id
     assert [item["name"] for item in observed[0]["supporting_materials"]] == ["review.txt"]
     assert "station report" in observed[0]["supporting_materials"][0]["excerpts"]
@@ -690,3 +876,220 @@ def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None
     assert revisited["active"]["package_digest"] == project["candidate_digest"]
     assert send("GET", run_path)[1]["package_version"] == "0.1.0"
     assert "Keep missing readings separate from zero." in exposed[-1]["supplementary_context"]
+
+
+def test_workbench_feedback_revises_selected_stage_without_expanding_permissions(browser_api):
+    send, _ = browser_api
+    status, intake = send("POST", "/api/intake-projects", data={
+        "name": "Source route", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "sources", "objective": "Collect cited measurements."},
+    })
+    assert status == 201
+    prefix = f"/api/projects/{intake['intent']['project_id']}"
+    workflow = "?workflow=sources"
+    action = prefix + "/intakes/" + intake["session_id"]
+    status, intake = send("POST", action + "/attach", data={
+        "name": "source-note.txt", "roles": [], "transfer_allowed": False,
+    }, files=[("source-note.txt", b"LOCAL-ONLY CONTENT")])
+    assert status == 200
+    status, job = send("POST", action + "/advance", data={"revision": intake["revision"], "authorized": True})
+    assert status == 202, job
+    _finished(send, prefix + "/jobs/" + job["id"] + workflow)
+
+    def state():
+        return send("GET", prefix + workflow)[1]["intake"]
+
+    def revision():
+        return state()["revision"]
+
+    def discuss(stage, message, step_id=None):
+        status, job = send("POST", action + "/workflow-feedback", data={
+            "revision": revision(), "authorized": True, "stage": stage, "message": message, "step_id": step_id,
+        })
+        assert status == 202, job
+        _finished(send, prefix + "/jobs/" + job["id"] + workflow)
+        return state()["feedback_turns"][-1]
+
+    def apply(turn):
+        status, updated = send("POST", action + "/apply-feedback", data={
+            "revision": revision(), "turn_id": turn["turn_id"],
+        })
+        assert status == 200, updated
+        return updated
+
+    assert send("POST", action + "/output-design", data={
+        "revision": revision(), "design": state()["assessment"]["output_design_proposal"],
+    })[0] == 200
+    assert send("POST", action + "/plan-route", data={"revision": revision(), "route": "local"})[0] == 200
+    status, job = send("POST", action + "/feasibility", data={"revision": revision(), "authorized": True})
+    assert status == 202, job
+    _finished(send, prefix + "/jobs/" + job["id"] + workflow)
+    turn = discuss("plan", "I expected web calls to find sources.", "parse")
+    assert state()["feasibility"]["proposal"]["evidence_mode"] == "local"
+    updated = apply(turn)
+    assert updated["planned_evidence_route"] == "live"
+    assert not updated["intent"]["allow_live_evidence"]
+    steps = updated["feasibility"]["steps"]
+    assert [item["step"]["capability_id"] for item in steps[:4]] == [
+        "task_binding", "information_discovery", "information_acquisition", "document_parsing",
+    ]
+    assert steps[1]["step"]["depends_on"] == ["bind"]
+
+    turn = discuss("materials", "Classify source-note.txt as context.")
+    updated = apply(turn)
+    resource, = updated["resources"]
+    assert resource["resource"]["roles"] == ["context"]
+    assert resource["resource"]["transfer_allowed"] is False
+    assert updated["feasibility_stale"]
+
+
+def test_chat_stages_output_fields_and_leaves_the_scope_decision_for_confirmation(browser_api):
+    send, _ = browser_api
+    status, intake = send("POST", "/api/intake-projects", data={
+        "name": "Output fields chat", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "observations", "objective": "Draft output fields."},
+    })
+    assert status == 201
+    prefix = f"/api/projects/{intake['intent']['project_id']}"
+    workflow = "?workflow=observations"
+    action = prefix + "/intakes/" + intake["session_id"]
+
+    def state():
+        return send("GET", prefix + workflow)[1]["intake"]
+
+    def send_feedback(message):
+        status, job = send("POST", action + "/workflow-feedback", data={
+            "revision": state()["revision"], "stage": "outputs", "message": message, "authorized": True,
+        })
+        assert status == 202, job
+        return prefix + "/jobs/" + job["id"] + workflow
+
+    status, job = send("POST", action + "/advance", data={"revision": intake["revision"], "authorized": True})
+    assert status == 202, job
+    _finished(send, prefix + "/jobs/" + job["id"] + workflow)
+    initial = state()
+    assert [issue["issue_id"] for issue in initial["unresolved"]] == ["calibration"]
+    status, confirmed = send("POST", action + "/output-design", data={
+        "revision": initial["revision"], "design": initial["assessment"]["output_design_proposal"],
+    })
+    assert status == 200, confirmed
+
+    _finished(send, send_feedback("Rename the output and leave calibration out."))
+    draft_state = state()
+    draft = draft_state["output_design_draft"]
+    design = draft["design"]
+    assert design["entity_id_column"] == "site_id"
+    assert [field["name"] for field in design["fields"]] == ["air_temperature"]
+    assert design["fields"][0]["include_source"]
+    assert draft["out_of_scope_issue_ids"] == ["calibration"]
+    assert draft_state["feedback_turns"][-1]["applied"]
+    assert draft_state["intent"]["output_design"]["entity_id_column"] == "station_id"
+    assert draft_state["needs_output_design"]
+    assert [issue["issue_id"] for issue in draft_state["unresolved"]] == ["calibration"]
+
+    _finished(send, send_feedback("Rename the output and map it to unavailable."), expected_state="failed")
+    after_invalid_edit = state()
+    assert after_invalid_edit["output_design_draft"] == draft
+    assert after_invalid_edit["feedback_turns"] == draft_state["feedback_turns"]
+
+    status, updated = send("POST", action + "/output-design", data={
+        "revision": after_invalid_edit["revision"], "design": design, "out_of_scope_issue_ids": ["calibration"],
+    })
+    assert status == 200, updated
+    assert updated["intent"]["output_design"]["entity_id_column"] == "site_id"
+    assert updated["output_design_draft"] is None
+    assert not updated["needs_output_design"]
+    assert updated["unresolved"] == []
+    assert updated["responses"][-1]["disposition"] == "out_of_scope"
+
+
+@pytest.mark.parametrize("route", ["local", "live"])
+def test_reviewed_proposal_approves_and_starts_one_run(browser_api, route, tmp_path, monkeypatch):
+    from hikari.acquisition.replay import ReplayAcquisitionProvider
+
+    queries = []
+    if route == "live":
+        fixture = tmp_path / "live-route-fixture.json"
+        uri = "https://example.test/station"
+        fixture.write_text(json.dumps({"searches": {}, "documents": {
+            uri: {"media_type": "text/plain", "content": "Synthetic station A reported 12 C."},
+        }}))
+
+        class FixtureWebProvider(ReplayAcquisitionProvider):
+            evidence_route = "codex-web"
+
+            def __init__(self, config, *, cache_root, budget):
+                assert config.external_transfer_authorized
+                super().__init__(fixture, cache_root=cache_root, budget=budget)
+
+            def search(self, request):
+                queries.append(request.query)
+                self.fixture["searches"][request.query] = [{
+                    "uri": uri, "title": "East station report", "snippet": "East station air temperature report.",
+                }]
+                return super().search(request)
+
+        monkeypatch.setattr("hikari.workbench.browser.workspace.CodexWebSearchProvider", FixtureWebProvider)
+        monkeypatch.setattr("hikari.workbench.browser.workspace.shutil.which", lambda _: "codex")
+
+    send, _ = browser_api
+    status, intake = send("POST", "/api/intake-projects", data={
+        "name": "One step launch", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "readings", "objective": "Collect station readings."},
+    })
+    assert status == 201, intake
+    prefix = f"/api/projects/{intake['intent']['project_id']}"
+    query = "?workflow=readings"
+    action = prefix + "/intakes/" + intake["session_id"]
+
+    def state():
+        return send("GET", prefix + query)[1]
+
+    def prepare(name, **options):
+        status, job = send("POST", action + "/" + name + query, data={
+            "revision": state()["intake"]["revision"], "authorized": True, **options,
+        })
+        assert status == 202, job
+        return _finished(send, prefix + "/jobs/" + job["id"] + query)
+
+    prepare("advance")
+    status, _ = send("POST", action + "/plan-route" + query, data={
+        "revision": state()["intake"]["revision"], "route": route,
+    })
+    assert status == 200
+    prepare("prepare", use_suggested_fields=True)
+    draft = state()
+    assert draft["active"] is None
+    assert draft["intake"]["intent"]["output_design"]["entity_id_column"] == "station_id"
+    assert draft["candidate_workflow_review"]["status"] == "ready_for_review"
+
+    payload = {
+        "request_id": str(uuid4()), "digest": draft["candidate_digest"],
+        "objective": draft["candidate"]["package"]["objective"], "parameters": {"region": "east"},
+        "authorized": True, "rounds": 1, "proposal_review_digest": "0" * 64,
+    }
+    files = [("source.txt", b"Synthetic station A reported 12 C.")] if route == "local" else []
+    if route == "live":
+        payload.update(mode="codex-web", terminology=["east station", "temperature"], web_authorized=False)
+        assert send("POST", prefix + "/runs" + query, data=payload, files=files)[0] == 400
+        assert not queries
+        payload["web_authorized"] = True
+    assert send("POST", prefix + "/runs" + query, data=payload, files=files)[0] == 400
+    assert state()["active"] is None
+
+    payload["proposal_review_digest"] = draft["candidate_workflow_review"]["digest"]
+    status, invalid = send("POST", prefix + "/runs" + query, data={
+        **payload, "request_id": str(uuid4()), "parameters": {"region": 7},
+    }, files=files)
+    assert status == 400 and "region" in invalid["error"], invalid
+    assert state()["active"] is None and not queries
+    status, job = send("POST", prefix + "/runs" + query, data=payload, files=files)
+    assert status == 202, job
+    result = _finished(send, prefix + "/jobs/" + job["id"] + query)
+    assert result["result"]["state"] == "requires_human_input"
+    assert state()["active"]["state"] == "approved_for_bounded_pilot"
+    if route == "live":
+        assert queries and all("east station" in term for term in queries)
+    status, retried = send("POST", prefix + "/runs" + query, data=payload, files=files)
+    assert status == 202 and retried["id"] == job["id"]
+    assert len([item for item in state()["jobs"] if item["kind"] == "run"]) == 1

@@ -168,3 +168,144 @@ def test_invalid_planning_attempt_consumes_budget_without_clearing_intent(tmp_pa
     assert saved.assessment == assessed.assessment and saved.reasoning_calls == 1
     with pytest.raises(ValueError, match="budget"):
         engine.assess_feasibility(session.session_id, authorized=True)
+
+
+def test_evidence_route_revision_rechecks_the_graph_without_authorizing_execution(tmp_path):
+    def model(request):
+        if "-feasibility-" in request.request_id:
+            return plan(step("parse", "document_parsing"), step("read", "evidence_extraction", "parse"))
+        return assessment()
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(model))
+    assessed = collected(engine)
+    original = engine.assess_feasibility(assessed.session_id, authorized=True)
+    revised = engine.set_evidence_route(original.session_id, "live", revision=original.revision)
+
+    report = engine.current_feasibility(revised)
+    assert report is not None and report.verdict == "pilot_ready"
+    assert report.proposal.evidence_mode == "live"
+    assert [item.step.capability_id for item in report.steps] == [
+        "information_discovery", "information_acquisition", "document_parsing", "evidence_extraction",
+    ]
+    assert report.steps[2].step.depends_on == (report.steps[1].step.step_id,)
+    assert report.steps[-1].step == original.feasibility.steps[-1].step
+    assert revised.feasibility_calls == original.feasibility_calls
+    assert revised.intent.allow_live_evidence is False
+    assert any(item.kind == "authorization" and not item.blocking for item in report.findings)
+
+
+def test_assessment_suggests_observations_when_optional_deliverables_are_blank(tmp_path):
+    result = assessment()
+    result.update(deliverables=[], operations=["evidence_extraction"])
+    engine = Elicitation(tmp_path, MockReasoningBackend(result))
+    started = engine.start(IntakeInput(project_id="scientific-project", workflow_id="report", objective="Read measurements."))
+    assessed = engine.advance(started.session_id, authorized=True)
+    assert assessed.assessment.deliverables == ("observations",)
+    assert assessed.readiness == "ready_for_candidate"
+
+
+def test_stage_feedback_is_reviewable_and_applies_against_its_own_revision(tmp_path):
+    from hikari.initialization.workflow_feedback import WorkflowAssistant
+
+    def model(request):
+        if "-feedback-" in request.request_id:
+            return {"message": "Add discovery and retrieval before parsing.",
+                    "edit": {"kind": "evidence_route", "route": "live"}}
+        if "-feasibility-" in request.request_id:
+            return plan(step("parse", "document_parsing"), step("read", "evidence_extraction", "parse"))
+        return assessment()
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(model))
+    prior = engine.assess_feasibility(collected(engine).session_id, authorized=True)
+    assistant = WorkflowAssistant(engine)
+    with pytest.raises(ValueError, match="authorize"):
+        assistant.discuss(prior.session_id, revision=prior.revision, stage="plan", step_id="parse",
+                          message="I expected web calls to find sources.", authorized=False)
+    reply = assistant.discuss(prior.session_id, revision=prior.revision, stage="plan", step_id="parse",
+                              message="I expected web calls to find sources.", authorized=True)
+    turn = reply.feedback_turns[-1]
+    assert reply.intent.evidence_route is None
+    assert engine.current_feasibility(reply) == prior.feasibility
+    with pytest.raises(ValueError, match="latest"):
+        assistant.apply(prior.session_id, revision=prior.revision, turn_id=turn.turn_id)
+    applied = assistant.apply(prior.session_id, revision=reply.revision, turn_id=turn.turn_id)
+    assert applied.feedback_turns[-1].applied
+    assert applied.intent.evidence_route == "live"
+    assert applied.intent.allow_live_evidence is False
+    assert engine.current_feasibility(applied).proposal.evidence_mode == "live"
+
+
+def test_workflow_feedback_excludes_prior_turns_after_a_file_becomes_local(tmp_path):
+    from hikari.initialization.workflow_feedback import WorkflowAssistant
+
+    contexts = []
+
+    def reply(request):
+        contexts.append(request.context)
+        return {"message": "Answer about the selected materials."}
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(reply))
+    session = engine.start(IntakeInput(project_id="observations", workflow_id="report", objective="Review documents."))
+    session = engine.attach(session.session_id, IntakeResource(
+        name="previously-allowed.txt", transfer_allowed=True, roles=("context",),
+    ), b"Context")
+    assistant = WorkflowAssistant(engine)
+    first = assistant.discuss(session.session_id, revision=session.revision, stage="materials",
+                              message="Explain previously-allowed.txt.", authorized=True)
+    restricted = engine.set_transfer(first.session_id, (first.resources[0].resource_id,),
+                                     revision=first.revision, transfer_allowed=False)
+    assistant.discuss(restricted.session_id, revision=restricted.revision, stage="materials",
+                      message="What else is available?", authorized=True)
+    assert contexts[0]["resources"][0]["path"] == "previously-allowed.txt"
+    assert contexts[1]["resources"] == []
+    assert contexts[1]["recent_discussion"] == []
+
+
+def test_confirmed_output_design_parks_only_the_selected_issue(tmp_path):
+    from hikari.projects.output_design import OutputDesign
+
+    output = assessment()
+    issue = {
+        "issue_id": "derived-result", "dimension": "scientific_methodology", "knowledge_type": "methodological",
+        "requirement": "Apply a supplied rule.", "question": "Which rule determines readiness?",
+        "why": "Readiness is a derived judgment.", "severity": "blocking", "stage": "before_pilot", "impact": 80,
+        "alternatives": [{"interpretation": "Measure", "consequence": "Report a value."},
+                         {"interpretation": "Derive", "consequence": "Apply the supplied rule."}],
+    }
+    output["issues"] = [issue, {**issue, "issue_id": "different-question", "question": "Which population is measured?"}]
+    output["resource_requests"] = [{
+        "request_id": "rule-file", "roles": ["scientific_policy"], "description": "Provide the rule.",
+        "reason": "Used to score readiness.", "minimum_scope": "One rule.", "related_issue_ids": ["derived-result"],
+    }]
+    engine = Elicitation(tmp_path, MockReasoningBackend(output))
+    session = collected(engine)
+    design = OutputDesign.model_validate({
+        "entity_id_column": "station_id", "fields": [{"name": "reading", "data_type": "number"}],
+        "scope_note": "Collect readings. Leave the derived decision outside scope.",
+    })
+    updated = engine.confirm_output_design(session.session_id, design, revision=session.revision,
+                                           out_of_scope_issue_ids=("derived-result",))
+    assert updated.intent.output_design == design and not updated.input_changed
+    assert [i.issue_id for i in updated.unresolved] == ["different-question"]
+    assert updated.responses[-1].disposition == "out_of_scope"
+    assert not engine.resource_requests(updated)
+
+
+def test_live_plan_accepts_builtin_binding_with_run_launch_parameters(tmp_path):
+    engine = Elicitation(tmp_path, MockReasoningBackend(assessment()))
+    session = collected(engine)
+    session = engine.set_evidence_route(session.session_id, "live", revision=session.revision)
+    proposal = ProposedWorkflow.model_validate(plan(
+        step("bind", "task_binding"), step("search", "information_discovery", "bind"),
+        step("retrieve", "information_acquisition", "search"), step("parse", "document_parsing", "retrieve"),
+        step("extract", "evidence_extraction", "parse"), evidence_mode="live",
+    ))
+    report = verify_workflow_plan(session, proposal)
+    assert report.verdict == "pilot_ready"
+    assert report.steps[0].execution == "compiled"
+    assert [
+        (item.kind, item.blocking) for item in report.findings if item.step_id == "bind"
+    ] == [("missing_input", False)]
+    recorded = report.model_copy(update={"verdict": "blocked", "findings": ()})
+    current = engine.current_feasibility(session.model_copy(update={"feasibility": recorded}))
+    assert current == report

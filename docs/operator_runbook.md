@@ -103,9 +103,11 @@ Use **Save and continue** to save the intake locally. Open the workflow and
 authorize **Assess scientific intent** when ready to submit its approved
 scientific description and resource excerpts to Codex.
 
-Review HIKARI's understanding. Answer consequential questions, confirm
-interpretations, or explain why a question falls outside the task. Add a
-requested file under its scientific role. Use an aggregate or sample when it
+The intake conversation shows HIKARI's findings and how many required questions
+remain. Choose a suggested interpretation, send your own decision, or explain
+why a question falls outside the task. Use **Edit answer** to correct a saved
+decision and **Reassess my answers** to authorize review of the changes. Attach a
+requested file from the conversation. Use an aggregate or sample when it
 satisfies the request. Isolated reference files stay out of reasoning. An
 unclassified or local-only resource needs classification and transfer approval
 before model use. Reassess when new information changes the task.
@@ -216,9 +218,11 @@ sent through the interactive `codex login` flow. Existing Codex installations ar
 silently: the launcher displays the version and asks before running `codex update`.
 
 After authentication, the launcher synchronizes Python 3.12 dependencies, starts the browser
-workbench at `http://127.0.0.1:8501`, and opens the default browser. Closing the launcher
-terminal stops the local server. Authorize any external transfer of scientific materials
-within the workbench for each operation.
+workbench at `http://127.0.0.1:8501`, and opens the default browser. Use **Quit HIKARI** in
+the browser header to stop the server and interrupt active jobs. Quitting releases the
+workspace lock for the next launch and closes the tab when the browser permits it. You can
+also stop the server from the launcher terminal. Authorize any external transfer of scientific
+materials within the workbench for each operation.
 
 ### Upload-first browser workbench
 
@@ -226,35 +230,21 @@ within the workbench for each operation.
    examples, or both. Drop files or folders, or use the browse controls. HIKARI
    suggests pairs for canonical `input.json`/`output.csv` files and unambiguous
    matching filenames. Attach up to 480 files, each up to 8 MiB.
-2. **Save and continue** saves a local draft and records individual upload
-   outcomes. **Use historical examples** selects the detected input and output
-   pairs together. For a custom selection, choose **Choose individual files**.
-   **Files and permissions** also lets you inspect the original files, add or
-   replace a file, and pair unmatched files. Saving the selection is a local action.
-   Mark development, holdout, and operational files before uploading them. Access
-   corrections preserve the isolation boundary. Revoking access can invalidate
-   earlier assessments and drafts for further use. Their historical records remain.
-3. Separately authorize **Assess files and intent** or, for work defined without
-   uploads, **Assess scientific intent**. The workbench processes up to
-   60 new eligible files per reasoning call and carries forward earlier recommendations.
-   Under **File assessment and roles**, open a file for its suggested role and reason.
-   Use **Correct file role** for exceptions. A saved role takes precedence over the
-   model’s suggestion, and the eligibility setting is preserved. A file-only intake
-   can be assessed before pairing. Feasibility and workflow build require a complete
-   eligible example or a stated objective.
-   The material review estimates how many calls remain and distinguishes processed
-   previews, recommendations, and selected examples. Adjust limits under **Intake settings and scientific objective**.
-   If assessment stops with files remaining, use **Continue file assessment**.
-   Review the interpretation and run **Check workflow feasibility** after assessment.
-   For a supported compiled pilot, authorize processing for **Build my workflow**.
-   Before authorization, review which historical pairs will be used. A build uses
-   full redacted historical JSON, CSV profiles and representative rows, and selected
-   supporting excerpts. The open project tracks the build and presents the new draft
-   for review. Inspect its outputs, rules, evidence requirements, and workflow diagram
-   before approving a version.
-4. Choose an evidence source under **New scientific task**, fill in the project-specific fields,
-   and launch a supervised run. Use **Run history** to inspect results, review observations
-   against their sources, and prepare a status-separated export and provenance file.
+2. **Save and continue** saves a local draft and shows the detected example pairs and
+   context files. **Assess selected materials** authorizes sending their bounded previews
+   and task context to Codex. **Review files** lets you inspect, replace, pair, or exclude
+   individual files before assessment. Development, holdout, and operational files
+   stay in their separate access categories.
+3. Answer consequential questions in chat and review what HIKARI proposes to produce.
+   **Workflow details** gives access to file review, coverage, output mappings, the
+   evidence route, and readiness. Use the conversation to request changes.
+   **Prepare proposal** uses the displayed fields and scope decisions, checks feasibility,
+   and builds the draft from authorized materials.
+4. Review the process and first run together. The demonstrated case is prefilled when
+   available and can be changed before launching. **Approve and run** authorizes only the
+   task and evidence route shown. A planned web run searches for sources. A local or replay
+   proposal asks for the corresponding evidence. After launch, **Runs** shows progress,
+   source-backed results, review controls, and exports.
 
 Use **Load project** to open projects that have a saved workflow draft or approved
 workflow. The library opens the most recently saved workflow for each project.

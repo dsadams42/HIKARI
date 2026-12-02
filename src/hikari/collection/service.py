@@ -32,6 +32,7 @@ from hikari.core.contracts import ExecutionBudget
 from hikari.coverage.models import CoverageGap, CoverageGapKind, CoverageRecord, CoverageReport
 from hikari.coverage.service import CoverageService
 from hikari.coverage.spatial import SpatialCoveragePlanner
+from hikari.demonstrations.coverage import scope_errors
 from hikari.discovery.service import (
     DerivationComponentNeed,
     DiscoveryAcquisitionError,
@@ -74,6 +75,8 @@ class CollectionCoordinator:
         max_rounds_per_call: int | None = None,
         strategy: CollectionStrategy = CollectionStrategy.DETERMINISTIC,
     ) -> CollectionRun:
+        if errors := scope_errors(package.extensions, task.parameters):
+            raise ValueError(" ".join(errors))
         if package.coverage_objective is None:
             raise ValueError("repeated collection requires a project coverage objective")
         if strategy is CollectionStrategy.REASONING_ASSISTED and self.planning_backend is None:

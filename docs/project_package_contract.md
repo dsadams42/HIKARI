@@ -28,6 +28,35 @@ Supported rule states additionally include `experimentally_supported` and `contr
 
 The single-pass adapter produces a strict intermediate proposal. Trusted HIKARI code, rather than the reasoning model, derives and validates the executable package. Known but unimplemented requirements can remain declared while agent execution is limited to implemented capabilities; both conditions are visible in the adaptation report. Unknown requirements become capability gaps and cannot be smuggled into the controlled capability vocabulary.
 
+## Demonstrated task scope
+
+Guided demonstration and hybrid drafts can include `extensions.demonstration_scope`.
+Its ordered `fields` contains one or two required categorical task input names. Each
+entry in `cases` contains the observed `values` in field order and the supporting
+`demonstration_ids`. The compiler checks the complete tuple. The run form asks for
+its values explicitly, including a field with a single observed value. The scope
+describes observed task inputs. Scientific rules and their authority are tracked
+separately in the knowledge ledger and package review.
+
+A guided package records the planned evidence route in the
+`extensions.scientific_intent.pre_induction_proposal.evidence_mode` field. Browser
+runs use it as a preferred route when the approved package allows it. The guided
+proposal launch binds the route to the current compiled review and starts one
+run. A live proposal can execute web discovery in a bounded pilot when the operator
+authorizes that search at launch. Scientific assumptions that require fixed
+evidence still restrict the pilot to supplied or replay evidence.
+
+Guided observation packages can also contain `extensions.output_design`. It
+records the selected measurement names and scalar types, historical column
+mappings, an optional resolved entity identifier column, and per-measurement
+source columns. The package's `output_schema` describes extracted measurements.
+Chat revisions to the design remain in intake until the scientist confirms the
+fields and any scope exclusions.
+The export projection adds the agreed identity and source columns. For a
+confirmed design, each exported row keeps one observation and its own references
+to source URIs and archived fragment locators. Repeated measurements at one
+entity can share the same entity identifier.
+
 ## Reusable collection and review policies
 
 `induced_scientific_rules` links tentative scientific assertions to an executable `declarative_rules` entry or a validation constraint. Packages with pending scientific confirmation are restricted to experimental pilots. Scientific confirmation creates a new version. Review of an observation remains part of the observation's history. Older packages omit the new empty fields when serialized so their digests remain stable.

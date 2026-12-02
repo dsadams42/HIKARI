@@ -34,7 +34,14 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 
 - [x] Add mixed upload onboarding, background workflow drafts, and persistent project tabs.
 - [x] Guide folder users from local upload through example selection and authorized assessment.
+- [x] Present assessment findings and required scientific decisions in an intake conversation.
+- [x] Show example coverage and evidence previews, retain demonstrated task combinations in guided packages, and enforce those combinations before runs.
+- [x] Show the current onboarding stage and inspectable workflow graph, elicit the run evidence route, and support versioned edits from stage chat.
+- [x] Confirm observation output fields before planning, project historical examples to those measurements, and export field-level source references.
+- [x] Stage output-field revisions from chat for scientist review, including explicit scope exclusions.
+- [x] Combine proposal preparation, approval and launch into a guided workflow, with a bounded first run on the reviewed evidence route.
 - [x] Give saved workflow projects a searchable library with archive and restore.
+- [x] Quit the local browser workbench and interrupt its active jobs from the header.
 - [x] Accept task folders and review eligible file previews for usefulness during guided intake.
 - [x] Group the local intake inventory, update excerpt eligibility in bulk, and assess large folders in bounded batches.
 - [x] Review the learning set locally before reasoning, including historical pair validation and stage-specific transfer scope.
@@ -43,6 +50,8 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 - [x] Assess authorized unclassified files and offer role correction during review.
 - [x] Connect project approval, package-derived task fields, evidence review, and export.
 - [ ] Verify live Codex onboarding and discovery in the new workbench on an authorized public-data task.
+- [ ] Reproduce the guided pilot ranking failure in a regression, then verify a revised discovery path.
+- [ ] Add bounded workflow testing, failure review, revision, and tested approval. See the [guided pilot failure note](docs/guided_pilot_failure.md).
 - [ ] Add direct migration of existing Streamlit projects and collection-level recovery to the browser workbench.
 
 ## Reusable acquisition and review tools

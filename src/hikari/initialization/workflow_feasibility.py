@@ -13,8 +13,10 @@ from hikari.compiler.compiler import (
 from hikari.compiler.conditions import evaluate_condition, matches_task_type, task_type_name
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import CapabilityRegistry, CapabilityStatus, default_capability_registry
+from hikari.demonstrations.coverage import SCOPE_KEY, DemonstrationScope
 from hikari.initialization.workflow_plan_models import (
-    FeasibilityFinding, FindingKind, ProposedWorkflow, StepExecution, VerifiedStep, WorkflowFeasibilityReport,
+    EvidenceRoute, FeasibilityFinding, FindingKind, ProposedStep, ProposedWorkflow, StepExecution,
+    VerifiedStep, WorkflowFeasibilityReport,
 )
 from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
@@ -70,9 +72,13 @@ _CONTRACTS = {
 def _preview_parameters(package: ProjectPackage) -> tuple[dict[str, Any], tuple[str, ...]]:
     """Use observed values or labeled placeholders solely to ask the real compiler for a graph."""
     values = {"string": "preview", "integer": 0, "number": 0.0, "boolean": False, "array": [], "object": {}}
-    parameters: dict[str, Any] = {}
+    scope_data = package.extensions.get(SCOPE_KEY)
+    scope = DemonstrationScope.model_validate(scope_data) if scope_data is not None else None
+    parameters: dict[str, Any] = dict(zip(scope.fields, scope.cases[0].values, strict=True)) if scope else {}
     placeholders: list[str] = []
     for variable in sorted(package.task_variables, key=lambda item: item.input_path.count(".")):
+        if variable.input_path in parameters:
+            continue
         kind = task_type_name(variable.data_type)
         observed = next((item for item in variable.observed_values if matches_task_type(item, kind)), None)
         if observed is None:
@@ -227,6 +233,7 @@ def require_candidate_workflow_review(package: ProjectPackage, reviewed_digest: 
     return True
 
 _INPUT_LABELS = {
+    "task_parameters": "the task parameters",
     "source_documents": "bounded local source files",
     "replay_corpus": "a bounded replay corpus",
     "inventory_snapshot": "an inventory snapshot",
@@ -263,10 +270,61 @@ def planning_context() -> dict[str, Any]:
     }
 
 
+def retarget_evidence_route(proposal: ProposedWorkflow, route: EvidenceRoute) -> ProposedWorkflow | None:
+    """Rewire the evidence entry while preserving the existing scientific steps."""
+    if proposal.evidence_mode == route:
+        return proposal
+    if not any(step.capability_id == "document_parsing" for step in proposal.steps):
+        return None  # Operator-only plans have a different evidence contract.
+    entry_capabilities = {"information_discovery", "information_acquisition"}
+    removed = {step.step_id for step in proposal.steps if step.capability_id in entry_capabilities}
+    retained = [step for step in proposal.steps if step.step_id not in removed]
+    used = {step.step_id for step in retained}
+
+    def entry_id(prefix: str) -> str:
+        candidate = prefix
+        while candidate in used:
+            candidate = f"{candidate}-entry"
+        return candidate
+
+    search_id, retrieve_id = entry_id("discover-sources"), entry_id("retrieve-sources")
+    steps: list[ProposedStep] = []
+    if route != "local":
+        if retained and retained[0].capability_id == "task_binding" and not retained[0].depends_on:
+            steps.append(retained.pop(0))
+        launch_dependencies = tuple(step.step_id for step in steps)
+        steps.extend([
+            ProposedStep(step_id=search_id, capability_id="information_discovery", depends_on=launch_dependencies,
+                         purpose="Search the web for relevant sources." if route == "live" else "Select sources from the replay corpus."),
+            ProposedStep(step_id=retrieve_id, capability_id="information_acquisition", depends_on=(search_id,),
+                         purpose="Retrieve the selected sources and preserve their provenance."),
+        ])
+    for step in retained:
+        dependencies = tuple(item for item in step.depends_on if item not in removed)
+        if route != "local" and (step.capability_id == "document_parsing" or removed.intersection(step.depends_on)):
+            dependencies = (*dependencies, retrieve_id)
+        steps.append(step.model_copy(update={"depends_on": dependencies}))
+    if len(steps) > 16:
+        return None
+    summary = {
+        "live": "Find and retrieve web sources, then run the proposed scientific steps.",
+        "local": "Use supplied source files to run the proposed scientific steps.",
+        "replay": "Use the replay corpus as the source for the proposed scientific steps.",
+    }[route]
+    return ProposedWorkflow(summary=summary, evidence_mode=route, steps=tuple(steps))
+
+
 def feasibility_basis(session: IntakeSession) -> str:
     state = session.model_dump(mode="json", include={
         "intent", "assessment", "unresolved", "responses", "resources", "project_conventions", "input_changed",
     })
+    for optional in ("example_scope_fields", "evidence_route", "output_design"):
+        if state["intent"].get(optional) is None:
+            state["intent"].pop(optional, None)
+    if state["assessment"] is not None:
+        for optional in ("evidence_route_proposal", "output_design_proposal"):
+            if state["assessment"].get(optional) is None:
+                state["assessment"].pop(optional, None)
     encoded = json.dumps([state, planning_context()], sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(encoded).hexdigest()
 
@@ -288,13 +346,16 @@ def verify_workflow_plan(
     def finding(kind: FindingKind, message: str, *, blocking: bool = True, step_id: str | None = None) -> None:
         findings.append(FeasibilityFinding(kind=kind, message=message, blocking=blocking, step_id=step_id))
 
+    route = session.planned_evidence_route
+    if route is not None and route != proposal.evidence_mode:
+        finding("scientific_decision", f"The plan must use the selected {route} evidence route.")
     if proposal.evidence_mode == "live":
         if any(issue.requires_bounded_pilot for issue in session.unresolved):
             finding(
                 "scientific_decision",
                 "Resolve the outstanding scientific decisions or plan the provisional pilot with local or replay evidence.",
             )
-        elif session.intent.allow_live_evidence:
+        elif route == "live" or session.intent.allow_live_evidence:
             finding("authorization", "Authorize a configured live provider separately for an approved supervised run.", blocking=False)
         else:
             finding("authorization", "Enable live evidence in the workflow scope or plan a local or replay pilot.")
@@ -315,7 +376,9 @@ def verify_workflow_plan(
         contract = _CONTRACTS.get(capability)
         execution: StepExecution
         command = None
-        if capability == "human_review":
+        if capability == "task_binding":
+            execution = "compiled"
+        elif capability == "human_review":
             execution = "review"
         elif definition is None or definition.status not in {CapabilityStatus.IMPLEMENTED, CapabilityStatus.OPERATOR_ONLY}:
             execution = "unavailable"
@@ -334,6 +397,8 @@ def verify_workflow_plan(
             finding("compiler_gap", f"Connect and validate an execution adapter for {capability}.", step_id=step.step_id)
         inputs, outputs = (contract.inputs, contract.outputs) if contract else ((), ())
         manual = set(contract.operator_inputs) if contract else set()
+        if capability == "task_binding":
+            manual.add("task_parameters")
         if capability == "document_parsing" and proposal.evidence_mode == "local":
             manual.add("source_documents")
         if proposal.evidence_mode == "local" and capability in {"information_discovery", "information_acquisition"}:
@@ -344,10 +409,12 @@ def verify_workflow_plan(
         if preparation := _RUNTIME_PREPARATION.get(capability):
             finding("missing_input", preparation, blocking=False, step_id=step.step_id)
         if execution in {"application", "compiled", "review"}:
-            if capability in scheduled or order[capability] < last_position:
+            # The plan can show task binding as launch setup or as a compiled control step.
+            position = order.get(capability, last_position)
+            if capability in scheduled or position < last_position:
                 finding("dependency", f"Schedule {capability} once, in runtime order.", step_id=step.step_id)
             scheduled.add(capability)
-            last_position = max(last_position, order[capability])
+            last_position = max(last_position, position)
         for dependency in step.depends_on:
             if dependency not in seen:
                 finding("dependency", f"Place dependency {dependency} before this step.", step_id=step.step_id)
@@ -362,7 +429,8 @@ def verify_workflow_plan(
                         step_id=step.step_id)
             elif artifact not in available:
                 if artifact in manual:
-                    finding("missing_input", f"Supply {_INPUT_LABELS[artifact]} for the pilot.",
+                    when = "at launch" if artifact == "task_parameters" else "for the pilot"
+                    finding("missing_input", f"Supply {_INPUT_LABELS[artifact]} {when}.",
                             blocking=False, step_id=step.step_id)
                 else:
                     finding("missing_input", f"Connect an earlier step that produces {artifact}.", step_id=step.step_id)

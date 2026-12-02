@@ -20,6 +20,7 @@ from hikari.adaptation.single_pass import (
     SinglePassAdapter,
 )
 from hikari.coverage.models import CoverageObjective
+from hikari.demonstrations.coverage import SCOPE_KEY
 from hikari.demonstrations.models import DemonstrationCollection
 from hikari.initialization.formulation import (
     FormulationReport,
@@ -378,6 +379,8 @@ def _hybrid_package(
         )
     )
     extensions = dict(formulation.extensions)
+    if SCOPE_KEY in adaptation.extensions:
+        extensions[SCOPE_KEY] = adaptation.extensions[SCOPE_KEY]
     initialization = dict(extensions.get("initialization", {}))
     initialization.update(
         {

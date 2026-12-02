@@ -424,3 +424,31 @@ def test_export_is_scoped_to_one_workflow_run(tmp_path: Path) -> None:
     )
     assert exported == [{"entity_id": "station-s-1", "concentration": 8.0}]
     assert "observation-other-run" not in provenance["observations"]
+
+
+def test_confirmed_output_columns_keep_sources_with_repeated_measurements(tmp_path: Path) -> None:
+    from hikari.projects.output_design import OutputDesign
+
+    repository, first = _repository(tmp_path)
+    second = first.model_copy(update={"observation_id": "observation-second", "value": 9.1})
+    repository.add_observation(second, repository.get_observation_context(first.observation_id),
+                               idempotency_key="second-reading")
+    design = OutputDesign.model_validate({
+        "entity_id_column": "facility_id",
+        "fields": [{"name": "concentration", "data_type": "number", "include_source": True}],
+    })
+    ScientificExporter(repository, ReviewService(repository)).export(
+        tmp_path / "export", output_schema=design.measurement_schema(), output_design=design, workflow_run_id="run-review",
+    )
+    rows = json.loads((tmp_path / "export" / "draft.json").read_text())
+    assert len(rows) == 2 and {row["concentration"] for row in rows} == {8.0, 9.1}
+    assert {row["facility_id"] for row in rows} == {"station-s-1"}
+    for row in rows:
+        assert row["concentration_source"] == [{
+            "source_uri": "file:///synthetic/review.txt", "fragment_id": "fragment-review",
+            "locator": {"section": "reported-measurement"},
+        }]
+    with (tmp_path / "export" / "draft.csv").open(newline="") as handle:
+        reader = csv.DictReader(handle)
+        assert reader.fieldnames == ["facility_id", "concentration", "concentration_source"]
+        assert json.loads(next(reader)["concentration_source"])[0]["fragment_id"] == "fragment-review"

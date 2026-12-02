@@ -14,6 +14,7 @@ FindingKind = Literal[
     "missing_capability", "compiler_gap", "missing_input", "authorization",
     "scientific_decision", "dependency", "deliverable",
 ]
+EvidenceRoute = Literal["local", "replay", "live"]
 StepExecution = Literal["application", "compiled", "operator", "review", "unavailable"]
 
 
@@ -30,7 +31,7 @@ class ProposedStep(PlanModel):
 
 class ProposedWorkflow(PlanModel):
     summary: str = Field(min_length=1, max_length=1200)
-    evidence_mode: Literal["local", "replay", "live"]
+    evidence_mode: EvidenceRoute
     steps: tuple[ProposedStep, ...] = Field(min_length=1, max_length=16)
 
 

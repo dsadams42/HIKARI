@@ -2,6 +2,27 @@
 
 ## Implemented but intentionally narrow
 
+- Example coverage uses complete eligible pairs and up to two shared categorical
+  input fields. Suggested axes use field names and observed diversity and can be
+  revised in intake. Counts describe the submitted material. They do not estimate
+  generalization or independently verify recorded review labels. Expanding a
+  saved demonstrated scope requires a new draft and approval.
+
+- Stage chat can propose one typed draft change per turn. It supports the planned
+  evidence route, supporting file roles, example scope fields, intent text, and
+  the output design. Revised output fields and scope exclusions require confirmation.
+  Induction still requires a new assessment after a material or intent change.
+  Historical pairing and transfer settings use the file controls.
+
+- The combined proposal launch runs one case on the reviewed evidence route.
+  Its web-search path has a one-round budget, with geocoding and recurring
+  execution available only through their existing approval and launch controls.
+
+- Confirmed output designs currently export one measurement per row. The entity
+  identifier links rows for the same entity, and the export keeps measurement
+  sources separate. Historical column mappings refer to the currently selected
+  examples.
+
 - Induced executable methods use a bounded subset of the existing declarative operators and the configured scope contracts. Ambiguous populations, unresolved dependencies and conflicting proposals can prevent a derivation. Matching source-stated scope labels and exact quote checks do not provide independent scientific adjudication.
 - Fresh synthetic runs exercise actual Codex induction and comparative execution. The comparative dry run identifies the CLI version but uses its unpinned default model. Its runtime isolation check applies to the configured run and evaluator directory. Verify production study identities, filesystems and provider settings separately.
 - Targeted rule decisions can confirm a proposal or withhold it for clarification in a new package version. Changing the operator or operands requires a revised rule. Within one collection, compatible cross-round synthesis is available. Broader source independence, contextual equivalence, and disputed supersession still require scientific review. The [scientific working-state report](scientific_working_state.md) records the limits of the synthetic verification.
@@ -50,6 +71,8 @@
 - Direct HTTP passes the declared charset to the strict document decoder. Text in a charset outside the decoder's supported set still fails explicitly.
 - Typed research policy proposals remain tentative. Mock-backed tests cover assembly and supervised quote enforcement. Live policy generation and scientific fitness remain unverified.
 - Browser onboarding suggests pairs from filenames and asks for roles when they are ambiguous. Supporting document excerpts are bounded, and parse warnings appear in the project tab. Use the legacy workbench or CLI for existing Streamlit projects, specialist diagnostics, and collection-level resume.
+- A browser can restrict script-initiated tab closure. The quit screen remains available
+  in that case, and the local HIKARI server still stops.
 - Demonstration-driven output schemas retain the historical CSV fields. Downstream documents can guide requirements and surface format conflicts for review. Arbitrary changes to historical output schemas require separate package revision.
 - Collection byte limits apply to evidence accepted from providers. Individual providers control their own network transfer limits.
 - Exact quote verification checks passage presence and optional literal values in stored fragments. Numeric checks use plain decimal notation, and scientific interpretation remains the responsibility of validation and review.

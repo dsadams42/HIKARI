@@ -21,6 +21,7 @@ from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, Res
 from hikari.backends.base import ReasoningBackend
 from hikari.collection.models import CollectionBudget
 from hikari.collection.service import CollectionCoordinator
+from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, ProjectExecutionCompiler
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
 from hikari.core.contracts import ExecutionBudget
@@ -392,6 +393,43 @@ class Workspace:
             workflow_review_digest=workflow_review_digest,
         )
 
+    def validate_proposal_launch(
+        self, project_id: str, package: ProjectPackage, digest: str, mode: str, task: ScientificTask,
+    ) -> None:
+        current = self._current(self.project(project_id))
+        if current is None or current.package != package:
+            raise ValueError("Review the latest workflow proposal before launching.")
+        review = review_candidate_workflow(package)
+        if review is None or review["digest"] != digest or review["blockers"]:
+            raise ValueError("Review the latest ready workflow proposal before launching.")
+        if mode != {"live": "codex-web", "local": "local", "replay": "replay"}[review["evidence_mode"]]:
+            raise ValueError("Use the evidence source shown in the reviewed proposal.")
+        if mode == "codex-web" and package.extensions["scientific_intent"].get("pilot_only"):
+            raise ValueError("Resolve the scientific assumptions that require supplied evidence before using web search.")
+        if package.location_resolution_policy is not None:
+            raise ValueError("Use an approved supervised run with an authorized geocoding provider for this workflow.")
+        external = ("information_acquisition", "document_parsing") if mode == "local" else PRE_WORKFLOW_CAPABILITY_ORDER
+        compilation = ProjectExecutionCompiler(default_capability_registry()).compile(
+            package, task, approval=ExecutionApproval.EXPERIMENTAL, externally_satisfied_capabilities=external,
+        )
+        if not compilation.report.executable:
+            raise ValueError(" ".join(compilation.report.errors) or "The submitted task does not compile.")
+
+    def approve_proposal_launch(
+        self, project_id: str, package: ProjectPackage, digest: str, mode: str, task: ScientificTask,
+    ) -> None:
+        self.validate_proposal_launch(project_id, package, digest, mode, task)
+        registry = self._registry(self.project(project_id))
+        try:
+            if registry.active(project_id).package_digest == package_digest(package):
+                return
+        except KeyError:
+            pass
+        approve_workflow_candidate(
+            registry, package, actor="workbench-operator", rationale="Reviewed the proposal and authorized one run.",
+            pilot=True, workflow_review_digest=digest,
+        )
+
     def application(self, root: Path, *, live: bool = False, geocoding_contact: str = "") -> ResearchApplication:
         geocoder = (
             NominatimProvider(
@@ -412,6 +450,7 @@ class Workspace:
         mode: str, uploads: tuple[Upload, ...], terminology: tuple[str, ...],
         allowed_domains: tuple[str, ...], geocoding_contact: str, rounds: int,
         progress: Callable[[str], None],
+        reviewed_proposal: bool = False,
     ) -> dict[str, Any]:
         root = self.project(project_id)
         registry = self._registry(root)
@@ -425,7 +464,8 @@ class Workspace:
         if intent_config and mode not in intent_config.get("evidence_modes", ["local", "replay"]):
             raise ValueError("This scientific workflow does not permit the requested evidence mode.")
         pilot_only = active.state is PackageState.APPROVED_PILOT or intent_config.get("pilot_only", False)
-        if pilot_only and (mode == "codex-web" or rounds > 1 or geocoding_contact):
+        live_pilot = pilot_only and reviewed_proposal and mode == "codex-web"
+        if pilot_only and ((mode == "codex-web" and not live_pilot) or rounds > 1 or geocoding_contact):
             raise ValueError("This provisional pilot uses local or replay evidence and at most one collection round.")
         approval = ExecutionApproval.EXPERIMENTAL if pilot_only else ExecutionApproval.APPROVED
         app = self.application(root, live=True, geocoding_contact=geocoding_contact)
@@ -470,11 +510,12 @@ class Workspace:
             scientific_need=task.objective, terminology=terminology,
             required_attributes=package.coverage_objective.required_attributes if package.coverage_objective else (),
         )
-        if package.coverage_objective is None:
+        if package.coverage_objective is None or live_pilot:
             result = app.execute_discovery(
                 package, task, provider=provider, objective=objective, run_id=run_id,
                 approval=approval,
                 budget=ExecutionBudget(max_reasoning_calls=12, max_tool_calls=lookups),
+                allow_live_pilot=live_pilot,
             )
             return {"state": result.execution.workflow.state.value, "workflow_run_ids": [run_id]}
         collection = CollectionCoordinator(app).start(

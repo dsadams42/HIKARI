@@ -41,8 +41,10 @@ from hikari.initialization.elicitation_models import (
     ScientistResponse,
     Understanding,
 )
-from hikari.initialization.workflow_feasibility import planning_context, verify_workflow_plan
-from hikari.initialization.workflow_plan_models import ProposedWorkflow, WorkflowFeasibilityReport
+from hikari.initialization.material_review import review_materials
+from hikari.initialization.workflow_feasibility import planning_context, retarget_evidence_route, verify_workflow_plan
+from hikari.initialization.workflow_plan_models import EvidenceRoute, ProposedWorkflow, WorkflowFeasibilityReport
+from hikari.projects.output_design import OutputDesign
 
 
 _MEDIA_TYPES = {
@@ -312,6 +314,29 @@ class Elicitation:
                 )
             )
 
+    def response_questions(self, session: IntakeSession) -> dict[str, str]:
+        missing = {reply.issue_id for reply in session.responses}
+        if not missing:
+            return {}
+        questions = {}
+        with closing(self._connect()) as connection:
+            rows = connection.execute("""
+                SELECT json_extract(snapshot, '$.unresolved')
+                FROM intake_revision
+                WHERE session_id = ? AND revision <= ?
+                  AND event IN ('assessment_recorded', 'candidate_needs_clarification')
+                ORDER BY revision DESC
+            """, (session.session_id, session.revision))
+            for (unresolved,) in rows:
+                for issue in json.loads(unresolved):
+                    issue_id = issue["issue_id"]
+                    if issue_id in missing:
+                        questions[issue_id] = issue["question"]
+                        missing.remove(issue_id)
+                if not missing:
+                    break
+        return questions
+
     def revise(
         self, session_id: str, *, objective: str, downstream_use: str, context: str,
         allow_live_evidence: bool | None = None, desired_deliverables: tuple[Deliverable, ...] | None = None,
@@ -337,6 +362,94 @@ class Elicitation:
         if intent == session.intent:
             return session
         return self._change(session, "intent_corrected", intent=intent, input_changed=True, pending_call=None)
+
+    def set_evidence_route(self, session_id: str, route: EvidenceRoute, *, revision: int) -> IntakeSession:
+        session = self.load(session_id)
+        if session.revision != revision or session.pending_call is not None:
+            raise ValueError("Review the latest workflow before changing how runs get evidence.")
+        updates = self._evidence_route_updates(session, route)
+        return self._change(session, "evidence_route_changed", **updates) if updates else session
+
+    def _evidence_route_updates(self, session: IntakeSession, route: EvidenceRoute) -> dict[str, Any]:
+        if route == session.intent.evidence_route:
+            return {}
+        intent = IntakeInput.model_validate({**session.intent.model_dump(), "evidence_route": route})
+        assessment = session.assessment
+        if assessment and not assessment.deliverables and "evidence_extraction" in assessment.operations:
+            assessment = assessment.model_copy(update={"deliverables": ("observations",)})
+        updated = session.model_copy(update={"intent": intent, "assessment": assessment})
+        report = self.current_feasibility(session)
+        changes = {"intent": intent, "assessment": assessment}
+        if report and (proposal := retarget_evidence_route(report.proposal, route)):
+            changes["feasibility"] = verify_workflow_plan(
+                updated, proposal, backend_name=report.backend_name, backend_version=report.backend_version,
+            )
+        return changes
+
+    def confirm_output_design(
+        self, session_id: str, design: OutputDesign, *, revision: int,
+        out_of_scope_issue_ids: tuple[str, ...] = (),
+    ) -> IntakeSession:
+        session = self.load(session_id)
+        if revision != session.revision or session.pending_call is not None:
+            raise ValueError("Review the latest workflow before confirming its output fields.")
+        assessment = session.assessment
+        if assessment is None or session.input_changed:
+            raise ValueError("Assess the selected material before confirming its output fields.")
+        removed = set(out_of_scope_issue_ids)
+        if design == session.intent.output_design and not removed and session.output_design_draft is None:
+            return session
+        self.validate_output_design(session, design, removed)
+        intent = session.intent.model_copy(update={"output_design": design})
+        responses = tuple(ScientistResponse(
+            issue_id=issue.issue_id, disposition="out_of_scope",
+            text=design.scope_note or "Outside the confirmed output design.",
+        ) for issue in session.unresolved if issue.issue_id in removed)
+        assessment = assessment.model_copy(update={
+            "issues": tuple(issue for issue in assessment.issues if issue.issue_id not in removed),
+            "proposed_resolutions": tuple(item for item in assessment.proposed_resolutions if item.issue_id not in removed),
+            "resource_requests": tuple(
+                item for item in assessment.resource_requests
+                if not (item.related_issue_ids and set(item.related_issue_ids) <= removed)
+            ),
+        }) if removed else assessment
+        return self._change(
+            session, "output_design_confirmed", intent=intent, output_design_draft=None,
+            responses=(*session.responses, *responses),
+            assessment=assessment, unresolved=tuple(issue for issue in session.unresolved if issue.issue_id not in removed),
+        )
+
+    def validate_output_design(self, session: IntakeSession, design: OutputDesign, excluded: set[str]) -> None:
+        if excluded - {issue.issue_id for issue in session.unresolved}:
+            raise ValueError("Select only currently open questions to mark outside the output scope.")
+        if len(session.responses) + len(excluded) > 100:
+            raise ValueError("Intake response limit reached.")
+        historical = {field.historical_column for field in design.fields if field.historical_column}
+        if design.historical_entity_column:
+            historical.add(design.historical_entity_column)
+        if historical:
+            examples = review_materials(self, session)["example_coverage"]["examples"]
+            available = {name for example in examples for name in example["output_fields"]}
+            if historical - available:
+                raise ValueError("Map fields to a column in the selected examples, or leave the historical column blank.")
+
+    def set_example_scope(
+        self, session_id: str, fields: tuple[str, ...] | None, *, revision: int,
+    ) -> IntakeSession:
+        session = self.load(session_id)
+        if session.revision != revision:
+            raise ValueError("Review the latest examples before changing coverage.")
+        updates = self._example_scope_updates(session, fields)
+        return self._change(session, "example_scope_changed", **updates) if updates else session
+
+    def _example_scope_updates(self, session: IntakeSession, fields: tuple[str, ...] | None) -> dict[str, Any]:
+        if fields == session.intent.example_scope_fields:
+            return {}
+        intent = IntakeInput.model_validate({**session.intent.model_dump(), "example_scope_fields": fields})
+        available = review_materials(self, session)["example_coverage"]["available_fields"]
+        if fields and (len(set(fields)) != len(fields) or any(name not in available for name in fields)):
+            raise ValueError("Choose distinct scope fields supplied by every complete example.")
+        return {"intent": intent, "input_changed": True}
 
     def respond(self, session_id: str, response: ScientistResponse) -> IntakeSession:
         session = self.load(session_id)
@@ -474,6 +587,14 @@ class Elicitation:
             raise ValueError("Review the latest revision before changing file classification.")
         if session.pending_call is not None:
             raise ValueError("Finish or recover the current reasoning attempt before changing file classification.")
+        return self._change(session, "resource_classified", **self._classification_updates(
+            session, resource_id, roles, transfer_allowed=transfer_allowed, pair=pair,
+        ))
+
+    def _classification_updates(
+        self, session: IntakeSession, resource_id: str, roles: tuple[Role, ...], *,
+        transfer_allowed: bool, pair: str | None = None,
+    ) -> dict[str, Any]:
         record = next((item for item in session.resources if item.resource_id == resource_id), None)
         if record is None:
             raise KeyError("Resource not found.")
@@ -484,12 +605,9 @@ class Elicitation:
             "pair": record.resource.pair if pair is None else pair,
         })})
         resources = tuple(updated if item.resource_id == resource_id else item for item in session.resources)
-        revisions = self._resource_updates(
+        return self._resource_updates(
             session, resources, {resource_id},
             (record,) if record.eligible_for_reasoning and not updated.eligible_for_reasoning else (),
-        )
-        return self._change(
-            session, "resource_classified", **revisions,
         )
 
     def set_transfer(
@@ -557,6 +675,7 @@ class Elicitation:
             # Model-authored text may incorporate material without citing it. Regenerate it from authorized inputs.
             updates.update(
                 assessment=None, unresolved=(), assessed_resource_ids=(), feasibility=None, capability_gaps=(),
+                output_design_draft=None,
                 last_error=None, last_warnings=(), transfer_scope_revision=session.revision + 1,
             )
         return updates
@@ -574,7 +693,7 @@ class Elicitation:
     ) -> Iterator[tuple[IntakeSession, list[ResourceRecord]]]:
         attempts = connection.execute("""
             SELECT event, snapshot FROM intake_revision
-            WHERE session_id = ? AND revision > ? AND event IN ('reasoning_started', 'feasibility_started')
+            WHERE session_id = ? AND revision > ? AND event IN ('reasoning_started', 'feasibility_started', 'workflow_feedback_started')
             ORDER BY revision
         """, (session_id, after_revision))
         for event, snapshot in attempts:
@@ -775,9 +894,13 @@ class Elicitation:
             item.resource.request_id for item in session.resources
             if item.resource.transfer_allowed and item.resource.roles
         }
+        out_of_scope = {issue_id for issue_id, reply in {
+            response.issue_id: response for response in session.responses if response.resource_id is None
+        }.items() if reply.disposition == "out_of_scope"}
         return tuple(
             item for item in session.assessment.resource_requests
             if item.request_id not in fulfilled and not set(item.roles) & ISOLATED_ROLES
+            and not (item.related_issue_ids and set(item.related_issue_ids) <= out_of_scope)
         )[:min(session.intent.limits.max_resource_requests_per_round,
                session.intent.limits.max_resources - len(session.resources))]
 
@@ -807,6 +930,30 @@ class Elicitation:
             assessed_resource_ids=tuple(item for item in self._assessed_ids(session) if item not in updates),
             input_changed=True,
         )
+
+    def _example_context(self, session: IntakeSession, visible_refs: set[str]) -> dict[str, Any]:
+        if not any(HISTORICAL_ROLES.intersection(item.resource.roles) for item in session.resources):
+            return {}
+        coverage = review_materials(self, session)["example_coverage"]
+        fields = coverage["scope_fields"]
+        visible_examples = [
+            item for item in coverage["examples"]
+            if {item["input_resource_id"], item["output_resource_id"]} <= visible_refs
+        ]
+        cases = [
+            {"input_resource_id": item["input_resource_id"], "output_resource_id": item["output_resource_id"],
+             "values": {name: item["fields"][name] for name in fields if name in item["fields"]}}
+            for item in visible_examples
+        ]
+        if not cases:
+            return {}
+        columns = dict.fromkeys(
+            name for item in visible_examples for name in item["output_fields"]
+            if len(name) <= 180 and _redact(name, parent_key=name) == name
+        )
+        return {"example_coverage": {
+            "required_scope_fields": fields, "examples": cases[:60], "historical_output_columns": list(columns)[:240],
+        }}
 
     def advance(self, session_id: str, *, authorized: bool, expected_revision: int | None = None) -> IntakeSession:
         if not authorized:
@@ -840,6 +987,7 @@ class Elicitation:
         context = _safe_text({
             "intent": session.intent.model_dump(mode="json"),
             "confirmed_project_conventions": session.project_conventions.model_dump(mode="json"),
+            **self._example_context(session, visible_refs),
             "supplied_resources": list(materials),
             "resource_inventory": list(inventory),
             "previous_assessment": previous,
@@ -880,9 +1028,32 @@ class Elicitation:
                 "Use stage before_candidate only for choices needed to formulate a workflow now. A specific task "
                 "parameter or evidence file can be supplied at execution. Scientist review of a draft is after_result "
                 "and must never prevent drafting the workflow or producing the draft.",
+                "When complete examples support a useful slice of the task, describe what can be drafted now. "
+                "Treat declared scope fields as runtime inputs rather than decisions to induce or questions to ask. "
+                "Keep unseen cases, automatic parameter selection, and unrelated downstream integrations as "
+                "out-of-scope extensions unless the scientist explicitly included them in the current task. "
+                "Represent optional expansion as a nonessential after_result issue or an unlinked resource request, "
+                "not an assumption the scientist must accept before the current draft. "
+                "For a needed decision boundary, ask for one worked example with original evidence, expected output, "
+                "and reviewed outcome, or the specific existing rule. Link a required resource request to its "
+                "blocking issue. Avoid asking for a whole rulebook.",
                 "Treat confirmed project conventions as constraints. Surface conflicts as blocking requirements.",
-                "When desired_deliverables is supplied, use that exact set. Routine citations and result review are "
+                "For observation tasks, propose output_design_proposal with a stable entity identifier when useful "
+                "and the smallest set of substantive measurement fields supported by the task. Map historical CSV "
+                "columns where appropriate and use an individual source column for each evidenced value. "
+                "Omit historical bookkeeping, schema padding, and derived judgments beyond the scientist's intent. "
+                "A confirmed intent.output_design is authoritative for the draft. Respect its fields and scope_note "
+                "when choosing questions, requests, and operations. Keep explicitly out-of-scope decisions closed.",
+                "When desired_deliverables is nonempty, use that exact set. An empty list leaves the choice open. "
+                "Propose observations where the intended work extracts scientific observations. "
+                "Routine citations and result review are "
                 "supporting work, and do not constitute a separate scientific audit.",
+                "Open with what the supplied examples and context support building and the limits of that scope. "
+                "Use evidence_route_proposal only when the material or explicit intent establishes how a run obtains "
+                "its evidence. Cite the supplied resource IDs that show the route. Files uploaded as demonstrations "
+                "and links in a historical output are insufficient by themselves to establish the run route. "
+                "Leave that proposal empty when choosing between finding sources and supplied files needs clarification. "
+                "Describe this choice in the opening without turning it into an additional scientific issue.",
                 "A pilot-compatible assumption must be concrete, conservative, and explicitly provisional.",
             ),
             budget=ExecutionBudget(timeout_seconds=session.intent.limits.timeout_seconds),
@@ -904,6 +1075,11 @@ class Elicitation:
             assessment = Understanding.model_validate(result.structured_output)
             if session.intent.desired_deliverables:
                 assessment = assessment.model_copy(update={"deliverables": session.intent.desired_deliverables})
+            elif not assessment.deliverables and "evidence_extraction" in assessment.operations:
+                assessment = assessment.model_copy(update={"deliverables": ("observations",)})
+            route = assessment.evidence_route_proposal
+            if route and set(route.supporting_refs) - visible_refs:
+                assessment = assessment.model_copy(update={"evidence_route_proposal": None})
             missing_provenance = any(
                 set(item.supporting_refs) - visible_refs for item in assessment.requirements
             ) or any(
@@ -979,12 +1155,14 @@ class Elicitation:
 
     def current_feasibility(self, session: IntakeSession) -> WorkflowFeasibilityReport | None:
         report = session.feasibility
-        if report is None or session.project_conventions != self.conventions(session.intent.project_id):
+        if (report is None or session.output_design_draft is not None
+                or session.project_conventions != self.conventions(session.intent.project_id)):
             return None
         checked = verify_workflow_plan(
             session, report.proposal, backend_name=report.backend_name, backend_version=report.backend_version,
         )
-        return report if report == checked else None
+        # Recheck the saved proposal locally when its scientific inputs are still current.
+        return checked if report.basis_sha256 == checked.basis_sha256 else None
 
     def assess_feasibility(
         self, session_id: str, *, authorized: bool, expected_revision: int | None = None,
@@ -1000,6 +1178,8 @@ class Elicitation:
             raise ValueError("The intake already has a reasoning attempt in progress.")
         if session.input_changed or session.assessment is None:
             raise ValueError("Assess the latest scientific intent before checking workflow feasibility.")
+        if session.output_design_draft is not None:
+            raise ValueError("Confirm the revised output fields before checking workflow feasibility.")
         if session.project_conventions != self.conventions(session.intent.project_id):
             raise ValueError("Adopt the latest shared project conventions and reassess the intent.")
         if session.feasibility_calls >= session.intent.limits.max_feasibility_calls:
@@ -1010,6 +1190,8 @@ class Elicitation:
         context = _safe_text({
             "intent": session.intent.model_dump(mode="json"),
             "assessment": session.assessment.transfer_view(eligible_ids),
+            "planned_evidence_route": session.planned_evidence_route,
+            **self._example_context(session, eligible_ids),
             "scientific_decisions": [item.model_dump(mode="json") for item in self._transfer_responses(session)[-24:]],
             "open_issues": [item.model_dump(mode="json") for item in session.unresolved],
             "shared_conventions": session.project_conventions.model_dump(mode="json"),
@@ -1019,7 +1201,9 @@ class Elicitation:
             request_id=f"{session_id}-feasibility-{call_number}",
             task_instructions=(
                 "Work backward from the requested scientific deliverables and propose the smallest plausible "
-                "supervised workflow. List steps in execution order, with each step naming explicit earlier "
+                "supervised workflow within the available example coverage when present. Treat explicit scope fields "
+                "as runtime inputs and keep optional scope extensions out of the current plan. "
+                "List steps in execution order, with each step naming explicit earlier "
                 "dependencies that provide its input artifacts."
             ),
             output_schema=ProposedWorkflow.model_json_schema(),
@@ -1028,11 +1212,23 @@ class Elicitation:
             constraints=(
                 "Use exact capability IDs from the registry and the provided artifact contracts. Identify any genuinely "
                 "missing operation using a descriptive capability ID. Do not claim that it is implemented.",
+                "Task binding is built in. Task parameters are supplied at launch. Include task_binding only "
+                "when it helps show those inputs. "
                 "For supplied local documents, begin with document_parsing without selecting information_discovery "
                 "or information_acquisition. For replay and live discovery, connect search, retrieval and parsing.",
-                "Use live evidence only if needed and allowed by the scientific scope. Use local or replay evidence "
-                "if any open issue is pilot_compatible or blocks recurring use. Scientific review is an approval gate. "
-                "It does not produce another scientific deliverable.",
+                "When planned_evidence_route is supplied, use that route. Include both information_discovery and "
+                "information_acquisition before document_parsing for live or replay evidence. Treat selection of a "
+                "live route as workflow design. Separate live execution authorization is required. "
+                "If a proposed live workflow still has provisional assumptions, keep its intended route and "
+                "identify the scientific prerequisites in its summary. The verifier will check readiness. For an "
+                "older intake with no planned route, prefer local or replay evidence if scientific issues remain. "
+                "Use the existing review step for observations. Include a special export or an exact downstream "
+                "format only when part of the requested deliverable. Scientific review is an approval gate.",
+                "Use intent.output_design when present as the agreed output fields and scientific scope. Source "
+                "columns come from the evidence attached to each measurement. Exclude rules for out-of-scope "
+                "judgments and use the existing observation review and export surfaces.",
+                "Column selection, generated citations, and export formatting use the output adapter. Schedule "
+                "transformation or synthesis only when an explicit in-scope scientific rule must derive a value.",
                 "Do not add unrequested audits, hypothetical file formats or optional capabilities. Use an operator-only "
                 "tool if it is required for the deliverable and no compiled path exists.",
                 "Describe missing files as prerequisites instead of assuming they are already supplied.",
@@ -1101,7 +1297,10 @@ class Elicitation:
             capability_gaps=session.capability_gaps, readiness=session.readiness,
             project_conventions=session.project_conventions,
             pilot_assumptions_acknowledged=acknowledge_pilot_assumptions,
-            evidence_access_defaults=("local", "replay", "codex-web") if session.intent.allow_live_evidence else ("local", "replay"),
+            evidence_access_defaults=("local", "replay", "codex-web") if (
+                session.planned_evidence_route == "live"
+                or (session.planned_evidence_route is None and session.intent.allow_live_evidence)
+            ) else ("local", "replay"),
             feasibility=self.current_feasibility(session),
         )
 
