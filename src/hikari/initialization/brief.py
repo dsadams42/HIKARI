@@ -9,9 +9,10 @@ from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeOrigin, Knowle
 from hikari.adaptation.single_pass import _redact_text
 from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, workflow_capability_order
 from hikari.core.capability_registry import CapabilityStatus, default_capability_registry
+from hikari.coverage.models import CoverageObjective
 from hikari.initialization.elicitation_models import ScientificTaskBrief
-from hikari.projects.output_design import OUTPUT_DESIGN_KEY
 from hikari.projects.models import CapabilityGap, KnowledgeRule, KnowledgeStatus, ProjectPackage
+from hikari.projects.output_design import OUTPUT_DESIGN_KEY
 
 if TYPE_CHECKING:
     from hikari.initialization.service import InitializationOutcome
@@ -58,6 +59,24 @@ def task_brief_context(brief: ScientificTaskBrief) -> dict[str, Any]:
 
 def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) -> InitializationOutcome:
     package = outcome.package
+    design = brief.intent.output_design
+    if design is not None and any(field.required is not None for field in design.fields):
+        previous = package.coverage_objective or CoverageObjective()
+        required = design.required_measurements(previous.required_attributes)
+        optional = {field.name for field in design.fields if field.required is False}
+        alternatives = tuple(
+            tuple(field for field in group if field not in optional)
+            for group in previous.entity_evidence_alternatives
+        )
+        coverage = previous.model_copy(update={
+            "required_attributes": required,
+            "minimum_supported_observations": min(len(required), previous.minimum_supported_observations),
+            "entity_evidence_alternatives": () if () in alternatives else alternatives,
+        })
+        package = ProjectPackage.model_validate({
+            **package.model_dump(), "coverage_objective": coverage,
+            "required_capabilities": tuple(dict.fromkeys((*package.required_capabilities, "coverage_assessment"))),
+        })
     digest = hashlib.sha256(brief.model_dump_json().encode()).hexdigest()
     brief_ref = f"{brief.session_id}:{brief.revision}:{digest}"
     intake_knowledge = [

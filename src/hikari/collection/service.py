@@ -6,6 +6,7 @@ import hashlib
 import re
 import sqlite3
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 from hikari.acquisition.base import (
     AcquisitionBudgetExceeded,
@@ -25,6 +26,7 @@ from hikari.collection.models import (
     OperationalDecision,
 )
 from hikari.collection.planning import PlanningObservation, plan_follow_up
+from hikari.collection.search_table import SearchTable, build_search_table
 from hikari.collection.store import CollectionStore
 from hikari.collection.working_state import WorkingObservationSet
 from hikari.compiler.models import ExecutionApproval, ScientificTask
@@ -74,11 +76,20 @@ class CollectionCoordinator:
         budget: CollectionBudget,
         max_rounds_per_call: int | None = None,
         strategy: CollectionStrategy = CollectionStrategy.DETERMINISTIC,
+        table_as_search: bool = False,
+        row_quota: int | None = None,
     ) -> CollectionRun:
         if errors := scope_errors(package.extensions, task.parameters):
             raise ValueError(" ".join(errors))
         if package.coverage_objective is None:
             raise ValueError("repeated collection requires a project coverage objective")
+        if row_quota is not None and not table_as_search:
+            raise ValueError("A complete-row quota requires Table-as-Search.")
+        if table_as_search and not (package.coverage_objective.required_attributes
+                                    or package.coverage_objective.entity_evidence_alternatives):
+            raise ValueError("Table-as-Search requires approved coverage fields or evidence alternatives.")
+        if table_as_search and objective.entity_target is not None:
+            raise ValueError("Table-as-Search derives follow-up targets from recorded evidence.")
         if strategy is CollectionStrategy.REASONING_ASSISTED and self.planning_backend is None:
             raise ValueError("Reasoning-assisted collection requires an explicitly configured planning backend.")
         self._validate_location_provider(package)
@@ -95,6 +106,9 @@ class CollectionCoordinator:
             approval=approval,
             budget=budget,
             strategy=strategy,
+            table_as_search=table_as_search,
+            row_quota=row_quota,
+            table_search_evidence_route=provider.evidence_route if table_as_search else None,
         )
         with self.store.exclusive(run.collection_id):
             self.store.create(run)
@@ -112,6 +126,8 @@ class CollectionCoordinator:
             run = self.store.get(run.collection_id)
             if run.state in TERMINAL_COLLECTION_STATES:
                 return run
+            if run.table_as_search and run.table_search_evidence_route != provider.evidence_route:
+                raise ValueError("Resume Table-as-Search with the original evidence route.")
             package = ProjectPackage.model_validate(run.package_content)
             self._validate_location_provider(package)
             self._validate_spatial_objective(package, run.discovery_objective)
@@ -218,18 +234,14 @@ class CollectionCoordinator:
                     "execution_budget_exhausted",
                 )
             targeted = self._targeted_gaps(current)
-            objective = self._round_objective(
-                current.discovery_objective, targeted, known_context=self._component_context(current, targeted),
-            )
+            objective = self._collection_objective(current, targeted)
             if retained_discovery is not None:
                 objective = retained_discovery.objective
             else:
                 current, decision = self._operational_decision(current, targeted, objective)
                 if decision is not None and decision.action is OperationalAction.SEARCH:
                     targeted = tuple(gap for gap in targeted if gap.gap_id == decision.gap_id)
-                    objective = self._round_objective(
-                        current.discovery_objective, targeted, known_context=self._component_context(current, targeted),
-                    )
+                    objective = self._collection_objective(current, targeted)
                     objective = objective.model_copy(update={
                         "terminology": tuple(dict.fromkeys((*objective.terminology, *decision.search_terms))),
                     })
@@ -344,9 +356,18 @@ class CollectionCoordinator:
                             "rule_abstentions": tuple(operation.output.get("rule_abstentions", ())),
                         })
                         break
-            report, has_new_evidence = self._coverage_for_run_ids(
+            prior_table = current.rounds[-1].search_table if current.rounds else None
+            attempted = {(row.entity_id, cell.attribute_id) for row in prior_table.rows
+                         for cell in row.cells if cell.searched} if prior_table is not None else set()
+            if current.table_as_search and discovery.queries:
+                attempted.update((gap.entity_id, attribute) for gap in targeted if gap.entity_id is not None
+                                 for attribute in gap.missing_attribute_ids or ((gap.attribute_id,) if gap.attribute_id else ()))
+            report, has_new_evidence, search_table = self._coverage_for_run_ids(
                 package, coverage_run_ids, excluded_ids=set(working_state.revalidation_required_ids),
+                working=working if current.table_as_search else None, attempted=frozenset(attempted),
+                row_quota=current.row_quota,
             )
+            table_progress = search_table is not None and search_table.advanced(prior_table, package.coverage_objective)
             collection_round = CollectionRound(
                 round_number=round_number,
                 workflow_run_id=workflow_run_id if workflow is not None else None,
@@ -355,6 +376,7 @@ class CollectionCoordinator:
                 targeted_gap_ids=tuple(item.gap_id for item in targeted),
                 queries=discovery.queries,
                 search_probes=discovery.search_probes,
+                terminology_suggestions=discovery.terminology_suggestions,
                 acquired_source_uris=(
                     tuple(item.uri for item in discovery.selected)
                     if workflow is not None
@@ -364,6 +386,8 @@ class CollectionCoordinator:
                 observation_ids=observation_ids,
                 coverage_report=report,
                 working_state=working_state,
+                search_table=search_table,
+                table_progress=table_progress,
                 workflow_state=(
                     workflow.state if workflow is not None else WorkflowState.SKIPPED
                 ),
@@ -372,19 +396,33 @@ class CollectionCoordinator:
                 **incurred,
             )
             no_new_information = workflow is None or not has_new_evidence
+            if current.table_as_search:
+                no_new_information = not table_progress
             continue_probing = no_new_information and discovery.has_untried_probes
+            stalled = set(current.stalled_table_gap_ids)
             follow_up_objectives_used = current.follow_up_objectives_used
             next_gap_ids = current.next_gap_ids
+            remaining = current.budget.max_follow_up_objectives - follow_up_objectives_used
+            searchable_gaps = ()
             if not continue_probing:
                 follow_up_objectives_used += len(targeted)
-                next_gaps = self._select_follow_up_gaps(
-                    report,
-                    current.budget.max_follow_up_objectives - follow_up_objectives_used,
-                )
+                remaining = current.budget.max_follow_up_objectives - follow_up_objectives_used
+                if search_table is not None:
+                    if no_new_information:
+                        stalled.update(gap.gap_id for gap in targeted)
+                        if not current.rounds and not search_table.rows:
+                            stalled.update(gap.gap_id for gap in search_table.gaps())
+                    else:
+                        stalled.clear()
+                    searchable_gaps = self._select_table_gaps(search_table, report, stalled)
+                    next_gaps = searchable_gaps[:1] if remaining > 0 else ()
+                else:
+                    next_gaps = self._select_follow_up_gaps(report, remaining)
                 next_gap_ids = tuple(item.gap_id for item in next_gaps)
             updated = {
                 "rounds": current.rounds + (collection_round,),
                 "next_gap_ids": next_gap_ids,
+                "stalled_table_gap_ids": tuple(sorted(stalled)),
                 "follow_up_objectives_used": follow_up_objectives_used,
                 "reasoning_calls": current.reasoning_calls
                 + collection_round.reasoning_calls,
@@ -406,21 +444,32 @@ class CollectionCoordinator:
                             if record.state is WorkflowState.TERMINAL_FAILURE), None) if workflow is not None else None
             if failure is not None:
                 return self._stop(current, CollectionRunState.FAILED, "workflow_failure", error=failure.error)
+            quota = current.row_quota_progress
+            fixed_entities = set(package.coverage_objective.required_entities)
+            if quota is not None and quota.shortfall and fixed_entities and quota.complete_rows == len(fixed_entities):
+                return self._stop(current, CollectionRunState.NO_NEW_INFORMATION, "row_quota_scope_exhausted")
             if report.satisfied:
                 return self._stop(
                     current,
                     CollectionRunState.COMPLETED,
-                    "objective_satisfied",
+                    "row_quota_reached" if current.row_quota is not None else "objective_satisfied",
                 )
             if continue_probing:
                 continue
+            if search_table is not None and next_gap_ids:
+                continue
+            if search_table is not None and searchable_gaps and remaining <= 0:
+                return self._stop(current, CollectionRunState.BUDGET_EXHAUSTED, "follow_up_objective_budget_exhausted")
             if no_new_information:
                 return self._stop(
                     current,
                     CollectionRunState.NO_NEW_INFORMATION,
-                    "no_new_information",
+                    "row_quota_search_exhausted" if quota is not None and quota.shortfall
+                    else "no_table_progress" if search_table is not None else "no_new_information",
                 )
             if not next_gap_ids:
+                if search_table is not None and remaining > 0:
+                    return self._stop(current, CollectionRunState.REQUIRES_HUMAN_INPUT, "table_identity_unresolved")
                 return self._stop(
                     current,
                     CollectionRunState.REQUIRES_HUMAN_INPUT,
@@ -462,6 +511,34 @@ class CollectionCoordinator:
             item.gap_id: item for item in run.rounds[-1].coverage_report.gaps
         }
         return tuple(by_id[item] for item in run.next_gap_ids if item in by_id)
+
+    def _collection_objective(self, run: CollectionRun, gaps: tuple[CoverageGap, ...]) -> DiscoveryObjective:
+        base = run.discovery_objective
+        known = self._component_context(run, gaps)
+        objective = self._round_objective(base, gaps, known_context=known)
+        if gaps and gaps[0].kind is CoverageGapKind.INSUFFICIENT_COMPLETE_ROWS:
+            return objective.model_copy(update={"expand_entity_discovery": True})
+        table = run.rounds[-1].search_table if run.rounds else None
+        if table is None or not gaps or gaps[0].entity_id is None:
+            return objective
+        gap = gaps[0]
+        target = next(row.identity for row in table.rows if row.entity_id == gap.entity_id)
+        assert target is not None
+        attributes = gap.missing_attribute_ids or ((gap.attribute_id,) if gap.attribute_id else ())
+        terms = tuple(attribute.replace("_", " ") for attribute in attributes)
+        return objective.model_copy(update={
+            "entity_target": target,
+            "terminology": terms or base.terminology,
+            "geographic_constraints": tuple(dict.fromkeys((*objective.geographic_constraints, *target.identity_context.values()))),
+            "required_attributes": attributes,
+        })
+
+    @staticmethod
+    def _select_table_gaps(table: SearchTable, report: CoverageReport, stalled: set[str]) -> tuple[CoverageGap, ...]:
+        searchable_entities = {row.entity_id for row in table.rows if row.identity is not None}
+        return tuple(gap for gap in report.gaps if (
+            gap.gap_id not in stalled and (gap.entity_id is None or gap.entity_id in searchable_entities)
+        ))
 
     def _component_context(
         self, run: CollectionRun, gaps: tuple[CoverageGap, ...],
@@ -610,7 +687,10 @@ class CollectionCoordinator:
 
     def _coverage_for_run_ids(
         self, package: ProjectPackage, run_ids: tuple[str, ...], *, excluded_ids: set[str],
-    ) -> tuple[CoverageReport, bool]:
+        working: WorkingObservationSet | None = None,
+        attempted: frozenset[tuple[str, str]] = frozenset(),
+        row_quota: int | None = None,
+    ) -> tuple[CoverageReport, bool, SearchTable | None]:
         objective = package.coverage_objective
         if objective is None:
             raise ValueError("collection package has no coverage objective")
@@ -693,7 +773,8 @@ class CollectionCoordinator:
                     evidence_fragment_ids=observation.evidence_fragment_ids,
                     source_ids=tuple(artifacts),
                     source_family_ids=tuple(
-                        item.publisher or item.source_uri.split(":", 1)[0]
+                        ((urlsplit(item.source_uri).hostname or "unknown").removeprefix("www.")
+                         if working is not None else item.publisher or item.source_uri.split(":", 1)[0])
                         for item in artifacts.values()
                     ),
                     source_content_hashes=tuple(
@@ -726,7 +807,50 @@ class CollectionCoordinator:
                     coordinate=_coordinate(observation.geographic_context),
                     spatial_resolution_status=spatial_statuses.get(observation.observation_id),
                 )
-        return CoverageService().assess(objective, tuple(records.values())), has_new_evidence
+        all_records = tuple(records.values())
+        if working is None:
+            return CoverageService().assess(objective, all_records), has_new_evidence, None
+        columns = tuple(dict.fromkeys((
+            *(field for field in package.output_schema.get("properties", {}) if field != "entity_id"),
+            *objective.required_attributes,
+            *(field for alternative in objective.entity_evidence_alternatives for field in alternative),
+            *(field for components in objective.derivation_components.values() for field in components),
+        )))
+        table = build_search_table(objective, columns, all_records, working.observations, attempted=attempted)
+        global_report = CoverageService().assess(objective.model_copy(update={
+            "required_entities": tuple(row.entity_id for row in table.rows),
+            "required_attributes": (), "entity_evidence_alternatives": (),
+        }), all_records)
+        table_gaps = table.gaps()
+        covered_cells = tuple(cell for row in table.rows for cell in row.cells if cell.required)
+        required_pairs = {(row.entity_id, cell.attribute_id) for row in table.rows for cell in row.cells if cell.required}
+        quota_met = row_quota is not None and table.complete_rows >= row_quota
+        if row_quota is not None and (not table.rows or (quota_met and not objective.required_entities)):
+            table_gaps = ()
+        global_gaps = tuple(gap for gap in global_report.gaps if (
+            gap.entity_id is None or (gap.entity_id, gap.attribute_id) in required_pairs
+            and (not quota_met or bool(objective.required_entities))
+        ))
+        quota_gaps = ()
+        if row_quota is not None and not quota_met:
+            quota_gaps = (CoverageGap(
+                gap_id="table-row-quota", kind=CoverageGapKind.INSUFFICIENT_COMPLETE_ROWS,
+                priority=60, target=str(row_quota),
+                description=f"{table.complete_rows} of {row_quota} required rows are complete.",
+                follow_up_objective="Discover more eligible entities to complete the remaining rows.",
+            ),)
+        # Prefer a missing operand over a search for the derived value itself.
+        derivation_gaps = tuple(gap for gap in global_gaps if gap.missing_attribute_ids)
+        derivation_pairs = {(gap.entity_id, gap.attribute_id) for gap in derivation_gaps}
+        scoped_gaps = tuple(gap for gap in table_gaps if (gap.entity_id, gap.attribute_id) not in derivation_pairs)
+        gaps = (*derivation_gaps, *scoped_gaps, *(gap for gap in global_gaps if not gap.missing_attribute_ids), *quota_gaps)
+        covered = sum(cell.status == "supported" for cell in covered_cells)
+        return global_report.model_copy(update={
+            "satisfied": not gaps,
+            "gaps": gaps,
+            "required_entity_attribute_pairs": len(covered_cells),
+            "covered_entity_attribute_pairs": covered,
+        }), has_new_evidence, table
 
     def _stop(
         self,

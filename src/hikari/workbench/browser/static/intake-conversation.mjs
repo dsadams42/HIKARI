@@ -2,6 +2,20 @@ import {ISOLATED_ROLES} from "./upload-files.mjs";
 
 const decisions = new Set(["confirm", "correct", "out_of_scope"]);
 
+export function webRunApproval(current) {
+  const intent = current.active_package.extensions?.scientific_intent;
+  if (intent && !intent.evidence_modes?.includes("codex-web")) return {allowed: false};
+  const isPilot = current.active.state === "approved_for_bounded_pilot";
+  if (!isPilot && !intent?.pilot_only) return {allowed: true};
+  const proposal = current.candidate_workflow_review;
+  if (isPilot && !intent?.pilot_only && !current.active_package.location_resolution_policy &&
+      current.candidate_digest === current.active.package_digest &&
+      proposal?.evidence_mode === "live" && proposal.status === "ready_for_review") {
+    return {allowed: true, proposal};
+  }
+  return {allowed: false};
+}
+
 export function intakeConversation(state, hasExamples = false) {
   const eligible = new Set(state.resources.filter(({resource}) => resource.transfer_allowed &&
     !resource.roles.some((role) => ISOLATED_ROLES.includes(role))).map(({resource_id}) => resource_id));
@@ -52,7 +66,7 @@ export function workflowStages(current) {
       assessmentReady ? "Objective-led" : "Waiting for examples",
     outputs: state.intent?.output_design && !state.output_design_draft ? "Confirmed" : state.needs_output_design && !currentDraft ?
       "Review fields" : assessmentReady ? "Available" : "Waiting for assessment",
-    plan: !assessmentReady ? "Waiting for assessment" : state.needs_evidence_route && !currentDraft ? "Choose evidence" :
+    plan: !assessmentReady ? "Waiting for assessment" : state.needs_evidence_route && !currentDraft ? "Plan web search" :
       report ? "Proposed" : "Ready to plan",
     readiness: !report ? (state.feasibility_stale ? "Recheck needed" : "Waiting for plan") :
       report.verdict === "blocked" ? "Needs attention" :

@@ -118,7 +118,7 @@ _PURPOSES = {
 
 _OPERATIONS = {
     "task_planning": ("compile_workflow", "bind_task_variables"),
-    "information_discovery": ("plan_queries", "rank_sources", "track_search_attempts"),
+    "information_discovery": ("plan_queries", "scout_local_terminology", "rank_sources", "track_search_attempts", "table_as_search"),
     "information_acquisition": ("local", "replay", "live", "direct_retrieve"),
     "document_parsing": (
         "parse_text",

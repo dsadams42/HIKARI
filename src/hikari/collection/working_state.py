@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from hikari.coverage.models import CoverageGap
+from hikari.discovery.service import EntityDiscoveryTarget
 from hikari.evidence.models import Observation
 from hikari.persistence.models import ValidationRecord
 from hikari.persistence.repository import ScientificRepository
@@ -27,6 +28,9 @@ class ScientificCollectionScope(WorkingModel):
     package_digest: str
     prior_run_ids: tuple[str, ...]
     open_gaps: tuple[CoverageGap, ...] = ()
+    table_as_search: bool = False
+    entity_target: EntityDiscoveryTarget | None = None
+    known_table_entities: tuple[EntityDiscoveryTarget, ...] = ()
 
 
 class ObservationRelationship(WorkingModel):

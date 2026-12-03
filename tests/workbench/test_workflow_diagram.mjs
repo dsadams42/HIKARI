@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {diagramModel} from "../../src/hikari/workbench/browser/static/workflow-diagram.mjs";
+import {diagramModel, runDiagramReport} from "../../src/hikari/workbench/browser/static/workflow-diagram.mjs";
 
 function verified(step_id, capability_id, depends_on = [], execution = "compiled") {
   return {step: {step_id, capability_id, depends_on, purpose: "Proposed work"}, execution};
@@ -40,4 +40,25 @@ test("distinguishes live provider activity from deterministic replay", () => {
   const steps = [verified("discover", "information_discovery", [], "application")];
   assert.equal(diagramModel({proposal: {evidence_mode: "live"}, findings: [], steps}).nodes[0].kind, "provider");
   assert.equal(diagramModel({proposal: {evidence_mode: "replay"}, findings: [], steps}).nodes[0].kind, "tool");
+});
+
+test("uses real run states, preserves dependency branches, and stops showing work after interruption", () => {
+  const operations = [
+    {operation_id: "read", capability_id: "document_parsing", depends_on: [], state: "completed"},
+    {operation_id: "extract", capability_id: "evidence_extraction", depends_on: ["read"], state: "running"},
+    {operation_id: "review", capability_id: "human_review", kind: "human_gate", depends_on: ["read", "extract"], state: "pending"},
+  ];
+  const data = {mode: "replay", jobState: "running", operations, persisted: true};
+  const active = diagramModel(runDiagramReport(data));
+  assert.deepEqual(active.nodes.map(({state}) => state), ["completed", "completed", "running", "pending"]);
+  assert.deepEqual(active.nodes.at(-1).dependencies, ["read", "extract"]);
+  const stopped = diagramModel(runDiagramReport({...data, jobState: "interrupted"}));
+  assert.equal(stopped.nodes.find(({id}) => id === "extract").state, "interrupted");
+});
+
+test("shows acquisition activity while the scientific run is still being prepared", () => {
+  const report = runDiagramReport({mode: "codex-web", jobState: "running", preparing: true, operations: []});
+  const [phase] = diagramModel(report).nodes;
+  assert.equal(phase.title, "Search and retrieve evidence");
+  assert.equal(phase.state, "running");
 });

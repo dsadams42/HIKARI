@@ -2,6 +2,23 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Approved workflow runner
+
+- [x] Add a dedicated Workflows tab with an approved workflow picker and existing task settings, separate from workflow design.
+- [x] Load compile-only previews and show persisted operation progress for the selected run, including acquisition and review.
+- [x] Verify scoped workflow selection, live progress, historical review links, and the responsive layout with synthetic evidence.
+- [x] Make web discovery the browser launch path, separate intake files from run evidence, and verify the prior approval boundary and review handoff with synthetic acquisition.
+
+## Table-as-Search
+
+- [x] Carry required and optional output fields from scientist confirmation into the approved coverage policy.
+- [x] Track a per-run quota of distinct complete rows, broaden scoped discovery when needed, and report quota shortfalls and stop reasons.
+- [x] Exercise field confirmation, quota collection and saturation, and CLI and browser reporting.
+- [x] Reuse task-scoped observations, approved coverage fields, and collection checkpoints to persist one research row per entity with cell-level evidence status.
+- [x] Target a missing field using public, evidence-backed identity, retain query history, and advance only while evidence contributes to the table or another bounded gap remains to try.
+- [x] Expose the opt-in mode through the CLI and browser workbench. Verify cross-domain replay, stopping, and restart recovery.
+- [ ] Compare Table-as-Search with the existing collection strategy under equal budgets on authorized public or independently adjudicated tasks.
+
 ## Scientific working state and operational strategy
 
 - [x] Reproduce the audit findings on the `8b37060` baseline.
@@ -50,7 +67,8 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 - [x] Assess authorized unclassified files and offer role correction during review.
 - [x] Connect project approval, package-derived task fields, evidence review, and export.
 - [ ] Verify live Codex onboarding and discovery in the new workbench on an authorized public-data task.
-- [ ] Reproduce the guided pilot ranking failure in a regression, then verify a revised discovery path.
+- [x] Reproduce the guided pilot ranking failure with replay and verify bounded query retries and local-terminology ranking.
+- [ ] Retest the revised discovery path on the authorized OASIS-derived stadium pilot and review the evidence.
 - [ ] Add bounded workflow testing, failure review, revision, and tested approval. See the [guided pilot failure note](docs/guided_pilot_failure.md).
 - [ ] Add direct migration of existing Streamlit projects and collection-level recovery to the browser workbench.
 

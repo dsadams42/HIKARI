@@ -77,6 +77,7 @@ class WorkflowAssistant:
                 "identifier when requested and give each evidence-backed measurement its own source option. "
                 "Only propose an open question as outside the output scope when the scientist explicitly excludes "
                 "that part of the task. Preserve proposed exclusions when they still apply. "
+                "Preserve required or optional designations unless the scientist asks to change them. "
                 "An output_design edit updates the fields for review and requires separate confirmation."
             ),
             context=_safe_text({
@@ -145,8 +146,15 @@ class WorkflowAssistant:
         if isinstance(edit, OutputDesignEdit):
             if session.assessment is None or session.input_changed:
                 raise ValueError("Assess the selected material before revising its output fields.")
-            self.engine.validate_output_design(session, edit.design, set(edit.out_of_scope_issue_ids))
-            return {"output_design_draft": edit}
+            earlier = session.output_design_draft.design if session.output_design_draft else session.intent.output_design
+            roles = {field.name: field.required for field in earlier.fields} if earlier else {}
+            design = edit.design.model_copy(update={"fields": tuple(
+                field.model_copy(update={"required": roles[field.name]})
+                if field.required is None and field.name in roles else field
+                for field in edit.design.fields
+            )})
+            self.engine.validate_output_design(session, design, set(edit.out_of_scope_issue_ids))
+            return {"output_design_draft": edit.model_copy(update={"design": design})}
         if isinstance(edit, EvidenceRouteEdit):
             return self.engine._evidence_route_updates(session, edit.route)
         if isinstance(edit, ExampleScopeEdit):

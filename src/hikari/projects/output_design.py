@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
 
@@ -19,6 +19,14 @@ class OutputField(BaseModel):
     description: str = Field(default="", max_length=500)
     historical_column: str | None = Field(default=None, min_length=1, max_length=180)
     include_source: bool = True
+    required: bool | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_legacy_field(self, serialize: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = serialize(self)
+        if self.required is None:
+            data.pop("required", None)
+        return data
 
     @property
     def source_column(self) -> str:
@@ -51,6 +59,7 @@ class OutputDesign(BaseModel):
         return tuple(columns)
 
     def measurement_schema(self) -> dict[str, Any]:
+        # Extraction and scientific review can operate on individual fields before a row is complete.
         return {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
@@ -61,6 +70,13 @@ class OutputDesign(BaseModel):
             "required": [],
             "additionalProperties": False,
         }
+
+    def required_measurements(self, previous: tuple[str, ...]) -> tuple[str, ...]:
+        """Apply explicit choices, retaining coverage for fields with legacy unspecified roles."""
+        required = set(previous)
+        return tuple(field.name for field in self.fields if (
+            field.required if field.required is not None else field.name in required
+        ))
 
     def export_schema(self) -> dict[str, Any]:
         schema = self.measurement_schema()

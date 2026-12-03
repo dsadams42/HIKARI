@@ -17,6 +17,7 @@ from hikari.acquisition.models import (
     SearchCandidate,
     SearchRequest,
     SearchResponse,
+    SearchTerminologySuggestion,
 )
 
 
@@ -35,7 +36,7 @@ class ReplayAcquisitionProvider(AcquisitionProvider):
 
     def search(self, request: SearchRequest) -> SearchResponse:
         self.budget.begin_request("search")
-        parameters = request.model_dump(mode="json")
+        parameters = request.cache_parameters()
         key = self.cache.key("search", parameters)
         cached = self.cache.get_json(key)
         if cached is not None:
@@ -53,6 +54,11 @@ class ReplayAcquisitionProvider(AcquisitionProvider):
                 provider="replay",
                 candidates=candidates,
                 provider_metadata={"fixture": True},
+                terminology_suggestions=(
+                    tuple(SearchTerminologySuggestion.model_validate(item) for item in
+                          self.fixture.get("terminology_suggestions", {}).get(request.query, []))
+                    if request.terminology_seeds else ()
+                ),
             )
             self.cache.put_json(key, response.model_dump(mode="json"))
             cache_hit = False

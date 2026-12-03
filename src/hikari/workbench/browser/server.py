@@ -81,6 +81,8 @@ class RunRequest(WireModel):
     authorized: Literal[True]
     proposal_review_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     web_authorized: bool = False
+    table_as_search: bool = False
+    row_quota: int | None = Field(default=None, ge=1, strict=True)
     geocoding_contact: str = Field(default="", max_length=240)
     geocoding_authorized: bool = False
 
@@ -408,6 +410,20 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         return JSONResponse(job_store(request).get(
             job_scope(request, request.path_params["project_id"]), request.path_params["job_id"],
         ))
+
+    async def approved_workflows(_: Request) -> Response:
+        return JSONResponse(await run_in_threadpool(workspace.approved_workflows))
+
+    async def run_preview(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        target = scoped(request, project_id)
+        return JSONResponse(await run_in_threadpool(target.run_preview, project_id))
+
+    async def run_activity(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        target = scoped(request, project_id)
+        job = job_store(request).get(job_scope(request, project_id), request.path_params["job_id"])
+        return JSONResponse(await run_in_threadpool(target.run_activity, project_id, job))
 
     async def guided_project(request: Request) -> Response:
         payload = GuidedProjectRequest.model_validate(await request.json())
@@ -739,6 +755,14 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         run_id = f"run-{metadata.request_id.hex}"
         task = ScientificTask(task_id=run_id, objective=metadata.objective, parameters=metadata.parameters)
         review_digest = metadata.proposal_review_digest
+        if metadata.row_quota is not None and not metadata.table_as_search:
+            raise ValueError("A complete-row quota requires Table-as-Search.")
+        if metadata.table_as_search and (
+            review_digest or metadata.mode == "local" or metadata.rounds < 2
+            or package.coverage_objective is None
+            or not (package.coverage_objective.required_attributes or package.coverage_objective.entity_evidence_alternatives)
+        ):
+            raise ValueError("Table-as-Search needs an approved collection with required fields and at least two rounds.")
         if review_digest:
             target.validate_proposal_launch(project_id, package, review_digest, metadata.mode, task)
             require_current_intake_for_approval(workspace.intake(project_id), package)
@@ -757,9 +781,12 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                 mode=metadata.mode, uploads=uploads, terminology=metadata.terminology,
                 allowed_domains=metadata.allowed_domains, geocoding_contact=metadata.geocoding_contact,
                 rounds=metadata.rounds, progress=progress, reviewed_proposal=bool(review_digest),
+                table_as_search=metadata.table_as_search,
+                row_quota=metadata.row_quota,
             )
 
-        job = job_store(request).submit(job_scope(request, project_id), run_id, "run", execute)
+        job = job_store(request).submit(job_scope(request, project_id), run_id, "run", execute,
+                                        metadata={"mode": metadata.mode, "package_digest": metadata.digest})
         return JSONResponse(job, status_code=202)
 
     async def resume(request: Request) -> Response:
@@ -768,7 +795,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         target.project(project_id)
         identifier(run_id)
         payload = ResumeRequest.model_validate(await request.json())
-        require_current_scope(project_id, target.package_for_run(project_id, run_id))
+        package = target.package_for_run(project_id, run_id)
+        require_current_scope(project_id, package)
         if payload.geocoding_contact and not payload.geocoding_authorized:
             raise ValueError("Authorize the external geocoding transfer before continuing.")
 
@@ -778,7 +806,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
         job = job_store(request).submit(
             job_scope(request, project_id), f"resume-{uuid4().hex}", "resume",
-            continue_run,
+            continue_run, metadata={"workflow_run_id": run_id},
         )
         return JSONResponse(job, status_code=202)
 
@@ -864,6 +892,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route("/assets/{asset}", assets),
             Route("/api/app/quit", quit_app, methods=["POST"]),
             Route("/api/projects", projects, methods=["GET", "POST"]),
+            Route("/api/workflows", approved_workflows),
             Route("/api/intake-projects", guided_project, methods=["POST"]),
             Route(project + "/archive", archive_project, methods=["POST"]),
             Route(project, detail),
@@ -873,6 +902,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route(project + "/intakes/{session_id}/examples/{input_id}", intake_example),
             Route(project + "/intakes/{session_id}/{action}", intake_action, methods=["POST"]),
             Route(project + "/jobs/{job_id}", job_status),
+            Route(project + "/jobs/{job_id}/activity", run_activity),
+            Route(project + "/run-preview", run_preview),
             Route(project + "/revision", revise, methods=["POST"]),
             Route(project + "/clarify", clarify, methods=["POST"]),
             Route(project + "/confirm-rule", confirm_rule, methods=["POST"]),

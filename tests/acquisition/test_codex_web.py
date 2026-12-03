@@ -119,6 +119,44 @@ def test_codex_web_builds_bounded_search_command_and_parses_metadata(
     assert "provider diagnostic" not in event.model_dump_json()
 
 
+def test_codex_web_can_return_cited_local_terms_in_the_seed_search(tmp_path):
+    uri = "https://sports.example/report"
+    title = "Zuschauerzahl im Stadion"
+    observed = []
+
+    def runner(args, input_text, timeout_seconds):
+        observed.append(json.loads(input_text))
+        output_path = Path(args[args.index("--output-last-message") + 1])
+        output_path.write_text(json.dumps({
+            "candidates": [{
+                "uri": uri, "title": title, "snippet": "", "source_category": "official",
+                "citation_text": title,
+            }],
+            "terminology_suggestions": [{
+                "term": "Zuschauerzahl", "language": "de", "role": "target_measurement",
+                "replaces": "attendance", "source_uri": uri, "excerpt": title,
+            }],
+        }), encoding="utf-8")
+        return subprocess.CompletedProcess(
+            args, 0, '{"type":"item.completed","item":{"type":"web_search"}}\n{"type":"turn.completed"}', "",
+        )
+
+    provider = CodexWebSearchProvider(
+        CodexWebConfig(external_transfer_authorized=True, allowed_domains=("sports.example",)),
+        cache_root=tmp_path / "cache",
+        budget=AcquisitionBudget(max_requests=1, max_results=3, max_bytes=1000), runner=runner,
+    )
+
+    response = provider.search(SearchRequest(
+        request_id="local-vocabulary", query="stadium attendance Germany", terminology_seeds=("attendance",),
+    ))
+
+    assert observed[0]["terminology_seeds"] == ["attendance"]
+    assert response.terminology_suggestions[0].source_uri == uri
+    assert provider.cache.events()[0].request_parameters["terminology_seeds"] == ["attendance"]
+    assert provider.budget.requests == 1
+
+
 def test_codex_web_denies_unauthorized_and_sensitive_search_without_invocation(
     tmp_path: Path,
 ) -> None:

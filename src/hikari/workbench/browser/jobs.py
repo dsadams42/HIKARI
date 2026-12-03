@@ -34,11 +34,13 @@ class Jobs:
                 CREATE TABLE IF NOT EXISTS jobs (
                     id TEXT PRIMARY KEY, project_id TEXT NOT NULL, kind TEXT NOT NULL,
                     state TEXT NOT NULL, stage TEXT NOT NULL, updated_at TEXT NOT NULL,
-                    result TEXT, error TEXT
+                    result TEXT, error TEXT, metadata TEXT
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS one_active_browser_job_per_project
                 ON jobs(project_id) WHERE state IN ('queued', 'running');
             """)
+            if "metadata" not in {row["name"] for row in db.execute("PRAGMA table_info(jobs)")}:
+                db.execute("ALTER TABLE jobs ADD COLUMN metadata TEXT")
             db.execute("""
                 UPDATE jobs SET state='interrupted', stage='Interrupted',
                 error='The workbench stopped before this job recorded a result.',
@@ -92,18 +94,22 @@ class Jobs:
         document = dict(row)
         if document["result"] is not None:
             document["result"] = json.loads(document["result"])
+        if document["metadata"] is not None:
+            document["metadata"] = json.loads(document["metadata"])
         return document
 
-    def submit(self, project_id: str, job_id: str, kind: str, action: JobAction) -> dict[str, Any]:
+    def submit(
+        self, project_id: str, job_id: str, kind: str, action: JobAction, *, metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         with self._lifecycle:
             if self.stopping:
                 raise ValueError("HIKARI is shutting down.")
             try:
                 with self._connection() as db:
                     db.execute("""
-                        INSERT INTO jobs (id, project_id, kind, state, stage, updated_at)
-                        VALUES (?, ?, ?, 'queued', 'Queued', ?)
-                    """, (job_id, project_id, kind, _now()))
+                        INSERT INTO jobs (id, project_id, kind, state, stage, updated_at, metadata)
+                        VALUES (?, ?, ?, 'queued', 'Queued', ?, ?)
+                    """, (job_id, project_id, kind, _now(), json.dumps(metadata) if metadata is not None else None))
             except sqlite3.IntegrityError as exc:
                 try:
                     existing = self.get(project_id, job_id)

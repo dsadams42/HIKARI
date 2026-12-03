@@ -1,5 +1,55 @@
 # HIKARI Development Log
 
+## 2026-12-02 — Search-led browser runs
+
+- Made web discovery the browser run path and removed source-file and replay pickers from launch and guided exploration.
+- Kept historical materials in intake and preserved legacy execution routes for controlled comparisons. Existing versions reviewed for local or replay evidence require a new web search plan and approval to run in the browser.
+- Exercised authorized acquisition through a synthetic provider in Chromium, including the approval guard, progress, refresh, evidence review handoff, and guided search planning.
+
+## 2026-12-02 — Workflows runner
+
+- Added a dedicated Workflows tab for selecting the current approved version of each
+  saved workflow and starting a run with its existing task parameters and evidence settings.
+- Added a progress diagram that reads operation states and dependencies from persisted
+  execution. The view shows the current acquisition round and links to scientific review.
+- Verified catalog isolation between guided workflows, active extraction, refresh recovery,
+  review handoff, and layout at desktop and narrow widths with synthetic evidence in Chromium.
+
+## 2026-12-02 — Required columns and row quotas
+
+- Added required and optional roles to guided output review. Explicit choices become
+  the approved workflow's coverage policy. Legacy designs preserve their prior coverage.
+- Added a per-run quota of distinct rows with every required field supported. Collection
+  can return to scoped entity discovery after targeted searches while a shortfall remains.
+- Verified distinctness across repeated discoveries, partial rows, scope and budget limits,
+  pause and resume, optional fields, and quota visibility in browser and CLI status.
+
+## 2026-12-02 — Table-as-Search
+
+- Added an opt-in mode for recurring collections. It keeps a task-scoped evidence table,
+  uses public entity names in follow-up queries, and stops on completion, scientific
+  saturation, unresolved identity, or the configured limits.
+- Registered the mode under information discovery and exposed it in the CLI and
+  browser workbench. Review still takes place on the underlying scientific observations.
+- Exercised repeated search across facility and dataset-release replay corpora, including
+  a name-only seed, repeated evidence, wrong-entity evidence, and restart recovery.
+  Both complete cases reached their required fields in three productive rounds. The
+  incomplete variants left searched but unsupported cells visible after other gaps advanced.
+
+## 2026-12-02 — Local terminology and bounded search retries
+
+- Added source-backed query terminology scouting on the Codex-web browser route and as
+  an option for CLI discovery previews and collections.
+- Retried screened-out results within the query and acquisition limits, keeping a request
+  for retrieval. Recorded queries, term provenance, and the screening outcome.
+- Added replay regressions for German stadium attendance, Chilean air-quality monitoring,
+  and alternate local queries. Kept adjacent scientific quantities out of keyword expansion.
+- Ran two bounded Codex-web previews on public sources. `stadiums Germany official report`
+  led to `Stadien Germany`, which added a German-language lead. The top-ranked source
+  remained English. The Chilean monitoring seed returned six screened-out leads. Replaying
+  that seed and running `estaciones de monitoreo Sistema de Información Nacional de Calidad del Aire Chile`
+  live produced a selected Spanish-language lead. Both previews ended before retrieval.
+
 ## 2026-12-02 — Staged workflow workbench
 
 - Simplified the browser workbench to assessment, questions, proposal, and run

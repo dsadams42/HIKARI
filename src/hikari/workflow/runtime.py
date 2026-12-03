@@ -194,6 +194,7 @@ class WorkflowRuntime:
                     remaining_reasoning_calls=min(remaining_reasoning, operation.budget.max_reasoning_calls),
                     remaining_tool_calls=min(remaining_tools, operation.budget.max_tool_calls),
                 )
+                self.store.set_operation_state(run_id, operation.operation_id, WorkflowState.RUNNING)
                 result = self._invoke(run, context)
                 debited = self.store.get_run(run_id)
                 reasoning, tools = self.store.dispatch_adjusted_calls(

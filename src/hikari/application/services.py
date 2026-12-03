@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from hikari.acquisition.base import AcquisitionProvider
 from hikari.acquisition.models import RetrievedArtifact
 from hikari.backends.base import ReasoningBackend
+from hikari.collection.search_table import identify_search_row
 from hikari.collection.store import CollectionStore
 from hikari.collection.working_state import ScientificCollectionScope, WorkingObservationSet
 from hikari.compiler.compiler import ProjectExecutionCompiler
@@ -43,6 +44,7 @@ from hikari.coverage.models import CoverageRecord, SpatialCoverageReport
 from hikari.coverage.service import CoverageService
 from hikari.coverage.spatial import SpatialCoveragePlanner
 from hikari.discovery.service import (
+    DiscoveryAcquisitionError,
     DiscoveryNoSources,
     DiscoveryObjective,
     DiscoveryResult,
@@ -664,32 +666,39 @@ class ResearchApplication:
         _, digest = self._authorize_package(package, approval)
         if errors := scope_errors(package.extensions, task.parameters):
             raise ValueError(" ".join(errors))
-        self._collection_scope(_collection_id, run_id, task, digest)
+        collection_scope = self._collection_scope(_collection_id, run_id, task, digest)
         self.require_evidence_route(package, approval, provider.evidence_route, max_rounds=1, allow_live_pilot=allow_live_pilot)
         if package.location_resolution_policy is not None and self.geocoding_provider is None:
             raise ValueError("This package requires an authorized geocoding provider.")
         discovery_service = ScientificDiscoveryService(provider)
+        receipt = self._resource_path(run_id).with_name("discovery.json") if on_discovered is None else None
         with provider.budget.limit(
             requests=max_acquisition_requests, results=max_acquisition_results,
             bytes_=max_acquisition_bytes, on_usage=on_acquisition_usage,
         ):
-            discovery = retained_discovery or discovery_service.discover(
-                objective,
-                probe_policy=package.search_probe_policy,
-                prior_probes=prior_probes,
-                prior_acquired_uris=prior_acquired_uris,
-                max_acquisition_requests=max_acquisition_requests,
-                max_acquisition_results=max_acquisition_results,
-            )
+            try:
+                discovery = retained_discovery or discovery_service.discover(
+                    objective,
+                    probe_policy=package.search_probe_policy,
+                    prior_probes=prior_probes,
+                    prior_acquired_uris=prior_acquired_uris,
+                    max_acquisition_requests=max_acquisition_requests,
+                    max_acquisition_results=max_acquisition_results,
+                    avoid_repeat=collection_scope is not None and collection_scope.table_as_search,
+                )
+            except DiscoveryAcquisitionError as exc:
+                if receipt is not None:
+                    self._write_discovery_receipt(receipt, exc.result)
+                raise
+            if receipt is not None:
+                self._write_discovery_receipt(receipt, discovery)
             if on_discovered is not None and retained_discovery is None:
                 on_discovered(discovery)
             acquired = discovery_service.acquire_selected(
                 discovery, staged=staged_retrievals, on_retrieved=on_retrieved,
             )
         if not acquired:
-            if package.search_probe_policy is not None or on_discovered is not None:
-                raise DiscoveryNoSources(discovery)
-            raise ValueError("scientific discovery found no evidence worth acquiring")
+            raise DiscoveryNoSources(discovery)
         categories = {item.uri: item.source_category for item in discovery.selected}
         evidence = tuple(
             EvidenceInput(
@@ -791,7 +800,8 @@ class ResearchApplication:
     ) -> ScientificCollectionScope | None:
         if collection_id is None:
             return None
-        collection = CollectionStore(self.database).get(collection_id)
+        store = CollectionStore(self.database)
+        collection = store.get(collection_id)
         number = len(collection.rounds) + 1
         if (
             digest != collection.package_digest
@@ -799,6 +809,8 @@ class ResearchApplication:
             or task != collection.task.model_copy(update={"task_id": f"{collection.task.task_id}-round-{number}"})
         ):
             raise ValueError("Scientific working state must match the collection task and approved package.")
+        discovery = store.acquisition_checkpoint(collection_id, number)[1] if collection.table_as_search else None
+        table = collection.rounds[-1].search_table if collection.row_quota is not None and collection.rounds else None
         return ScientificCollectionScope(
             collection_id=collection_id, package_digest=digest,
             prior_run_ids=tuple(item.workflow_run_id for item in collection.rounds if item.workflow_run_id),
@@ -806,6 +818,9 @@ class ResearchApplication:
                 tuple(gap for gap in collection.rounds[-1].coverage_report.gaps if gap.gap_id in collection.next_gap_ids)[:12]
                 if collection.rounds else ()
             ),
+            table_as_search=collection.table_as_search,
+            entity_target=discovery.objective.entity_target if discovery is not None else None,
+            known_table_entities=tuple(row.identity for row in table.rows if row.identity is not None) if table else (),
         )
 
     def export(
@@ -1169,6 +1184,7 @@ class ResearchApplication:
             and (rule.condition is None or evaluate_condition(rule.condition, context.workflow.task.parameters))
         }
         scope = resources.collection_scope
+        table_mode = scope is not None and scope.table_as_search
         working_context = None
         if scope is not None:
             working_context = WorkingObservationSet(
@@ -1203,6 +1219,8 @@ class ResearchApplication:
                     else {}
                 ),
                 **({"collection_working_state": working_context} if working_context is not None else {}),
+                **({"table_search_target": scope.entity_target.model_dump(mode="json")
+                    if scope.entity_target is not None else None} if table_mode and scope is not None else {}),
             },
             project_knowledge=package_document(resources.package),
             constraints=(
@@ -1223,6 +1241,12 @@ class ResearchApplication:
                 "a complete record object may be returned as value_json only when fields cannot "
                 "be separated without losing meaning.",
                 "Return a null value with a missing reason when evidence is insufficient.",
+                *(("For this research table, copy the entity's public name verbatim from a cited fragment. "
+                   "Reuse the same entity identifier for observations of the same object. "
+                   "If an in-scope entity is named without any required measurement, return one null "
+                   "observation for a required field and cite the fragment naming it. "
+                   "When a target is supplied, extract observations only about that entity. "
+                   "Include source-stated location to distinguish entities with the same name.",) if table_mode else ()),
                 *(
                     ("Leave these fields to the approved declarative calculations and extract only their source "
                      "inputs: " + ", ".join(sorted(computed_attributes)),)
@@ -1253,6 +1277,12 @@ class ResearchApplication:
             for fragment in resources.fragments
             if fragment.fragment_id not in abstained
         }
+        fragment_by_id = {fragment.fragment_id: fragment for fragment in resources.fragments}
+        approved_labels = {
+            item.entity.entity_id: tuple(name for name in item.entity.labels if name)
+            for item in resources.package.entity_resolution_candidates
+        } if table_mode else {}
+        known_identities = {item.entity_id: item for item in scope.known_table_entities} if table_mode and scope else {}
         for proposal in result.structured_output["observations"]:
             model_id = proposal["observation_id"]
             if not model_id.strip() or model_id in seen_model_ids:
@@ -1273,6 +1303,21 @@ class ResearchApplication:
                     + ", ".join(sorted(unavailable_fragment_ids))
                 )
             parsed_value = json.loads(proposal["value_json"])
+            identity = None
+            if table_mode and scope is not None:
+                coverage = resources.package.coverage_objective
+                identity = identify_search_row(
+                    collection_id=scope.collection_id, label=proposal.get("entity_label") or "",
+                    proposed_id=proposal["entity_id"], geography=self._observation_context(proposal, "geographic"),
+                    fragments={key: fragment_by_id[key].content for key in proposal["evidence_fragment_ids"]},
+                    target=scope.entity_target, approved_identities=approved_labels,
+                    required_ids=coverage.required_entities if coverage is not None else (),
+                    known_identities=tuple(known_identities.values()),
+                )
+                if identity is None:
+                    continue
+                known_identities[identity.entity_id] = identity
+            identity_extension = {"table_search_identity": identity.model_dump(mode="json")} if identity else {}
             if isinstance(parsed_value, dict) and isinstance(output_properties, dict):
                 matching_fields = [
                     field for field in output_properties if field in parsed_value
@@ -1281,7 +1326,7 @@ class ResearchApplication:
             else:
                 matching_fields = []
             if matching_fields:
-                entity_id = str(parsed_value.get("entity_id", proposal["entity_id"]))
+                entity_id = identity.entity_id if identity else str(parsed_value.get("entity_id", proposal["entity_id"]))
                 for field in matching_fields:
                     field_value = parsed_value[field]
                     local_id = f"{model_id}-{field}"
@@ -1319,6 +1364,7 @@ class ResearchApplication:
                             "generated_by": "bounded_reasoning_extraction",
                             "split_from_composite_record": model_id,
                             "model_local_observation_id": local_id,
+                            **identity_extension,
                             **({"model_local_conflict_group": model_conflict} if model_conflict else {}),
                             **_quote_extensions(field, proposal, quote_requirements),
                         },
@@ -1326,7 +1372,7 @@ class ResearchApplication:
                     observations.append(observation)
                     entity_types[entity_id] = proposal["entity_type"]
                     entity_labels[entity_id] = (
-                        proposal.get("entity_label") or entity_id
+                        identity.label if identity else proposal.get("entity_label") or entity_id
                     )
                 continue
             if confirmed_fields and proposal["attribute_id"] not in output_properties:
@@ -1338,7 +1384,7 @@ class ResearchApplication:
                 continue
             observation = Observation(
                 observation_id=_extracted_id("observation", context.run_id, model_id),
-                entity_id=proposal["entity_id"],
+                entity_id=identity.entity_id if identity else proposal["entity_id"],
                 attribute_id=proposal["attribute_id"],
                 value=parsed_value,
                 unit=proposal["unit"] or None,
@@ -1361,6 +1407,7 @@ class ResearchApplication:
                 extensions={
                     "generated_by": "bounded_reasoning_extraction",
                     "model_local_observation_id": model_id,
+                    **identity_extension,
                     **({"model_local_conflict_group": model_conflict} if model_conflict else {}),
                     **_quote_extensions(proposal["attribute_id"], proposal, quote_requirements),
                 },
@@ -1368,7 +1415,7 @@ class ResearchApplication:
             observations.append(observation)
             entity_types[observation.entity_id] = proposal["entity_type"]
             entity_labels[observation.entity_id] = (
-                proposal.get("entity_label") or observation.entity_id
+                identity.label if identity else proposal.get("entity_label") or observation.entity_id
             )
         aliases = {
             item.extensions["model_local_observation_id"]: item.observation_id
@@ -1399,6 +1446,13 @@ class ResearchApplication:
             if checkpoint is not None:
                 return OperationResult.model_validate(checkpoint)
             for entity_id, semantic_type in sorted(entity_types.items()):
+                if table_mode:
+                    try:
+                        transaction.get_entity(entity_id)
+                    except KeyError:
+                        pass
+                    else:
+                        continue
                 transaction.add_entity(
                     Entity(
                         entity_id=entity_id,
@@ -2286,6 +2340,18 @@ class ResearchApplication:
             raise ValueError(f"run {run_id} already exists. Resume it or use another run ID.") from exc
         finally:
             Path(temporary.name).unlink(missing_ok=True)
+
+    @staticmethod
+    def _write_discovery_receipt(path: Path, result: DiscoveryResult) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stream = NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False)
+        temporary = Path(stream.name)
+        try:
+            with stream:
+                stream.write(result.model_dump_json(indent=2))
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     def _resources(self, run_id: str) -> _RunResources:
         loaded = self._runs.get(run_id)

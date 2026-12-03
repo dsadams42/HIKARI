@@ -245,6 +245,7 @@ class CoverageRecord(CoverageModel):
 
 
 class CoverageGapKind(str, Enum):
+    INSUFFICIENT_COMPLETE_ROWS = "insufficient_complete_rows"
     MISSING_ENTITY_ATTRIBUTE = "missing_entity_attribute"
     MISSING_ENTITY_EVIDENCE = "missing_entity_evidence"
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"

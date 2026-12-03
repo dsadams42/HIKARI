@@ -19,11 +19,12 @@ from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.single_pass import SinglePassAdapter
 from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
 from hikari.backends.base import ReasoningBackend
-from hikari.collection.models import CollectionBudget
+from hikari.collection.models import TERMINAL_COLLECTION_STATES, CollectionBudget
 from hikari.collection.service import CollectionCoordinator
+from hikari.collection.store import CollectionStore
 from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, ProjectExecutionCompiler
-from hikari.compiler.models import ExecutionApproval, ScientificTask
-from hikari.core.capability_registry import default_capability_registry
+from hikari.compiler.models import ExecutionApproval, ScientificTask, WorkflowDefinition
+from hikari.core.capability_registry import CapabilityRegistry, CapabilityStatus, default_capability_registry
 from hikari.core.contracts import ExecutionBudget
 from hikari.discovery.service import DiscoveryObjective
 from hikari.evidence.models import Observation
@@ -34,13 +35,14 @@ from hikari.initialization.guided import approve_workflow_candidate, build_guide
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import ClarificationResponse, OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
-from hikari.initialization.workflow_feasibility import review_candidate_workflow
+from hikari.initialization.workflow_feasibility import review_candidate_workflow, workflow_preview_parameters
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.loader import compare_packages, package_digest
 from hikari.projects.models import ProjectPackage
 from hikari.workbench.shared import codex_backend, offline_backend
-from hikari.workflow.models import WorkflowState
+from hikari.workflow.models import WorkflowRun, WorkflowState
+from hikari.workflow.store import WorkflowStore
 
 from hikari.workbench.browser.materials import Upload, UploadRole, prepare_materials, upload_media_type
 
@@ -51,6 +53,18 @@ _RUNTIME_STATES = {
     WorkflowState.PENDING, WorkflowState.RETRYABLE_FAILURE,
 }
 _ID = re.compile(r"^[a-z][a-z0-9-]{1,80}$")
+_APPROVED_STATES = {PackageState.APPROVED_PILOT, PackageState.APPROVED_SUPERVISED}
+PREPARING_LOCAL = "Processing supplied evidence"
+ACQUIRING_EVIDENCE = "Discovering and retrieving evidence"
+
+
+def _operation_graph(definition: WorkflowDefinition, run: WorkflowRun | None = None) -> list[dict[str, Any]]:
+    return [
+        {"operation_id": item.operation_id, "capability_id": item.capability_id,
+         "kind": item.kind.value, "depends_on": item.dependencies,
+         **({"state": run.operations[item.operation_id].state.value} if run is not None else {})}
+        for item in definition.operations
+    ]
 
 
 def identifier(value: str) -> str:
@@ -139,6 +153,98 @@ class Workspace:
             if entry is not None and (include_archived or not entry["archived"]):
                 saved.append(entry)
         return sorted(saved, key=lambda item: (item["saved_at"], item["id"]), reverse=True)
+
+    def approved_workflows(self) -> list[dict[str, Any]]:
+        approved = []
+        for project in self.projects():
+            project_id = project["id"]
+            root = self.project(project_id)
+            if _read_json(root / "browser-project.json").get("archived"):
+                continue
+            workspaces = [("", root)]
+            for child in sorted((root / "guided-workflows").glob(f"*/projects/{project_id}")):
+                workflow_id = child.parent.parent.name
+                if _ID.fullmatch(workflow_id) and child.resolve() == child and (child / "browser-project.json").is_file():
+                    workspaces.append((workflow_id, child))
+            for workflow_id, location in workspaces:
+                if not (location / "lifecycle.sqlite3").is_file():
+                    continue
+                registry = self._registry(location)
+                try:
+                    active = registry.active(project_id)
+                    if active.state not in _APPROVED_STATES:
+                        continue
+                    package = registry.load(active.package_digest)
+                except KeyError:
+                    continue
+                approved.append({
+                    "project_id": project_id, "project_name": project["name"], "workflow_id": workflow_id,
+                    "name": package.name, "objective": package.objective, "package_version": package.package_version,
+                    "package_digest": active.package_digest, "state": active.state.value,
+                })
+        return approved
+
+    def run_preview(self, project_id: str) -> dict[str, Any]:
+        registry = self._registry(self.project(project_id))
+        active = registry.active(project_id)
+        if active.state not in _APPROVED_STATES:
+            raise KeyError("No approved workflow is selected.")
+        package = registry.load(active.package_digest)
+        capabilities = default_capability_registry()
+        if package.location_resolution_policy is not None:
+            capabilities = CapabilityRegistry([
+                item.model_copy(update={"status": CapabilityStatus.IMPLEMENTED})
+                if item.capability_id == "geocoding" else item for item in capabilities.definitions()
+            ])
+        parameters, _ = workflow_preview_parameters(package)
+        compilation = ProjectExecutionCompiler(capabilities).compile(
+            package, ScientificTask(task_id="run-preview", objective=package.objective, parameters=parameters),
+            approval=(ExecutionApproval.EXPERIMENTAL if active.state is PackageState.APPROVED_PILOT else ExecutionApproval.APPROVED),
+            externally_satisfied_capabilities=PRE_WORKFLOW_CAPABILITY_ORDER,
+        )
+        return {"package_digest": active.package_digest,
+                "operations": _operation_graph(compilation.workflow) if compilation.workflow is not None else [],
+                "errors": compilation.report.errors}
+
+    def run_activity(self, project_id: str, job: dict[str, Any]) -> dict[str, Any]:
+        if job["kind"] not in {"run", "resume"}:
+            raise KeyError("Job has no scientific run.")
+        root = self.project(project_id)
+        database_path = root / "execution" / "hikari.sqlite3"
+        metadata = job.get("metadata") or {}
+        result = job.get("result") or {}
+        run_ids = result.get("workflow_run_ids", [])
+        run_id = metadata.get("workflow_run_id") or job["id"]
+        round_number = None
+        round_limit = None
+        snapshot = None
+        if database_path.is_file():
+            database = Database(database_path)
+            if job["kind"] == "run" and metadata.get("mode") != "local":
+                try:
+                    collection = CollectionStore(database).get(run_id)
+                except KeyError:
+                    collection = None
+                if collection is not None:
+                    round_limit = collection.budget.max_rounds
+                    advancing = job["state"] in {"queued", "running"} and collection.state not in TERMINAL_COLLECTION_STATES
+                    round_number = min(len(collection.rounds) + int(advancing), round_limit)
+                    if advancing:
+                        run_id = f"{collection.collection_id}-round-{round_number}"
+                    elif collection.rounds:
+                        run_id = collection.rounds[-1].workflow_run_id
+            if run_ids and round_number is None:
+                run_id = run_ids[-1]
+            if run_id is not None:
+                try:
+                    workflow = WorkflowStore(database).get_run(identifier(run_id))
+                except KeyError:
+                    pass
+                else:
+                    snapshot = {"run_id": workflow.run_id, "state": workflow.state.value,
+                                "operations": _operation_graph(workflow.workflow, workflow)}
+        return {"job": job, "run": snapshot, "round_number": round_number, "round_limit": round_limit,
+                "preparing": job["stage"] in {PREPARING_LOCAL, ACQUIRING_EVIDENCE}}
 
     def set_project_archived(self, project_id: str, *, archived: bool) -> dict[str, Any]:
         root = self.project(project_id)
@@ -451,6 +557,8 @@ class Workspace:
         allowed_domains: tuple[str, ...], geocoding_contact: str, rounds: int,
         progress: Callable[[str], None],
         reviewed_proposal: bool = False,
+        table_as_search: bool = False,
+        row_quota: int | None = None,
     ) -> dict[str, Any]:
         root = self.project(project_id)
         registry = self._registry(root)
@@ -464,6 +572,10 @@ class Workspace:
         if intent_config and mode not in intent_config.get("evidence_modes", ["local", "replay"]):
             raise ValueError("This scientific workflow does not permit the requested evidence mode.")
         pilot_only = active.state is PackageState.APPROVED_PILOT or intent_config.get("pilot_only", False)
+        if row_quota is not None and not table_as_search:
+            raise ValueError("A complete-row quota requires Table-as-Search.")
+        if table_as_search and (pilot_only or mode == "local" or rounds < 2 or package.coverage_objective is None):
+            raise ValueError("Table-as-Search needs an approved recurring collection with at least two rounds.")
         live_pilot = pilot_only and reviewed_proposal and mode == "codex-web"
         if pilot_only and ((mode == "codex-web" and not live_pilot) or rounds > 1 or geocoding_contact):
             raise ValueError("This provisional pilot uses local or replay evidence and at most one collection round.")
@@ -471,7 +583,7 @@ class Workspace:
         app = self.application(root, live=True, geocoding_contact=geocoding_contact)
         lookups = package.location_resolution_policy.max_lookups if package.location_resolution_policy else 0
         if mode == "local":
-            progress("Processing supplied evidence")
+            progress(PREPARING_LOCAL)
             evidence = tuple(
                 EvidenceInput(
                     source_uri=f"upload:{item.filename}", media_type=upload_media_type(item.filename),
@@ -488,7 +600,7 @@ class Workspace:
             )
             return {"state": result.workflow.state.value, "workflow_run_ids": [run_id]}
 
-        progress("Discovering and processing evidence")
+        progress(ACQUIRING_EVIDENCE)
         budget = AcquisitionBudget(max_requests=10, max_results=20, max_bytes=2_000_000)
         cache = root / "execution" / "acquisition-cache" / run_id
         if mode == "replay":
@@ -509,6 +621,7 @@ class Workspace:
         objective = DiscoveryObjective(
             scientific_need=task.objective, terminology=terminology,
             required_attributes=package.coverage_objective.required_attributes if package.coverage_objective else (),
+            scout_local_terminology=mode == "codex-web",
         )
         if package.coverage_objective is None or live_pilot:
             result = app.execute_discovery(
@@ -520,16 +633,21 @@ class Workspace:
             return {"state": result.execution.workflow.state.value, "workflow_run_ids": [run_id]}
         collection = CollectionCoordinator(app).start(
             package, task, provider=provider, objective=objective, collection_id=run_id,
-            approval=approval,
+            approval=approval, table_as_search=table_as_search,
+            row_quota=row_quota,
             budget=CollectionBudget(max_rounds=rounds, max_follow_up_objectives=4,
                                     max_reasoning_calls=12, max_tool_calls=rounds * lookups,
                                     max_acquisition_requests=10, max_acquisition_results=20,
                                     max_acquisition_bytes=2_000_000),
         )
+        progress_summary = collection.row_quota_progress
         return {
             "state": collection.state.value, "collection_id": collection.collection_id,
             "stop_reason": collection.stop_reason,
+            **({"row_quota_progress": progress_summary.model_dump(mode="json")} if progress_summary else {}),
             "workflow_run_ids": [item.workflow_run_id for item in collection.rounds if item.workflow_run_id],
+            **({"search_table": collection.rounds[-1].search_table.model_dump(mode="json")}
+               if collection.rounds and collection.rounds[-1].search_table is not None else {}),
         }
 
     def resume(self, project_id: str, run_id: str, geocoding_contact: str) -> dict[str, Any]:

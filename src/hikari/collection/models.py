@@ -8,6 +8,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from hikari.acquisition.models import SearchTerminologySuggestion
+from hikari.collection.search_table import SearchTable
 from hikari.collection.working_state import ScientificWorkingState
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import IDENTIFIER_PATTERN, ReasoningUsage
@@ -86,6 +88,12 @@ class CollectionBudget(CollectionModel):
     max_acquisition_bytes: int = Field(default=10_000_000, ge=1)
 
 
+class RowQuotaProgress(CollectionModel):
+    target: int = Field(ge=1)
+    complete_rows: int = Field(ge=0)
+    shortfall: int = Field(ge=0)
+
+
 class CollectionRound(CollectionModel):
     round_number: int = Field(gt=0)
     workflow_run_id: str | None = Field(pattern=IDENTIFIER_PATTERN)
@@ -94,11 +102,14 @@ class CollectionRound(CollectionModel):
     targeted_gap_ids: tuple[str, ...] = ()
     queries: tuple[str, ...]
     search_probes: tuple[SearchProbeAttempt, ...] = ()
+    terminology_suggestions: tuple[SearchTerminologySuggestion, ...] = ()
     acquired_source_uris: tuple[str, ...]
     artifact_ids: tuple[str, ...]
     observation_ids: tuple[str, ...]
     coverage_report: CoverageReport
     working_state: ScientificWorkingState | None = None
+    search_table: SearchTable | None = None
+    table_progress: bool = False
     workflow_state: WorkflowState
     reasoning_calls: int = Field(ge=0)
     tool_calls: int = Field(ge=0)
@@ -120,6 +131,10 @@ class CollectionRun(CollectionModel):
     approval: ExecutionApproval
     budget: CollectionBudget
     strategy: CollectionStrategy = CollectionStrategy.DETERMINISTIC
+    table_as_search: bool = False
+    row_quota: int | None = Field(default=None, ge=1, strict=True)
+    table_search_evidence_route: str | None = None
+    stalled_table_gap_ids: tuple[str, ...] = ()
     planning_decisions: tuple[OperationalDecision, ...] = ()
     state: CollectionRunState = CollectionRunState.PENDING
     rounds: tuple[CollectionRound, ...] = ()
@@ -137,6 +152,14 @@ class CollectionRun(CollectionModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+    @property
+    def row_quota_progress(self) -> RowQuotaProgress | None:
+        if self.row_quota is None:
+            return None
+        table = self.rounds[-1].search_table if self.rounds else None
+        complete = table.complete_rows if table is not None else 0
+        return RowQuotaProgress(target=self.row_quota, complete_rows=complete, shortfall=max(0, self.row_quota - complete))
+
 
 __all__ = [
     "CollectionBudget",
@@ -146,5 +169,6 @@ __all__ = [
     "CollectionStrategy",
     "OperationalAction",
     "OperationalDecision",
+    "RowQuotaProgress",
     "TERMINAL_COLLECTION_STATES",
 ]

@@ -1042,6 +1042,7 @@ class Elicitation:
                 "and the smallest set of substantive measurement fields supported by the task. Map historical CSV "
                 "columns where appropriate and use an individual source column for each evidenced value. "
                 "Omit historical bookkeeping, schema padding, and derived judgments beyond the scientist's intent. "
+                "For each proposed observation field, indicate whether it is required for a complete row or optional when supported. "
                 "A confirmed intent.output_design is authoritative for the draft. Respect its fields and scope_note "
                 "when choosing questions, requests, and operations. Keep explicitly out-of-scope decisions closed.",
                 "When desired_deliverables is nonempty, use that exact set. An empty list leaves the choice open. "

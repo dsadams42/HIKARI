@@ -260,6 +260,15 @@ queued work, stops owned provider processes, and releases its workspace lock on 
 The workflow diagram uses the verified intake feasibility report as a read-only view of
 proposed dependencies, capability gaps, and review boundaries. It loads from local workbench
 assets and does not compile or execute the proposal.
+The separate Workflows tab lists active approvals across project scopes. Its run preview
+compiles the approved package without scientific execution. During a run the view polls
+the browser job and the persisted operation graph, so the highlighted step follows the
+scheduled handler. The browser job retains the package and evidence route for reloads,
+and scientific results and review remain tied to the original workflow run.
+New browser launches use the Codex web discovery route and send task settings without
+evidence files. CLI and programmatic callers can still use fixed evidence or replay for
+controlled comparisons. A package's approved route and transfer authorization govern
+execution separately.
 
 The browser derives example coverage from validated, deduplicated historical JSON/CSV
 pairs. It profiles observed categorical inputs, output rows, source fields, and recorded
@@ -271,10 +280,9 @@ current eligible material selection and the existing redaction and transfer boun
 
 The guided workspace uses persisted intake and package state to show the next
 decision, the proposed workflow graph, and run progress. The detailed stages remain
-accessible on demand. The planned evidence route is a scientific
-design parameter. The assessment can propose it from selected evidence or context,
-and the scientist can set it before feasibility planning. A route edit can rewire
-an existing source entry and run the feasibility verifier locally. Stage chat
+accessible on demand. The scientist can plan web discovery before feasibility
+planning. A route edit can rewire an existing source entry and run the feasibility
+verifier locally. Stage chat
 proposes typed draft edits under a revision check. The local apply action uses
 the normal intake mutations and records the accepted turn in the intake history.
 The combined approval and launch requires the current compiled review digest, a
@@ -355,6 +363,31 @@ The coordinator persists completed probes and consumed budgets even when a later
 operation fails, and resumes eligible collections with unattempted queries. An optional
 entity coverage policy describes alternative groups of supported attributes. Coverage
 assessment sends gaps from the closest group to the existing follow-up objective builder.
+
+The discovery service also retries its default query variants when a response is empty
+or no lead passes relevance screening. Optional terminology scouting requests short,
+sourced phrases from the first search response. HIKARI checks each phrase against its
+cited candidate title or snippet and prioritizes scoped queries using eligible local
+equivalents. The local terms inform relevance screening for those queries. It records
+query origins, screening outcomes, and term provenance. Search and retrieval use the same
+provider budget, with a request reserved for retrieval.
+
+An approved recurring collection can opt in to Table-as-Search. Each round projects
+task-scoped observations into a persistent table keyed by entity and workflow field.
+The approved coverage requirements determine which cells control completion. The
+collector uses cited public names and location qualifiers to target a missing field,
+and keeps the identity anchored when applying local terminology. It tracks attempted
+queries and already acquired URIs across rounds. A round advances the table when it
+adds a grounded identity, supports a new field, or adds corroboration toward a required
+threshold. Unproductive targets yield to other outstanding gaps. Required-cell
+completion, lack of further progress, unresolved identity, and budget exhaustion are
+recorded separately. Individual observations retain their normal review lifecycle.
+
+Scientist-confirmed required and optional measurement roles become the recurring
+workflow's coverage policy. A run can set a quota for distinct rows with all required
+cells supported. It prioritizes filling gaps in known entities and broadens scoped
+discovery when those opportunities run out and the quota is still open. The stored
+run preserves the target, completed-row count, remaining shortfall, and stop reason.
 
 The comparison evaluator checks citations against each treatment's evidence and uses
 evaluator-owned reference annotations for claim support. Reference annotations stay outside

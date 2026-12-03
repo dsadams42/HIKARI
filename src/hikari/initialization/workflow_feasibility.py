@@ -69,7 +69,7 @@ _CONTRACTS = {
 }
 
 
-def _preview_parameters(package: ProjectPackage) -> tuple[dict[str, Any], tuple[str, ...]]:
+def workflow_preview_parameters(package: ProjectPackage) -> tuple[dict[str, Any], tuple[str, ...]]:
     """Use observed values or labeled placeholders solely to ask the real compiler for a graph."""
     values = {"string": "preview", "integer": 0, "number": 0.0, "boolean": False, "array": [], "object": {}}
     scope_data = package.extensions.get(SCOPE_KEY)
@@ -114,7 +114,7 @@ def review_candidate_workflow(package: ProjectPackage) -> dict[str, Any] | None:
             for item in registry.definitions()
         ])
     external = ("information_acquisition", "document_parsing") if proposal.evidence_mode == "local" else PRE_WORKFLOW_CAPABILITY_ORDER
-    parameters, placeholders = _preview_parameters(package)
+    parameters, placeholders = workflow_preview_parameters(package)
     compilation = ProjectExecutionCompiler(registry).compile(
         package, ScientificTask(task_id="workflow-review", objective=package.objective, parameters=parameters),
         approval=ExecutionApproval.EXPERIMENTAL, externally_satisfied_capabilities=external,

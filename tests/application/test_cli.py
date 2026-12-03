@@ -33,6 +33,19 @@ from hikari.projects.models import ProjectPackage
 from hikari.validation.models import ScientificValidationPolicy
 
 
+def test_discover_sources_emits_one_json_result(tmp_path: Path, capsys) -> None:
+    corpus = tmp_path / "corpus.json"
+    corpus.write_text('{"searches": {}, "documents": {}}', encoding="utf-8")
+
+    assert main([
+        "discover-sources", "--workspace", str(tmp_path), "--provider", "replay",
+        "--replay-corpus", str(corpus), "--terminology", "stadiums", "--max-queries", "1",
+    ]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["queries"] == ["stadiums official report"]
+    assert result["selected"] == []
+
+
 def _package(path: Path) -> None:
     package = ProjectPackage(
         package_version="0.3.0",
@@ -297,8 +310,9 @@ def test_cli_refuses_package_that_became_superseded_after_selection(
     assert "not approved for execution" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("row_quota", (None, 1))
 def test_cli_runs_and_inspects_replay_collection_loop(
-    tmp_path: Path, capsys
+    tmp_path: Path, capsys, row_quota: int | None,
 ) -> None:  # type: ignore[no-untyped-def]
     package_path = tmp_path / "package.json"
     task_path = tmp_path / "task.json"
@@ -379,6 +393,7 @@ def test_cli_runs_and_inspects_replay_collection_loop(
             "institutional_report",
             "--max-rounds",
             "2",
+            *(["--table-as-search", "--row-quota", str(row_quota)] if row_quota else []),
         ],
         reasoning_backend=MockReasoningBackend(response),
     ) == 0
@@ -396,7 +411,11 @@ def test_cli_runs_and_inspects_replay_collection_loop(
         ]
     ) == 0
     status = json.loads(capsys.readouterr().out)
-    assert status["stop_reason"] == "objective_satisfied"
+    assert status["stop_reason"] == ("row_quota_reached" if row_quota else "objective_satisfied")
+    if row_quota:
+        assert status["row_quota_progress"] == output["row_quota_progress"] == {
+            "target": 1, "complete_rows": 1, "shortfall": 0,
+        }
 
 
 def test_collection_cli_exposes_explicit_codex_web_provider_controls() -> None:

@@ -32,8 +32,8 @@ export function diagramModel(report) {
   const edges = [];
   const nodes = report.steps.map(({step, execution}) => {
     const {step_id: id, capability_id: capability, purpose} = step;
-    const title = capabilities.indexOf(capability) === capabilities.lastIndexOf(capability)
-      ? label(capability) : `${label(capability)} (${id})`;
+    const title = step.title || (capabilities.indexOf(capability) === capabilities.lastIndexOf(capability)
+      ? label(capability) : `${label(capability)} (${id})`);
     const status = [];
     if (execution === "operator") status.push("Operator handoff");
     if (execution === "unavailable") status.push("Unavailable");
@@ -43,7 +43,7 @@ export function diagramModel(report) {
     for (const from of dependencies) edges.push({from, to: id});
     earlier.add(id);
     return {id, title, purpose, kind: operationKind(capability, execution, report.proposal.evidence_mode),
-      status, dependencies, unresolved};
+      status, dependencies, unresolved, state: step.state};
   });
   return {nodes, edges};
 }
@@ -99,15 +99,21 @@ if (typeof customElements !== "undefined") {
   });
 }
 
-export function workflowDiagram(report, {compiled = false, onSelect = null} = {}) {
+const runStateLabels = {
+  pending: "Pending", running: "In progress", completed: "Done", skipped: "Skipped",
+  requires_human_input: "Waiting for review", blocked: "Blocked", terminal_failure: "Failed",
+  retryable_failure: "Retry pending", budget_exhausted: "Budget exhausted", cancelled: "Cancelled", interrupted: "Interrupted",
+};
+
+export function workflowDiagram(report, {compiled = false, onSelect = null, runtime = false} = {}) {
   const {nodes, edges} = diagramModel(report);
   if (!nodes.length) return null;
   const figure = html("figure", "workflow-diagram");
   const caption = html("figcaption");
-  caption.append(html("strong", "", compiled ? "Compiled operation graph" : "Proposed workflow diagram"),
-    html("span", "muted", compiled
-      ? "Arrows show actual dependencies emitted by the compiler."
-      : "Arrows show which proposed steps depend on earlier ones."));
+  caption.append(html("strong", "", runtime ? "Workflow progress" : compiled ? "Compiled operation graph" : "Proposed workflow diagram"));
+  if (!runtime) caption.append(html("span", "muted", compiled
+    ? "Arrows show actual dependencies emitted by the compiler."
+    : "Arrows show which proposed steps depend on earlier ones."));
   const flow = html("hikari-workflow-flow", edges.length ? "workflow-flow has-edges" : "workflow-flow");
   const gutter = svg("svg", {class: "workflow-arrows", "aria-hidden": "true"});
   const list = html("ol", "workflow-nodes");
@@ -115,8 +121,11 @@ export function workflowDiagram(report, {compiled = false, onSelect = null} = {}
   const titles = new Map(nodes.map(({id, title}) => [id, title]));
   for (const node of nodes) {
     const card = html("li", `workflow-node ${node.kind}`);
+    if (node.state) card.dataset.state = node.state;
+    if (node.state === "running" || node.state === "requires_human_input") card.setAttribute("aria-current", "step");
     const badges = html("div", "workflow-node-badges");
     badges.append(html("span", "workflow-kind", operationTypes[node.kind]));
+    if (node.state) badges.append(html("span", "workflow-run-state", runStateLabels[node.state] || label(node.state)));
     for (const status of node.status) badges.append(html("span", "workflow-status", status));
     const title = html(onSelect ? "button" : "strong", "workflow-node-title", node.title);
     if (onSelect) {
@@ -129,8 +138,8 @@ export function workflowDiagram(report, {compiled = false, onSelect = null} = {}
       };
     }
     card.append(title, badges);
-    if (!onSelect) card.append(html("p", "", node.purpose));
-    if (!onSelect && node.kind === "validation") {
+    if (!onSelect && node.purpose) card.append(html("p", "", node.purpose));
+    if (!onSelect && !runtime && node.kind === "validation") {
       card.append(html("small", "muted", "If enabled, AI review uses a fresh request with the draft, evidence, and validation policy. It may use the same model as extraction."));
     }
     if (node.dependencies.length) {
@@ -159,4 +168,23 @@ export function compiledWorkflowDiagram(review) {
         purpose: item.purpose, depends_on: item.depends_on},
     })),
   }, {compiled: true});
+}
+
+export function runDiagramReport({operations = [], mode = "local", jobState, preparing = false, persisted = false}) {
+  const prep = "prepare-run-evidence";
+  const phaseState = persisted ? "completed" : preparing && jobState === "running" ? "running" : "pending";
+  const steps = [{execution: "application", step: {
+    step_id: prep,
+    capability_id: mode === "local" ? "document_parsing" : "information_acquisition",
+    title: mode === "local" ? "Prepare supplied evidence" : "Search and retrieve evidence",
+    depends_on: [], state: phaseState,
+  }}];
+  for (const step of operations) {
+    steps.push({execution: step.kind === "human_gate" ? "review" : "compiled", step: {
+      step_id: step.operation_id, capability_id: step.capability_id,
+      depends_on: step.depends_on?.length ? step.depends_on : [prep],
+      state: step.state === "running" && jobState === "interrupted" ? "interrupted" : step.state || "pending",
+    }});
+  }
+  return {findings: [], proposal: {evidence_mode: mode === "codex-web" ? "live" : mode}, steps};
 }

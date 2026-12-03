@@ -18,6 +18,7 @@
     <nav id="workspace-navigation" aria-label="Workspace" class="workspace-nav">
       <a href="#start">New project</a>
       <a href="#load">Load project</a>
+      <a href="#workflows">Workflows</a>
       <a href="#about">About HIKARI</a>
     </nav>
   </div>
@@ -67,7 +68,7 @@
             <dt>Historical examples</dt>
             <dd>Place <code>input.json</code> and <code>output.csv</code> in the same task folder, or use matching names such as <code>north-input.json</code> and <code>north-output.csv</code>.</dd>
             <dt>Supporting files</dt>
-            <dd>Include a data dictionary, import template, source document, or review notes if they help explain the task.</dd>
+            <dd>Include a data dictionary, import template, or review notes if they help explain the task.</dd>
           </dl>
           <p class="muted">Add up to 480 files, up to 8 MiB each.</p>
         </aside>
@@ -84,10 +85,14 @@
       </div>
       <div class="panel about-copy">
         <h2>From scientific intent to evidence-backed data</h2>
-        <p>HIKARI proposes a reusable workflow from your examples or research objective. Review its interpretation, answer open questions, and run the approved workflow on new evidence.</p>
-        <p>When a run finds a value, you can inspect its source, review the observation, and export records with their provenance.</p>
+        <p>HIKARI learns a reusable workflow from your examples or research objective. Review the workflow, then run it to find public evidence and turn it into structured results for your research.</p>
+        <p>Inspect the sources behind each finding, review the results, and export records with their provenance.</p>
         <a class="button" href="#start">New project</a>
       </div>
+    </section>
+    <section id="workflows" class="view" aria-labelledby="workflows-heading" hidden>
+      <div class="hero"><h1 id="workflows-heading">Workflows</h1></div>
+      <div id="workflow-runner" class="stack"></div>
     </section>
     <section id="project" class="view" hidden>
       <div class="hero project-heading"><h1 id="project-name">Project</h1><p id="project-objective"></p></div>

@@ -1,0 +1,76 @@
+from hikari.collection.search_table import build_search_table, identify_search_row
+from hikari.coverage.models import CoverageObjective, CoverageRecord
+from hikari.discovery.service import EntityDiscoveryTarget
+from hikari.evidence.models import Observation
+from hikari.projects.output_design import OutputDesign
+
+
+def test_only_compatible_observations_satisfy_per_entity_corroboration():
+    requirement = CoverageObjective(required_attributes=("measurement",), minimum_source_families_per_attribute=2)
+    records = tuple(
+        CoverageRecord(observation_id=f"observation-{i}", entity_id="site", attribute_id="measurement",
+                       evidence_fragment_ids=(f"fragment-{i}",), source_family_ids=(f"source-{i}",))
+        for i in (1, 2)
+    )
+    observations = {record.observation_id: Observation(
+        observation_id=record.observation_id, entity_id=record.entity_id,
+        attribute_id=record.attribute_id, value=12, unit="m",
+        temporal_context={"period": "2024"}, evidence_fragment_ids=record.evidence_fragment_ids,
+    ) for record in records}
+
+    single = build_search_table(requirement, ("measurement",), records[:1], observations)
+    assert single.rows[0].cells[0].status == "insufficient"
+    combined = build_search_table(requirement, ("measurement",), records, observations)
+    assert combined.rows[0].cells[0].status == "supported"
+    assert combined.rows[0].cells[0].value == 12
+    assert combined.rows[0].cells[0].unit == "m"
+    assert combined.advanced(single, requirement)
+    assert not combined.advanced(combined, requirement)
+
+    observations["observation-2"] = observations["observation-2"].model_copy(update={
+        "temporal_context": {"period": "2025"},
+    })
+    incompatible = build_search_table(requirement, ("measurement",), records, observations)
+    assert incompatible.rows[0].cells[0].status == "conflicting"
+    assert incompatible.rows[0].cells[0].value is None
+    assert incompatible.rows[0].cells[0].observation_ids == ("observation-1", "observation-2")
+    assert not incompatible.advanced(single, requirement)
+
+
+def test_identity_requires_literal_attestation_and_rejects_a_contradictory_location():
+    target = EntityDiscoveryTarget(entity_id="site", label="North Park", identity_context={"city": "Marshport"})
+    parameters = {
+        "collection_id": "run", "proposed_id": "different-model-id", "label": "North Park",
+        "target": target, "approved_identities": {}, "required_ids": (),
+    }
+    assert identify_search_row(**parameters, geography={"city": "Lakeside"},
+                               fragments={"fragment": "North Park in Lakeside."}) is None
+    assert identify_search_row(**parameters, geography={}, fragments={"fragment": "This report has no name."}) is None
+    match = identify_search_row(**parameters, geography={"city": "Marshport"},
+                                fragments={"fragment": "North Park in Marshport."})
+    assert match is not None and match.entity_id == target.entity_id
+    assert match.evidence_fragment_ids == ("fragment",)
+
+
+def test_explicit_output_roles_override_legacy_coverage_without_requiring_entire_extractions():
+    design = OutputDesign.model_validate({"fields": [
+        {"name": "title", "data_type": "string", "required": True},
+        {"name": "license", "data_type": "string", "required": False},
+        {"name": "release", "data_type": "string"},
+    ]})
+    assert design.required_measurements(("license", "release")) == ("title", "release")
+    assert design.measurement_schema()["required"] == []
+    assert design.model_dump(mode="json")["fields"][1]["required"] is False
+    assert "required" not in design.model_dump(mode="json")["fields"][2]
+
+
+def test_identically_named_entities_need_a_discriminator_when_both_are_known():
+    west = EntityDiscoveryTarget(entity_id="west", label="North Park", identity_context={"city": "Marshport"})
+    east = EntityDiscoveryTarget(entity_id="east", label="North Park", identity_context={"city": "Lakeside"})
+    options = dict(collection_id="run", label="North Park", proposed_id="model-name", approved_identities={},
+                   required_ids=(), known_identities=(west, east))
+    assert identify_search_row(**options, target=None, geography={}, fragments={"f": "North Park."}) is None
+    assert identify_search_row(**options, target=west, geography={}, fragments={"f": "North Park."}) is None
+    match = identify_search_row(**options, target=west, geography={"city": "Marshport"},
+                                fragments={"f": "North Park is in Marshport."})
+    assert match is not None and match.entity_id == west.entity_id

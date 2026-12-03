@@ -25,6 +25,15 @@ exercised the handoff from search to ranking on a demonstrated case and exposed
 a failure at that handoff. Approval to run one pilot established permission
 to execute it. The workflow still needed evidence of how it performs.
 
+## Discovery correction
+
+The revised discovery service tries another query when a nonempty result yields zero
+selectable leads. Optional local terminology scouting uses phrases attested in seed
+results and prioritizes scoped query variants. The discovery trace retains the lead
+counts, screening decisions, and source excerpts used for the rewrite. Replay exercises
+the full search-to-retrieval path. Retesting the authorized OASIS-derived pilot is a
+separate experiment.
+
 ## Proposed test and revision loop
 
 1. **Propose.** Use the supplied examples, context, and conversation to draft

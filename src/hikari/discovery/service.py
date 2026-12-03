@@ -19,7 +19,9 @@ from hikari.acquisition.models import (
     RetrievedArtifact,
     SearchCandidate,
     SearchRequest,
+    SearchTerminologySuggestion,
 )
+from hikari.discovery.terminology import contains_phrase, grounded_suggestions, localized_queries, normalized_text
 from hikari.resolution.models import Coordinate
 
 
@@ -44,6 +46,16 @@ class DerivationComponentNeed(DiscoveryModel):
     known_context: dict[str, str] = Field(default_factory=dict)
 
 
+class EntityDiscoveryTarget(DiscoveryModel):
+    """Public identity and scope attached to an unresolved research row."""
+
+    entity_id: str
+    label: str = Field(min_length=1, max_length=160)
+    aliases: tuple[str, ...] = Field(default=(), max_length=6)
+    identity_context: dict[str, str] = Field(default_factory=dict)
+    evidence_fragment_ids: tuple[str, ...] = ()
+
+
 class DiscoveryObjective(DiscoveryModel):
     scientific_need: str = Field(min_length=1)
     terminology: tuple[str, ...] = Field(min_length=1)
@@ -56,6 +68,9 @@ class DiscoveryObjective(DiscoveryModel):
     spatial_target: SpatialDiscoveryTarget | None = None
     max_queries: int = Field(default=3, ge=1, le=10)
     max_selected_sources: int = Field(default=5, ge=1, le=20)
+    scout_local_terminology: bool = False
+    entity_target: EntityDiscoveryTarget | None = None
+    expand_entity_discovery: bool = False
 
 
 _QUERY_PLACEHOLDER = re.compile(r"\{(terminology|geography|temporal|attributes)\}")
@@ -93,6 +108,7 @@ class SearchProbeAttempt(DiscoveryModel):
     new_candidate_uris: tuple[str, ...]
     duplicate_uris: tuple[str, ...]
     relevant_candidate_uris: tuple[str, ...]
+    query_origin: Literal["standard", "local_terminology"] = "standard"
 
 
 class RankedSource(DiscoveryModel):
@@ -113,6 +129,7 @@ class DiscoveryResult(DiscoveryModel):
     duplicate_uris: tuple[str, ...]
     search_probes: tuple[SearchProbeAttempt, ...] = ()
     has_untried_probes: bool = False
+    terminology_suggestions: tuple[SearchTerminologySuggestion, ...] = ()
 
 
 class DiscoveryNoSources(ValueError):
@@ -157,20 +174,20 @@ class ScientificDiscoveryService:
         prior_acquired_uris: tuple[str, ...] = (),
         max_acquisition_requests: int | None = None,
         max_acquisition_results: int | None = None,
+        avoid_repeat: bool = False,
     ) -> DiscoveryResult:
         queries = (
             self._queries(objective)
             if probe_policy is None
             else self._probe_queries(objective, probe_policy, prior_probes)
         )
+        if avoid_repeat:
+            attempted = {normalized_text(item.query) for item in prior_probes}
+            queries = tuple(query for query in queries if normalized_text(query) not in attempted)
         max_queries = objective.max_queries
         max_selected_sources = objective.max_selected_sources
-        request_capacity = None
-        result_capacity = None
-        record_attempts = probe_policy is not None or (
-            max_acquisition_requests is not None or max_acquisition_results is not None
-        )
-        if record_attempts and queries:
+        request_capacity = result_capacity = 0
+        if queries:
             tracker = self.provider.budget
             request_capacity = tracker.remaining_requests
             if max_acquisition_requests is not None:
@@ -188,15 +205,22 @@ class ScientificDiscoveryService:
         used_queries: list[str] = []
         search_probes: list[SearchProbeAttempt] = []
         search_error: AcquisitionError | None = None
+        suggestions: tuple[SearchTerminologySuggestion, ...] = ()
         unique: dict[str, RankedSource] = {}
         duplicates: set[str] = set()
-        seen_uris = set(prior_acquired_uris) if probe_policy is not None else set()
-        for index, query in enumerate(queries[:max_queries], start=1):
-            limit = max(objective.max_selected_sources * 3, 5)
-            if result_capacity is not None:
-                limit = min(limit, result_capacity)
-                if limit <= 0:
-                    break
+        seen_uris = set(prior_acquired_uris) if probe_policy is not None or avoid_repeat else set()
+        queued = [(query, ()) for query in queries]
+        known_queries = {normalized_text(query) for query in queries}
+        known_queries.update(normalized_text(item.query) for item in prior_probes)
+        for index in range(1, max_queries + 1):
+            if not queued or result_capacity <= 0:
+                break
+            query, local_terms = queued.pop(0)
+            limit = min(max(objective.max_selected_sources * 3, 5), result_capacity)
+            seeds = (
+                tuple(term for term in objective.terminology if len(term) <= 160 and contains_phrase(query, term))[:12]
+                if index == 1 and objective.scout_local_terminology else ()
+            )
             used_queries.append(query)
             try:
                 response = self.provider.search(
@@ -204,11 +228,10 @@ class ScientificDiscoveryService:
                         request_id=f"discovery-search-{index}",
                         query=query,
                         limit=limit,
+                        terminology_seeds=seeds,
                     )
                 )
             except AcquisitionError as exc:
-                if not record_attempts:
-                    raise
                 search_error = exc
                 search_probes.append(
                     SearchProbeAttempt(
@@ -222,19 +245,23 @@ class ScientificDiscoveryService:
                         new_candidate_uris=(),
                         duplicate_uris=(),
                         relevant_candidate_uris=(),
+                        query_origin="local_terminology" if local_terms else "standard",
                     )
                 )
                 break
-            if result_capacity is not None:
-                result_capacity -= len(response.candidates)
+            result_capacity -= len(response.candidates)
             new_sources: list[RankedSource] = []
             probe_duplicates: set[str] = set()
             for candidate in response.candidates:
                 if candidate.uri in seen_uris:
                     probe_duplicates.add(candidate.uri)
-                    continue
+                    previous = unique.get(candidate.uri)
+                    if not local_terms or previous is None or previous.relevance_score > 0:
+                        continue
                 seen_uris.add(candidate.uri)
-                ranked_source = self._rank(candidate, objective)
+                ranked_source = self._rank(candidate, objective, local_terms=local_terms)
+                if candidate.uri in probe_duplicates and ranked_source.relevance_score <= 0:
+                    continue
                 unique[candidate.uri] = ranked_source
                 new_sources.append(ranked_source)
             duplicates.update(probe_duplicates)
@@ -249,18 +276,31 @@ class ScientificDiscoveryService:
                 outcome = "no_relevant_candidates"
             else:
                 outcome = "relevant_candidates"
-            if record_attempts:
-                search_probes.append(
-                    SearchProbeAttempt(
-                        query=query,
-                        outcome=outcome,
-                        candidate_count=len(response.candidates),
-                        new_candidate_uris=tuple(source.uri for source in new_sources),
-                        duplicate_uris=tuple(sorted(probe_duplicates)),
-                        relevant_candidate_uris=relevant_uris,
-                    )
+            search_probes.append(
+                SearchProbeAttempt(
+                    query=query,
+                    outcome=outcome,
+                    candidate_count=len(response.candidates),
+                    new_candidate_uris=tuple(source.uri for source in new_sources if source.uri not in probe_duplicates),
+                    duplicate_uris=tuple(sorted(probe_duplicates)),
+                    relevant_candidate_uris=relevant_uris,
+                    query_origin="local_terminology" if local_terms else "standard",
                 )
-            if probe_policy is None and response.candidates:
+            )
+            local_variants = []
+            if seeds:
+                suggestions = grounded_suggestions(response, seeds)
+                if index < max_queries and result_capacity > 0:
+                    for variant, terms in localized_queries(
+                        objective.terminology, (*self._geography(objective), *self._identity_labels(objective)[:1]),
+                        objective.temporal_constraints, suggestions,
+                    ):
+                        normalized = normalized_text(variant)
+                        if normalized not in known_queries:
+                            known_queries.add(normalized)
+                            local_variants.append((variant, terms))
+                    queued[:0] = local_variants
+            if probe_policy is None and objective.entity_target is None and relevant_uris and not local_variants:
                 break
         ranked = tuple(
             sorted(
@@ -268,10 +308,7 @@ class ScientificDiscoveryService:
                 key=lambda item: (-item.relevance_score, -item.authority_score, item.uri),
             )
         )
-        if request_capacity is not None:
-            max_selected_sources = min(
-                max_selected_sources, request_capacity - len(used_queries)
-            )
+        max_selected_sources = min(max_selected_sources, max(0, request_capacity - len(used_queries)))
         selected = tuple(
             candidate
             for candidate in ranked
@@ -285,8 +322,9 @@ class ScientificDiscoveryService:
             duplicate_uris=tuple(sorted(duplicates)),
             search_probes=tuple(search_probes),
             has_untried_probes=(
-                probe_policy is not None and len(used_queries) < len(queries)
+                (probe_policy is not None or avoid_repeat) and any(not terms for _, terms in queued)
             ),
+            terminology_suggestions=suggestions,
         )
         if search_error is not None:
             raise DiscoveryAcquisitionError(result, search_error) from search_error
@@ -328,6 +366,13 @@ class ScientificDiscoveryService:
 
     @classmethod
     def _queries(cls, objective: DiscoveryObjective) -> tuple[str, ...]:
+        if objective.entity_target is not None:
+            scope = tuple(dict.fromkeys((*cls._geography(objective), *objective.temporal_constraints)))
+            variants = []
+            for label in cls._identity_labels(objective):
+                core = " ".join((label, *objective.terminology, *scope))
+                variants.extend((f"{core} official report", core))
+            return tuple(dict.fromkeys(query for query in variants if len(query) <= 500))
         core = " ".join(
             (*objective.terminology, *cls._geography(objective))
         ).strip()
@@ -341,7 +386,17 @@ class ScientificDiscoveryService:
             values.insert(
                 1, f"{core} {' '.join(objective.temporal_constraints)}".strip()
             )
+        if objective.expand_entity_discovery:
+            scoped_core = " ".join((core, *objective.temporal_constraints))
+            values = [f"{scoped_core} {term}" for term in ("official report", "inventory", "catalog", "directory", "survey")]
+            values.insert(1, scoped_core)
+            values = [query for query in values if len(query) <= 500]
         return tuple(dict.fromkeys(value for value in values if value))
+
+    @staticmethod
+    def _identity_labels(objective: DiscoveryObjective) -> tuple[str, ...]:
+        target = objective.entity_target
+        return (target.label, *target.aliases) if target is not None else ()
 
     @classmethod
     def _probe_queries(
@@ -360,21 +415,31 @@ class ScientificDiscoveryService:
         queries: list[str] = []
         for template in policy.query_templates:
             rendered = _QUERY_PLACEHOLDER.sub(lambda match: terms[match[1]], template)
+            if objective.entity_target is not None:
+                required = (objective.entity_target.label, *objective.terminology,
+                            *cls._geography(objective), *objective.temporal_constraints)
+                missing = (value for value in required if not contains_phrase(rendered, value))
+                rendered = " ".join((*missing, rendered))
+            elif objective.expand_entity_discovery:
+                scope = (*cls._geography(objective), *objective.temporal_constraints)
+                missing = (value for value in scope if not contains_phrase(rendered, value))
+                rendered = " ".join((rendered, *missing))
             query = " ".join(rendered.split())
-            if query and query not in seen:
+            bounded = objective.entity_target is not None or objective.expand_entity_discovery
+            if query and query not in seen and (not bounded or len(query) <= 500):
                 queries.append(query)
                 seen.add(query)
         return tuple(queries)
 
     @staticmethod
     def _rank(
-        candidate: SearchCandidate, objective: DiscoveryObjective
+        candidate: SearchCandidate, objective: DiscoveryObjective, *, local_terms: tuple[str, ...] = (),
     ) -> RankedSource:
         text = f"{candidate.title} {candidate.snippet}".lower()
         terms = {
             term.lower()
             for term in (
-                *objective.terminology,
+                *(local_terms or objective.terminology),
                 *(
                     item
                     for item in objective.geographic_constraints
@@ -385,7 +450,7 @@ class ScientificDiscoveryService:
             )
             if term
         }
-        hits = sum(bool(re.search(rf"\b{re.escape(term)}\b", text)) for term in terms)
+        hits = sum(contains_phrase(text, term) for term in terms)
         relevance = hits / len(terms) if terms else 0.0
         reasons: list[str] = []
         if hits:
@@ -402,6 +467,12 @@ class ScientificDiscoveryService:
             authority = 1.0
             relevance += 0.2
             reasons.append("preferred source domain")
+        if not reasons:
+            reasons.append("no project terms or source preferences matched")
+        labels = ScientificDiscoveryService._identity_labels(objective)
+        if labels and not any(contains_phrase(text, label) for label in labels):
+            relevance = 0.0
+            reasons.append("no targeted entity name matched")
         return RankedSource(
             uri=candidate.uri,
             title=candidate.title,

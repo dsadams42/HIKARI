@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 
 class AcquisitionModel(BaseModel):
@@ -31,6 +31,21 @@ class SearchRequest(AcquisitionModel):
     limit: int = Field(default=10, ge=1, le=100)
     source_types: tuple[str, ...] = ("web",)
     parameters: dict[str, Any] = Field(default_factory=dict)
+    terminology_seeds: tuple[str, ...] = Field(default=(), max_length=12)
+
+    def cache_parameters(self) -> dict[str, Any]:
+        """Retain the cache identity of an ordinary search."""
+        return self.model_dump(
+            mode="json", exclude=None if self.terminology_seeds else {"terminology_seeds"},
+        )
+
+    @field_validator("terminology_seeds")
+    @classmethod
+    def keep_terminology_seeds_in_query(cls, value: tuple[str, ...], info: ValidationInfo) -> tuple[str, ...]:
+        query = " ".join(info.data.get("query", "").casefold().split())
+        if any(not term.strip() or len(term) > 160 or " ".join(term.casefold().split()) not in query for term in value):
+            raise ValueError("terminology seeds must be bounded phrases from the authorized query")
+        return value
 
     @field_validator("parameters")
     @classmethod
@@ -70,6 +85,15 @@ class SearchCandidate(AcquisitionModel):
     provider_metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class SearchTerminologySuggestion(AcquisitionModel):
+    term: str = Field(min_length=1, max_length=100)
+    language: str = Field(pattern=r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$")
+    role: str = Field(pattern=r"^(target_concept|target_measurement|document_type|related)$")
+    replaces: str = Field(default="", max_length=160)
+    source_uri: str = Field(min_length=1, max_length=2048)
+    excerpt: str = Field(min_length=1, max_length=300)
+
+
 class SearchResponse(AcquisitionModel):
     request_id: str
     query: str
@@ -77,6 +101,7 @@ class SearchResponse(AcquisitionModel):
     provider: str
     candidates: tuple[SearchCandidate, ...]
     provider_metadata: dict[str, Any] = Field(default_factory=dict)
+    terminology_suggestions: tuple[SearchTerminologySuggestion, ...] = Field(default=(), max_length=12)
 
 
 class RetrievedArtifact(AcquisitionModel):
@@ -116,4 +141,5 @@ __all__ = [
     "SearchCandidate",
     "SearchRequest",
     "SearchResponse",
+    "SearchTerminologySuggestion",
 ]

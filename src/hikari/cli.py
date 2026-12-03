@@ -27,7 +27,7 @@ from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
 from hikari.demonstrations.ingestion import ingest_collection
-from hikari.discovery.service import DiscoveryObjective
+from hikari.discovery.service import DiscoveryObjective, ScientificDiscoveryService
 from hikari.evidence.ingestion import DocumentIngestor, IngestedDocument
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.pdf_layout import PdfLayoutPolicy, extract_pdf_layout
@@ -126,6 +126,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     collection_status.add_argument("--workspace", type=Path, required=True)
     collection_status.add_argument("--collection-id", required=True)
+
+    discover = commands.add_parser("discover-sources", help="preview bounded search and local terminology")
+    discover.add_argument("--workspace", type=Path, required=True)
+    discover.add_argument("--terminology", action="append", required=True)
+    discover.add_argument("--geography", action="append", default=[])
+    discover.add_argument("--period", action="append", default=[])
+    discover.add_argument("--max-queries", type=int, default=3)
+    discover.add_argument("--max-sources", type=int, default=2)
+    discover.add_argument("--scout-local-terminology", action="store_true")
+    _acquisition_arguments(discover, max_requests=4, max_results=18)
+    discover.add_argument("--model")
+    discover.add_argument("--timeout-seconds", type=float, default=120.0)
 
     initialize = commands.add_parser(
         "initialize-project", help="initialize a project from an objective, demonstrations, or both"
@@ -238,31 +250,39 @@ def _collection_arguments(
         parser.add_argument("--terminology", action="append", required=True)
         parser.add_argument("--preferred-category", action="append", default=[])
         parser.add_argument("--preferred-domain", action="append", default=[])
+        parser.add_argument("--geography", action="append", default=[])
+        parser.add_argument("--period", action="append", default=[])
+        parser.add_argument("--scout-local-terminology", action="store_true")
+        parser.add_argument("--table-as-search", action="store_true",
+                            help="target required gaps in an evidence-backed research table")
+        parser.add_argument("--row-quota", type=int, help="target complete rows in Table-as-Search mode")
         parser.add_argument(
             "--strategy", type=CollectionStrategy, choices=tuple(item.value for item in CollectionStrategy),
             default=CollectionStrategy.DETERMINISTIC,
             help="use deterministic follow-ups or allow bounded reasoning on consequential gaps",
         )
-    parser.add_argument(
-        "--provider", choices=("replay", "codex-web"), default="replay"
-    )
-    parser.add_argument("--replay-corpus", type=Path)
-    parser.add_argument("--authorize-codex-web", action="store_true")
-    parser.add_argument("--codex-web-allowed-domain", action="append", default=[])
+    _acquisition_arguments(parser, max_requests=30, max_results=100)
     parser.add_argument("--collection-id", required=True)
     parser.add_argument("--max-rounds", type=int, default=3)
     parser.add_argument("--max-rounds-per-call", type=int)
     parser.add_argument("--max-follow-up-objectives", type=int, default=5)
     parser.add_argument("--max-reasoning-calls", type=int, default=10)
     parser.add_argument("--max-tool-calls", type=int, default=0)
-    parser.add_argument("--max-acquisition-requests", type=int, default=30)
-    parser.add_argument("--max-acquisition-results", type=int, default=100)
-    parser.add_argument("--max-acquisition-bytes", type=int, default=10_000_000)
     parser.add_argument("--model")
     parser.add_argument("--timeout-seconds", type=float, default=180.0)
     parser.add_argument("--authorize-external-transfer", action="store_true")
     _translation_arguments(parser)
     _workflow_geocoding_arguments(parser)
+
+
+def _acquisition_arguments(parser: argparse.ArgumentParser, *, max_requests: int, max_results: int) -> None:
+    parser.add_argument("--provider", choices=("replay", "codex-web"), default="replay")
+    parser.add_argument("--replay-corpus", type=Path)
+    parser.add_argument("--authorize-codex-web", action="store_true")
+    parser.add_argument("--codex-web-allowed-domain", action="append", default=[])
+    parser.add_argument("--max-acquisition-requests", type=int, default=max_requests)
+    parser.add_argument("--max-acquisition-results", type=int, default=max_results)
+    parser.add_argument("--max-acquisition-bytes", type=int, default=10_000_000)
 
 
 def _workflow_geocoding_arguments(parser: argparse.ArgumentParser) -> None:
@@ -776,7 +796,18 @@ def main(
                 Database(arguments.workspace.resolve() / "hikari.sqlite3")
             ).get(arguments.collection_id)
             payload = collection_run.model_dump(mode="json")
+            if progress := collection_run.row_quota_progress:
+                payload["row_quota_progress"] = progress.model_dump(mode="json")
             payload["operator_summary"] = collection_operator_summary(collection_run)
+        elif arguments.command == "discover-sources":
+            provider = _collection_provider(arguments, arguments.workspace.resolve())
+            result = ScientificDiscoveryService(provider).discover(DiscoveryObjective(
+                scientific_need=" ".join(arguments.terminology), terminology=tuple(arguments.terminology),
+                geographic_constraints=tuple(arguments.geography), temporal_constraints=tuple(arguments.period),
+                max_queries=arguments.max_queries, max_selected_sources=arguments.max_sources,
+                scout_local_terminology=arguments.scout_local_terminology,
+            ))
+            payload = result.model_dump(mode="json")
         elif arguments.command == "status":
             run = WorkflowStore(
                 Database(arguments.workspace.resolve() / "hikari.sqlite3")
@@ -913,15 +944,20 @@ def main(
                     objective=DiscoveryObjective(
                         scientific_need=_task(arguments.task).objective,
                         terminology=tuple(arguments.terminology),
+                        geographic_constraints=tuple(arguments.geography),
+                        temporal_constraints=tuple(arguments.period),
                         preferred_source_categories=tuple(
                             arguments.preferred_category
                         ),
                         preferred_domains=tuple(arguments.preferred_domain),
                         required_attributes=required_attributes,
+                        scout_local_terminology=arguments.scout_local_terminology,
                     ),
                     collection_id=arguments.collection_id,
                     approval=ExecutionApproval.APPROVED,
                     strategy=arguments.strategy,
+                    table_as_search=arguments.table_as_search,
+                    row_quota=arguments.row_quota,
                     budget=CollectionBudget(
                         max_rounds=arguments.max_rounds,
                         max_follow_up_objectives=arguments.max_follow_up_objectives,
@@ -934,6 +970,8 @@ def main(
                     max_rounds_per_call=arguments.max_rounds_per_call,
                 )
             payload = collection_result.model_dump(mode="json")
+            if progress := collection_result.row_quota_progress:
+                payload["row_quota_progress"] = progress.model_dump(mode="json")
         else:
             application = ResearchApplication(
                 arguments.workspace, extraction_backend=_offline_backend()

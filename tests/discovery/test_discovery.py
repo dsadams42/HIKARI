@@ -84,6 +84,131 @@ def test_package_guided_discovery_ranks_relevant_authoritative_source_and_retrie
     assert all("credentials" not in candidate.selection_reasons for candidate in result.selected)
 
 
+def _search_fixture(tmp_path: Path, searches: dict, terminology: dict | None = None, *, requests: int = 3):
+    corpus = tmp_path / "fallback.json"
+    corpus.write_text(json.dumps({
+        "searches": searches,
+        "terminology_suggestions": terminology or {},
+        "documents": {
+            "https://publisher.example/report": {
+                "media_type": "text/plain", "content": "Fictional source for the retrieval diagnostic.",
+            },
+        },
+    }), encoding="utf-8")
+    return ReplayAcquisitionProvider(
+        corpus, cache_root=tmp_path / "cache",
+        budget=AcquisitionBudget(max_requests=requests, max_results=20, max_bytes=5000),
+    )
+
+
+def test_nonempty_unselectable_search_tries_fallback_and_reserves_retrieval(tmp_path: Path):
+    service = ScientificDiscoveryService(_search_fixture(tmp_path, {
+        "stadiums Germany official report": [
+            {"uri": "https://publisher.example/lead", "title": "German stadium turnstile study"},
+            {"uri": "https://publisher.example/lead-2", "title": "Zuschauer am Eingang"},
+            {"uri": "https://publisher.example/lead-3", "title": "Messungen bei Sportveranstaltungen"},
+            {"uri": "https://publisher.example/lead-4", "title": "Counting pedestrians at arenas"},
+        ],
+        "stadiums Germany": [
+            {"uri": "https://publisher.example/report", "title": "Attendance at stadiums in Germany"},
+        ],
+    }))
+    objective = DiscoveryObjective(scientific_need="Find attendance.", terminology=("stadiums", "Germany"))
+
+    result = service.discover(objective)
+
+    assert result.queries == ("stadiums Germany official report", "stadiums Germany")
+    assert [probe.outcome for probe in result.search_probes] == ["no_relevant_candidates", "relevant_candidates"]
+    assert result.search_probes[0].candidate_count == 4
+    assert len(service.acquire_selected(result)) == 1
+    assert service.provider.budget.requests == 3
+
+
+@pytest.mark.parametrize(("terms", "language", "title", "localized"), [
+    (("stadiums", "attendance", "Germany"), "de", "Stadion und Zuschauerzahl", ("Stadion", "Zuschauerzahl")),
+    (("monitoring stations", "air quality", "Chile"), "es", "Estaciones de monitoreo de calidad del aire",
+     ("estaciones de monitoreo", "calidad del aire")),
+])
+def test_scouting_rephrases_search_and_ranks_local_hits(tmp_path, terms, language, title, localized):
+    initial_query = " ".join((*terms, "official report"))
+    local_query = " ".join((*localized, terms[-1]))
+    seed_uri = "https://publisher.example/lead"
+    report_uri = "https://publisher.example/report"
+    service = ScientificDiscoveryService(_search_fixture(tmp_path, {
+        initial_query: [{"uri": seed_uri, "title": title}],
+        local_query: [{"uri": report_uri, "title": title}],
+    }, {
+        initial_query: [
+            {"term": local, "language": language, "role": role, "replaces": seed,
+             "source_uri": seed_uri, "excerpt": f"“{title}”"}
+            for local, seed, role in zip(localized, terms, ("target_concept", "target_measurement"))
+        ],
+    }))
+    objective = DiscoveryObjective.model_validate({
+        "scientific_need": "Locate reported observations.", "terminology": terms,
+        "scout_local_terminology": True,
+    })
+
+    result = service.discover(objective)
+
+    assert result.queries == (initial_query, local_query)
+    assert result.queries[1] != result.queries[0]
+    assert result.search_probes[1].query_origin == "local_terminology"
+    assert tuple(item.term for item in result.terminology_suggestions) == localized
+    assert result.selected[0].uri == report_uri
+    assert result.selected[0].selection_reasons == ("matched 2 project terms",)
+    assert len(service.acquire_selected(result)) == 1
+
+
+def test_scout_does_not_expand_into_a_related_or_unattested_measurement(tmp_path):
+    seed = "stadiums Germany official report"
+    uri = "https://publisher.example/lead"
+    service = ScientificDiscoveryService(_search_fixture(tmp_path, {
+        seed: [{"uri": uri, "title": "Stadionkapazität und Zuschauerzahl"}],
+        "stadiums Germany": [],
+    }, {seed: [
+        {"term": "Stadionkapazität", "language": "de", "role": "related", "source_uri": uri,
+         "excerpt": "Stadionkapazität und Zuschauerzahl"},
+        {"term": "Drehkreuzzählung", "language": "de", "role": "target_measurement", "source_uri": uri,
+         "excerpt": "An invented excerpt containing Drehkreuzzählung."},
+        {"term": "Zuschauerzahl", "language": "de", "role": "target_measurement",
+         "source_uri": "https://elsewhere.example/source", "excerpt": "Stadionkapazität und Zuschauerzahl"},
+    ]}))
+
+    result = service.discover(DiscoveryObjective(
+        scientific_need="Find attendance.", terminology=("stadiums", "Germany"),
+        scout_local_terminology=True,
+    ))
+
+    assert result.queries == (seed, "stadiums Germany")
+    assert [item.term for item in result.terminology_suggestions] == ["Stadionkapazität"]
+    assert not result.selected
+
+
+def test_loop_tries_a_second_attested_local_variant_when_first_variant_is_empty(tmp_path):
+    seed = "stadiums Germany official report"
+    uri = "https://publisher.example/lead"
+    title = "Stadion oder Arena"
+    service = ScientificDiscoveryService(_search_fixture(tmp_path, {
+        seed: [{"uri": uri, "title": title}],
+        "Stadion Germany": [],
+        "Arena Germany": [{"uri": "https://publisher.example/report", "title": "Arena im Jahresbericht"}],
+    }, {seed: [
+        {"term": term, "language": "de", "role": "target_concept", "replaces": "stadiums",
+         "source_uri": uri, "excerpt": title}
+        for term in ("Stadion", "Arena")
+    ]}, requests=4))
+
+    result = service.discover(DiscoveryObjective(
+        scientific_need="Find attendance.", terminology=("stadiums",),
+        geographic_constraints=("Germany",), scout_local_terminology=True,
+    ))
+
+    assert result.queries == (seed, "Stadion Germany", "Arena Germany")
+    assert len(service.acquire_selected(result)) == 1
+    assert service.provider.budget.requests == 4
+
+
 def test_discovery_refines_empty_query_and_deduplicates_sources(tmp_path: Path) -> None:
     fixture = tmp_path / "corpus.json"
     fixture.write_text(
@@ -125,7 +250,7 @@ def test_discovery_refines_empty_query_and_deduplicates_sources(tmp_path: Path) 
     )
     assert len(result.ranked_candidates) == 1
     assert result.duplicate_uris == ("https://data.example/elevation",)
-    assert result.search_probes == ()
+    assert [probe.outcome for probe in result.search_probes] == ["empty", "relevant_candidates"]
 
 
 def test_configured_probes_continue_and_record_productivity(tmp_path: Path) -> None:

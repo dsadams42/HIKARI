@@ -17,6 +17,7 @@ from hikari.backends.mock import MockReasoningBackend
 from hikari.workbench.browser.jobs import Jobs
 from hikari.workbench.browser.materials import Upload, UploadRole, prepare_materials
 from hikari.workbench.browser.server import _workspace_lock, create_app
+from hikari.workbench.browser.workspace import Workspace
 
 
 def test_mixed_materials_keep_pairs_and_downstream_requirements_separate(tmp_path: Path) -> None:
@@ -173,7 +174,7 @@ def synthetic_backend(exposed, *, include_binding=False):
                 {"step_id": "read", "capability_id": "evidence_extraction", "purpose": "Read a cited measurement.",
                  "depends_on": ["parse"]},
             ]}
-        if "-round-" in request.request_id:
+        if "-round-" in request.request_id and "intent" in request.context:
             return {
                 "understanding": "Read a station temperature with a citation.",
                 "deliverables": ["observations"], "operations": ["evidence_extraction"],
@@ -878,6 +879,112 @@ def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None
     assert "Keep missing readings separate from zero." in exposed[-1]["supplementary_context"]
 
 
+def test_recurring_browser_collection_exposes_the_research_table(browser_api, tmp_path, monkeypatch):
+    from hikari.core.contracts import AgentDefinition
+    from hikari.coverage.models import CoverageObjective
+    from hikari.initialization.guided import approve_workflow_candidate
+    from hikari.projects.loader import package_digest
+    from hikari.projects.models import ProjectPackage
+    from hikari.validation.models import ScientificValidationPolicy
+
+    send, _ = browser_api
+    workspace = Workspace(tmp_path)
+    project_id = "table-browser"
+    objective = "Find station temperatures."
+    workspace.create(project_id, name="Station research", objective=objective, context="", uploads=())
+    package = ProjectPackage(
+        project_id=project_id, package_version="1.0.0", name="Station research", objective=objective,
+        ontology={"entity_types": ["station"], "attributes": ["temperature"]},
+        output_schema={"type": "object", "properties": {"temperature": {"type": "number"}}},
+        agents=(AgentDefinition(agent_id="station-extractor", purpose="Read station records.",
+                                instructions="Cite supplied evidence.", capabilities=("evidence_extraction",),
+                                completion_criteria=("Cited observations",)),),
+        required_capabilities=("evidence_extraction", "scientific_validation", "coverage_assessment"),
+        workflow={"steps": ["evidence_extraction", "scientific_validation", "coverage_assessment", "human_review"]},
+        coverage_objective=CoverageObjective(required_attributes=("temperature",)),
+        validation_policy=ScientificValidationPolicy(policy_id="station-policy", version="1.0.0",
+                                                      semantic_validation_required=False),
+    )
+    registry = workspace._registry(workspace.project(project_id))
+    registry.register(package)
+    approve_workflow_candidate(registry, package, actor="reviewer", rationale="Synthetic recurring workflow.")
+    from hikari.initialization.elicitation_models import IntakeInput
+
+    workspace.start_intake(IntakeInput(project_id=project_id, workflow_id="second-workflow", objective="Review stations."))
+    child = workspace.scoped(project_id, "second-workflow")
+    second = package.model_copy(update={"name": "Another approved workflow", "objective": "Review stations."})
+    child_registry = child._registry(child.project(project_id))
+    child_registry.register(second)
+    approve_workflow_candidate(child_registry, second, actor="reviewer", rationale="Synthetic second workflow.")
+    workspace.start_intake(IntakeInput(project_id=project_id, workflow_id="unapproved-draft", objective="Leave as a draft."))
+
+    status, catalog = send("GET", "/api/workflows")
+    assert status == 200, catalog
+    assert {(item["project_id"], item["workflow_id"]) for item in catalog} == {
+        (project_id, ""), (project_id, "second-workflow"),
+    }
+    href = f"/api/projects/{project_id}"
+    status, preview = send("GET", href + "/run-preview?workflow=second-workflow")
+    assert status == 200 and preview["package_digest"] == package_digest(second)
+    assert any(item["capability_id"] == "evidence_extraction" for item in preview["operations"])
+    assert send("GET", href + "/run-preview?workflow=unapproved-draft")[0] == 404
+
+    started, release = threading.Event(), threading.Event()
+    original = synthetic_backend
+
+    def controlled_backend(*args, **kwargs):
+        backend = original(*args, **kwargs)
+        reason = backend.reason
+
+        def hold_extraction(request):
+            if request.request_id.startswith("extract-"):
+                started.set()
+                assert release.wait(10)
+            return reason(request)
+
+        monkeypatch.setattr(backend, "reason", hold_extraction)
+        return backend
+
+    monkeypatch.setattr(sys.modules[__name__], "synthetic_backend", controlled_backend)
+    uri = "https://station.example/report"
+    replay = json.dumps({
+        "searches": {"station official report": [{"uri": uri, "title": "Station A"}]},
+        "documents": {uri: {"media_type": "text/plain", "content": "Station A reported 12 C."}},
+    }).encode()
+    payload = {
+        "request_id": str(uuid4()), "digest": package_digest(package), "objective": objective,
+        "authorized": True, "mode": "replay", "terminology": ["station"], "rounds": 2,
+        "table_as_search": True, "row_quota": 1,
+    }
+    files = [("replay.json", replay)]
+    assert send("POST", href + "/runs", data={**payload, "rounds": 1}, files=files)[0] == 400
+    status, job = send("POST", href + "/runs", data=payload, files=files)
+    assert status == 202, job
+    activity_url = href + "/jobs/" + job["id"] + "/activity"
+    try:
+        assert started.wait(5)
+        status, activity = send("GET", activity_url)
+        assert status == 200, activity
+        assert activity["job"]["state"] == "running"
+        assert activity["round_number"] == 1
+        assert activity["run"]["run_id"].endswith("-round-1")
+        active = next(item for item in activity["run"]["operations"] if item["state"] == "running")
+        assert active["capability_id"] == "evidence_extraction" and active["depends_on"]
+        assert send("GET", activity_url + "?workflow=second-workflow")[0] == 404
+    finally:
+        release.set()
+    result = _finished(send, href + "/jobs/" + job["id"])["result"]
+    assert send("GET", activity_url)[1]["run"]["state"] == "requires_human_input"
+    assert result["state"] == "completed"
+    assert result["row_quota_progress"] == {"target": 1, "complete_rows": 1, "shortfall": 0}
+    assert result["search_table"]["columns"] == ["temperature"]
+    (row,) = result["search_table"]["rows"]
+    assert row["label"] == "Station A"
+    assert row["cells"][0]["status"] == "supported"
+    assert row["cells"][0]["value"] == 12
+    assert row["cells"][0]["evidence_fragment_ids"]
+
+
 def test_workbench_feedback_revises_selected_stage_without_expanding_permissions(browser_api):
     send, _ = browser_api
     status, intake = send("POST", "/api/intake-projects", data={
@@ -1024,9 +1131,19 @@ def test_reviewed_proposal_approves_and_starts_one_run(browser_api, route, tmp_p
 
             def search(self, request):
                 queries.append(request.query)
+                title = "Registro de temperatura de la estación oriental"
                 self.fixture["searches"][request.query] = [{
-                    "uri": uri, "title": "East station report", "snippet": "East station air temperature report.",
+                    "uri": uri, "title": title,
                 }]
+                if request.terminology_seeds:
+                    self.fixture.setdefault("terminology_suggestions", {})[request.query] = [
+                        {"term": term, "language": "es", "role": role, "replaces": seed,
+                         "source_uri": uri, "excerpt": title}
+                        for term, seed, role in (
+                            ("estación oriental", "east station", "target_concept"),
+                            ("temperatura", "temperature", "target_measurement"),
+                        )
+                    ]
                 return super().search(request)
 
         monkeypatch.setattr("hikari.workbench.browser.workspace.CodexWebSearchProvider", FixtureWebProvider)
@@ -1057,10 +1174,22 @@ def test_reviewed_proposal_approves_and_starts_one_run(browser_api, route, tmp_p
         "revision": state()["intake"]["revision"], "route": route,
     })
     assert status == 200
-    prepare("prepare", use_suggested_fields=True)
+    status, reviewed = send("POST", action + "/output-design" + query, data={
+        "revision": state()["intake"]["revision"],
+        "design": {"entity_id_column": "station_id", "fields": [
+            {"name": "temperature", "data_type": "number", "required": True},
+            {"name": "instrument", "data_type": "string", "required": False},
+        ]},
+    })
+    assert status == 200, reviewed
+    prepare("prepare")
     draft = state()
     assert draft["active"] is None
     assert draft["intake"]["intent"]["output_design"]["entity_id_column"] == "station_id"
+    package = draft["candidate"]["package"]
+    assert package["coverage_objective"]["required_attributes"] == ["temperature"]
+    assert "instrument" in package["output_schema"]["properties"]
+    assert package["extensions"]["output_design"]["fields"][1]["required"] is False
     assert draft["candidate_workflow_review"]["status"] == "ready_for_review"
 
     payload = {
@@ -1089,7 +1218,16 @@ def test_reviewed_proposal_approves_and_starts_one_run(browser_api, route, tmp_p
     assert result["result"]["state"] == "requires_human_input"
     assert state()["active"]["state"] == "approved_for_bounded_pilot"
     if route == "live":
-        assert queries and all("east station" in term for term in queries)
+        assert queries == ["east station temperature official report", "estación oriental temperatura"]
+        (run_id,) = result["result"]["workflow_run_ids"]
+        project_id = intake["intent"]["project_id"]
+        root = Workspace(tmp_path).scoped(project_id, "readings").project(project_id)
+        receipt = root / "execution" / "runs" / run_id / "discovery.json"
+        trace = json.loads(receipt.read_text(encoding="utf-8"))
+        assert [probe["outcome"] for probe in trace["search_probes"]] == [
+            "no_relevant_candidates", "relevant_candidates",
+        ]
+        assert trace["search_probes"][1]["query_origin"] == "local_terminology"
     status, retried = send("POST", prefix + "/runs" + query, data=payload, files=files)
     assert status == 202 and retried["id"] == job["id"]
     assert len([item for item in state()["jobs"] if item["kind"] == "run"]) == 1

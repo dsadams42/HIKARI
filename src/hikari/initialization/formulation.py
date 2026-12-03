@@ -181,6 +181,7 @@ class ProjectFormulationService:
                             attribute_id=item.name, json_type=item.data_type,
                             description=item.description or item.name,
                             unit=attributes[item.name].unit if item.name in attributes else "",
+                            required=item.required if item.required is not None else True,
                         ) for item in design.fields
                     ),
                 })

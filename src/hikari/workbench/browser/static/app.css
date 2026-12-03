@@ -151,6 +151,30 @@ a { color: var(--primary); }
 .workflow-node p { margin: 0; }
 .workflow-node small { display: block; margin-top: .25rem; }
 .workflow-node .workflow-unresolved { color: #991b1b; }
+.runner-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .9rem; }
+.runner-toolbar > a { margin-bottom: .5rem; }
+.runner-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr); align-items: start; gap: 1rem; }
+.runner-controls { min-width: 0; border: 0; padding: 0; margin: 0; }
+.runner-status { display: flex; align-items: center; min-height: 2.9rem; gap: .7rem; padding: .55rem .75rem; margin-bottom: .85rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--page); }
+.runner-status-text { display: grid; gap: .15rem; }
+.runner-status-text span { font-size: .85rem; overflow-wrap: anywhere; }
+.runner-progress .workflow-flow { --gutter: clamp(1.6rem, 5vw, 3.15rem); }
+.runner-progress .workflow-nodes { gap: .4rem; }
+.runner-progress .workflow-node { padding: .42rem .6rem; }
+.runner-progress .workflow-node small { font-size: .75rem; }
+.workflow-run-state { font-size: .78rem; font-weight: 650; color: var(--slate); padding: .1rem .4rem; }
+.workflow-node[data-state="running"], .workflow-node[data-state="requires_human_input"] {
+  outline: 2px solid var(--step-ink); outline-offset: -2px; background: var(--step-fill);
+}
+.workflow-node[data-state="running"] .workflow-run-state,
+.workflow-node[data-state="requires_human_input"] .workflow-run-state { color: var(--step-ink); }
+.workflow-node[data-state="completed"] .workflow-run-state { color: #166534; }
+.workflow-node[data-state="interrupted"], .workflow-node[data-state="terminal_failure"] { border-inline-start-color: #991b1b; }
+@media (max-width: 780px) { .runner-layout { grid-template-columns: 1fr; } }
+@media (max-width: 420px) {
+  .runner-toolbar { grid-template-columns: 1fr; gap: .4rem; }
+  .runner-toolbar > a { margin-bottom: 0; }
+}
 .project-views {
   display: flex;
   width: fit-content;

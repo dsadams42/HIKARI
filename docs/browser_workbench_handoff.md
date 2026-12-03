@@ -19,9 +19,9 @@ The following paths are relative to an authorized OASIS checkout. They describe 
 - Put server-side orchestration behind the existing contracts. `ResearchApplication` in `src/hikari/application/services.py` owns local and discovery execution, resume, review, and export. For repeated discovery, use `CollectionCoordinator` and `CollectionStore` in `src/hikari/collection/`. Read existing workflow state through `WorkflowStore` in `src/hikari/workflow/` and observations and evidence through `ScientificRepository` in `src/hikari/persistence/repository.py`. Keep any new job bookkeeping distinct from scientific workflow state. Preserve budget and resume semantics and prevent duplicate launches for the same run.
 - Take review labels and field definitions from the project package where available. Show the original source, quoted excerpt, citation, and validation flags alongside the proposed value. Record the reviewer and rationale through the existing review service. Keep package approval, external provider permissions, and export eligibility under the existing server-side checks. See the [operator runbook](operator_runbook.md) and [project-package contract](project_package_contract.md).
 
-## First delivery
+## Browser verification
 
-Use a synthetic replay or local-evidence run. Select a project package and start the run, observe progress, reload and reopen the same run, inspect and review one observation against its source, then export the reviewed result through the existing service. Check this flow at desktop and narrow widths and exercise an interrupted run or failed status request. Once that path works, add a package review screen that shows learned rules, unresolved questions, candidate versions, and approval status from the existing adaptation and package lifecycle records.
+Inject a synthetic provider on the Codex web route to exercise the browser without external requests. Select an approved workflow, authorize search, and confirm the run starts without uploads. Observe search and extraction progress, reload the run, and open an observation for scientific review. Check the view at desktop and narrow widths and verify that a version approved only for local or replay use cannot launch a web run.
 
 ## Upload-first onboarding
 
@@ -36,13 +36,23 @@ The guided workspace follows OASIS's single launch action and transition into pr
 It opens on the next decision, with chat alongside the current proposal and graph.
 **Workflow details** holds the material inventory, example coverage, output mappings,
 planning, readiness, and approval controls. **Prepare proposal** checks feasibility
-and builds the draft. **Approve and run** launches the reviewed evidence route for
-one case and opens the Runs view. A web proposal names the search authorization
-at launch. The task stays in analyst review until the observations are reviewed.
+and builds the draft. **Approve and run** authorizes web discovery for one reviewed
+case and opens the Workflows tab. The task stays in analyst review until the
+observations are reviewed.
 
 ## Run review layout
 
-Open projects have separate Workflow and Runs views. Runs keeps the historical package version
+Use the top-level **Workflows** tab to select an approved workflow and configure a run.
+HIKARI discovers evidence through authorized web search. Projects can still use
+historical examples and supporting material to teach HIKARI the work during intake.
+Older approvals for supplied evidence or replay remain inspectable and require a
+reviewed web search plan to launch in this tab.
+The progress diagram begins with a compile-only preview and then shows dependencies
+and activity from the saved scientific run. Acquisition is shown as a separate preparation
+step. Multi-round collections show the current round. The latest run for the selected
+approved version is restored after refresh, with a link to scientific review when ready.
+
+Open projects still have separate Workflow and Runs views. Runs keeps the historical package version
 and run status visible above the operation rail, observation table, and evidence inspector.
 The inspector sits beside the table on wide screens and below it on narrow screens. The
 browser restores the selected run and observation within the current project and workflow.

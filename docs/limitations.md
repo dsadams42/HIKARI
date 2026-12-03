@@ -14,9 +14,10 @@
   Induction still requires a new assessment after a material or intent change.
   Historical pairing and transfer settings use the file controls.
 
-- The combined proposal launch runs one case on the reviewed evidence route.
-  Its web-search path has a one-round budget, with geocoding and recurring
-  execution available only through their existing approval and launch controls.
+- The browser's combined proposal launch runs one case with a one-round web search
+  budget. Geocoding and recurring execution use recurring approval and the Workflows
+  controls. Versions reviewed for fixed evidence or replay need a new web search plan
+  and approval before they can launch there.
 
 - Confirmed output designs currently export one measurement per row. The entity
   identifier links rows for the same entity, and the export keeps measurement
@@ -71,6 +72,9 @@
 - Direct HTTP passes the declared charset to the strict document decoder. Text in a charset outside the decoder's supported set still fails explicitly.
 - Typed research policy proposals remain tentative. Mock-backed tests cover assembly and supervised quote enforcement. Live policy generation and scientific fitness remain unverified.
 - Browser onboarding suggests pairs from filenames and asks for roles when they are ambiguous. Supporting document excerpts are bounded, and parse warnings appear in the project tab. Use the legacy workbench or CLI for existing Streamlit projects, specialist diagnostics, and collection-level resume.
+- The Workflows picker shows the current approved version of each workflow. Historical
+  versions remain in run history. Progress reflects persisted operation boundaries and
+  reports acquisition as a preparation step before the scientific runtime begins.
 - A browser can restrict script-initiated tab closure. The quit screen remains available
   in that case, and the local HIKARI server still stops.
 - Demonstration-driven output schemas retain the historical CSV fields. Downstream documents can guide requirements and surface format conflicts for review. Arbitrary changes to historical output schemas require separate package revision.
@@ -107,6 +111,18 @@
 - One actual bounded Codex T1/T2/T3/T5 comparison was completed on a small synthetic temperature task. All treatments produced the same correct supported record and the same appropriate abstention, so it established no measurable adaptation advantage. This is a negative/inconclusive development result, not evidence of equivalence.
 - Actual Codex O1 and O2 formulation produced valid provisional packages and targeted unresolved questions, but assertion and question counts varied across runs. This demonstrates runtime formulation and fail-closed validation, not scientific correctness or fitness for use.
 - T4 has executable refinement infrastructure and actual Codex integration coverage, but it has not yet been compared on a discriminating scientific task in the Phase IV treatment report.
+- Terminology scouting consumes suggestions from Codex web and compatible replay fixtures.
+  Firecrawl can use ordinary query retries. Term grounding checks the returned search snippets,
+  which can be model-mediated. Related terms and document types are recorded for inspection.
+  Local phrasing remains a search hypothesis, and a lexical match only qualifies a lead for retrieval.
+- Table-as-Search follows exact, source-attested public labels and attested aliases of
+  approved entities. Ambiguous identity or measurement context can leave fields unresolved.
+  Source-host diversity is a proxy for corroboration. It does not establish that distinct
+  publishers used independent underlying evidence. The existing per-observation scientific
+  validation policy still applies. Guided proposal launches remain single-round pilots.
+  A row quota measures evidence-complete drafts. Search exhaustion means the authorized
+  query variants and useful follow-ups were exhausted within the configured limits.
+  A final acquisition round can yield more complete rows than the requested target.
 - Synthetic integration success does not establish cross-project generalization, real-world source discovery quality, or noninferiority to OASIS.
 - Historical outputs may contain errors and are not automatically ground truth. Independent scientific adjudication remains necessary.
 - Source relevance, publisher preference, and search rank do not establish scientific authority or correctness.

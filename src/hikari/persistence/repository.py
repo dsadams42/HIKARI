@@ -409,6 +409,14 @@ class ScientificTransaction:
             ),
         )
 
+    def get_entity(self, entity_id: str) -> Entity:
+        row = self.connection.execute(
+            "SELECT content_json FROM entities WHERE entity_id = ?", (entity_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(entity_id)
+        return Entity.model_validate_json(row["content_json"])
+
     def add_entity(self, entity: Entity) -> str:
         content = _dump(entity)
         existing = self.connection.execute(

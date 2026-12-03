@@ -237,6 +237,208 @@ def _objective() -> DiscoveryObjective:
     )
 
 
+@pytest.mark.parametrize(("entity_type", "label", "attributes"), (
+    ("facility", "Nordpark Stadion", ("location", "attendance", "event_date")),
+    ("dataset-release", "River Atlas v2", ("publisher", "license", "resolution")),
+))
+@pytest.mark.parametrize("follow_up", ("supported", "repeated", "wrong-entity"))
+def test_table_as_search_targets_public_identity_and_stops_on_evidence_progress(
+    tmp_path, entity_type, label, attributes, follow_up,
+):
+    first, second, third = attributes
+    second_label = "Unrelated entity" if follow_up == "wrong-entity" else label
+    second_result_field = first if follow_up == "repeated" else second
+    package = _package().model_copy(update={
+        "objective": f"Complete the {entity_type} research record.",
+        "output_schema": {"type": "object", "properties": {
+            "entity_id": {"type": "string"}, **{field: {"type": "string"} for field in attributes},
+        }},
+        "coverage_objective": CoverageObjective(required_attributes=attributes),
+    })
+    prefix = "https://records.example/"
+    documents = {
+        "seed": f"{label}. {first}=published.",
+        "second": f"Follow-up report. {second_label}. {second_result_field}=published.",
+        "third": f"{label}. {third}=published.",
+    }
+    searches = {}
+    for query, key in ((f"{entity_type} official report", "seed"),
+                       (f"{label} {second.replace('_', ' ')} official report", "second"),
+                       (f"{label} {third.replace('_', ' ')} official report", "third")):
+        searches[query] = [{"uri": prefix + key, "title": f"{query} {label}"}]
+    corpus = tmp_path / "table-corpus.json"
+    corpus.write_text(json.dumps({"searches": searches, "documents": {
+        prefix + key: {"media_type": "text/plain", "content": content}
+        for key, content in documents.items()
+    }}), encoding="utf-8")
+
+    def extract(request):
+        observations = []
+        for fragment in request.context["evidence_fragments"]:
+            for field in attributes:
+                if f"{field}=published" not in fragment["content"]:
+                    continue
+                observations.append({
+                    "observation_id": f"obs-{field}", "entity_id": f"model-id-{field}",
+                    "entity_type": entity_type, "entity_label": label if label in fragment["content"] else second_label,
+                    "attribute_id": field,
+                    "value_json": '"published"', "unit": "", "missing_reason": "",
+                    "conflict_group": "", "geographic_context_json": "",
+                    "evidence_fragment_ids": [fragment["fragment_id"]],
+                })
+        return {"observations": observations}
+
+    def coordinator():
+        return CollectionCoordinator(ResearchApplication(
+            tmp_path / "table-workspace", extraction_backend=MockReasoningBackend(extract),
+            allow_unregistered_experimental=True,
+        ))
+
+    started = coordinator().start(
+        package, _task().model_copy(update={"objective": package.objective}),
+        provider=_provider(corpus, tmp_path / "table-cache"),
+        objective=DiscoveryObjective(scientific_need="Complete the research record.", terminology=(entity_type,)),
+        collection_id="table-replay", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=6, max_follow_up_objectives=5,
+                                max_reasoning_calls=6, max_tool_calls=0),
+        max_rounds_per_call=1, table_as_search=True,
+        row_quota=1 if follow_up == "supported" else None,
+    )
+    resumed = coordinator().resume("table-replay", provider=_provider(corpus, tmp_path / "table-cache"))
+
+    assert started.state is CollectionRunState.PARTIALLY_COMPLETED
+    assert resumed.rounds[1].queries[0] == f"{label} {second} official report"
+    assert resumed.rounds[2].queries[0] == f"{label} {third.replace('_', ' ')} official report"
+    table = resumed.rounds[-1].search_table
+    assert table is not None
+    (row,) = table.rows
+    assert row.label == label
+    assert row.entity_id == started.rounds[0].search_table.rows[0].entity_id
+    cells = {cell.attribute_id: cell for cell in row.cells}
+    assert cells[first].status == cells[third].status == "supported"
+    assert len(cells[first].supporting_observation_ids) == (2 if follow_up == "repeated" else 1)
+    assert resumed.rounds[1].table_progress is (follow_up == "supported")
+    if follow_up == "wrong-entity":
+        assert not resumed.rounds[1].observation_ids
+    queries = [query for item in resumed.rounds for query in item.queries]
+    assert len(set(queries)) == len(queries)
+    if follow_up == "supported":
+        assert cells[second].status == "supported"
+        assert resumed.state is CollectionRunState.COMPLETED
+        assert resumed.row_quota_progress.complete_rows == 1
+        assert len(resumed.rounds) == 3
+    else:
+        assert cells[second].status == "insufficient" and cells[second].searched
+        assert resumed.state is CollectionRunState.NO_NEW_INFORMATION
+        assert not resumed.rounds[-1].table_progress
+
+
+def test_name_only_source_creates_a_pending_row_and_searches_for_its_first_value(tmp_path):
+    package = _package().model_copy(update={
+        "coverage_objective": CoverageObjective(required_attributes=("nitrogen",)),
+    })
+    seed, report = ("https://official.synthetic/list", "https://official.synthetic/sample")
+    corpus = tmp_path / "name-corpus.json"
+    corpus.write_text(json.dumps({
+        "searches": {
+            "nitrogen official report": [{"uri": seed, "title": "Nitrogen monitoring sites"}],
+            "Station 1 nitrogen official report": [{"uri": report, "title": "Station 1 nitrogen"}],
+        },
+        "documents": {
+            seed: {"media_type": "text/plain", "content": "Station 1 is included in the regional inventory."},
+            report: {"media_type": "text/plain", "content": "Station 1 Nitrogen 3 mg/L."},
+        },
+    }), encoding="utf-8")
+
+    def extract(request):
+        response = _backend(request)
+        if not response["observations"]:
+            response["observations"] = [{
+                "observation_id": "pending", "entity_id": "tentative", "entity_type": "monitoring-station",
+                "entity_label": "Station 1", "attribute_id": "nitrogen", "value_json": "null", "unit": "",
+                "missing_reason": "The inventory only names the station.", "conflict_group": "",
+                "geographic_context_json": "",
+                "evidence_fragment_ids": [request.context["evidence_fragments"][0]["fragment_id"]],
+            }]
+        return response
+
+    app = ResearchApplication(tmp_path / "name-workspace", extraction_backend=MockReasoningBackend(extract),
+                              allow_unregistered_experimental=True)
+    result = CollectionCoordinator(app).start(
+        package, _task(), provider=_provider(corpus, tmp_path / "name-cache"), objective=_objective(),
+        collection_id="name-collection", approval=ExecutionApproval.EXPERIMENTAL, table_as_search=True,
+        budget=CollectionBudget(max_rounds=3, max_follow_up_objectives=2, max_reasoning_calls=5, max_tool_calls=0),
+    )
+    assert result.state is CollectionRunState.COMPLETED
+    first, follow_up = result.rounds
+    assert first.table_progress and first.search_table.rows[0].cells[0].status == "insufficient"
+    assert follow_up.search_table.rows[0].entity_id == first.search_table.rows[0].entity_id
+    assert follow_up.search_table.rows[0].cells[0].status == "supported"
+
+
+@pytest.mark.parametrize("quota, rounds, expected_state, count, stop_reason", (
+    (1, 7, CollectionRunState.COMPLETED, 1, "row_quota_reached"),
+    (2, 7, CollectionRunState.COMPLETED, 2, "row_quota_reached"),
+    (3, 7, CollectionRunState.NO_NEW_INFORMATION, 2, "row_quota_search_exhausted"),
+    (3, 1, CollectionRunState.BUDGET_EXHAUSTED, 1, "maximum_rounds_reached"),
+    (3, 7, CollectionRunState.NO_NEW_INFORMATION, 1, "row_quota_scope_exhausted"),
+))
+def test_row_quota_broadens_discovery_and_counts_distinct_complete_rows(tmp_path, quota, rounds, expected_state, count, stop_reason):
+    fixed_scope = stop_reason == "row_quota_scope_exhausted"
+    package = _package().model_copy(update={
+        "coverage_objective": CoverageObjective(required_attributes=("nitrogen",),
+                                                required_entities=("station-1", "station-1") if fixed_scope else ()),
+    })
+    documents = {
+        "seed": ("Station 1", "Station 1 Nitrogen 3 mg/L."),
+        "repeat": ("Station 1", "A new report repeats Station 1 Nitrogen 3 mg/L."),
+        "second": ("Station 2", "An inventory records Station 2 Nitrogen 3 mg/L."),
+    }
+    uri = "https://stations.example/"
+    searches = {
+        query: [{"uri": uri + key, "title": f"Nitrogen monitoring at {documents[key][0]}"}]
+        for query, key in (("nitrogen official report", "seed"), ("nitrogen", "repeat"),
+                           ("nitrogen inventory", "second"))
+    }
+    corpus = tmp_path / "quota-corpus.json"
+    corpus.write_text(json.dumps({"searches": searches, "documents": {
+        uri + key: {"media_type": "text/plain", "content": content}
+        for key, (_, content) in documents.items()
+    }}), encoding="utf-8")
+
+    def extract(request):
+        response = _backend(request)
+        for item in response["observations"]:
+            content = request.context["evidence_fragments"][0]["content"]
+            item.update(entity_id="station-1" if fixed_scope else f"invented-{request.request_id}",
+                        entity_label="Station 2" if "Station 2" in content else "Station 1")
+        return response
+
+    def coordinator():
+        return CollectionCoordinator(ResearchApplication(
+            tmp_path / "quota-workspace", extraction_backend=MockReasoningBackend(extract),
+            allow_unregistered_experimental=True,
+        ))
+
+    run = coordinator().start(
+        package, _task(), provider=_provider(corpus, tmp_path / "quota-cache"), objective=_objective(),
+        collection_id="quota-replay", approval=ExecutionApproval.EXPERIMENTAL, table_as_search=True,
+        row_quota=quota, max_rounds_per_call=1,
+        budget=CollectionBudget(max_rounds=rounds, max_follow_up_objectives=6, max_reasoning_calls=7, max_tool_calls=0),
+    )
+    run = coordinator().resume("quota-replay", provider=_provider(corpus, tmp_path / "quota-cache"))
+    assert run.state is expected_state
+    assert run.row_quota_progress.model_dump() == {"target": quota, "complete_rows": count, "shortfall": quota - count}
+    assert run.stop_reason == stop_reason
+    assert [row.label for row in run.rounds[-1].search_table.rows] == ["Station 1", "Station 2"][:count]
+    queries = [query for round in run.rounds for query in round.queries]
+    assert len(queries) == len(set(queries))
+    if count == 1:
+        assert queries == ["nitrogen official report"]
+    assert all("phosphorus" not in query for query in queries)
+    assert all(not row.cells[1].required for row in run.rounds[-1].search_table.rows)
+
+
 def test_replay_collection_repeats_discovery_until_aggregate_coverage_is_satisfied(
     tmp_path: Path,
 ) -> None:

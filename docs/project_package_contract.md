@@ -95,6 +95,25 @@ Review the proposed policies before approving the package for supervised experim
 Approval leaves each assertion's epistemic status intact. Geocoding still requires a
 configured provider, an operator authorization, and a lookup budget. Search probes use
 the separately selected acquisition provider and its authorization and budgets.
+Optional local terminology scouting is a runtime discovery setting. It can change
+search language and lexical screening within the supplied scope. Scientific acceptance
+rules and package digests remain tied to the approved package.
+
+Table-as-Search is an opt-in collection setting. Its rows are scientific entities and
+its columns come from the package's output fields and declared coverage requirements.
+`coverage_objective.required_attributes` applies to every in-scope row.
+`entity_evidence_alternatives` adds one eligible group of evidence fields per row, and
+`required_entities` restricts the rows when present. Only approved package versions
+can govern recurring collection through the browser and CLI. Search table snapshots
+retain evidence and observation references and leave scientific review to the existing
+observation workflow.
+
+Guided output fields can explicitly declare `required: true` or `required: false`.
+During package creation, these choices update coverage requirements. Optional fields
+remain in the output schema for opportunistic extraction. Legacy field definitions
+without a role preserve the existing workflow policy. Scientific review and export
+can still work with individual supported observations from an incomplete row. A row
+quota is a task-run setting and does not change the approved package digest.
 
 Packages may only declare identifiers from HIKARI's controlled foundational-capability vocabulary, and agents may only reference capabilities declared by their package. At execution time, the engine separately rejects an agent capability that is known but not yet implemented by that runtime. Packages declare a contract version and an independent project-package version. They receive a canonical SHA-256 content digest; comparisons report changed top-level sections. JSON and YAML loading are implemented.
 

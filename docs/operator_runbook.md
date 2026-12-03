@@ -112,12 +112,12 @@ satisfies the request. Isolated reference files stay out of reasoning. An
 unclassified or local-only resource needs classification and transfer approval
 before model use. Reassess when new information changes the task.
 
-Use **Explore evidence availability** with a replay corpus or a separately
-authorized public query if live evidence is enabled. Captures enter the intake
+Use **Explore evidence availability** with a separately authorized public query
+if exploratory search is enabled in Intake settings. Captures enter the intake
 as local-only exploratory resources. Review and explicitly authorize selected
-excerpts before another model call.
+excerpts before another model call. Use the CLI for replay exploration.
 
-Choose **Check workflow feasibility** after intent assessment. The proposed
+Choose **Plan web search** and then prepare the workflow after intent assessment. The proposed
 workflow diagram shows dependencies with arrows and labels each step by who or
 what performs it. Review the written step details for required inputs, outputs,
 and operator commands. Semantic AI review, when enabled, uses a fresh reasoning
@@ -127,8 +127,10 @@ operator handoff.
 Select **Build my workflow** when the check supports a compiled pilot. Changes
 to intent, resources, or shared conventions require a fresh check.
 Review the candidate and any new scientific blockers from formulation. Use
-**Approve this workflow** to choose a bounded pilot or approve a suitable
-package for recurring supervised runs. Pilots use one local or replay round.
+**Approve and run** to authorize one search round with a reviewed web proposal.
+Use **Approve recurring runs** to approve a suitable package for repeated
+supervised web runs. Workflows that were reviewed for supplied evidence or replay
+need a new web search plan and approval to launch in the browser.
 Existing evidence and review views
 show draft output and support correction, acceptance, and export. Add another
 workflow from **Workflows** to maintain separate versions under the same project.
@@ -358,7 +360,15 @@ Approval confirms use in a supervised experiment. It does not convert tentative 
 
 ## 6. Launch a scientific task
 
-Open **Scientific collection** and choose:
+In the browser, open **Workflows** and select a previously approved workflow. Configure
+the task inputs, review the suggested search terms, and authorize the run. HIKARI uses
+Codex web search to find public sources. Historical examples and supporting files
+uploaded during intake help define the work.
+The diagram highlights the operation in progress and shows when scientific review is
+ready. Refreshing the page restores the latest run for the selected approved version.
+Select **Review observations** to open the existing review and evidence workspace.
+
+For controlled experiments, the CLI and the legacy **Scientific collection** workspace support:
 
 - **Local** for uploaded text, HTML, CSV, JSON, or text-based PDF evidence.
 - **Replay** for a controlled cached discovery corpus.
@@ -374,6 +384,49 @@ For local execution:
 For replay discovery, select the synthetic corpus and provide comma-separated terminology and optional preferred source categories. Replay requests are cached and audited; they are never labeled live.
 
 For Codex web discovery, provide terminology, optional allowed domains, explicit Codex-web authorization, acquisition limits, and the separate Codex evidence-transfer authorization. Search results are live. Retrieved content is a provisional citation-backed model representation, not a byte-exact page snapshot, and every resulting observation remains subject to review.
+
+The browser workbench enables local terminology scouting on its authorized Codex-web
+route. For CLI collections, use `run-collection --scout-local-terminology`. To inspect
+search queries, suggested terms, and screening decisions before retrieval, run this
+authorized public search preview with up to two queries.
+
+```text
+uv run hikari discover-sources --workspace runs/local-terms-preview --provider codex-web --authorize-codex-web --codex-web-allowed-domain bundesliga.com --scout-local-terminology --terminology stadiums --geography Germany --max-queries 2 --max-acquisition-requests 3 --max-acquisition-results 12
+```
+
+The preview writes one JSON result to standard output and skips retrieval. The discovery
+service reserves a retrieval request under the configured budget so its selection matches
+the integrated workflow's. For a replay preview, use `--provider replay --replay-corpus`
+with a corpus file. The optional `terminology_suggestions` mapping supplies suggestions
+by seed query. Collection status includes search attempts and suggestions. Standalone
+discovery runs in the browser save `execution/runs/<run-id>/discovery.json` in the project
+workspace even when every lead is screened out.
+
+### Table-as-Search for recurring collection
+
+Use a package approved for recurring execution with required fields or evidence
+alternatives in its coverage objective. In guided **Output fields**, choose **Required**
+or **Optional, if available** for each measurement. Build and approve the new workflow
+version to use those choices. In the browser Workflows tab, enable **Follow up on
+missing required fields (Table-as-Search)** and set the collection
+round limit to at least two. Set **Complete rows to collect** to use a quota. A row
+contributes once every required field is supported. Optional fields are collected from
+available evidence. The run history shows complete rows against the target, any
+shortfall and the stop reason, and a research table with evidence status
+for each required field. Open the associated acquisition round to inspect and review
+the underlying observations.
+
+On the CLI, add `--table-as-search` to `run-collection` and optionally add `--row-quota 25`.
+Use `--geography` and `--period`
+to keep those terms in scoped follow-up queries, and `--scout-local-terminology` to
+enable vocabulary scouting. `collection-status` shows the queries, progress flag, and
+table snapshot for each round. Resume a paused run using `resume-collection` and the
+original evidence route. The usual provider approvals and cumulative acquisition
+limits apply.
+
+```text
+uv run hikari collection-status --workspace runs/research --collection-id my-collection
+```
 
 If the active package contains a spatial coverage policy, collection status also shows its
 policy/version, analysis CRS, covered/provisional/gap counts, compact vector grid, ranked next
