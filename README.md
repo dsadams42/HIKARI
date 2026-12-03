@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/branding/hikari-logo-light.svg" alt="HIKARI — Harness for Inductive Knowledge Adaptation and Reconfigurable Intelligence" width="720" />
+<img src="assets/branding/hikari-identity.jpg" alt="HIKARI — Harness for Inductive Knowledge Adaptation and Reconfigurable Intelligence" width="720" />
 
 ### Generalized by design. Specialized through learning.
 

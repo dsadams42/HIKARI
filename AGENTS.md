@@ -6,8 +6,7 @@
 - Preserve the distinction between generalized architecture and project-specific adaptation.
 - Do not incorporate project-specific scientific assumptions into the generalized framework.
 - Do not claim experimental results or implemented capabilities that have not been demonstrated.
-- Preserve the project identity and visual design established during initialization.
-- For browser workbench development, start with the [interface handoff](docs/browser_workbench_handoff.md) and its OASIS implementation references.
+- Preserve the established HIKARI identity and follow the frontend visual design guidance below.
 - Treat [`docs/research_brief.md`](docs/research_brief.md) as the governing technical specification and [`PLANS.md`](PLANS.md) as the living execution plan.
 - During Phase II, also treat [`docs/phase_ii_specification.md`](docs/phase_ii_specification.md) as the governing immediate-development specification; it supplements rather than replaces the original brief.
 - During Phase III, treat [`docs/phase_iii_specification.md`](docs/phase_iii_specification.md) as the governing implementation specification and [`docs/phase_iii_completion_ledger.json`](docs/phase_iii_completion_ledger.json) as the machine-readable evidence record.
@@ -28,5 +27,12 @@
 - Do not mark a Phase III gate experimentally demonstrated from unit tests alone; retain actual execution evidence and distinguish opt-in integrations that were skipped.
 - Do not describe development-agent-authored synthetic fixtures as independent transfer evidence. Follow [`docs/independent_transfer_protocol.md`](docs/independent_transfer_protocol.md) for frozen evaluations.
 
-Use [`docs/project_identity.md`](docs/project_identity.md) as the authoritative identity reference. Keep the fictional inspiration subtle and never reproduce or imitate franchise imagery, logos, terminology, or trade dress.
+## Frontend visual design
+
+- Use the [Handheld Futurism package](design/handheld-futurism/README.md) as HIKARI's authoritative frontend visual guidance. It takes precedence over visual examples in earlier handoffs and existing screens.
+- Before making frontend changes, read the [design specification](design/handheld-futurism/DESIGN.md), [design tokens](design/handheld-futurism/tokens.json), [HIKARI adapter](design/handheld-futurism/HIKARI.md), and [annotated reference index](design/handheld-futurism/references/INDEX.md). Inspect the P3 primary anchor and the relevant positive and negative references. Use the mockups for visual guidance and represent only implemented features, data, and states.
+- Follow [HF–04 Handheld Heritage Typography](design/handheld-futurism/HF-04.md) for typography in the HIKARI workbench. Use the shared typography tokens and preserve embedded analytical typography.
+- Start with the Electronic Precision palette. Use accessible semantic tokens, neutral analytical surfaces, and restrained depth and illustration. Preserve native conventions for tables, code, maps, documents, and scientific charts. Verify the rendered UI at representative widths, including keyboard access, visible focus, contrast, and reduced motion.
+- Use the [browser workbench handoff](docs/browser_workbench_handoff.md) for implementation context. Preserve existing functionality, architecture, permissions, provenance, and scientific review gates. Run the relevant functional tests for frontend changes.
+- Use [`docs/project_identity.md`](docs/project_identity.md) as the authoritative reference for HIKARI's name, tagline, emblem, and research identity. Keep the fictional inspiration subtle and never reproduce or imitate franchise imagery, logos, terminology, or trade dress.
 

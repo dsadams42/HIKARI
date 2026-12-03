@@ -329,6 +329,32 @@ def test_browser_serves_workbench_modules(browser_api) -> None:
         assert export in script
 
 
+def test_browser_serves_local_typography(browser_api) -> None:
+    send, _ = browser_api
+    status, css = send("GET", "/assets/app.css")
+    assert status == 200
+    for filename in (
+        "chakra-petch-medium.ttf", "chakra-petch-semibold.ttf", "chakra-petch-bold.ttf",
+        "ibm-plex-sans-variable.ttf", "space-mono-regular.ttf", "space-mono-bold.ttf",
+    ):
+        status, font = send("GET", f"/assets/{filename}")
+        assert status == 200
+        assert font.startswith(b"\x00\x01\x00\x00")
+        assert f'url("./{filename}")'.encode() in css
+    assert send("GET", "/assets/unlisted.ttf")[0] == 404
+
+
+def test_browser_serves_layered_branding(browser_api) -> None:
+    send, _ = browser_api
+    status, emblem = send("GET", "/assets/emblem.svg")
+    assert status == 200
+    for layer in (b"emblem-outer", b"emblem-inner", b"central-h"):
+        assert b'id="' + layer + b'"' in emblem
+    status, traces = send("GET", "/assets/workbench-traces.svg")
+    assert status == 200
+    assert b"<svg" in traces
+
+
 def test_browser_quit_is_local_and_releases_the_workspace(browser_api, tmp_path: Path) -> None:
     send, _ = browser_api
     assert b"Quit HIKARI" in send("GET", "/")[1]

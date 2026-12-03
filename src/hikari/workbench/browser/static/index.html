@@ -11,7 +11,7 @@
 <body>
   <div class="site-chrome">
     <header class="masthead">
-      <a class="brand" href="#start"><img src="/assets/emblem.svg" alt="" width="34" height="34"><strong>HIKARI</strong></a>
+      <a class="brand" href="#start"><img src="/assets/emblem.svg" alt="" width="32" height="32"><strong>HIKARI</strong></a>
       <span class="masthead-note">Research workbench</span>
       <button id="quit-hikari" class="masthead-quit" type="button">Quit HIKARI</button>
     </header>
@@ -19,7 +19,7 @@
       <a href="#start">New project</a>
       <a href="#load">Load project</a>
       <a href="#workflows">Workflows</a>
-      <a href="#about">About HIKARI</a>
+      <a href="#about">About</a>
     </nav>
   </div>
   <main>
@@ -28,49 +28,67 @@
       <h1 tabindex="-1">HIKARI is shutting down</h1>
       <p>You can close this tab.</p>
     </section>
-    <section id="start" class="view">
-      <div class="hero">
-        <h1>Build a scientific workflow</h1>
-        <p>Start with a research objective, examples from past tasks, or both.</p>
+    <section id="start" class="view" aria-labelledby="onboarding-heading">
+      <div class="hero onboarding-heading">
+        <h1 id="onboarding-heading">Build a scientific workflow</h1>
+        <p>Start with a research objective, examples of past work, or both.</p>
       </div>
-      <div class="columns">
-        <form id="onboard" class="panel form">
-          <label>Project name <input name="name" required maxlength="100" placeholder="Regional monitoring inventory"></label>
-          <label>Research objective
-            <textarea name="objective" rows="3" maxlength="4000" placeholder="Compare two boundary releases so I can join existing records to the new release." aria-describedby="objective-help"></textarea>
-            <small id="objective-help">Describe what you want to produce or decide and how you will use the result. You can leave this blank if you’re starting with examples.</small>
-          </label>
-          <div id="drop" class="drop">
-            <strong>Add task examples or supporting files</strong>
-            <span>Drop files or folders here, or browse below.</span>
-            <div class="upload-actions">
-              <label class="button secondary file-button">Browse files
-                <input id="files" type="file" multiple accept=".json,.geojson,.csv,.tsv,.txt,.log,.md,.pdf,.html,.htm,.xls,.xlsx">
-              </label>
-              <label class="button secondary file-button">Browse folder
-                <input id="folder" type="file" webkitdirectory multiple>
-              </label>
-            </div>
-          </div>
-          <div id="uploads" class="uploads"></div>
-          <details><summary>Add optional context</summary>
-            <label>Additional requirements or background
-              <textarea name="context" rows="3" maxlength="4000"></textarea>
+      <div class="columns onboarding-layout">
+        <form id="onboard" class="panel onboarding-form">
+          <h2 class="section-bar" id="project-details">Project details</h2>
+          <section class="form onboarding-body" aria-labelledby="project-details">
+            <label>Project name <input name="name" required maxlength="100" placeholder="Regional monitoring inventory"></label>
+            <label>Research objective
+              <textarea name="objective" rows="3" maxlength="4000" placeholder="Compare two boundary releases so I can join existing records to the new release." aria-describedby="objective-help"></textarea>
             </label>
-          </details>
-          <p class="muted">Your files are saved locally. You’ll choose which files to use for assessment on the next screen.</p>
-          <p id="upload-progress" role="status" hidden></p>
-          <button type="submit">Save and continue</button>
+            <p id="objective-help" class="field-help">Describe what you want to produce and how you’ll use it. Examples can also be your starting point.</p>
+            <details><summary>Add optional context</summary>
+              <label>Additional requirements or background
+                <textarea name="context" rows="3" maxlength="4000"></textarea>
+              </label>
+            </details>
+          </section>
+          <h2 class="section-bar" id="learning-materials-heading">Learning materials</h2>
+          <section class="onboarding-body learning-materials" aria-labelledby="learning-materials-heading">
+            <div id="drop" class="drop">
+              <strong>Add examples or supporting files</strong>
+              <span>Drop files or folders here.</span>
+              <div class="upload-actions">
+                <label class="button secondary file-button">Browse files
+                  <input id="files" type="file" multiple accept=".json,.geojson,.csv,.tsv,.txt,.log,.md,.pdf,.html,.htm,.xls,.xlsx">
+                </label>
+                <label class="button secondary file-button">Browse folder
+                  <input id="folder" type="file" webkitdirectory multiple>
+                </label>
+              </div>
+            </div>
+            <div id="uploads" class="uploads"></div>
+          </section>
+          <div class="onboarding-footer">
+            <p id="upload-progress" role="status" hidden></p>
+            <p class="field-help">Files are saved locally. You’ll choose which materials to use for assessment on the next screen.</p>
+            <button type="submit">Save and continue</button>
+          </div>
         </form>
-        <aside class="panel upload-guide">
-          <h2>What to bring</h2>
-          <dl>
-            <dt>Historical examples</dt>
-            <dd>Place <code>input.json</code> and <code>output.csv</code> in the same task folder, or use matching names such as <code>north-input.json</code> and <code>north-output.csv</code>.</dd>
-            <dt>Supporting files</dt>
-            <dd>Include a data dictionary, import template, or review notes if they help explain the task.</dd>
-          </dl>
-          <p class="muted">Add up to 480 files, up to 8 MiB each.</p>
+        <aside class="panel upload-guide" aria-labelledby="upload-guide-heading">
+          <h2 class="section-bar" id="upload-guide-heading">What to bring</h2>
+          <div class="onboarding-body upload-guide-body">
+            <section>
+              <h3>Historical examples</h3>
+              <p>Put each task’s JSON instructions and CSV results in the same folder.</p>
+              <ul class="example-files" aria-label="Example task folder">
+                <li><code>north-survey/</code>
+                  <ul><li><code>input.json</code></li><li><code>output.csv</code></li></ul>
+                </li>
+              </ul>
+              <p>You can also pair files by name, such as <code>north-input.json</code> and <code>north-output.csv</code>.</p>
+            </section>
+            <section>
+              <h3>Supporting files</h3>
+              <p>A data dictionary, import template, or review notes can help explain the task.</p>
+            </section>
+            <p class="field-help">Up to 480 files, 8 MiB each.</p>
+          </div>
         </aside>
       </div>
     </section>

@@ -49,6 +49,7 @@ from hikari.workbench.shared import PROJECT_ROOT, workbench_root
 
 
 STATIC = Path(__file__).with_name("static")
+BUNDLED_EMBLEM = STATIC / "hikari-emblem.svg"
 
 
 class WireModel(BaseModel):
@@ -356,8 +357,14 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             "workflow-diagram.mjs": (STATIC / "workflow-diagram.mjs", "text/javascript"),
             "upload-files.mjs": (STATIC / "upload-files.mjs", "text/javascript"),
             "intake-conversation.mjs": (STATIC / "intake-conversation.mjs", "text/javascript"),
-            "emblem.svg": (PROJECT_ROOT / "assets" / "branding" / "hikari-emblem.svg", "image/svg+xml"),
+            "emblem.svg": (BUNDLED_EMBLEM if BUNDLED_EMBLEM.is_file()
+                           else PROJECT_ROOT / "assets" / "branding" / "hikari-emblem.svg", "image/svg+xml"),
+            "workbench-traces.svg": (STATIC / "workbench-traces.svg", "image/svg+xml"),
         }
+        assets.update({name: (STATIC / "fonts" / name, "font/ttf") for name in (
+            "chakra-petch-medium.ttf", "chakra-petch-semibold.ttf", "chakra-petch-bold.ttf",
+            "ibm-plex-sans-variable.ttf", "space-mono-regular.ttf", "space-mono-bold.ttf",
+        )})
         path, media_type = assets[filename]
         return FileResponse(path, media_type=media_type)
 

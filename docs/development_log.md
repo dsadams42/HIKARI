@@ -1,5 +1,31 @@
 # HIKARI Development Log
 
+## 2026-12-02 — Emblem and circuit background
+
+- Made the supplied identity artwork the presentation logo. Used the graphite H,
+  two hexagons, and orange terminals for the workbench emblem and favicon.
+- Added a layered loading mark with a fixed H and counter-rotating hexagons.
+  Added a muted color sweep through the background circuit traces.
+- Verified both animations and reduced-motion behavior during a synthetic
+  Chromium run. Confirmed the wheel includes both workbench graphics.
+
+## 2026-12-02 — HF–04 typography
+
+- Applied Chakra Petch to the workbench identity and headings, IBM Plex Sans to
+  the interface, and Space Mono to technical readouts. Bundled the fonts and
+  their licenses for local serving.
+- Verified the font roles in Chromium on onboarding, workflow progress, and
+  evidence review. Confirmed the built wheel contains all six fonts and three licenses.
+
+## 2026-12-02 — Handheld Futurism onboarding
+
+- Applied the Electronic Precision palette, shared control tokens, and compact
+  navigation to the browser workbench. Divided new-project intake into project
+  details and learning materials, with a side panel showing how to pair historical files.
+- Kept the existing upload and project submission contracts. Verified responsive
+  layout, representative contrast, keyboard focus, reduced motion, and a hybrid
+  intake using both the file picker and drag-and-drop in Chromium.
+
 ## 2026-12-02 — Search-led browser runs
 
 - Made web discovery the browser run path and removed source-file and replay pickers from launch and guided exploration.

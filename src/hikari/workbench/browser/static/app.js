@@ -11,6 +11,23 @@ const element = (tag, text = "", attributes = {}) => {
   Object.assign(node, attributes);
   return node;
 };
+
+function busyEmblem() {
+  const namespace = "http://www.w3.org/2000/svg";
+  const emblem = document.createElementNS(namespace, "svg");
+  emblem.setAttribute("viewBox", "0 0 128 128");
+  emblem.setAttribute("class", "spinner");
+  emblem.setAttribute("aria-hidden", "true");
+  emblem.setAttribute("focusable", "false");
+  for (const id of ["emblem-outer", "emblem-inner", "central-h"]) {
+    const layer = document.createElementNS(namespace, "use");
+    layer.setAttribute("href", `/assets/emblem.svg#${id}`);
+    layer.setAttribute("class", `spinner-${id}`);
+    emblem.append(layer);
+  }
+  return emblem;
+}
+
 const notice = (message = "") => {
   byId("notice").textContent = message;
   byId("notice").hidden = !message;
@@ -430,7 +447,7 @@ function showJob(job) {
   const target = inChat ? chatStatus : globalStatus;
   target.hidden = false;
   if (activeStates.has(job.state)) {
-    target.append(element("img", "", {src: "/assets/emblem.svg", className: "spinner", alt: ""}));
+    target.append(busyEmblem());
   }
   target.append(element("strong", job.stage));
   if (job.error) target.append(element("span", job.error));
@@ -2375,7 +2392,8 @@ async function displayRun(current, runId, busy, target) {
   const heading = element("div");
   heading.append(element("h1", current.name), element("code", runId));
   const metadata = element("div", "", {className: "run-header-status"});
-  metadata.append(stateLabel(response.state), element("span", "Workflow v" + response.package_version));
+  metadata.append(stateLabel(response.state), element("span", "Workflow v" + response.package_version,
+    {className: "technical-readout"}));
   const header = element("header", "", {className: "run-header"});
   header.append(heading, metadata);
   target.replaceChildren(header);
@@ -2628,16 +2646,21 @@ function renderWorkflowActivity(runner) {
     busy ? running ? readableState(running.capability_id) : job.stage
     : job ? readableState(job.result?.state || job.state) : "Ready to configure";
   const reason = job?.result?.stop_reason;
-  const summary = [round, progress ? `${progress.complete_rows} of ${progress.target} complete rows` : "",
-    reason ? readableState(reason) : ""].filter(Boolean).join(" · ");
-  const statusKey = JSON.stringify([busy, status, summary, job?.error]);
+  const summary = [round, progress ? `${progress.complete_rows} of ${progress.target} complete rows` : ""]
+    .filter(Boolean).join(" · ");
+  const statusKey = JSON.stringify([busy, status, summary, reason, job?.error]);
   if (runner.statusKey !== statusKey) {
     runner.statusKey = statusKey;
     const message = element("div", "", {className: "runner-status-text"});
     message.append(element("strong", status));
-    if (summary) message.append(element("span", summary));
+    if (summary || reason) {
+      const details = element("span");
+      if (summary) details.append(element("span", summary, {className: "technical-readout"}));
+      if (reason) details.append((summary ? " · " : "") + readableState(reason));
+      message.append(details);
+    }
     if (job?.error) message.append(element("span", job.error));
-    runner.status.replaceChildren(...(busy ? [element("img", "", {src: "/assets/emblem.svg", className: "spinner", alt: ""})] : []), message);
+    runner.status.replaceChildren(...(busy ? [busyEmblem()] : []), message);
   }
   const report = runDiagramReport({operations: run?.operations || preview.operations, mode, jobState: job?.state,
     persisted: Boolean(run), preparing: activity?.preparing});
@@ -2699,8 +2722,7 @@ async function openWorkflowRunner() {
         && item.workflow_id === workflowId && item.package_digest === job.metadata?.package_digest);
       if (!hasApproval() && activeStates.has(job.state)) {
         const status = element("div", "", {className: "runner-status", role: "status"});
-        status.append(element("img", "", {src: "/assets/emblem.svg", alt: "", className: "spinner"}),
-          element("strong", job.stage));
+        status.append(busyEmblem(), element("strong", job.stage));
         target.replaceChildren(status);
         approvalPoll = setTimeout(openWorkflowRunner, 1500);
         return;

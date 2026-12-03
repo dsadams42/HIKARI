@@ -70,25 +70,25 @@ HIKARI's visual language combines scientific precision with restrained futuristi
 
 ### Emblem
 
-The primary emblem consists of:
+The [approved identity artwork](../assets/branding/hikari-identity.jpg) defines the current emblem and presentation lockup. The [emblem](../assets/branding/hikari-emblem.svg) consists of:
 
-- a vertically oriented hexagon representing a common architectural foundation;
-- a bold, geometric capital **H** establishing HIKARI's independent identity;
-- six short, symmetric circuit-like extensions representing capabilities that may be connected, composed, and reconfigured; and
-- circular terminal nodes representing well-defined connection points.
+- a graphite outer hexagon representing the common architecture;
+- a lighter inner hexagon framing the angular capital **H**; and
+- six orange terminal nodes representing capabilities that can be connected and composed.
 
-Thin architectural lines contrast with the heavier central H. The construction should remain clean, legible, and recognizable in monochrome. Gradients, excessive glow, photorealism, and decorative complexity are excluded.
+During workbench processing, the two hexagons counter-rotate around the stationary H. Peripheral circuit traces carry a slow, muted color sweep. The emblem and traces stay static with reduced motion enabled.
 
 ### Wordmark and lockup
 
-The wordmark is set as **H I K A R I** in a modern geometric sans-serif system-font stack with generous tracking. Full lockups include a thin cyan divider, the expanded project name, and the official tagline.
-
-No proprietary font is required. Preferred fallbacks are `Avenir Next`, `Segoe UI`, `Helvetica Neue`, `Arial`, and generic `sans-serif`.
+The browser wordmark uses Chakra Petch under the [HF–04 typography guidance](../design/handheld-futurism/HF-04.md). The approved presentation lockup pairs the wordmark with an orange divider, the expanded project name, and the official tagline.
 
 ### Color palette
 
 | Role | Color | Hex |
 |---|---|---|
+| Emblem graphite | Outer hexagon and central H | `#222B31` |
+| Emblem blue-gray | Inner hexagon | `#91A0A9` |
+| Electronic Precision orange | Emblem terminals | `#D36D26` |
 | Primary cyan | Electric light accent | `#38BDF8` |
 | Deep midnight | Primary dark ground | `#0B1120` |
 | Dark slate | Secondary dark surface | `#1E293B` |

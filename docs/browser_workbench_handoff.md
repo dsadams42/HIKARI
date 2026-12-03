@@ -1,6 +1,6 @@
 # Browser workbench handoff
 
-HIKARI's original Streamlit collection page in `src/hikari/workbench/app_pages/collection.py` calls the scientific workflow synchronously inside a spinner. The loopback browser workbench in `src/hikari/workbench/browser/` implements the upload-first experience and a library for reopening saved projects. The [operator runbook](operator_runbook.md) covers the default launcher and the legacy Streamlit option. Use the [HIKARI identity](project_identity.md) for the visual design.
+HIKARI's original Streamlit collection page in `src/hikari/workbench/app_pages/collection.py` calls the scientific workflow synchronously inside a spinner. The loopback browser workbench in `src/hikari/workbench/browser/` implements the upload-first experience and a library for reopening saved projects. The [operator runbook](operator_runbook.md) covers the default launcher and the legacy Streamlit option. Follow the [Handheld Futurism package](../design/handheld-futurism/README.md) for the interface and the [HIKARI identity](project_identity.md) for the project branding.
 
 ## OASIS implementation reference
 

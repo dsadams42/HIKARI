@@ -2,6 +2,13 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Handheld Futurism workbench
+
+- [x] Apply Electronic Precision to the browser shell, shared controls, and new-project screen. Verify responsive layout and save a hybrid intake in Chromium.
+- [x] Apply HF–04 typography using local fonts and verify the rendered onboarding, workflow, and evidence review screens.
+- [x] Apply the approved graphite and orange emblem, layered loading animation, and circuit background to the workbench. Verify the reduced-motion behavior.
+- [ ] Extend the design to guided intake, the workflow runner, and evidence review using their existing scientific controls and data.
+
 ## Approved workflow runner
 
 - [x] Add a dedicated Workflows tab with an approved workflow picker and existing task settings, separate from workflow design.

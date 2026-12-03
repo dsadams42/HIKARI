@@ -1,29 +1,25 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 280" role="img" aria-labelledby="title desc">
-  <title id="title">HIKARI geometric emblem</title>
-  <desc id="desc">A bold capital H inside a vertical hexagon with six symmetric circuit extensions ending in circular nodes.</desc>
-  <g fill="none" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <path class="circuit-extension" d="M160 28V8" />
-    <path class="circuit-extension" d="M257 84L278 72" />
-    <path class="circuit-extension" d="M257 196L278 208" />
-    <path class="circuit-extension" d="M160 252V272" />
-    <path class="circuit-extension" d="M63 196L42 208" />
-    <path class="circuit-extension" d="M63 84L42 72" />
-    <circle class="terminal-node" cx="160" cy="6" r="5" fill="#38BDF8" stroke="none" />
-    <circle class="terminal-node" cx="280" cy="71" r="5" fill="#38BDF8" stroke="none" />
-    <circle class="terminal-node" cx="280" cy="209" r="5" fill="#38BDF8" stroke="none" />
-    <circle class="terminal-node" cx="160" cy="274" r="5" fill="#38BDF8" stroke="none" />
-    <circle class="terminal-node" cx="40" cy="209" r="5" fill="#38BDF8" stroke="none" />
-    <circle class="terminal-node" cx="40" cy="71" r="5" fill="#38BDF8" stroke="none" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">HIKARI emblem</title>
+  <desc id="desc">An angular graphite H inside two hexagons with six orange terminals.</desc>
+  <g id="emblem-outer">
+    <g fill="none" stroke="#222B31" stroke-width="3.4" stroke-linecap="round">
+      <path class="circuit-extension" d="M64 21V9" />
+      <path class="circuit-extension" d="M101.24 42.5L111.63 36.5" />
+      <path class="circuit-extension" d="M101.24 85.5L111.63 91.5" />
+      <path class="circuit-extension" d="M64 107V119" />
+      <path class="circuit-extension" d="M26.76 85.5L16.37 91.5" />
+      <path class="circuit-extension" d="M26.76 42.5L16.37 36.5" />
+    </g>
+    <path id="hexagonal-foundation" d="M64 21 101.24 42.5V85.5L64 107 26.76 85.5V42.5Z" fill="none" stroke="#222B31" stroke-width="4.6" />
+    <g fill="#D36D26">
+      <circle class="terminal-node" cx="64" cy="9" r="4.6" />
+      <circle class="terminal-node" cx="111.63" cy="36.5" r="4.6" />
+      <circle class="terminal-node" cx="111.63" cy="91.5" r="4.6" />
+      <circle class="terminal-node" cx="64" cy="119" r="4.6" />
+      <circle class="terminal-node" cx="16.37" cy="91.5" r="4.6" />
+      <circle class="terminal-node" cx="16.37" cy="36.5" r="4.6" />
+    </g>
   </g>
-  <path id="hexagonal-foundation" d="M160 28L257 84V196L160 252L63 196V84Z" fill="#F8FAFC" stroke="#0B1120" stroke-width="4" stroke-linejoin="round" />
-  <path d="M160 42L245 91V189L160 238L75 189V91Z" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linejoin="round" />
-  <g fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round">
-    <path d="M92 101H112" />
-    <path d="M208 101H228" />
-    <path d="M92 179H112" />
-    <path d="M208 179H228" />
-  </g>
-  <path id="central-h" d="M122 99V181M198 99V181M122 140H198" fill="none" stroke="#0B1120" stroke-width="20" stroke-linecap="square" stroke-linejoin="miter" />
+  <path id="emblem-inner" d="M64 30 93.44 47V81L64 98 34.56 81V47Z" fill="none" stroke="#91A0A9" stroke-width="2.4" />
+  <path id="central-h" d="M43 50 53 44V60H75V44L85 50V78L75 84V68H53V84L43 78Z" fill="#222B31" />
 </svg>
-
