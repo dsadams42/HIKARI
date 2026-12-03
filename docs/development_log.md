@@ -1,5 +1,12 @@
 # HIKARI Development Log
 
+## 2026-12-03 — Typed scientific capability expansion
+
+- Pinned the pre-expansion observation runtime at `d501ae09a416eceb10a1a3348b433d6b2e61f86d` for OASIS reproducibility. Added opt-in artifact graph compilation and retained the existing observation package structure.
+- Integrated the five existing operator services with scoped artifact storage, persistent runtime execution, and exact terminal artifact review. Extended the catalog with dataset, assessment, document, and deterministic scientific operations.
+- Exercised two replay-driven acquisition and harmonization cases. Recorded one invalid and one valid actual Codex formulation. The valid candidate completed a reviewed synthetic offline pilot with no further reasoning or acquisition calls.
+- Recorded scientific operating limits and external verification gaps in the [expansion report](capability_expansion.md) and [machine-readable inventory](capability_inventory.json).
+
 ## 2026-12-02 — Emblem and circuit background
 
 - Made the supplied identity artwork the presentation logo. Used the graphite H,

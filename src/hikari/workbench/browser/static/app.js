@@ -1,4 +1,5 @@
 import {compiledWorkflowDiagram, runDiagramReport, workflowDiagram} from "./workflow-diagram.mjs";
+import {artifactWorkbench} from "./artifact-workbench.mjs";
 import {intakeConversation, stageNames, webRunApproval, workflowStages} from "./intake-conversation.mjs";
 import {contextFilesForAssessment, droppedFiles, hidesIntakeUpload, historicalExamplesForAssessment, intakeFolderGroups, intakeRole, intakeUploadPath, ISOLATED_ROLES,
   MAX_INTAKE_FILES, recommendedForAssessment, selectedFiles, stageUploads, suggestedUploadSelection, suggestHistoricalPairs,
@@ -2914,23 +2915,34 @@ async function openProject(id) {
   tabs.setAttribute("aria-label", "Project views");
   const workflowButton = element("button", "Workflow", {type: "button", className: "secondary"});
   const runsButton = element("button", "Runs", {type: "button", className: "secondary"});
+  const artifactsButton = element("button", "Artifacts", {type: "button", className: "secondary"});
+  const artifacts = artifactWorkbench({
+    base: projectUrl(id) + "/artifacts", api: (url, value) => api(url, value, selectedWorkflow),
+    scopeUrl: (url) => scopeUrl(url, selectedWorkflow), element, field, select, check, panel, disclosure, list, code, submit,
+  });
   columns.id = "workflow-view";
   history.id = "runs-view";
+  artifacts.view.id = "artifacts-view";
   workflowButton.setAttribute("aria-controls", columns.id);
   runsButton.setAttribute("aria-controls", history.id);
+  artifactsButton.setAttribute("aria-controls", artifacts.view.id);
   const selectView = (view) => {
     sessionStorage.setItem(workspaceKey(data), view);
-    const showRuns = view === "runs";
-    columns.hidden = showRuns;
-    history.hidden = !showRuns;
-    workflowButton.setAttribute("aria-pressed", String(!showRuns));
-    runsButton.setAttribute("aria-pressed", String(showRuns));
+    columns.hidden = view !== "workflow";
+    history.hidden = view !== "runs";
+    artifacts.view.hidden = view !== "artifacts";
+    workflowButton.setAttribute("aria-pressed", String(view === "workflow"));
+    runsButton.setAttribute("aria-pressed", String(view === "runs"));
+    artifactsButton.setAttribute("aria-pressed", String(view === "artifacts"));
+    if (view === "artifacts") artifacts.load();
   };
   workflowButton.onclick = () => selectView("workflow");
   runsButton.onclick = () => selectView("runs");
-  selectView(sessionStorage.getItem(workspaceKey(data)) === "runs" ? "runs" : "workflow");
-  tabs.append(workflowButton, runsButton);
-  byId("project-body").replaceChildren(tabs, columns, history);
+  artifactsButton.onclick = () => selectView("artifacts");
+  tabs.append(workflowButton, runsButton, artifactsButton);
+  byId("project-body").replaceChildren(tabs, columns, history, artifacts.view);
+  const savedView = sessionStorage.getItem(workspaceKey(data));
+  selectView(["runs", "artifacts"].includes(savedView) ? savedView : "workflow");
   byId("project-body").className = "stack";
   showJob(busy || ["failed", "interrupted"].includes(last?.state) ? last : null);
   revealIntakeTurn();

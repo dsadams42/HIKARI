@@ -51,6 +51,7 @@ from hikari.persistence.database import Database
 from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.projects.lifecycle import PackageLifecycleRegistry
 from hikari.projects.loader import load_project_package
+from hikari.workflow.artifact_cli import add_artifact_commands, run_artifact_cli
 from hikari.workflow.store import WorkflowStore
 from hikari.workbench.viewmodels import collection_operator_summary
 
@@ -61,6 +62,7 @@ def _parser() -> argparse.ArgumentParser:
 
     inventory = commands.add_parser("inventory", help="audit records and research inventory gaps")
     add_inventory_commands(inventory)
+    add_artifact_commands(commands.add_parser("artifacts", help="run approved artifact workflows and review deliverables"))
     add_intake_cli(commands.add_parser("intake", help="clarify intent and build scientific workflow packages"))
 
     run = commands.add_parser("run-local", help="execute a supervised local-evidence task")
@@ -577,6 +579,11 @@ def main(
     try:
         if arguments.command == "inventory":
             payload = run_inventory(arguments)
+        elif arguments.command == "artifacts":
+            backend = reasoning_backend
+            if backend is None and getattr(arguments, "authorize_external_transfer", False):
+                backend = _codex_backend(arguments)
+            payload = run_artifact_cli(arguments, backend)
         elif arguments.command == "intake":
             payload = run_intake_cli(arguments, reasoning_backend)
         elif arguments.command == "geocode":

@@ -1,0 +1,93 @@
+{
+  "agents": [
+    {
+      "agent_id": "artifact-workflow",
+      "allowed_tools": [],
+      "budget": {
+        "max_reasoning_calls": 1,
+        "max_retries": 0,
+        "max_tool_calls": 0,
+        "timeout_seconds": 120.0
+      },
+      "capabilities": [
+        "inventory_coverage_planning"
+      ],
+      "completion_criteria": [
+        "Provide artifact references for human review."
+      ],
+      "delegation_allowed": false,
+      "instructions": "Run only the typed operations in the reviewed artifact workflow.",
+      "purpose": "Prepare the requested scientific artifacts."
+    }
+  ],
+  "capability_gaps": [],
+  "conditional_requirements": [],
+  "contract_version": "1.0.0",
+  "coverage_objective": null,
+  "declarative_rules": [],
+  "demonstration_ids": [],
+  "entity_resolution_candidates": [],
+  "extensions": {
+    "artifact_workflow": {
+      "deliverables": {
+        "ranked_for_review": {
+          "port": "plan",
+          "source": "rank_gaps"
+        }
+      },
+      "inputs": {
+        "coverage_counts": "coverage_summary"
+      },
+      "steps": [
+        {
+          "bindings": {
+            "coverage_summary": {
+              "port": "coverage_counts",
+              "source": "input"
+            }
+          },
+          "capability_id": "inventory_coverage_planning",
+          "configuration": {
+            "limit": 4
+          },
+          "depends_on": [],
+          "operation_id": "rank_gaps",
+          "when": null
+        }
+      ],
+      "version": "1.0"
+    }
+  },
+  "induced_scientific_rules": [],
+  "knowledge_ledger_refs": [],
+  "knowledge_rules": [],
+  "language_policy": null,
+  "location_resolution_policy": null,
+  "name": "Fictional garden catalog",
+  "objective": "For an invented garden catalog, rank at most four gaps using the eligible and labeled counts from the abstract coverage_counts input. The supplied counts define scientific inclusion. Produce a coverage plan named ranked_for_review.",
+  "ontology": {},
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "ranked_for_review": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "ranked_for_review"
+    ],
+    "type": "object"
+  },
+  "package_version": "1.0.0",
+  "project_id": "fictional-garden-catalog",
+  "project_invariants": [],
+  "required_capabilities": [
+    "inventory_coverage_planning"
+  ],
+  "search_probe_policy": null,
+  "spatial_regions": [],
+  "task_variables": [],
+  "unresolved": [],
+  "validation_policy": null,
+  "workflow": {}
+}

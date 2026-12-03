@@ -384,7 +384,7 @@ def parse_evidence(
         classification = DocumentClassification.STRUCTURED
     else:
         raise EvidenceParseError(f"unsupported evidence media type: {media_type or 'unknown'}")
-    if media_type not in {"text/csv", "application/json", "text/json"}:
+    if media_type not in {"text/csv", "text/tab-separated-values", "application/json", "text/json"}:
         classification = DocumentClassification.TEXT_BASED
     return ParseResult(
         artifact_id=artifact.artifact_id,

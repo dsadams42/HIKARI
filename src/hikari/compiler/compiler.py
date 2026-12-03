@@ -8,6 +8,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from hikari.compiler.artifact_composition import ARTIFACT_EXTENSION, ArtifactWorkflow, compile_artifact_graph
 from hikari.compiler.conditions import (
     ConditionEvaluationError,
     evaluate_condition,
@@ -79,6 +80,7 @@ class ProjectExecutionCompiler:
         budget: ExecutionBudget | None = None,
         externally_satisfied_capabilities: tuple[str, ...] = (),
         package_digest_override: str | None = None,
+        artifact_inputs: dict[str, str] | None = None,
     ) -> CompilationResult:
         errors: list[str] = []
         try:
@@ -238,12 +240,30 @@ class ProjectExecutionCompiler:
             or tentative
             or approval is ExecutionApproval.EXPERIMENTAL
         )
-        steps, step_errors = _workflow_steps(
-            package,
-            self.capabilities,
-            externally_satisfied_capabilities=externally_satisfied_capabilities,
-            requires_review=requires_review,
-        )
+        artifact_operations = None
+        if ARTIFACT_EXTENSION in package.extensions:
+            steps, step_errors = (), []
+            requires_review = True
+            try:
+                if externally_satisfied_capabilities or package.workflow.get("steps") or (
+                    package.declarative_rules or package.validation_policy or package.language_policy
+                    or package.location_resolution_policy or package.coverage_objective
+                ):
+                    raise ValueError("Artifact workflows require explicit capability policies in their graph.")
+                graph = ArtifactWorkflow.model_validate(package.extensions[ARTIFACT_EXTENSION])
+                actual_budget = budget or ExecutionBudget()
+                artifact_operations = compile_artifact_graph(
+                    graph, registry=self.capabilities, project_capabilities=package.required_capabilities,
+                    task_parameters=task.parameters, variable_types=variable_types,
+                    budget=actual_budget, bound_artifacts=artifact_inputs,
+                )
+            except ValueError as exc:
+                step_errors.append(str(exc))
+        else:
+            steps, step_errors = _workflow_steps(
+                package, self.capabilities, externally_satisfied_capabilities=externally_satisfied_capabilities,
+                requires_review=requires_review,
+            )
         if any(item.executable_rule_id is not None for item in package.conditional_requirements) and not {
             "evidence_synthesis", "deterministic_transformation"
         }.intersection(steps):
@@ -281,7 +301,9 @@ class ProjectExecutionCompiler:
             ),
             max_retries=0,
         )
-        operations = _build_operations(package, steps, actual_budget)
+        if artifact_operations is not None:
+            actual_budget = artifact_operations[0].budget
+        operations = artifact_operations or _build_operations(package, steps, actual_budget)
         completion = tuple(
             dict.fromkeys(
                 criterion
@@ -303,7 +325,7 @@ class ProjectExecutionCompiler:
             enforced_requirement_ids=tuple(enforced),
             tentative_requirement_ids=tuple(tentative),
             unresolved_issue_ids=tuple(issue.issue_id for issue in package.unresolved),
-            requires_human_review="human_review" in steps,
+            requires_human_review=artifact_operations is not None or "human_review" in steps,
             completion_criteria=completion,
             budget=actual_budget,
         )

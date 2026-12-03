@@ -1,0 +1,3105 @@
+{
+  "capabilities": [
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "description": "Explicit release identities, output field mappings, and overlap thresholds.",
+          "properties": {
+            "baseline_effective_date": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Baseline Effective Date"
+            },
+            "baseline_publication_date": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Baseline Publication Date"
+            },
+            "baseline_release": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Baseline Release",
+              "type": "string"
+            },
+            "candidate_effective_date": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Candidate Effective Date"
+            },
+            "candidate_fields": {
+              "additionalProperties": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxProperties": 256,
+              "propertyNames": {
+                "maxLength": 200,
+                "minLength": 1
+              },
+              "title": "Candidate Fields",
+              "type": "object"
+            },
+            "candidate_publication_date": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Candidate Publication Date"
+            },
+            "candidate_release": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Candidate Release",
+              "type": "string"
+            },
+            "id_field": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Id Field",
+              "type": "string"
+            },
+            "level_field": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Level Field"
+            },
+            "level_order": {
+              "default": [],
+              "items": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 24,
+              "title": "Level Order",
+              "type": "array"
+            },
+            "minimum_group_coverage": {
+              "default": 0.8,
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "title": "Minimum Group Coverage",
+              "type": "number"
+            },
+            "name_field": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name Field"
+            },
+            "overlap_threshold": {
+              "default": 0.15,
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "title": "Overlap Threshold",
+              "type": "number"
+            },
+            "overlap_tolerance": {
+              "default": 0.02,
+              "maximum": 0.1,
+              "minimum": 0,
+              "title": "Overlap Tolerance",
+              "type": "number"
+            },
+            "parent_field": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Parent Field"
+            }
+          },
+          "required": [
+            "baseline_release",
+            "candidate_release",
+            "id_field"
+          ],
+          "title": "BoundaryPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "baseline": [
+            "geographic_dataset"
+          ],
+          "candidate": [
+            "geographic_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "crosswalk": "geographic_crosswalk",
+          "report": "dataset_comparison_report",
+          "staged_layer": "geographic_dataset"
+        }
+      },
+      "capability_family": "scientific_artifact_adapters",
+      "capability_id": "boundary_release_comparison",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow",
+        "operator_cli"
+      ],
+      "expansion_phase": "I",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Compare two bounded WGS84 GeoJSON releases and stage a crosswalk",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "inventory boundaries"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Produced reviewable outputs from synthetic bounded vector releases.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_boundary_and_feasibility_produce_distinct_reviewable_deliverables"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "as_of": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "As Of"
+            }
+          },
+          "title": "ClaimReconciliationConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "evidence": [
+            "feasibility_evidence"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "claim_reconciliation_report"
+        }
+      },
+      "capability_family": "scientific_synthesis_and_assessment",
+      "capability_id": "claim_reconciliation",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "III",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Reports compatible scope and competing claims; does not change the existing observation store."
+      ],
+      "purpose": "Separate revisions, duplicate reports, and unresolved competing claims within an exact stated scope",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "group and reconcile claims"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Preserved conflicting values across pause, resume, review and export.",
+          "reference": "tests/integration/test_scientific_assessment_workflows.py::test_persisted_documentary_assessments_preserve_conflict_and_review_scope"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "coverage_assessment",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [],
+      "purpose": "Identify collection gaps against project objectives.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "assess",
+        "assess_entity_readiness",
+        "target_follow_up"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "approved_endpoint": {
+              "maxLength": 2048,
+              "title": "Approved Endpoint",
+              "type": "string"
+            },
+            "max_sample_bytes": {
+              "default": 1048576,
+              "maximum": 8388608,
+              "minimum": 1,
+              "title": "Max Sample Bytes",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "approved_endpoint"
+          ],
+          "title": "DatasetAccessPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "brief": [
+            "acquisition_brief"
+          ]
+        },
+        "optional_inputs": [
+          "brief"
+        ],
+        "outputs": {
+          "assessment": "dataset_access_report",
+          "sample": "scientific_dataset"
+        }
+      },
+      "capability_family": "dataset_intelligence",
+      "capability_id": "dataset_access_assessment",
+      "dependencies": [
+        "explicitly authorized acquisition provider"
+      ],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "II",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Requires approved explicit endpoint. Live sample access was not exercised."
+      ],
+      "purpose": "Verify an approved endpoint and preserve a bounded data sample",
+      "requires_provider": true,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "verify and retrieve sample"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "injected_reasoning_integration",
+          "observation": "Verified replay access and preserved exact sample bytes through export.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_dataset_discovery_stages_a_bounded_harmonized_sample"
+        }
+      ],
+      "verification_status": "injected_reasoning_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "baseline_sheet_name": {
+              "anyOf": [
+                {
+                  "maxLength": 31,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Baseline Sheet Name"
+            },
+            "candidate_sheet_name": {
+              "anyOf": [
+                {
+                  "maxLength": 31,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Candidate Sheet Name"
+            },
+            "compare_fields": {
+              "default": [],
+              "items": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 2000,
+              "title": "Compare Fields",
+              "type": "array"
+            },
+            "key_fields": {
+              "items": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "title": "Key Fields",
+              "type": "array"
+            },
+            "max_findings": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Max Findings",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "key_fields"
+          ],
+          "title": "DatasetComparisonConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "baseline": [
+            "scientific_dataset"
+          ],
+          "candidate": [
+            "scientific_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "dataset_comparison_report"
+        }
+      },
+      "capability_family": "scientific_synthesis_and_assessment",
+      "capability_id": "dataset_comparison",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "III",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Compare records and fields across two bounded releases with explicit correspondence keys",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "compare releases"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Compared two local dataset snapshots with explicit record correspondence.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_release_comparison_and_fitness_on_a_bounded_profile"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "$defs": {
+            "FieldMapping": {
+              "additionalProperties": false,
+              "properties": {
+                "categories": {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/JsonValue"
+                  },
+                  "maxProperties": 250,
+                  "title": "Categories",
+                  "type": "object"
+                },
+                "scientific_basis": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "title": "Scientific Basis",
+                  "type": "string"
+                },
+                "source": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "title": "Source",
+                  "type": "string"
+                },
+                "source_unit": {
+                  "anyOf": [
+                    {
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Source Unit"
+                },
+                "target": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "title": "Target",
+                  "type": "string"
+                },
+                "transform": {
+                  "default": "copy",
+                  "enum": [
+                    "copy",
+                    "type_conversion",
+                    "unit_conversion",
+                    "date_normalization",
+                    "categorical_mapping",
+                    "text_normalization",
+                    "identifier_normalization"
+                  ],
+                  "title": "Transform",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "target",
+                "scientific_basis"
+              ],
+              "title": "FieldMapping",
+              "type": "object"
+            },
+            "JsonValue": {},
+            "ScientificField": {
+              "additionalProperties": false,
+              "properties": {
+                "data_type": {
+                  "enum": [
+                    "string",
+                    "integer",
+                    "number",
+                    "boolean"
+                  ],
+                  "title": "Data Type",
+                  "type": "string"
+                },
+                "definition": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "title": "Definition",
+                  "type": "string"
+                },
+                "field": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "title": "Field",
+                  "type": "string"
+                },
+                "required": {
+                  "default": true,
+                  "title": "Required",
+                  "type": "boolean"
+                },
+                "unit": {
+                  "anyOf": [
+                    {
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Unit"
+                }
+              },
+              "required": [
+                "field",
+                "data_type",
+                "definition"
+              ],
+              "title": "ScientificField",
+              "type": "object"
+            },
+            "ScientificSchema": {
+              "additionalProperties": false,
+              "properties": {
+                "fields": {
+                  "items": {
+                    "$ref": "#/$defs/ScientificField"
+                  },
+                  "maxItems": 80,
+                  "minItems": 1,
+                  "title": "Fields",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "fields"
+              ],
+              "title": "ScientificSchema",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "mappings": {
+              "items": {
+                "$ref": "#/$defs/FieldMapping"
+              },
+              "maxItems": 80,
+              "minItems": 1,
+              "title": "Mappings",
+              "type": "array"
+            },
+            "target_schema": {
+              "$ref": "#/$defs/ScientificSchema"
+            }
+          },
+          "required": [
+            "target_schema",
+            "mappings"
+          ],
+          "title": "HarmonizationPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "dataset": [
+            "scientific_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "dataset": "scientific_dataset",
+          "report": "harmonization_report"
+        }
+      },
+      "capability_family": "dataset_intelligence",
+      "capability_id": "dataset_harmonization",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "II",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Approved tabular policy required. No direct promotion or CRS rewrite."
+      ],
+      "purpose": "Apply explicit transformations to produce a staged dataset",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "stage harmonized records"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "injected_reasoning_integration",
+          "observation": "Staged distinct approved unit conversions in two synthetic contexts.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_dataset_discovery_stages_a_bounded_harmonized_sample"
+        }
+      ],
+      "verification_status": "injected_reasoning_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "cardinality": {
+              "default": "one_to_one",
+              "enum": [
+                "one_to_one",
+                "many_to_one"
+              ],
+              "title": "Cardinality",
+              "type": "string"
+            },
+            "compatibility_basis": {
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Compatibility Basis",
+              "type": "string"
+            },
+            "left_keys": {
+              "items": {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "title": "Left Keys",
+              "type": "array"
+            },
+            "operation": {
+              "enum": [
+                "append",
+                "left_join"
+              ],
+              "title": "Operation",
+              "type": "string"
+            },
+            "right_keys": {
+              "items": {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "title": "Right Keys",
+              "type": "array"
+            }
+          },
+          "required": [
+            "operation",
+            "compatibility_basis",
+            "left_keys",
+            "right_keys"
+          ],
+          "title": "IntegrationPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "left": [
+            "scientific_dataset"
+          ],
+          "right": [
+            "scientific_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "dataset": "scientific_dataset",
+          "report": "integration_report"
+        }
+      },
+      "capability_family": "dataset_intelligence",
+      "capability_id": "dataset_integration",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "II",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Exact-key one-to-one or many-to-one left joins and bounded append."
+      ],
+      "purpose": "Append or join bounded datasets under explicit key and cardinality policies",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "append or left join"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Flagged competing measurements, duplicate keys, and unmatched rows.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_dataset_join_preserves_competing_and_unmatched_values"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "default": "metadata",
+              "enum": [
+                "metadata",
+                "sample",
+                "full"
+              ],
+              "title": "Mode",
+              "type": "string"
+            },
+            "sample_limit": {
+              "default": 12,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Sample Limit",
+              "type": "integer"
+            },
+            "sheet_name": {
+              "anyOf": [
+                {
+                  "maxLength": 31,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sheet Name"
+            }
+          },
+          "title": "DatasetProfileConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "dataset": [
+            "scientific_dataset",
+            "geographic_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "profile": "dataset_profile"
+        }
+      },
+      "capability_family": "dataset_intelligence",
+      "capability_id": "dataset_profiling",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "II",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Bounded local files and samples. No GeoPackage or unbounded scan."
+      ],
+      "purpose": "Profile bounded dataset metadata, samples, or records",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "profile dataset"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "injected_reasoning_integration",
+          "observation": "Profiled acquired samples in two different quantity and schema contexts.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_dataset_discovery_stages_a_bounded_harmonized_sample"
+        },
+        {
+          "level": "deterministic_standalone",
+          "observation": "The bounded profiling operator produced matching local output without exposing the source path.",
+          "reference": "tests/application/test_dataset_profiling.py::test_profile_operator_serializes_the_same_result_without_source_path"
+        }
+      ],
+      "verification_status": "injected_reasoning_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 30,
+              "title": "Fields",
+              "type": "array"
+            },
+            "intended_use": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Intended Use",
+              "type": "string"
+            }
+          },
+          "required": [
+            "intended_use"
+          ],
+          "title": "SemanticAssessmentPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "documentation": [
+            "scientific_document",
+            "data_dictionary"
+          ],
+          "profile": [
+            "dataset_profile"
+          ]
+        },
+        "optional_inputs": [
+          "documentation"
+        ],
+        "outputs": {
+          "assessment": "dataset_semantic_assessment"
+        }
+      },
+      "capability_family": "dataset_intelligence",
+      "capability_id": "dataset_semantic_assessment",
+      "dependencies": [
+        "explicitly authorized reasoning backend"
+      ],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "II",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Proposal only. Explicit bounded-context transfer and scientific review required."
+      ],
+      "purpose": "Propose scientific field interpretations from a bounded profile and documentation",
+      "requires_provider": false,
+      "requires_reasoning": true,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "assess field semantics"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "injected_reasoning_integration",
+          "observation": "Validated a structured injected interpretation against a supplied dictionary.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_dataset_discovery_stages_a_bounded_harmonized_sample"
+        }
+      ],
+      "verification_status": "injected_reasoning_integration",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "deterministic_transformation",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [],
+      "purpose": "Apply trusted deterministic normalization and computation.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "transform",
+        "derive"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "document_layout_extraction",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [
+        "Candidate PDF tables are heuristic and require review; scanned documents require OCR."
+      ],
+      "purpose": "Extract positioned PDF text and heuristic candidate tables.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "extract_positioned_text",
+        "extract_candidate_tables"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "document_ocr",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [
+        "OCR is optional and requires separately installed OCRmyPDF and Tesseract dependencies.",
+        "OCR output is a derived artifact and never replaces the original source."
+      ],
+      "purpose": "Create an auditable derived text layer for image-only PDFs through an optional provider.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "diagnose",
+        "ocr_image_only_pdf"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "document_parsing",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [
+        "Workbook formulas and macros are never executed; cached formula semantics may be incomplete.",
+        "Undeclared legacy text encodings are rejected rather than guessed."
+      ],
+      "purpose": "Parse bounded scientific documents and tables into located evidence fragments.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "parse_text",
+        "parse_html",
+        "parse_json",
+        "parse_delimited_text",
+        "parse_spreadsheet",
+        "parse_pdf_text"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "inspect_pdf_tables": {
+              "default": true,
+              "title": "Inspect Pdf Tables",
+              "type": "boolean"
+            },
+            "max_fragments": {
+              "default": 80,
+              "maximum": 150,
+              "minimum": 1,
+              "title": "Max Fragments",
+              "type": "integer"
+            },
+            "max_pages": {
+              "default": 100,
+              "maximum": 150,
+              "minimum": 1,
+              "title": "Max Pages",
+              "type": "integer"
+            }
+          },
+          "title": "DocumentStructureConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "document": [
+            "source_document"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "document_evidence"
+        }
+      },
+      "capability_family": "extended_scientific_operators",
+      "capability_id": "document_structure_assessment",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "IV",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Scans are routed to an OCR-needed finding. OCR execution requires a separate installed provider."
+      ],
+      "purpose": "Route bounded documents to a parser or identify an OCR requirement",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "route document"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Routed a local scientific note through the registered document adapter.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "entity_resolution",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [],
+      "purpose": "Resolve entity identity without unsupported conflation.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "exact",
+        "normalized",
+        "candidate_similarity"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "evidence_extraction",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [],
+      "purpose": "Produce structured candidate observations from supplied evidence.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "bounded_structured_extraction"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "$defs": {
+            "CandidateMethodology": {
+              "additionalProperties": false,
+              "properties": {
+                "assumptions": {
+                  "default": [],
+                  "items": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "title": "Assumptions",
+                  "type": "array"
+                },
+                "description": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "title": "Description",
+                  "type": "string"
+                },
+                "method_id": {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+                  "title": "Method Id",
+                  "type": "string"
+                },
+                "required_requirements": {
+                  "items": {
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "minItems": 1,
+                  "title": "Required Requirements",
+                  "type": "array"
+                },
+                "required_sampled_datasets": {
+                  "default": [],
+                  "items": {
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "title": "Required Sampled Datasets",
+                  "type": "array"
+                },
+                "unresolved_requirements": {
+                  "default": [],
+                  "items": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "title": "Unresolved Requirements",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "method_id",
+                "description",
+                "required_requirements"
+              ],
+              "title": "CandidateMethodology",
+              "type": "object"
+            },
+            "FeasibilityRequirement": {
+              "additionalProperties": false,
+              "properties": {
+                "min_independent_sources": {
+                  "default": 1,
+                  "maximum": 10,
+                  "minimum": 1,
+                  "title": "Min Independent Sources",
+                  "type": "integer"
+                },
+                "quantity": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "title": "Quantity",
+                  "type": "string"
+                },
+                "required_for_overall_assessment": {
+                  "default": true,
+                  "title": "Required For Overall Assessment",
+                  "type": "boolean"
+                },
+                "requirement_id": {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+                  "title": "Requirement Id",
+                  "type": "string"
+                },
+                "temporal_match": {
+                  "default": "exact_window",
+                  "enum": [
+                    "exact_window",
+                    "contained_window"
+                  ],
+                  "title": "Temporal Match",
+                  "type": "string"
+                },
+                "unit": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "title": "Unit",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requirement_id",
+                "quantity",
+                "unit"
+              ],
+              "title": "FeasibilityRequirement",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "area_ids": {
+              "items": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+                "type": "string"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "title": "Area Ids",
+              "type": "array"
+            },
+            "as_of": {
+              "format": "date",
+              "title": "As Of",
+              "type": "string"
+            },
+            "methodologies": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/CandidateMethodology"
+              },
+              "maxItems": 20,
+              "title": "Methodologies",
+              "type": "array"
+            },
+            "objective": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "title": "Objective",
+              "type": "string"
+            },
+            "requirements": {
+              "items": {
+                "$ref": "#/$defs/FeasibilityRequirement"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "title": "Requirements",
+              "type": "array"
+            },
+            "window_end": {
+              "format": "date",
+              "title": "Window End",
+              "type": "string"
+            },
+            "window_start": {
+              "format": "date",
+              "title": "Window Start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objective",
+            "as_of",
+            "window_start",
+            "window_end",
+            "area_ids",
+            "requirements"
+          ],
+          "title": "FeasibilityPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "evidence": [
+            "feasibility_evidence"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "feasibility_report"
+        }
+      },
+      "capability_family": "scientific_artifact_adapters",
+      "capability_id": "evidence_feasibility_assessment",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow",
+        "operator_cli"
+      ],
+      "expansion_phase": "I",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Assess explicit methodological prerequisites against dated evidence",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "inventory feasibility"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Produced a reviewable feasibility report from fictional dated evidence and an explicit policy.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_boundary_and_feasibility_produce_distinct_reviewable_deliverables"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "evidence_synthesis",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [],
+      "purpose": "Combine supported observations while retaining dependencies.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "multi_observation_derivation"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "evidence_translation",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [],
+      "purpose": "Translate evidence through explicit providers while retaining original provenance.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "translate",
+        "validate_preservation"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "$defs": {
+            "FullDatasetCompleteness": {
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "title": "Field",
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "full_dataset_completeness",
+                  "title": "Kind",
+                  "type": "string"
+                },
+                "minimum_share": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "title": "Minimum Share",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "kind",
+                "field",
+                "minimum_share"
+              ],
+              "title": "FullDatasetCompleteness",
+              "type": "object"
+            },
+            "RequiredFields": {
+              "additionalProperties": false,
+              "properties": {
+                "fields": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 80,
+                  "minItems": 1,
+                  "title": "Fields",
+                  "type": "array"
+                },
+                "kind": {
+                  "const": "required_fields",
+                  "title": "Kind",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "fields"
+              ],
+              "title": "RequiredFields",
+              "type": "object"
+            },
+            "ScientificJudgment": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "scientific_judgment",
+                  "title": "Kind",
+                  "type": "string"
+                },
+                "requirement": {
+                  "maxLength": 500,
+                  "minLength": 1,
+                  "title": "Requirement",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "requirement"
+              ],
+              "title": "ScientificJudgment",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "criteria": {
+              "items": {
+                "discriminator": {
+                  "mapping": {
+                    "full_dataset_completeness": "#/$defs/FullDatasetCompleteness",
+                    "required_fields": "#/$defs/RequiredFields",
+                    "scientific_judgment": "#/$defs/ScientificJudgment"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/RequiredFields"
+                  },
+                  {
+                    "$ref": "#/$defs/FullDatasetCompleteness"
+                  },
+                  {
+                    "$ref": "#/$defs/ScientificJudgment"
+                  }
+                ]
+              },
+              "maxItems": 60,
+              "minItems": 1,
+              "title": "Criteria",
+              "type": "array"
+            },
+            "intended_use": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Intended Use",
+              "type": "string"
+            }
+          },
+          "required": [
+            "intended_use",
+            "criteria"
+          ],
+          "title": "DatasetFitnessPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "profile": [
+            "dataset_profile"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "assessment": "fitness_for_use_assessment"
+        }
+      },
+      "capability_family": "scientific_synthesis_and_assessment",
+      "capability_id": "fitness_for_use_assessment",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "III",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Assess a dataset against explicit downstream criteria and report gaps",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "assess criteria"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Kept sample completeness and scientific judgment unresolved.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_release_comparison_and_fitness_on_a_bounded_profile"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "geocoding",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [
+        "Live lookup requires explicit external-transfer authorization, an identifying User-Agent, and a bounded request budget.",
+        "Provider results are derived candidates requiring review, not authoritative scientific coordinates."
+      ],
+      "purpose": "Generate reviewable place and coordinate candidates through an authorized provider.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "experimental",
+      "supported_operations": [
+        "forward_geocode",
+        "reverse_geocode",
+        "rank_candidates",
+        "cache_lookup",
+        "assess_location",
+        "provider_fallback"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "information_acquisition",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [
+        "Live acquisition requires explicit provider authorization and budget."
+      ],
+      "purpose": "Acquire and preserve source artifacts through approved providers.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "local",
+        "replay",
+        "live",
+        "direct_retrieve"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "information_discovery",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [],
+      "purpose": "Develop and refine project-guided source discovery strategies.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "plan_queries",
+        "scout_local_terminology",
+        "rank_sources",
+        "track_search_attempts",
+        "table_as_search"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "gap_id": {
+              "anyOf": [
+                {
+                  "pattern": "^gap-[a-f0-9]{20}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Gap Id"
+            },
+            "source_limit": {
+              "default": 3,
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Source Limit",
+              "type": "integer"
+            }
+          },
+          "title": "AcquisitionBriefConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "holdings": [
+            "holdings_catalog"
+          ],
+          "plan": [
+            "coverage_plan"
+          ],
+          "probe_output": [
+            "resource_probe"
+          ],
+          "source_export": [
+            "source_catalog"
+          ]
+        },
+        "optional_inputs": [
+          "holdings",
+          "probe_output",
+          "source_export"
+        ],
+        "outputs": {
+          "brief": "acquisition_brief"
+        }
+      },
+      "capability_family": "scientific_artifact_adapters",
+      "capability_id": "inventory_acquisition_brief",
+      "dependencies": [
+        "explicitly authorized acquisition provider"
+      ],
+      "execution_modes": [
+        "artifact_workflow",
+        "operator_cli"
+      ],
+      "expansion_phase": "I",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Research one measured gap and preserve source and access records",
+      "requires_provider": true,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "inventory brief"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Used a bounded fictional replay provider, resumed the workflow, and reviewed and exported its brief.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_reviewed_replay_brief_binds_coverage_artifact_and_resumes"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "$defs": {
+            "AuditField": {
+              "additionalProperties": false,
+              "properties": {
+                "comparison": {
+                  "default": "exact",
+                  "enum": [
+                    "exact",
+                    "normalized_text",
+                    "numeric"
+                  ],
+                  "title": "Comparison",
+                  "type": "string"
+                },
+                "field": {
+                  "minLength": 1,
+                  "title": "Field",
+                  "type": "string"
+                },
+                "observation_attribute": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Observation Attribute"
+                },
+                "tolerance": {
+                  "anyOf": [
+                    {
+                      "minimum": 0.0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "default": "0",
+                  "title": "Tolerance"
+                },
+                "unit": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Unit"
+                }
+              },
+              "required": [
+                "field"
+              ],
+              "title": "AuditField",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "entity_to_record": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 10000,
+              "title": "Entity To Record",
+              "type": "object"
+            },
+            "fields": {
+              "items": {
+                "$ref": "#/$defs/AuditField"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "title": "Fields",
+              "type": "array"
+            },
+            "record_id_field": {
+              "minLength": 1,
+              "title": "Record Id Field",
+              "type": "string"
+            },
+            "row_schema": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Row Schema"
+            }
+          },
+          "required": [
+            "record_id_field",
+            "fields"
+          ],
+          "title": "AuditPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "inventory": [
+            "scientific_dataset"
+          ],
+          "reviewed_run": [
+            "reviewed_observations"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "scientific_audit"
+        }
+      },
+      "capability_family": "scientific_artifact_adapters",
+      "capability_id": "inventory_audit",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow",
+        "operator_cli"
+      ],
+      "expansion_phase": "I",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Compare inventory fields against accepted observations",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "inventory audit"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Audited a fictional inventory against a reviewed, same-project observation run.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_audit_consumes_a_reviewed_reference_from_the_same_project"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "default": 5,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          "title": "CoveragePlanningConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "coverage_summary": [
+            "coverage_summary"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "plan": "coverage_plan"
+        }
+      },
+      "capability_family": "scientific_artifact_adapters",
+      "capability_id": "inventory_coverage_planning",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow",
+        "operator_cli"
+      ],
+      "expansion_phase": "I",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Prioritize gaps using exported eligible and labeled counts",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "inventory plan"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Passed a plan from fictional coverage counts to a downstream capability.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_reviewed_replay_brief_binds_coverage_artifact_and_resumes"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "language_identification",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [],
+      "purpose": "Identify the language of scientific evidence without changing its content.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "identify",
+        "identify_spans"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "$defs": {
+            "RasterSamplePoint": {
+              "additionalProperties": false,
+              "properties": {
+                "point_id": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "title": "Point Id",
+                  "type": "string"
+                },
+                "x": {
+                  "anyOf": [
+                    {
+                      "maximum": 1000000000000.0,
+                      "minimum": -1000000000000.0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "title": "X"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "maximum": 1000000000000.0,
+                      "minimum": -1000000000000.0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "title": "Y"
+                }
+              },
+              "required": [
+                "point_id",
+                "x",
+                "y"
+              ],
+              "title": "RasterSamplePoint",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "grid_crs": {
+              "pattern": "^EPSG:[0-9]{4,6}$",
+              "title": "Grid Crs",
+              "type": "string"
+            },
+            "sample_points": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/RasterSamplePoint"
+              },
+              "maxItems": 200,
+              "title": "Sample Points",
+              "type": "array"
+            }
+          },
+          "required": [
+            "grid_crs"
+          ],
+          "title": "RasterSpatialConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "raster": [
+            "raster_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "raster_analysis"
+        }
+      },
+      "capability_family": "extended_scientific_operators",
+      "capability_id": "raster_spatial_analysis",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "IV",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Bounded ASCII grids only. No reprojection, TIFF, clipping, or zonal statistics."
+      ],
+      "purpose": "Inspect a bounded ASCII raster and sample declared coordinates in its grid CRS",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "grid inspection and cell sampling"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Verified same-CRS point sampling and ASCII-grid artifact round trip.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "enum": [
+                "simple_random",
+                "stratified_random",
+                "systematic",
+                "targeted"
+              ],
+              "title": "Method",
+              "type": "string"
+            },
+            "sample_size": {
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Sample Size",
+              "type": "integer"
+            },
+            "seed": {
+              "maximum": 18446744073709551615,
+              "minimum": 0,
+              "title": "Seed",
+              "type": "integer"
+            },
+            "stratum_field": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Stratum Field"
+            },
+            "target_population": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Target Population",
+              "type": "string"
+            },
+            "unit_id_field": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Unit Id Field",
+              "type": "string"
+            }
+          },
+          "required": [
+            "method",
+            "target_population",
+            "seed",
+            "unit_id_field",
+            "sample_size"
+          ],
+          "title": "SamplingPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "frame": [
+            "scientific_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "sample": "scientific_sampling_report"
+        }
+      },
+      "capability_family": "extended_scientific_operators",
+      "capability_id": "sampling_design",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "IV",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Probability statements concern the declared supplied frame."
+      ],
+      "purpose": "Draw a reproducible bounded sample from an explicit frame",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "random, stratified, systematic, or targeted selection"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Reproduced a seeded stratified sample for the same input frame.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "description": "Propose exact-name correspondences for review.",
+          "properties": {},
+          "title": "MappingPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "source_profile": [
+            "dataset_profile"
+          ],
+          "source_semantics": [
+            "dataset_semantic_assessment"
+          ],
+          "target_schema": [
+            "scientific_schema"
+          ]
+        },
+        "optional_inputs": [
+          "source_semantics"
+        ],
+        "outputs": {
+          "mapping": "schema_mapping"
+        }
+      },
+      "capability_family": "dataset_intelligence",
+      "capability_id": "schema_mapping",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "II",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Exact names and documented matching definitions give tentative candidates."
+      ],
+      "purpose": "Propose exact-name field correspondences for scientific review",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "propose field mappings"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "injected_reasoning_integration",
+          "observation": "Preserved a tentative documented correspondence for review.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_dataset_discovery_stages_a_bounded_harmonized_sample"
+        }
+      ],
+      "verification_status": "injected_reasoning_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "$defs": {
+            "MeasureBinding": {
+              "additionalProperties": false,
+              "properties": {
+                "definition": {
+                  "maxLength": 1000,
+                  "minLength": 1,
+                  "title": "Definition",
+                  "type": "string"
+                },
+                "definition_field": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "title": "Definition Field",
+                  "type": "string"
+                },
+                "quantity": {
+                  "maxLength": 1000,
+                  "minLength": 1,
+                  "title": "Quantity",
+                  "type": "string"
+                },
+                "quantity_field": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "title": "Quantity Field",
+                  "type": "string"
+                },
+                "unit": {
+                  "maxLength": 1000,
+                  "minLength": 1,
+                  "title": "Unit",
+                  "type": "string"
+                },
+                "unit_field": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "title": "Unit Field",
+                  "type": "string"
+                },
+                "value_field": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "title": "Value Field",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value_field",
+                "quantity_field",
+                "quantity",
+                "unit_field",
+                "unit",
+                "definition_field",
+                "definition"
+              ],
+              "title": "MeasureBinding",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "compatibility_fields": {
+              "default": [],
+              "items": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 16,
+              "title": "Compatibility Fields",
+              "type": "array"
+            },
+            "denominator": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MeasureBinding"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "dependence_key_fields": {
+              "default": [],
+              "items": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 16,
+              "title": "Dependence Key Fields",
+              "type": "array"
+            },
+            "disjoint_members_declared": {
+              "default": false,
+              "title": "Disjoint Members Declared",
+              "type": "boolean"
+            },
+            "group_fields": {
+              "items": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 16,
+              "title": "Group Fields",
+              "type": "array"
+            },
+            "measure": {
+              "$ref": "#/$defs/MeasureBinding"
+            },
+            "member_key_fields": {
+              "items": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "title": "Member Key Fields",
+              "type": "array"
+            },
+            "missing_policy": {
+              "default": "abstain",
+              "enum": [
+                "abstain",
+                "omit"
+              ],
+              "title": "Missing Policy",
+              "type": "string"
+            },
+            "operation": {
+              "enum": [
+                "sum",
+                "count",
+                "mean",
+                "weighted_mean",
+                "pooled_ratio"
+              ],
+              "title": "Operation",
+              "type": "string"
+            },
+            "output_precision": {
+              "default": 34,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Output Precision",
+              "type": "integer"
+            },
+            "scientific_rationale": {
+              "maxLength": 1000,
+              "minLength": 1,
+              "title": "Scientific Rationale",
+              "type": "string"
+            },
+            "sheet_name": {
+              "anyOf": [
+                {
+                  "maxLength": 31,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sheet Name"
+            },
+            "weight": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MeasureBinding"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "operation",
+            "measure",
+            "scientific_rationale",
+            "group_fields",
+            "member_key_fields"
+          ],
+          "title": "ScientificAggregationConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "dataset": [
+            "scientific_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "scientific_aggregation_report"
+        }
+      },
+      "capability_family": "scientific_synthesis_and_assessment",
+      "capability_id": "scientific_aggregation",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "III",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Aggregate explicitly compatible scientific values with operand lineage",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "count, sum, mean, weighted mean, or pooled ratio"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Executed an approved mean and abstained for incomplete evidence.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_release_comparison_and_fitness_on_a_bounded_profile"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "scientific_validation",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [
+        "Automated validation produces draft decisions and never authoritative approval."
+      ],
+      "purpose": "Assess semantic evidence support and project scientific policy.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "technical",
+        "verify_quote",
+        "semantic",
+        "abstain"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "as_of": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "As Of"
+            },
+            "max_relationships": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Max Relationships",
+              "type": "integer"
+            }
+          },
+          "title": "SourceRelationshipConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "evidence": [
+            "feasibility_evidence"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "source_relationship_report"
+        }
+      },
+      "capability_family": "scientific_synthesis_and_assessment",
+      "capability_id": "source_relationship_assessment",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "III",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Uses declared links and citations. Source independence remains unverified."
+      ],
+      "purpose": "Trace explicit documentary relationships while preserving unresolved independence",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "report documented relationships"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Preserved typed documentary relationships and reviewed evidence references.",
+          "reference": "tests/integration/test_scientific_assessment_workflows.py::test_persisted_documentary_assessments_preserve_conflict_and_review_scope"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "spatial_coverage_planning",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [
+        "Vector square-grid coverage only; raster, terrain, routing, and geocoding are unsupported.",
+        "Antimeridian-crossing and unsupported polar study areas are rejected.",
+        "Cell coverage is a sampling criterion and does not establish representativeness."
+      ],
+      "purpose": "Measure deterministic vector coverage and rank bounded geographic gaps.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "generate_cells",
+        "assign_observations",
+        "measure_coverage",
+        "rank_spatial_gaps"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "spatial_resolution",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [
+        "The initial deterministic implementation supports controlled WGS84 fixtures."
+      ],
+      "purpose": "Associate observations with geographic context and uncertainty.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "validate_coordinates",
+        "point_in_polygon"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "max_cells": {
+              "default": 2000,
+              "maximum": 4000,
+              "minimum": 1,
+              "title": "Max Cells",
+              "type": "integer"
+            },
+            "max_pdf_pages": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Max Pdf Pages",
+              "type": "integer"
+            },
+            "row_end": {
+              "anyOf": [
+                {
+                  "maximum": 10000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Row End"
+            },
+            "row_start": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Row Start",
+              "type": "integer"
+            },
+            "sheet_name": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sheet Name"
+            }
+          },
+          "title": "StructuredTableConfig",
+          "type": "object"
+        },
+        "inputs": {
+          "document": [
+            "source_document"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "table": "structured_scientific_table"
+        }
+      },
+      "capability_family": "extended_scientific_operators",
+      "capability_id": "structured_table_extraction",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "IV",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Sparse XLS/XLSX cells and heuristic ruled text-PDF candidates. Headers, units, and footnotes require scientific review."
+      ],
+      "purpose": "Preserve workbook cells and bounded PDF candidate tables for scientific review",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "extract spreadsheet cells or ruled PDF candidates"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_standalone",
+          "observation": "Extracted sparse workbook cells and a ruled PDF candidate with source positions.",
+          "reference": "tests/evidence/test_document_workflow_adapters.py"
+        }
+      ],
+      "verification_status": "deterministic_standalone",
+      "version": "1.0.0"
+    },
+    {
+      "capability_family": "observation_collection",
+      "capability_id": "task_planning",
+      "dependencies": [],
+      "execution_modes": [],
+      "integration_status": "legacy_registry",
+      "limitations": [],
+      "purpose": "Decompose bounded scientific objectives into explicit tasks.",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": false,
+      "status": "implemented",
+      "supported_operations": [
+        "compile_workflow",
+        "bind_task_variables"
+      ],
+      "validation_requirements": [
+        "Validate typed input and output contracts.",
+        "Retain observable execution metadata."
+      ],
+      "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "applicability_basis": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Applicability Basis",
+              "type": "string"
+            },
+            "operator": {
+              "enum": [
+                "sum",
+                "difference",
+                "product",
+                "ratio"
+              ],
+              "title": "Operator",
+              "type": "string"
+            }
+          },
+          "required": [
+            "operator",
+            "applicability_basis"
+          ],
+          "title": "UncertaintyPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "intervals": [
+            "interval_estimates"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "uncertainty_report"
+        }
+      },
+      "capability_family": "extended_scientific_operators",
+      "capability_id": "uncertainty_propagation",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "IV",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Two-operand exact intervals. No probabilistic or covariance models."
+      ],
+      "purpose": "Propagate explicit intervals through approved simple arithmetic",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "interval arithmetic"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Computed exact interval division and abstained for a denominator containing zero.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "analysis_crs": {
+              "pattern": "^EPSG:[0-9]{4,6}$",
+              "title": "Analysis Crs",
+              "type": "string"
+            },
+            "max_pairs": {
+              "default": 5000,
+              "maximum": 20000,
+              "minimum": 1,
+              "title": "Max Pairs",
+              "type": "integer"
+            },
+            "operation": {
+              "enum": [
+                "intersection",
+                "point_in_polygon"
+              ],
+              "title": "Operation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation",
+            "analysis_crs"
+          ],
+          "title": "VectorPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "left": [
+            "geographic_dataset"
+          ],
+          "right": [
+            "geographic_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "report": "vector_spatial_report"
+        }
+      },
+      "capability_family": "extended_scientific_operators",
+      "capability_id": "vector_spatial_analysis",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "IV",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Polygon intersection and point membership in supported projected CRS."
+      ],
+      "purpose": "Measure compatible polygon intersection or find point membership",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "intersection or point-in-polygon"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Verified a point correspondence, missing geometry, and an unmatched feature.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    }
+  ],
+  "expansion_plan": "docs/capability_expansion.md",
+  "formulation_rehearsals": [
+    {
+      "acquisition_dispatches": 0,
+      "backend": "Codex CLI 0.147.0",
+      "diagnostic": "Codex returned a structured response with a launch authorization question and four bindings that used capability port or artifact type names where the workflow required different names.",
+      "elapsed_measurement": "monotonic_clock",
+      "elapsed_seconds": 15.063,
+      "execution_performed": false,
+      "formulation_result": "unresolved",
+      "level": "actual_reasoning_rehearsal",
+      "model": "Codex CLI default, unpinned",
+      "offline_diagnosis": "runs/capability-expansion-20261203T131646Z-597da62e/offline-diagnosis.json",
+      "output_scope": "Fictional two-operation coverage planning and acquisition brief proposal.",
+      "preview_compiled": false,
+      "proposed_capabilities": [
+        "inventory_coverage_planning",
+        "inventory_acquisition_brief"
+      ],
+      "reasoning_dispatches": 1,
+      "reasoning_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 13371,
+        "output_tokens": 642
+      },
+      "record": "runs/capability-expansion-20261203T131646Z-597da62e/provenance.json",
+      "record_type": "ignored_local_run",
+      "tool_budget": 0
+    },
+    {
+      "acquisition_dispatches": 0,
+      "backend": "Codex CLI 0.147.0",
+      "diagnostic": "The proposal passed validation and compiled to artifact input binding, gap ranking, and human review.",
+      "draft_package_sha256": "6fd0654fb269dd49079b17ba870ae10c8c18c21faa8f1fb2234e3bdb30f1810b",
+      "elapsed_measurement": "estimated_from_log_timestamps",
+      "elapsed_seconds": 5.414,
+      "execution_performed": false,
+      "formulation_result": "draft_validated",
+      "level": "actual_reasoning_rehearsal",
+      "model": "Codex CLI default, unpinned",
+      "offline_execution": "runs/capability-expansion-20261203T131932Z-e040f10e/offline-execution/provenance.json",
+      "output_scope": "Fictional single-operation coverage plan with a worked binding example in the prompt.",
+      "preview_compiled": true,
+      "proposed_capabilities": [
+        "inventory_coverage_planning"
+      ],
+      "reasoning_dispatches": 1,
+      "reasoning_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 13589,
+        "output_tokens": 138
+      },
+      "record": "runs/capability-expansion-20261203T131932Z-e040f10e/provenance.json",
+      "record_type": "ignored_local_run",
+      "tool_budget": 0
+    }
+  ],
+  "historical_verification_ledgers": [
+    "docs/phase_iii_completion_ledger.json",
+    "docs/phase_iv_completion_ledger.json"
+  ],
+  "interpretation": {
+    "actual_reasoning_rehearsal": "A real backend request against fictional task metadata. These tasks differ in complexity.",
+    "deterministic_integration": "An exercised local path using developer-authored fictional fixtures.",
+    "deterministic_standalone": "An exercised capability using developer-authored local fixtures independently of workflow orchestration.",
+    "independent_scientific_adjudication": "Independent scientific adjudication has not been performed for these expansion checks.",
+    "injected_reasoning_integration": "An exercised local path using synthetic replay and a controlled model response.",
+    "status": "Implementation availability reported by the current registry.",
+    "verification_status": "The registry's own qualification, when recorded."
+  },
+  "offline_execution_followups": [
+    {
+      "acquisition_dispatches": 0,
+      "already_at_target_count": 1,
+      "approval_scope": "bounded offline pilot",
+      "capability_id": "inventory_coverage_planning",
+      "excluded_empty_area_count": 1,
+      "expected_and_observed_ranked_shortfalls": [
+        12,
+        7,
+        6,
+        4
+      ],
+      "export_after_review": true,
+      "fixture_rows": 7,
+      "generated_package_used_without_edits": true,
+      "level": "deterministic_integration",
+      "reasoning_dispatches": 0,
+      "record": "runs/capability-expansion-20261203T131932Z-e040f10e/offline-execution/provenance.json",
+      "remaining_gap_count": 1,
+      "workflow_completed": true
+    }
+  ],
+  "planned_capabilities": [
+    {
+      "capability_id": "visual_evidence_extraction",
+      "expansion_phase": "IV",
+      "purpose": "Use an approved multimodal route for visual evidence.",
+      "status": "planned"
+    }
+  ],
+  "regenerate_command": "uv run python scripts/capability_inventory.py",
+  "registry_source": "src/hikari/core/capability_registry.py",
+  "schema_version": "1.0"
+}

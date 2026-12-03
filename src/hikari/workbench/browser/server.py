@@ -22,10 +22,13 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
+from hikari.application.artifact_runs import ARTIFACT_MEDIA_SUFFIX, ArtifactResource, ArtifactReview
 from hikari.compiler.models import ScientificTask
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
+from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.initialization.artifact_formulation import ArtifactFormulationRequest
 from hikari.initialization.elicitation_cli import session_view
 from hikari.initialization.elicitation_models import (
     MAX_INTAKE_RESOURCES, Deliverable, Id, IntakeInput, IntakeResource, ProjectConventions, Role, ScientistResponse, WorkflowStage,
@@ -86,6 +89,17 @@ class RunRequest(WireModel):
     row_quota: int | None = Field(default=None, ge=1, strict=True)
     geocoding_contact: str = Field(default="", max_length=240)
     geocoding_authorized: bool = False
+
+
+class ArtifactProposalRequest(ArtifactFormulationRequest):
+    request_id: UUID
+    authorized: Literal[True]
+
+
+class ArtifactRunRequest(WireModel):
+    request_id: UUID
+    digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    reasoning_authorized: bool = Field(default=False, strict=True)
 
 
 class RevisionRequest(WireModel):
@@ -304,6 +318,27 @@ async def _multipart(
         return metadata, tuple(uploads)
 
 
+async def _artifact_multipart(request: Request) -> tuple[ArtifactRunRequest, dict[str, ArtifactResource]]:
+    formats = {suffix: media_type for media_type, suffix in ARTIFACT_MEDIA_SUFFIX.items()}
+    formats.update({".ndjson": "application/x-ndjson", ".jpeg": "image/jpeg", ".htm": "text/html"})
+    resources = {}
+    async with request.form(max_files=20, max_fields=1, max_part_size=64_000) as form:
+        fields = form.getlist("metadata")
+        if len(fields) != 1 or not isinstance(fields[0], str):
+            raise ValueError("Provide the artifact run metadata.")
+        metadata = ArtifactRunRequest.model_validate_json(fields[0])
+        for key, item in form.multi_items():
+            if key == "metadata":
+                continue
+            if not re.fullmatch(IDENTIFIER_PATTERN, key) or key in resources or not isinstance(item, UploadFile):
+                raise ValueError("Provide one file for each declared artifact input.")
+            media_type = formats.get(Path(item.filename or "").suffix.lower())
+            if media_type is None:
+                raise ValueError("Choose a supported artifact input format.")
+            resources[key] = ArtifactResource(content=await item.read(MAX_FILE_BYTES + 1), media_type=media_type)
+        return metadata, resources
+
+
 def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> Starlette:
     workspace = Workspace(root, backend_factory)
 
@@ -330,6 +365,13 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         if any(item["state"] in {"queued", "running"} for item in job_store(request).for_project(job_scope(request, project_id))):
             raise ValueError("Wait for the active project job to finish.")
 
+    def artifact_job_scope(request: Request) -> str:
+        return "artifact:" + job_scope(request, request.path_params["project_id"])
+
+    def ensure_artifact_idle(request: Request) -> None:
+        if any(item["state"] in {"queued", "running"} for item in job_store(request).for_project(artifact_job_scope(request))):
+            raise ValueError("Wait for the active artifact workflow job to finish.")
+
     def require_current_scope(project_id: str, package: ProjectPackage) -> None:
         scope = package.extensions.get("scientific_intent", {})
         if not scope:
@@ -354,6 +396,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         assets = {
             "app.css": (STATIC / "app.css", "text/css"),
             "app.js": (STATIC / "app.js", "text/javascript"),
+            "artifact-workbench.mjs": (STATIC / "artifact-workbench.mjs", "text/javascript"),
             "workflow-diagram.mjs": (STATIC / "workflow-diagram.mjs", "text/javascript"),
             "upload-files.mjs": (STATIC / "upload-files.mjs", "text/javascript"),
             "intake-conversation.mjs": (STATIC / "intake-conversation.mjs", "text/javascript"),
@@ -420,6 +463,75 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
     async def approved_workflows(_: Request) -> Response:
         return JSONResponse(await run_in_threadpool(workspace.approved_workflows))
+
+    async def artifact_details(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        return JSONResponse({
+            **scoped(request, project_id).artifact_details(project_id),
+            "jobs": job_store(request).for_project(artifact_job_scope(request)),
+        })
+
+    async def artifact_propose(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        target = scoped(request, project_id)
+        target.project(project_id)
+        payload = ArtifactProposalRequest.model_validate_json(await request.body())
+        brief = ArtifactFormulationRequest.model_validate(payload.model_dump(exclude={"request_id", "authorized"}))
+
+        def execute(progress: Any) -> dict[str, Any]:
+            progress("Planning and compiling artifact operations")
+            return target.propose_artifact(project_id, brief, authorized=payload.authorized)
+
+        job = job_store(request).submit(artifact_job_scope(request), f"artifact-propose-{payload.request_id.hex}",
+                                        "artifact-propose", execute)
+        return JSONResponse(job, status_code=202)
+
+    async def artifact_job(request: Request) -> Response:
+        return JSONResponse(job_store(request).get(artifact_job_scope(request), request.path_params["job_id"]))
+
+    async def artifact_approve(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        payload = ApprovalRequest.model_validate(await request.json())
+        ensure_artifact_idle(request)
+        scoped(request, project_id).approve_artifact(project_id, payload.digest, actor=payload.actor,
+                                                     rationale=payload.rationale, pilot=payload.pilot)
+        return JSONResponse({"digest": payload.digest})
+
+    async def artifact_run(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        target = scoped(request, project_id)
+        target.project(project_id)
+        payload, resources = await _artifact_multipart(request)
+        run_id = f"artifact-run-{payload.request_id.hex}"
+
+        def execute(progress: Any) -> dict[str, Any]:
+            progress("Running the approved artifact workflow")
+            return target.run_artifact(project_id, run_id, payload.digest, resources, reasoning_authorized=payload.reasoning_authorized)
+
+        return JSONResponse(job_store(request).submit(artifact_job_scope(request), run_id, "artifact-run", execute), status_code=202)
+
+    async def artifact_run_details(request: Request) -> Response:
+        project_id, run_id = (request.path_params[key] for key in ("project_id", "run_id"))
+        return JSONResponse(scoped(request, project_id).artifact_run_details(project_id, run_id))
+
+    async def artifact_item(request: Request) -> Response:
+        project_id, run_id, artifact_id = (request.path_params[key] for key in ("project_id", "run_id", "artifact_id"))
+        return JSONResponse({"data": scoped(request, project_id).artifact_content(project_id, run_id, artifact_id)})
+
+    async def artifact_review(request: Request) -> Response:
+        project_id, run_id = (request.path_params[key] for key in ("project_id", "run_id"))
+        ensure_artifact_idle(request)
+        decision = ArtifactReview.model_validate(await request.json())
+        return JSONResponse(scoped(request, project_id).review_artifact_run(project_id, run_id, decision))
+
+    async def artifact_export(request: Request) -> Response:
+        project_id, run_id, deliverable = (request.path_params[key] for key in ("project_id", "run_id", "deliverable"))
+        if not re.fullmatch(IDENTIFIER_PATTERN, deliverable):
+            raise KeyError("Artifact deliverable not found.")
+        content, media_type = scoped(request, project_id).export_artifact(project_id, run_id, deliverable)
+        suffix = ARTIFACT_MEDIA_SUFFIX[media_type]
+        return Response(content, media_type=media_type,
+                        headers={"Content-Disposition": f'attachment; filename="{deliverable}{suffix}"'})
 
     async def run_preview(request: Request) -> Response:
         project_id = request.path_params["project_id"]
@@ -890,6 +1002,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
     project = "/api/projects/{project_id}"
     workflow = project + "/runs/{run_id}"
+    artifacts = project + "/artifacts"
+    artifact_flow = artifacts + "/runs/{run_id}"
     return Starlette(
         lifespan=lifespan,
         middleware=[Middleware(LoopbackGuard)],
@@ -911,6 +1025,15 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route(project + "/jobs/{job_id}", job_status),
             Route(project + "/jobs/{job_id}/activity", run_activity),
             Route(project + "/run-preview", run_preview),
+            Route(artifacts, artifact_details),
+            Route(artifacts + "/propose", artifact_propose, methods=["POST"]),
+            Route(artifacts + "/approve", artifact_approve, methods=["POST"]),
+            Route(artifacts + "/jobs/{job_id}", artifact_job),
+            Route(artifacts + "/runs", artifact_run, methods=["POST"]),
+            Route(artifact_flow, artifact_run_details),
+            Route(artifact_flow + "/items/{artifact_id}", artifact_item),
+            Route(artifact_flow + "/review", artifact_review, methods=["POST"]),
+            Route(artifact_flow + "/export/{deliverable}", artifact_export),
             Route(project + "/revision", revise, methods=["POST"]),
             Route(project + "/clarify", clarify, methods=["POST"]),
             Route(project + "/confirm-rule", confirm_rule, methods=["POST"]),

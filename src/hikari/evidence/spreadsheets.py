@@ -73,8 +73,9 @@ def parse_workbook(
         total_cells = 0
         for sheet_index, sheet_name in enumerate(workbook.sheet_names):
             sheet = workbook.get_sheet_by_index(sheet_index)
-            rows = int(sheet.height)
-            columns = int(sheet.width)
+            end = sheet.end
+            rows = int(end[0]) + 1 if end is not None else 0
+            columns = int(end[1]) + 1 if end is not None else 0
             if rows > policy.max_rows_per_sheet:
                 raise ValueError("workbook exceeds row limit")
             if columns > policy.max_columns_per_sheet:
@@ -85,8 +86,10 @@ def parse_workbook(
             if sheet.merged_cell_ranges:
                 warnings.append("Sheet contains merged cells; tabular semantics require review.")
             populated = 0
+            # Calamine retains leading rows in iter_rows, but crops leading columns.
+            first_column = int(sheet.start[1]) + 1 if sheet.start is not None else 1
             for row_number, row in enumerate(sheet.iter_rows(), start=1):
-                for column_number, value in enumerate(row, start=1):
+                for column_number, value in enumerate(row, start=first_column):
                     total_cells += 1
                     if total_cells > policy.max_cells:
                         raise ValueError("workbook exceeds cell limit")

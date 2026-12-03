@@ -9,6 +9,8 @@
 
 The [scientific working-state architecture](scientific_working_state.md) describes how the approved package, scientific observations, and operational receipts remain distinct during multi-round collection. It also describes the compiled approval report and the optional reasoning-assisted strategy.
 
+The [capability expansion report](capability_expansion.md#implemented-architecture) describes the typed artifact-workflow path, how it shares the persistent runtime with the observation path, and where the two can exchange reviewed data. The [capability inventory](capability_inventory.json) records the registered operations and their verification status.
+
 ## Implemented substrate
 
 ```text

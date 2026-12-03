@@ -387,7 +387,8 @@ def verify_workflow_plan(
                         step_id=step.step_id)
             else:
                 finding("missing_capability", f"Provide an available implementation of {capability}.", step_id=step.step_id)
-        elif definition.status is CapabilityStatus.OPERATOR_ONLY and contract:
+        elif contract and (definition.status is CapabilityStatus.OPERATOR_ONLY or
+                           (definition.artifact_outputs and "operator_cli" in definition.execution_modes)):
             execution = "operator"
             command = f"hikari {definition.supported_operations[0]}"
         elif capability in order and contract:

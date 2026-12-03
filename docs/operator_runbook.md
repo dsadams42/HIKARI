@@ -266,6 +266,28 @@ and approve the local script, or run `chmod +x "Launch HIKARI.command"` once. Th
 is implemented and statically checked but has not yet been executed in the current Windows-only
 verification environment.
 
+### Artifact workflows
+
+In the browser, open a project and choose **Artifacts**. Describe the intended outcome, declare which resources you can supply, and select the expected deliverables. Review the brief and authorize bounded Codex processing when proposing a graph. Review the compiled operations, inputs, output bindings, and any capability gaps before approving a bounded pilot or recurring scientific use. Assign authorized files to the declared ports, run the workflow, and inspect its intermediate and terminal artifacts. Record a scientific decision and rationale before exporting accepted deliverables. Workbench execution currently supports local files and separately authorized reasoning. Use the CLI for replay acquisition.
+
+The commands below run the synthetic coverage example from the recorded Codex rehearsal. Run from the repository root in PowerShell, using a fresh workspace for each repetition. The example needs no live provider or backend authorization.
+
+```powershell
+$example = 'examples/artifact-workflows/coverage'
+$workspace = Join-Path 'runs' ('artifact-coverage-' + [guid]::NewGuid().ToString('N'))
+$preview = uv run hikari artifacts preview --package "$example/package.json" --task "$example/task.json" | ConvertFrom-Json
+$preview.operations | ConvertTo-Json -Depth 20
+uv run hikari artifacts approve --workspace $workspace --package "$example/package.json" --task "$example/task.json" --graph-digest $preview.graph_digest --actor operator --rationale 'Reviewed the fictional coverage ranking graph.'
+uv run hikari artifacts run --workspace $workspace --run-id garden --package "$example/package.json" --task "$example/task.json" --input "coverage_counts=$example/counts.csv" --max-operations 1
+uv run hikari artifacts status --workspace $workspace --run-id garden
+uv run hikari artifacts resume --workspace $workspace --run-id garden
+uv run hikari artifacts status --workspace $workspace --run-id garden
+uv run hikari artifacts review --workspace $workspace --run-id garden --accept --actor operator --rationale 'Checked the ranked gaps against the fictional counts.'
+uv run hikari artifacts export --workspace $workspace --run-id garden --deliverable ranked_for_review --destination "$workspace/reviewed-coverage.json"
+```
+
+The example ranks Pollen West, Fern Yard, Orchid House, and Moss Bed. Add `--pilot` to preview, approve and run when establishing a bounded pilot. For a replay workflow, supply `--replay-corpus PATH --max-acquisition-requests N` on both launch and resume while acquisition remains pending. For a reasoning-enabled workflow, grant `--authorize-external-transfer` separately where the bounded task context can be shared and set `--max-reasoning-calls` on launch. `--reject` records a rejection and prevents export. Source datasets remain unchanged.
+
 ### Manual setup and verification
 
 From the HIKARI repository root in PowerShell:

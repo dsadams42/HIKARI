@@ -235,3 +235,9 @@ decisions become scoped knowledge rules linked to the ledger. Proposals remain
 inspectable there. The compiler enforces the approved objective, task variable
 contract, pre-pilot blockers and pilot-only restrictions. See the
 [scientific intent contract](scientific_intent.md).
+
+## Artifact workflow extension
+
+Packages may declare `extensions.artifact_workflow` version `1.0`. The extension describes named input artifact types, steps with registered capability IDs, typed policies and named input bindings, and named terminal deliverables. Step dependencies include the producers of bound artifacts and any explicitly declared prerequisites. The compiler rejects unknown ports, incompatible types, capability gaps and cycles. Task predicates use the existing condition contract. Store a revised package version when changing scientific rules or bindings.
+
+The [coverage example](../examples/artifact-workflows/coverage/package.json) uses `coverage_counts` as a workflow input name and binds it to the `coverage_summary` capability port. Its `ranked_for_review` deliverable binds to the `plan` output of `rank_gaps`. The [capability inventory](capability_inventory.json) exposes current policy schemas and versions. The [runbook](operator_runbook.md#artifact-workflows) describes selection, compiled inspection, execution, review, and export.

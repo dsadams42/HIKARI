@@ -279,6 +279,17 @@ class WorkflowStore:
                 (state.value, error, _now(), run_id),
             )
 
+    def record_waiting_review(self, run_id: str, operation_id: str, decision: dict[str, Any]) -> bool:
+        """Persist one decision against an awaiting review operation."""
+        with self.database.transaction() as connection:
+            updated = connection.execute(
+                """UPDATE workflow_operations SET state = ?, output_json = ?, error = NULL, updated_at = ?
+                   WHERE run_id = ? AND operation_id = ? AND state = ?""",
+                (WorkflowState.COMPLETED.value, _json(decision), _now(), run_id, operation_id,
+                 WorkflowState.REQUIRES_HUMAN_INPUT.value),
+            )
+            return updated.rowcount == 1
+
     def attempt_count(self, run_id: str, operation_id: str) -> int:
         with self.database.connect() as connection:
             row = connection.execute(

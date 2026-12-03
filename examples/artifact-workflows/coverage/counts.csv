@@ -1,0 +1,8 @@
+dataset_version,area_id,area_label,attribute,total_eligible,labeled,target_coverage
+garden-r1,pollen-west,Pollen West,plant family,20,3,0.75
+garden-r1,fern-yard,Fern Yard,plant family,18,2,0.5
+garden-r1,orchid-house,Orchid House,plant family,10,2,0.8
+garden-r1,moss-bed,Moss Bed,plant family,12,2,0.5
+garden-r1,lichen-wall,Lichen Wall,plant family,10,2,0.5
+garden-r1,herb-bench,Herb Bench,plant family,10,5,0.5
+garden-r1,empty-plot,Empty Plot,plant family,0,0,0.5

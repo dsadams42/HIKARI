@@ -2,6 +2,17 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Generalized scientific capability expansion
+
+The [implementation report](docs/capability_expansion.md) and [capability inventory](docs/capability_inventory.json) track this expansion separately from the OASIS observation-collection baseline at `d501ae09a416eceb10a1a3348b433d6b2e61f86d`.
+
+- [x] Phase I integrated slice. Compile artifact graphs and execute the five existing operator capabilities through the shared runtime and review gate. Preserve the observation compiler path.
+- [x] Phase II integrated slice. Verify bounded replay acquisition, profiling, injected semantics, proposed schema mappings, harmonization and joins across two schemas. Exercise package approval and export.
+- [x] Phase III integrated slice. Compare dataset releases, preserve shared source relationships and conflicts, aggregate compatible values, abstain, and assess fitness against explicit criteria.
+- [x] Phase IV integrated slice. Verify bounded document routing, ruled PDF candidates and workbook cells, vector/raster operations, interval arithmetic, and seeded sampling.
+- [ ] Connect demonstration-led and hybrid induction to reviewed artifact package approval. Add live provider routing and a bounded artifact-aware collection controller.
+- [ ] Extend document layout interpretation and authorized OCR, spatial and uncertainty operators, and multimodal evidence extraction. Run independent scientific verification against an explicitly frozen version.
+
 ## Handheld Futurism workbench
 
 - [x] Apply Electronic Precision to the browser shell, shared controls, and new-project screen. Verify responsive layout and save a hybrid intake in Chromium.

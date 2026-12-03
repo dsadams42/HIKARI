@@ -1,0 +1,362 @@
+import json
+
+import pytest
+
+from hikari.acquisition.models import AcquisitionBudget
+from hikari.acquisition.replay import ReplayAcquisitionProvider
+from hikari.application.artifact_runs import ArtifactResource, ArtifactReview
+from hikari.application.services import EvidenceInput, ResearchApplication
+from hikari.backends.mock import MockReasoningBackend
+from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.core.contracts import ExecutionBudget
+from hikari.projects.models import ProjectPackage
+from hikari.workflow.models import WorkflowState
+
+
+TASK = ScientificTask(task_id="experiment", objective="Run a bounded scientific study.", parameters={})
+PILOT = ExecutionApproval.EXPERIMENTAL
+REVIEW = ArtifactReview(accepted=True, actor="synthetic-reviewer", rationale="Verified fixture outputs.")
+
+
+def json_resource(value, media_type="application/json"):
+    return ArtifactResource(content=json.dumps(value).encode(), media_type=media_type)
+
+
+def binding(source, port):
+    return {"source": source, "port": port}
+
+
+def step(identifier, capability, bindings, configuration=None):
+    return {"operation_id": identifier, "capability_id": capability,
+            "bindings": bindings, "configuration": configuration or {}}
+
+
+def package(steps, inputs, deliverables, *, project_id="synthetic-artifacts"):
+    capabilities = tuple(dict.fromkeys(item["capability_id"] for item in steps))
+    return ProjectPackage.model_validate({
+        "project_id": project_id, "package_version": "2.0.0", "name": "Synthetic study", "objective": TASK.objective,
+        "required_capabilities": capabilities, "ontology": {}, "output_schema": {"type": "object"},
+        "agents": [{"agent_id": "study", "purpose": "Run approved analysis", "instructions": "Use declared policies.",
+                    "capabilities": capabilities, "completion_criteria": ["Review the declared deliverables."]}],
+        "extensions": {"artifact_workflow": {"version": "1.0", "steps": steps, "inputs": inputs,
+                                             "deliverables": deliverables}},
+    })
+
+
+def app(path, respond=None):
+    return ResearchApplication(path, extraction_backend=MockReasoningBackend(respond or {}),
+                               allow_unregistered_experimental=True)
+
+
+def test_reviewed_replay_brief_binds_coverage_artifact_and_resumes(tmp_path):
+    pkg = package([
+        step("plan", "inventory_coverage_planning", {"coverage_summary": binding("input", "counts")}, {"limit": 1}),
+        step("brief", "inventory_acquisition_brief", {"plan": binding("plan", "plan")}, {"source_limit": 1}),
+    ], {"counts": "coverage_summary"}, {"brief": binding("brief", "brief")})
+    counts = ArtifactResource(media_type="text/csv", content=(
+        b"dataset_version,area_id,area_label,attribute,total_eligible,labeled,target_coverage\n"
+        b"v1,quill,Quill County,roof material,20,2,0.5\n"
+    ))
+    uri = "https://public.example/quill-survey"
+    corpus = tmp_path / "corpus.json"
+    corpus.write_text(json.dumps({"searches": {"roof material Quill County official report": [
+        {"uri": uri, "title": "Quill County roof material survey"},
+    ]}, "documents": {uri: {"media_type": "text/plain", "content": "Reports roof material by parcel."}}}))
+    provider = ReplayAcquisitionProvider(corpus, cache_root=tmp_path / "cache", budget=AcquisitionBudget(
+        max_requests=10, max_results=50, max_bytes=4 * 1024 * 1024,
+    ))
+    root = tmp_path / "research"
+    service = app(root).artifact_workflows
+    budget = ExecutionBudget(max_tool_calls=4)
+    with pytest.raises(ValueError, match="authorized acquisition provider"):
+        service.start(pkg, TASK, {"counts": counts}, run_id="study", approval=PILOT)
+    with pytest.raises(ValueError, match="authorized runtime resources"):
+        service.start(pkg, TASK, {"counts": counts.model_copy(update={"access": "evaluation_only"})},
+                      run_id="study", approval=PILOT, provider=provider, budget=budget)
+    assert service.start(pkg, TASK, {"counts": counts}, run_id="study", approval=PILOT,
+                         budget=budget, provider=provider, max_operations=2).state is WorkflowState.PARTIALLY_COMPLETED
+    service = app(root).artifact_workflows
+    run = service.resume("study", provider=provider)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert run.tool_calls == provider.budget.requests == 4
+    summary = service.inspect("study")
+    brief = summary["deliverables"]["brief"]
+    assert brief["input_ids"] == [run.operations["plan"].output["artifacts"]["plan"]]
+    assert brief["capability_version"] == "1.0.0"
+    with pytest.raises(ValueError, match="accepted"):
+        service.export("study", "brief")
+    assert service.review("study", decision=REVIEW).state is WorkflowState.COMPLETED
+    result = json.loads(app(root).artifact_workflows.export("study", "brief"))
+    assert result["gap"]["labels_needed"] == 8
+    assert result["candidates"][0]["artifact"]["source_uri"] == uri
+
+
+def test_boundary_and_feasibility_produce_distinct_reviewable_deliverables(tmp_path):
+    pkg = package([
+        step("compare", "boundary_release_comparison", {"baseline": binding("input", "old"),
+             "candidate": binding("input", "new")}, {"baseline_release": "2020", "candidate_release": "2025", "id_field": "id"}),
+        step("assess", "evidence_feasibility_assessment", {"evidence": binding("input", "reports")}, {
+            "objective": "Check evidence availability.", "as_of": "2025-01-03", "window_start": "2025-01-01",
+            "window_end": "2025-01-02", "area_ids": ["quill"],
+            "requirements": [{"requirement_id": "eligible", "quantity": "area", "unit": "km2"}],
+        }),
+    ], {"old": "geographic_dataset", "new": "geographic_dataset", "reports": "feasibility_evidence"}, {
+        "comparison": binding("compare", "report"), "crosswalk": binding("compare", "crosswalk"),
+        "staged": binding("compare", "staged_layer"), "feasibility": binding("assess", "report"),
+    })
+    layer = json_resource({"type": "FeatureCollection", "features": [{
+        "type": "Feature", "properties": {"id": "quill"},
+        "geometry": {"type": "Polygon", "coordinates": [[[10, 0], [11, 0], [11, 1], [10, 1], [10, 0]]]},
+    }]}, "application/geo+json")
+    service = app(tmp_path).artifact_workflows
+    result = service.start(pkg, TASK, {"old": layer, "new": layer, "reports": json_resource({"claims": [], "datasets": []})},
+                           run_id="study", approval=PILOT)
+    assert result.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert result.operations["compare"].output["artifacts"].keys() == {"report", "staged_layer", "crosswalk"}
+    service.review("study", decision=REVIEW)
+    assert json.loads(service.export("study", "crosswalk"))[0]["classification"] == "unchanged"
+    assert json.loads(service.export("study", "staged"))["type"] == "FeatureCollection"
+    assert json.loads(service.export("study", "feasibility"))["finding"] == "insufficient_evidence"
+
+
+def test_audit_consumes_a_reviewed_reference_from_the_same_project(tmp_path):
+    def extract(request):
+        return {"observations": [{"observation_id": "record-a", "entity_id": "station-a", "entity_type": "station",
+            "entity_label": "Station A", "attribute_id": "temperature", "value_json": "18", "unit": "C",
+            "evidence_fragment_ids": [request.context["evidence_fragments"][0]["fragment_id"]],
+            "missing_reason": "", "conflict_group": "", "geographic_context_json": "{}"}]}
+
+    application = app(tmp_path, extract)
+    previous = ProjectPackage.model_validate({
+        "project_id": "synthetic-artifacts", "package_version": "1.0.0", "name": "Reference", "objective": TASK.objective,
+        "required_capabilities": ["evidence_extraction", "scientific_validation"], "ontology": {},
+        "output_schema": {"type": "object"}, "agents": [{"agent_id": "read", "purpose": "Read station values",
+        "instructions": "Cite actual evidence.", "capabilities": ["evidence_extraction"],
+        "completion_criteria": ["Review output."]}], "validation_policy": {
+            "policy_id": "check", "version": "1.0.0", "semantic_validation_required": False,
+        },
+    })
+    result = application.execute_local(previous, TASK, (EvidenceInput(source_uri="https://public.example/report",
+        media_type="text/plain", content=b"Station A recorded 18 C."),), run_id="reference", approval=PILOT)
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    application.review.accept(application.observations()[0].observation_id, reviewer_id="reviewer", rationale="Checked source.")
+    assert application.resume("reference", human_input={"human-review": {"approved_for_review": True}}).state is WorkflowState.COMPLETED
+    stages = [step("audit", "inventory_audit", {"inventory": binding("input", "records"),
+              "reviewed_run": binding("input", "reference")}, {"record_id_field": "id", "fields": [
+                  {"field": "temperature", "comparison": "numeric", "unit": "C"},
+              ]})]
+    inputs = {"records": "scientific_dataset", "reference": "reviewed_observations"}
+    delivery = {"audit": binding("audit", "report")}
+    resources = {"records": json_resource([{"id": "station-a", "temperature": 16}]),
+                 "reference": json_resource({"run_id": "reference"})}
+    service = application.artifact_workflows
+    bad = service.start(package(stages, inputs, delivery, project_id="unrelated"), TASK, resources,
+                        run_id="wrong-scope", approval=PILOT)
+    assert bad.operations["audit"].state is WorkflowState.TERMINAL_FAILURE
+    assert "in this project" in bad.operations["audit"].error
+    result = service.start(package(stages, inputs, delivery), TASK, resources, run_id="audit", approval=PILOT)
+    assert result.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    service.review("audit", decision=REVIEW)
+    finding = json.loads(service.export("audit", "audit"))["findings"][0]
+    assert finding["verdict"] == "contradicted" and finding["suggested_value"] == 18
+
+
+@pytest.mark.parametrize(("area", "attribute", "source", "target", "unit_in", "unit_out", "expected"), [
+    ("Quill County", "length", "height_cm", "height", "cm", "m", 1.25),
+    ("Tern Basin", "rainfall", "rainfall_cm", "rainfall", "cm", "mm", 1250),
+])
+def test_dataset_discovery_stages_a_bounded_harmonized_sample(
+    tmp_path, area, attribute, source, target, unit_in, unit_out, expected,
+):
+    uri = "https://public.example/bounded-dataset"
+    schema = {"fields": [{"field": target, "data_type": "number", "definition": target, "unit": unit_out}]}
+    pkg = package([
+        step("plan", "inventory_coverage_planning", {"coverage_summary": binding("input", "counts")}),
+        step("brief", "inventory_acquisition_brief", {"plan": binding("plan", "plan")}, {"source_limit": 1}),
+        step("access", "dataset_access_assessment", {"brief": binding("brief", "brief")}, {"approved_endpoint": uri}),
+        step("profile", "dataset_profiling", {"dataset": binding("access", "sample")}),
+        step("semantics", "dataset_semantic_assessment", {"profile": binding("profile", "profile"),
+             "documentation": binding("input", "dictionary")}, {"intended_use": "stage a sample", "fields": [source]}),
+        step("map", "schema_mapping", {"source_profile": binding("profile", "profile"),
+             "target_schema": binding("input", "target"), "source_semantics": binding("semantics", "assessment")}),
+        step("stage", "dataset_harmonization", {"dataset": binding("access", "sample")}, {
+            "target_schema": schema, "mappings": [{"source": source, "target": target, "source_unit": unit_in,
+                "transform": "unit_conversion", "scientific_basis": "The fixture measures the target quantity."}],
+        }),
+    ], {"counts": "coverage_summary", "target": "scientific_schema", "dictionary": "data_dictionary"}, {
+        "stage": binding("stage", "dataset"), "sample": binding("access", "sample"),
+        "access": binding("access", "assessment"), "mapping": binding("map", "mapping"),
+    })
+    content = f"id,{source}\n1,125\n2,\n"
+    corpus = tmp_path / "corpus.json"
+    corpus.write_text(json.dumps({"searches": {f"{attribute} {area} official report": [
+        {"uri": uri, "title": f"{area} {attribute} sample"},
+    ]}, "documents": {uri: {"media_type": "text/csv", "content": content}}}))
+    provider = ReplayAcquisitionProvider(corpus, cache_root=tmp_path / "cache", budget=AcquisitionBudget(
+        max_requests=5, max_results=50, max_bytes=4 * 1024 * 1024,
+    ))
+    counts = ArtifactResource(media_type="text/csv", content=(
+        "dataset_version,area_id,area_label,attribute,total_eligible,labeled,target_coverage\n"
+        f"v1,region,{area},{attribute},20,2,0.5\n".encode()
+    ))
+    excerpt = f"{source} measures {target} in {unit_in}."
+    requests = []
+
+    def assess(request):
+        assert not request.available_tools and request.context["documentation"] == excerpt
+        requests.append(request)
+        return {"unit_of_analysis": "one fixture row", "fields": [{"field": source,
+                "interpretation": target, "unit": unit_in, "status": "documented", "documentation_excerpt": excerpt}],
+                "limitations": [], "resource_requests": []}
+
+    resources = {"counts": counts, "target": json_resource(schema),
+                 "dictionary": ArtifactResource(media_type="text/plain", content=excerpt.encode())}
+    service = app(tmp_path / "workspace", assess).artifact_workflows
+    with pytest.raises(ValueError, match="bounded scientific context"):
+        service.start(pkg, TASK, resources, run_id="dataset", budget=ExecutionBudget(max_tool_calls=5),
+                      provider=provider, approval=PILOT)
+    assert provider.budget.requests == 0 and requests == []
+    run = service.start(pkg, TASK, resources, run_id="dataset", budget=ExecutionBudget(max_tool_calls=5),
+                        provider=provider, approval=PILOT, reasoning_authorized=True)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT, {
+        key: state.error for key, state in run.operations.items() if state.error}
+    assert run.tool_calls == provider.budget.requests == 5
+    assert run.reasoning_calls == len(requests) == 1
+    service.review("dataset", decision=REVIEW)
+    assert service.export("dataset", "sample") == content.encode()
+    assert json.loads(service.export("dataset", "stage")) == [{target: expected}]
+    access = json.loads(service.export("dataset", "access"))
+    assert access["sample_acquired"] and not access["scientific_fitness_assessed"]
+    mapping = json.loads(service.export("dataset", "mapping"))
+    assert mapping["unmapped"] == [] and mapping["candidates"][0]["status"] == "unconfirmed"
+    items = service.inspect("dataset")
+    assert items["deliverables"]["stage"]["input_ids"] == [items["deliverables"]["sample"]["artifact_id"]]
+
+
+def test_dataset_join_preserves_competing_and_unmatched_values(tmp_path):
+    pkg = package([step("join", "dataset_integration", {
+        "left": binding("input", "first"), "right": binding("input", "second"),
+    }, {"operation": "left_join", "compatibility_basis": "Same fixtures and reporting interval.",
+        "left_keys": ["id"], "right_keys": ["id"]})], {"first": "scientific_dataset", "second": "scientific_dataset"},
+        {"dataset": binding("join", "dataset"), "report": binding("join", "report")})
+    resources = {"first": json_resource([{"id": 1, "value": 10}, {"id": 2, "value": 20}, {"id": 3, "value": 30}]),
+                 "second": json_resource([{"id": 1, "value": 12}, {"id": 2, "value": 24}, {"id": 2, "value": 25}])}
+    service = app(tmp_path).artifact_workflows
+    run = service.start(pkg, TASK, resources, run_id="join", approval=PILOT)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    service.review("join", decision=REVIEW)
+    assert json.loads(service.export("join", "dataset")) == json.loads(resources["first"].content)
+    findings = json.loads(service.export("join", "report"))["unresolved"]
+    assert findings[0]["left"] == 10 and findings[0]["right"] == 12
+    assert {item["reason"] for item in findings} >= {"missing or nonunique key", "unmatched"}
+
+
+def test_release_comparison_and_fitness_on_a_bounded_profile(tmp_path):
+    graph = package([
+        step("compare", "dataset_comparison", {"baseline": binding("input", "baseline"),
+             "candidate": binding("input", "candidate")}, {"key_fields": ["id"]}),
+        step("profile", "dataset_profiling", {"dataset": binding("input", "candidate")}, {"mode": "sample"}),
+        step("aggregate", "scientific_aggregation", {"dataset": binding("input", "candidate")}, {
+            "operation": "mean", "group_fields": ["watershed"], "member_key_fields": ["id"],
+            "missing_policy": "abstain", "scientific_rationale": "Same reporting period and calibrated scale.",
+            "measure": {"value_field": "measurement", "quantity_field": "quantity", "quantity": "temperature",
+                        "unit_field": "unit", "unit": "C", "definition_field": "meaning",
+                        "definition": "Measured water temperature"},
+        }),
+        step("fit", "fitness_for_use_assessment", {"profile": binding("profile", "profile")}, {
+            "intended_use": "Use a compatible archive.", "criteria": [
+                {"kind": "required_fields", "fields": ["id", "measurement"]},
+                {"kind": "full_dataset_completeness", "field": "measurement", "minimum_share": 0.9},
+                {"kind": "scientific_judgment", "requirement": "Same methods and geographic coverage."},
+            ],
+        }),
+    ], {"baseline": "scientific_dataset", "candidate": "scientific_dataset"}, {
+        "comparison": binding("compare", "report"), "fitness": binding("fit", "assessment"),
+        "aggregates": binding("aggregate", "report"),
+    })
+    resources = {"baseline": json_resource([{"id": 1, "measurement": 1.5}]),
+                 "candidate": json_resource([
+                     {"id": 1, "measurement": 1.8, "watershed": "west", "quantity": "temperature", "unit": "C",
+                      "meaning": "Measured water temperature"},
+                     {"id": 2, "measurement": 2.2, "watershed": "west", "quantity": "temperature", "unit": "C",
+                      "meaning": "Measured water temperature"},
+                     {"id": 3, "watershed": "east", "quantity": "temperature", "unit": "C",
+                      "meaning": "Measured water temperature"},
+                 ])}
+    service = app(tmp_path).artifact_workflows
+    run = service.start(graph, TASK, resources, run_id="fit", approval=PILOT)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    service.review("fit", decision=REVIEW)
+    fitness = json.loads(service.export("fit", "fitness"))
+    assert fitness["finding"] == "indeterminate"
+    assert [item["status"] for item in fitness["criteria"]] == [
+        "satisfied", "insufficient_evidence", "requires_scientific_judgment"]
+    comparison = json.loads(service.export("fit", "comparison"))
+    assert comparison["baseline"]["source_sha256"] != fitness["dataset_sha256"]
+    assert comparison["candidate"]["source_sha256"] == fitness["dataset_sha256"]
+    assert comparison["counts"]["changed"] == 1
+    groups = {item["group"]["watershed"]: item for item in json.loads(service.export("fit", "aggregates"))["groups"]}
+    assert groups["west"]["value"] == "2" and groups["west"]["included_record_numbers"] == [1, 2]
+    assert groups["east"]["status"] == "abstained"
+
+
+def test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts(tmp_path):
+    graph = package([
+        step("route", "document_structure_assessment", {"document": binding("input", "notes")}),
+        step("locate", "vector_spatial_analysis", {"left": binding("input", "points"),
+             "right": binding("input", "areas")}, {"operation": "point_in_polygon", "analysis_crs": "EPSG:32631"}),
+        step("sample", "sampling_design", {"frame": binding("input", "records")}, {
+            "method": "stratified_random", "target_population": "The provided monitoring stations.",
+            "seed": 17, "unit_id_field": "id", "stratum_field": "type", "sample_size": 1,
+        }),
+        step("uncertainty", "uncertainty_propagation", {"intervals": binding("input", "intervals")}, {
+            "operator": "ratio", "applicability_basis": "Compatible measurement intervals.",
+        }),
+        step("grid", "raster_spatial_analysis", {"raster": binding("input", "grid")}, {
+            "grid_crs": "EPSG:32631", "sample_points": [{"point_id": "north", "x": "500004", "y": "4010014"}],
+        }),
+    ], {"notes": "source_document", "points": "geographic_dataset", "areas": "geographic_dataset",
+        "records": "scientific_dataset", "intervals": "interval_estimates", "grid": "raster_dataset"}, {
+        "document": binding("route", "report"), "spatial": binding("locate", "report"),
+        "sample": binding("sample", "sample"), "uncertainty": binding("uncertainty", "report"),
+        "raster": binding("grid", "report"),
+    })
+
+    def layer(*geometries):
+        return json_resource({"type": "FeatureCollection", "features": [
+            {"type": "Feature", "properties": {}, "geometry": geometry} for geometry in geometries
+        ]}, "application/geo+json")
+
+    resources = {
+        "notes": ArtifactResource(media_type="text/plain", content=b"Measurements supplied by field teams."),
+        "points": layer({"type": "Point", "coordinates": [3.05, 45.05]}, None,
+                        {"type": "Point", "coordinates": [3.2, 45.1]}),
+        "areas": layer({"type": "Polygon", "coordinates": [[[3.0, 45.0], [3.1, 45.0], [3.1, 45.1],
+                                                               [3.0, 45.1], [3.0, 45.0]]]}),
+        "records": json_resource([{"id": index, "type": "river" if index < 2 else "ocean"} for index in range(4)]),
+        "intervals": json_resource({"left": {"lower": "2.1", "upper": "3.5", "unit": "m", "basis": "survey"},
+                                     "right": {"lower": "0", "upper": "1", "unit": "m", "basis": "survey"}}),
+        "grid": ArtifactResource(media_type="text/x-esri-ascii-grid", content=(
+            b"ncols 2\nnrows 2\nxllcorner 500000\nyllcorner 4010000\ncellsize 10\nNODATA_value -9999\n8 5\n-9999 2\n"
+        )),
+    }
+    service = app(tmp_path).artifact_workflows
+    run = service.start(graph, TASK, resources, run_id="methods", approval=PILOT)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT, {key: item.error for key, item in run.operations.items()}
+    service.review("methods", decision=REVIEW)
+    assert b"Measurements supplied by field teams" in service.export("methods", "document")
+    spatial = json.loads(service.export("methods", "spatial"))
+    assert spatial["matches"] == [{"left_feature": 1, "right_feature": 1, "relation": "interior"}]
+    assert spatial["left_issues"][0]["source_feature"] == 2 and spatial["unmatched_left_features"] == [3]
+    assert len(json.loads(service.export("methods", "sample"))["selection"]) == 2
+    assert json.loads(service.export("methods", "uncertainty"))["bound"] is None
+    assert json.loads(service.export("methods", "raster"))["samples"][0]["value"] == "8"
+    resources["intervals"] = json_resource({"left": {"lower": "2.1", "upper": "3.5", "unit": "m", "basis": "survey"},
+                                           "right": {"lower": "2", "upper": "3", "unit": "m", "basis": "survey"}})
+    repeated = service.start(graph, TASK, resources, run_id="repeat", approval=PILOT)
+    assert repeated.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    service.review("repeat", decision=REVIEW)
+    assert service.export("repeat", "sample") == service.export("methods", "sample")
+    result = json.loads(service.export("repeat", "uncertainty"))["bound"]
+    assert result["lower"] == {"numerator": 7, "denominator": 10}
+    assert result["upper"] == {"numerator": 7, "denominator": 4}

@@ -1,6 +1,17 @@
 """Controlled vocabulary and current implementation status for capabilities."""
 
-KNOWN_CAPABILITIES = frozenset(
+ARTIFACT_CAPABILITIES = frozenset({
+    "inventory_audit", "inventory_coverage_planning", "inventory_acquisition_brief",
+    "boundary_release_comparison", "evidence_feasibility_assessment",
+    "dataset_profiling", "dataset_access_assessment", "schema_mapping",
+    "dataset_harmonization", "dataset_integration", "dataset_semantic_assessment",
+    "dataset_comparison", "fitness_for_use_assessment", "scientific_aggregation",
+    "source_relationship_assessment", "claim_reconciliation",
+    "document_structure_assessment", "structured_table_extraction", "vector_spatial_analysis",
+    "raster_spatial_analysis", "sampling_design", "uncertainty_propagation",
+})
+
+KNOWN_CAPABILITIES = ARTIFACT_CAPABILITIES | frozenset(
     {
         "task_planning",
         "information_discovery",
@@ -28,7 +39,7 @@ EXPERIMENTAL_CAPABILITIES = frozenset({"geocoding"})
 
 # Capabilities with executable Phase III implementations.  Availability is still
 # checked per workflow because a provider, policy, or authorization may be absent.
-IMPLEMENTED_CAPABILITIES = frozenset(
+IMPLEMENTED_CAPABILITIES = ARTIFACT_CAPABILITIES | frozenset(
     {
         "task_planning",
         "information_discovery",

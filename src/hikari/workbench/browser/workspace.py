@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
+from time import time_ns
 from typing import Any
 from uuid import uuid4
 
@@ -17,18 +18,21 @@ from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.single_pass import SinglePassAdapter
+from hikari.application.artifact_runs import ARTIFACT_MEDIA_SUFFIX, ArtifactResource, ArtifactReview
 from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
 from hikari.backends.base import ReasoningBackend
 from hikari.collection.models import TERMINAL_COLLECTION_STATES, CollectionBudget
 from hikari.collection.service import CollectionCoordinator
 from hikari.collection.store import CollectionStore
 from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, ProjectExecutionCompiler
+from hikari.compiler.artifact_composition import ARTIFACT_EXTENSION
 from hikari.compiler.models import ExecutionApproval, ScientificTask, WorkflowDefinition
 from hikari.core.capability_registry import CapabilityRegistry, CapabilityStatus, default_capability_registry
 from hikari.core.contracts import ExecutionBudget
 from hikari.discovery.service import DiscoveryObjective
 from hikari.evidence.models import Observation
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
+from hikari.initialization.artifact_formulation import ArtifactFormulationRequest, build_artifact_candidate, propose_artifact_workflow
 from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.elicitation_models import IntakeInput, IntakeSession
 from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow
@@ -42,6 +46,7 @@ from hikari.projects.loader import compare_packages, package_digest
 from hikari.projects.models import ProjectPackage
 from hikari.workbench.shared import codex_backend, offline_backend
 from hikari.workflow.models import WorkflowRun, WorkflowState
+from hikari.workflow.scientific_artifacts import ArtifactScope
 from hikari.workflow.store import WorkflowStore
 
 from hikari.workbench.browser.materials import Upload, UploadRole, prepare_materials, upload_media_type
@@ -121,6 +126,9 @@ class Workspace:
         own_output = self._saved_output_time(root)
         if own_output is not None:
             outputs.append((own_output, ""))
+        artifact_draft = root / "browser-artifact-draft.json"
+        if artifact_draft.is_file():
+            outputs.append((artifact_draft.stat().st_mtime, ""))
         for child in (root / "guided-workflows").glob(f"*/projects/{root.name}"):
             workflow_id = child.parent.parent.name
             if child.resolve() != child or not _ID.fullmatch(workflow_id) or not (child / "browser-project.json").is_file():
@@ -128,6 +136,9 @@ class Workspace:
             saved_at = self._saved_output_time(child)
             if saved_at is not None:
                 outputs.append((saved_at, workflow_id))
+            artifact_draft = child / "browser-artifact-draft.json"
+            if artifact_draft.is_file():
+                outputs.append((artifact_draft.stat().st_mtime, workflow_id))
         if not outputs:
             return None
         saved_at, workflow_id = max(outputs)
@@ -387,6 +398,144 @@ class Workspace:
         _write_json(directory / f"{digest}.json", candidate.model_dump(mode="json"))
         _write_json(root / "browser-candidate.json", {"digest": digest})
         return digest
+
+    @staticmethod
+    def _artifact_registry(root: Path) -> PackageLifecycleRegistry:
+        return PackageLifecycleRegistry(Database(root / "artifact-lifecycle.sqlite3"))
+
+    def _artifact_application(self, project_id: str, *, live: bool = False) -> ResearchApplication:
+        root = self.project(project_id)
+        return ResearchApplication(
+            root / "execution", extraction_backend=self.backend_factory(root) if live else offline_backend(),
+            lifecycle_registry=self._artifact_registry(root),
+        )
+
+    @staticmethod
+    def _artifact_preview(package: ProjectPackage) -> dict[str, Any]:
+        registry = default_capability_registry()
+        task = ScientificTask(task_id="artifact-preview", objective=package.objective, parameters={})
+        compilation = ProjectExecutionCompiler(registry).compile(package, task, approval=ExecutionApproval.APPROVED)
+        return {
+            "digest": package_digest(package), "package_version": package.package_version,
+            "objective": package.objective, "workflow": package.extensions[ARTIFACT_EXTENSION],
+            "operations": _operation_graph(compilation.workflow) if compilation.workflow else [],
+            "blocking": [*compilation.report.errors, *(item.reason for item in compilation.report.capability_gaps)],
+            "requires_provider": any(registry.get(item).requires_provider for item in package.required_capabilities),
+            "requires_reasoning": bool(compilation.workflow and any(
+                item.expected_reasoning_calls for item in compilation.workflow.operations
+            )),
+        }
+
+    def artifact_details(self, project_id: str) -> dict[str, Any]:
+        root = self.project(project_id)
+        definitions = tuple(item for item in default_capability_registry().definitions() if item.artifact_outputs)
+        result = {
+            "input_types": sorted({kind for item in definitions for types in item.artifact_inputs.values() for kind in types}),
+            "output_types": sorted({kind for item in definitions for kind in item.artifact_outputs.values()}),
+            "supported_formats": sorted(ARTIFACT_MEDIA_SUFFIX.values()),
+            "draft": None, "active": None,
+        }
+        pointer = root / "browser-artifact-draft.json"
+        if pointer.is_file():
+            registry = self._artifact_registry(root)
+            result["draft"] = self._artifact_preview(registry.load(_read_json(pointer)["digest"]))
+            try:
+                active = registry.active(project_id)
+            except KeyError:
+                return result
+            result["active"] = {**self._artifact_preview(registry.load(active.package_digest)),
+                                "pilot": active.state is PackageState.APPROVED_PILOT}
+        return result
+
+    def propose_artifact(self, project_id: str, request: ArtifactFormulationRequest, *, authorized: bool) -> dict[str, Any]:
+        if not authorized:
+            raise ValueError("Authorize processing the reviewed artifact brief first.")
+        root = self.project(project_id)
+        result = propose_artifact_workflow(request, backend=self.backend_factory(root), external_transfer_authorized=True)
+        if result.workflow is None:
+            return {"unresolved": result.unresolved}
+        package = build_artifact_candidate(
+            request, result, project_id=project_id, name=_read_json(root / "browser-project.json")["name"],
+            package_version=f"1.0.{time_ns()}",
+        )
+        preview = self._artifact_preview(package)
+        if preview["blocking"]:
+            return {"unresolved": preview["blocking"]}
+        self._artifact_registry(root).register(package)
+        _write_json(root / "browser-artifact-draft.json", {"digest": preview["digest"]})
+        return preview
+
+    def approve_artifact(self, project_id: str, digest: str, *, actor: str, rationale: str, pilot: bool = False) -> None:
+        root = self.project(project_id)
+        pointer = root / "browser-artifact-draft.json"
+        if not pointer.is_file() or _read_json(pointer)["digest"] != digest:
+            raise ValueError("Review the current compiled artifact workflow before approving.")
+        registry = self._artifact_registry(root)
+        package = registry.load(digest)
+        preview = self._artifact_preview(package)
+        if preview["blocking"]:
+            raise ValueError(" ".join(preview["blocking"]))
+        state = registry.describe(digest).state
+        if state is PackageState.CANDIDATE:
+            state = registry.validate(digest, actor=actor, rationale=rationale).state
+        if state is PackageState.VALIDATED:
+            state = registry.mark_executable(
+                digest, available_capabilities=set(package.required_capabilities), actor=actor, rationale=rationale,
+            ).state
+        if state is PackageState.EXECUTABLE:
+            (registry.approve_pilot if pilot else registry.approve)(digest, actor=actor, rationale=rationale)
+        elif state is PackageState.APPROVED_PILOT and not pilot:
+            registry.approve(digest, actor=actor, rationale=rationale)
+        registry.select_for_execution(digest, actor=actor, rationale=rationale)
+
+    def run_artifact(
+        self, project_id: str, run_id: str, digest: str, resources: dict[str, ArtifactResource],
+        *, reasoning_authorized: bool = False,
+    ) -> dict[str, str]:
+        root = self.project(project_id)
+        registry = self._artifact_registry(root)
+        active = registry.active(project_id)
+        if active.package_digest != digest or active.state not in _APPROVED_STATES:
+            raise ValueError("Use the approved artifact workflow version.")
+        package = registry.load(digest)
+        preview = self._artifact_preview(package)
+        if preview["requires_provider"]:
+            raise ValueError("This workbench run needs a configured acquisition provider. Use a local artifact workflow here.")
+        live = preview["requires_reasoning"]
+        if live and not reasoning_authorized:
+            raise ValueError("Authorize sending bounded context from the inputs to Codex before running this workflow.")
+        task = ScientificTask(task_id=run_id, objective=package.objective, parameters={})
+        result = self._artifact_application(project_id, live=live).artifact_workflows.start(
+            package, task, resources, run_id=run_id,
+            approval=ExecutionApproval.EXPERIMENTAL if active.state is PackageState.APPROVED_PILOT else ExecutionApproval.APPROVED,
+            reasoning_authorized=reasoning_authorized,
+        )
+        return {"run_id": result.run_id, "state": result.state.value}
+
+    def artifact_run_details(self, project_id: str, run_id: str) -> dict[str, Any]:
+        return self._artifact_application(project_id).artifact_workflows.inspect(identifier(run_id))
+
+    def artifact_content(self, project_id: str, run_id: str, artifact_id: str) -> Any:
+        service = self._artifact_application(project_id).artifact_workflows
+        details = service.inspect(identifier(run_id))
+        ref = next((item for item in details["artifacts"] if item["artifact_id"] == artifact_id
+                    and item["producing_operation"] is not None), None)
+        if ref is None:
+            raise KeyError("Generated artifact not found in this run.")
+        scope = ArtifactScope(project_id=project_id, package_digest=ref["package_digest"], task_id=ref["task_id"], run_id=run_id)
+        data = service.store.read(artifact_id, scope=scope)
+        if ref["media_type"] in {"application/json", "application/geo+json"}:
+            return json.loads(data)
+        return {"media_type": ref["media_type"], "bytes": len(data), "sha256": ref["content_hash"]}
+
+    def review_artifact_run(self, project_id: str, run_id: str, decision: ArtifactReview) -> dict[str, Any]:
+        service = self._artifact_application(project_id).artifact_workflows
+        service.review(identifier(run_id), decision=decision)
+        return service.inspect(run_id)
+
+    def export_artifact(self, project_id: str, run_id: str, deliverable: str) -> tuple[bytes, str]:
+        content, ref = self._artifact_application(project_id).artifact_workflows.export_ref(identifier(run_id), deliverable)
+        return content, ref.media_type
 
     def build(
         self, project_id: str, revision_id: str, progress: Callable[[str], None], *, feedback: str = "",

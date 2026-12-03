@@ -188,7 +188,8 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
         {"capability_id": capability_id, "purpose": definitions[capability_id].purpose,
          "command": definitions[capability_id].supported_operations[0]}
         for capability_id in sorted(handoff_ids & definitions.keys())
-        if definitions[capability_id].status is CapabilityStatus.OPERATOR_ONLY
+        if (definitions[capability_id].status is CapabilityStatus.OPERATOR_ONLY
+            or "operator_cli" in definitions[capability_id].execution_modes)
     ]
     extensions = {**package.extensions, "scientific_intent": {
         "session_id": brief.session_id, "revision": brief.revision, "brief_sha256": digest,

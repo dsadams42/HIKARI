@@ -275,9 +275,10 @@ def browser_api(tmp_path: Path):
                 separator = f"--{boundary}\r\n".encode()
                 chunks = [separator, b'Content-Disposition: form-data; name="metadata"\r\n\r\n',
                           json.dumps(data).encode(), b"\r\n"]
-                for name, content in files:
+                for item in files:
+                    field_name, name, content = item if len(item) == 3 else ("files", *item)
                     chunks.extend([
-                        separator, f'Content-Disposition: form-data; name="files"; filename="{name}"\r\n\r\n'.encode(),
+                        separator, f'Content-Disposition: form-data; name="{field_name}"; filename="{name}"\r\n\r\n'.encode(),
                         content, b"\r\n",
                     ])
                 chunks.append(f"--{boundary}--\r\n".encode())

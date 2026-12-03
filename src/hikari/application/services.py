@@ -398,6 +398,9 @@ class ResearchApplication:
         self.exporter = ScientificExporter(self.repository, self.review)
         self._runs: dict[str, _RunResources] = {}
         self._register_handlers()
+        from hikari.application.artifact_runs import ArtifactWorkflowService
+
+        self.artifact_workflows = ArtifactWorkflowService(self)
 
     def execute_fixed_evidence(
         self,

@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.core.capabilities import (
+    ARTIFACT_CAPABILITIES,
     EXPERIMENTAL_CAPABILITIES,
     IMPLEMENTED_CAPABILITIES,
     KNOWN_CAPABILITIES,
@@ -39,6 +40,15 @@ class CapabilityDefinition(CapabilityModel):
     limitations: tuple[str, ...] = ()
     status: CapabilityStatus
     validation_requirements: tuple[str, ...] = ()
+    version: str = "1.0.0"
+    artifact_inputs: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    optional_artifact_inputs: tuple[str, ...] = ()
+    artifact_outputs: dict[str, str] = Field(default_factory=dict)
+    execution_modes: tuple[str, ...] = ()
+    requires_provider: bool = False
+    requires_reasoning: bool = False
+    review_required: bool = False
+    verification_status: str = "not_recorded"
 
 
 class CapabilityGapDefinition(CapabilityModel):
@@ -194,11 +204,32 @@ _OPERATOR_CAPABILITIES = {
     "boundary_release_comparison": ("Compare two bounded WGS84 GeoJSON releases and stage a crosswalk", "inventory boundaries"),
     "evidence_feasibility_assessment": ("Assess explicit methodological prerequisites against dated evidence", "inventory feasibility"),
 }
+_DATASET_CAPABILITIES = {
+    "dataset_profiling": ("Profile bounded dataset metadata, samples, or records", "profile dataset"),
+    "dataset_access_assessment": ("Verify an approved endpoint and preserve a bounded data sample", "verify and retrieve sample"),
+    "schema_mapping": ("Propose exact-name field correspondences for scientific review", "propose field mappings"),
+    "dataset_harmonization": ("Apply explicit transformations to produce a staged dataset", "stage harmonized records"),
+    "dataset_integration": ("Append or join bounded datasets under explicit key and cardinality policies", "append or left join"),
+    "dataset_semantic_assessment": ("Propose scientific field interpretations from a bounded profile and documentation", "assess field semantics"),
+    "dataset_comparison": ("Compare records and fields across two bounded releases with explicit correspondence keys", "compare releases"),
+    "fitness_for_use_assessment": ("Assess a dataset against explicit downstream criteria and report gaps", "assess criteria"),
+    "scientific_aggregation": ("Aggregate explicitly compatible scientific values with operand lineage", "count, sum, mean, weighted mean, or pooled ratio"),
+    "source_relationship_assessment": ("Trace explicit documentary relationships while preserving unresolved independence", "report documented relationships"),
+    "claim_reconciliation": ("Separate revisions, duplicate reports, and unresolved competing claims within an exact stated scope", "group and reconcile claims"),
+    "document_structure_assessment": ("Route bounded documents to a parser or identify an OCR requirement", "route document"),
+    "structured_table_extraction": ("Preserve workbook cells and bounded PDF candidate tables for scientific review", "extract spreadsheet cells or ruled PDF candidates"),
+    "vector_spatial_analysis": ("Measure compatible polygon intersection or find point membership", "intersection or point-in-polygon"),
+    "raster_spatial_analysis": ("Inspect a bounded ASCII raster and sample declared coordinates in its grid CRS", "grid inspection and cell sampling"),
+    "sampling_design": ("Draw a reproducible bounded sample from an explicit frame", "random, stratified, systematic, or targeted selection"),
+    "uncertainty_propagation": ("Propagate explicit intervals through approved simple arithmetic", "interval arithmetic"),
+}
 
 
 def default_capability_registry() -> CapabilityRegistry:
+    from hikari.workflow.artifact_catalog import ARTIFACT_OPERATORS
+
     definitions = []
-    for capability_id in sorted(KNOWN_CAPABILITIES):
+    for capability_id in sorted(KNOWN_CAPABILITIES - ARTIFACT_CAPABILITIES):
         implemented = capability_id in IMPLEMENTED_CAPABILITIES
         experimental = capability_id in EXPERIMENTAL_CAPABILITIES
         definitions.append(
@@ -226,11 +257,20 @@ def default_capability_registry() -> CapabilityRegistry:
         )
     definitions.extend(
         CapabilityDefinition(
-            capability_id=capability_id, purpose=purpose, status=CapabilityStatus.OPERATOR_ONLY,
+            capability_id=capability_id, purpose=purpose, status=CapabilityStatus.IMPLEMENTED,
             supported_operations=(command,),
-            limitations=("The operator can run this tool under its own validated input contract. The workflow compiler cannot invoke it.",),
+            version=operator.version,
+            artifact_inputs=dict(operator.inputs), artifact_outputs=dict(operator.outputs),
+            optional_artifact_inputs=tuple(sorted(operator.optional_inputs)),
+            configuration_parameters=operator.config_model.model_json_schema(),
+            execution_modes=(("artifact_workflow", "operator_cli") if capability_id in _OPERATOR_CAPABILITIES
+                             else ("artifact_workflow",)),
+            requires_provider=operator.requires_provider, requires_reasoning=operator.reasoning_handler is not None,
+            review_required=True,
+            limitations=("Requires typed artifact bindings. The legacy observation workflow has its own operation order.",),
             validation_requirements=("Preserve inputs and review resulting findings before scientific use.",),
         )
-        for capability_id, (purpose, command) in _OPERATOR_CAPABILITIES.items()
+        for capability_id, (purpose, command) in {**_OPERATOR_CAPABILITIES, **_DATASET_CAPABILITIES}.items()
+        for operator in (ARTIFACT_OPERATORS[capability_id],)
     )
     return CapabilityRegistry(definitions)
