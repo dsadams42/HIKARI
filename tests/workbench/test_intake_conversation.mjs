@@ -6,6 +6,54 @@ const issue = (issue_id, impact, {severity = "blocking", stage = "before_candida
   ({issue_id, impact, severity, stage, question: issue_id});
 const response = (issue_id, disposition, resource_id = null) => ({issue_id, disposition, resource_id});
 
+test("suggests complete examples and context for a first assessment without including other uploads", async () => {
+  const {initialAssessmentSelection, assessmentFileIds} =
+    await import("../../src/hikari/workbench/browser/static/intake-conversation.mjs");
+  const file = (resource_id, source_path, roles = [], transfer_allowed = false) => ({
+    resource_id, byte_count: 12, resource: {source_path, name: source_path.split("/").at(-1),
+      roles, pair: "", transfer_allowed},
+  });
+  const resources = [
+    file("north-input", "north/input.json"), file("north-output", "north/output.csv"),
+    file("south-input", "south/input.json"), file("south-output", "south/output.csv"),
+    file("context", "project-context.md"), file("notes", "observations.txt"),
+    file("withheld", "holdout/context.md"), file("isolated", "research-context.txt", ["holdout_reference"]),
+    file("orphan", "east/input.json"),
+  ];
+  const state = {resources, assessment: null, pending_call: null};
+  const {examples, contexts} = initialAssessmentSelection(state);
+  assert.deepEqual(assessmentFileIds(examples, contexts),
+    ["north-input", "north-output", "south-input", "south-output", "context"]);
+  assert.deepEqual(assessmentFileIds(examples.slice(1), []), ["south-input", "south-output"]);
+  assert.deepEqual(assessmentFileIds([], contexts), ["context"]);
+  assert.equal(initialAssessmentSelection({...state, assessment: {}}), null);
+  assert.equal(initialAssessmentSelection({...state, pending_call: {}}), null);
+  assert.equal(initialAssessmentSelection({...state, resources: [...resources, file("existing", "notes.txt", [], true)]}), null);
+});
+
+test("offers only newly added local assessment files and keeps a historical pair together", async () => {
+  const {newFileAssessmentChoices, requestsFileReassessment} =
+    await import("../../src/hikari/workbench/browser/static/intake-conversation.mjs");
+  const file = (resource_id, name, roles = [], pair = "", transfer_allowed = false) => ({
+    resource_id, byte_count: 10, resource: {name, source_path: name, roles, pair, transfer_allowed},
+  });
+  const resources = [
+    file("old", "older-local.txt"), file("rule", "rules.md"),
+    file("input", "new-input.json", ["historical_input"], "new"),
+    file("output", "new-output.csv", ["historical_output"], "new"),
+    file("orphan", "another-input.json", ["historical_input"], "orphan"),
+    file("restricted", "development.txt", ["development_reference"]),
+    file("withheld", "holdout-notes.md"), file("already-eligible", "selected.md", [], "", true),
+  ];
+  assert.deepEqual(newFileAssessmentChoices({
+    resources, newly_attached_resource_ids: resources.slice(1).map(({resource_id}) => resource_id),
+  }).map((group) => group.map(({resource_id}) => resource_id)), [["rule"], ["input", "output"]]);
+  assert.equal(requestsFileReassessment("I added three files. Please re-review."), true);
+  assert.equal(requestsFileReassessment("Could you take another look at the files I uploaded?"), true);
+  assert.equal(requestsFileReassessment("Can you review them again?"), true);
+  assert.equal(requestsFileReassessment("What rules determine whether a row is complete?"), false);
+});
+
 test("allows web runs for recurring approvals that permit web discovery", () => {
   const approved = (intent) => ({active: {state: "approved_for_supervised_experimentation", package_digest: "approved"},
     active_package: {extensions: intent ? {scientific_intent: intent} : {}}});
@@ -29,6 +77,18 @@ test("requires a current reviewed live proposal for a bounded web pilot", () => 
   assert.deepEqual(webRunApproval({...current, active_package: {extensions: {
     scientific_intent: {evidence_modes: ["codex-web"], pilot_only: true},
   }}}), {allowed: false});
+});
+
+test("asks for provisional decisions when planning a live pilot", () => {
+  const state = {unresolved: [
+    issue("counting", 90, {severity: "pilot_compatible", stage: "before_pilot"}),
+    issue("validation", 80, {stage: "before_recurring"}),
+  ], resources: [], responses: []};
+  assert.equal(intakeConversation({...state, planned_evidence_route: "local"}).next, null);
+  const live = {...state, planned_evidence_route: "live"};
+  assert.equal(intakeConversation(live).next.issue_id, "counting");
+  assert.equal(intakeConversation(live).questionCount, 2);
+  assert.equal(intakeConversation({...live, responses: [response("counting", "confirm")]}).next.issue_id, "validation");
 });
 
 test("counts only required intake decisions and puts unanswered questions first", () => {
@@ -75,7 +135,61 @@ test("keeps requests that extend example coverage out of the required turn", () 
   const chat = intakeConversation(state, true);
   assert.deepEqual(chat.requiredResources.map(item => item.request_id), ["source"]);
   assert.deepEqual(chat.extensionResources.map(item => item.request_id), ["new-method-example", "unlinked"]);
-  assert.deepEqual(intakeConversation(state).requiredResources, state.next_resource_requests);
+  assert.deepEqual(intakeConversation(state).requiredResources.map(item => item.request_id), ["source", "unlinked"]);
+});
+
+test("waits for a readback reply before showing the required question queue", () => {
+  const state = {
+    assessment: {material_readback: {}},
+    history: [{event: "assessment_recorded", revision: 6}],
+    feedback_turns: [{review_revision: 3}],
+    pending_resource_ids: [],
+    resources: [],
+    responses: [],
+    unresolved: [issue("source", 95), issue("format", 75), issue("optional", 100, {stage: "after_result"})],
+    next_resource_requests: [
+      {request_id: "source-file", related_issue_ids: ["source"]},
+      {request_id: "format-file", related_issue_ids: ["format"]},
+    ],
+  };
+  const opening = intakeConversation(state, true);
+  assert.equal(opening.awaitingReadback, true);
+  assert.equal(opening.next, null);
+  assert.equal(opening.questionCount, 0);
+  assert.deepEqual(opening.questionResources, []);
+
+  state.feedback_turns.push({review_revision: 8});
+  const followUp = intakeConversation(state, true);
+  assert.equal(followUp.awaitingReadback, false);
+  assert.equal(followUp.questionCount, 2);
+  assert.equal(followUp.next.issue_id, "source");
+  assert.deepEqual(followUp.questionResources.map(item => item.request_id), ["source-file"]);
+
+  state.responses.push(response("source", "confirm"));
+  const afterAnswer = intakeConversation(state, true);
+  assert.equal(afterAnswer.questionCount, 1);
+  assert.equal(afterAnswer.next.issue_id, "format");
+  assert.deepEqual(afterAnswer.questionResources.map(item => item.request_id), ["format-file"]);
+});
+
+test("keeps the question queue after reassessment and honors saved scope decisions", () => {
+  const state = {
+    assessment: {material_readback: {}},
+    history: [{event: "assessment_recorded", revision: 6}, {event: "assessment_recorded", revision: 11}],
+    feedback_turns: [{review_revision: 8}],
+    pending_resource_ids: [],
+    resources: [],
+    responses: [],
+    unresolved: [issue("pathway", 95), issue("identity", 80)],
+    next_resource_requests: [{request_id: "rule", related_issue_ids: ["pathway"]}],
+    output_design_draft: {out_of_scope_issue_ids: ["pathway"]},
+  };
+  const chat = intakeConversation(state, true);
+  assert.equal(chat.awaitingReadback, false);
+  assert.equal(chat.questionCount, 1);
+  assert.equal(chat.next.issue_id, "identity");
+  assert.deepEqual(chat.questionResources, []);
+  assert.deepEqual(chat.extensionResources, []);
 });
 
 test("shows web search planning and readiness as distinct project stages", async () => {

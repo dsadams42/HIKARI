@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.demonstrations.coverage import ScopeField
 from hikari.initialization.models import OnboardingMode
-from hikari.initialization.workflow_plan_models import EvidenceRoute, WorkflowFeasibilityReport
+from hikari.initialization.workflow_plan_models import EvidenceRoute, ProposedWorkflow, WorkflowFeasibilityReport
 from hikari.projects.output_design import OutputDesign
 
 
@@ -198,6 +198,25 @@ class EvidenceRouteProposal(IntakeModel):
     supporting_refs: tuple[Id, ...] = Field(default=(), max_length=8)
 
 
+class MaterialObservation(IntakeModel):
+    statement: str = Field(min_length=1, max_length=500)
+    supporting_refs: tuple[Id, ...] = Field(min_length=1, max_length=8)
+
+
+class MaterialReadback(IntakeModel):
+    observed: tuple[MaterialObservation, ...] = Field(max_length=5)
+    inferred_process: str | None = Field(default=None, max_length=1200)
+    uncertainty: str | None = Field(default=None, max_length=500)
+
+    def scoped(self, resource_ids: set[str]) -> MaterialReadback | None:
+        observed = tuple(item for item in self.observed if set(item.supporting_refs) <= resource_ids)
+        if not observed:
+            return None
+        if observed != self.observed:
+            return self.model_copy(update={"observed": observed, "inferred_process": None, "uncertainty": None})
+        return self
+
+
 class Understanding(IntakeModel):
     understanding: Text
     deliverables: tuple[Deliverable, ...] = Field(max_length=8)
@@ -210,6 +229,7 @@ class Understanding(IntakeModel):
     variable_parameters: tuple[Text, ...] = Field(default=(), max_length=12)
     completion_criteria: tuple[Text, ...] = Field(default=(), max_length=12)
     exploratory_objective: Text | None = None
+    material_readback: MaterialReadback | None = None
     evidence_route_proposal: EvidenceRouteProposal | None = None
     output_design_proposal: OutputDesign | None = None
     proposed_resolutions: tuple[ResolutionCandidate, ...] = Field(default=(), max_length=12)
@@ -221,6 +241,9 @@ class Understanding(IntakeModel):
             payload[key] = [entry for entry in payload[key] if entry["resource_id"] in eligible_resource_ids]
         if self.evidence_route_proposal and set(self.evidence_route_proposal.supporting_refs) - eligible_resource_ids:
             payload["evidence_route_proposal"] = None
+        if self.material_readback:
+            readback = self.material_readback.scoped(eligible_resource_ids)
+            payload["material_readback"] = readback.model_dump(mode="json") if readback else None
         return payload
 
     @model_validator(mode="after")
@@ -319,24 +342,34 @@ class OutputDesignEdit(IntakeModel):
     out_of_scope_issue_ids: tuple[Id, ...] = Field(default=(), max_length=16)
 
 
-WorkflowEdit = EvidenceRouteEdit | ResourceRoleEdit | ExampleScopeEdit | IntentTextEdit | OutputDesignEdit
+class WorkflowProposalEdit(IntakeModel):
+    kind: Literal["workflow_proposal"]
+    proposal: ProposedWorkflow
+
+
+WorkflowEdit = (
+    EvidenceRouteEdit | ResourceRoleEdit | ExampleScopeEdit | IntentTextEdit | OutputDesignEdit | WorkflowProposalEdit
+)
 
 
 class WorkflowFeedbackReply(IntakeModel):
     message: Text
     edit: WorkflowEdit | None = None
+    decision: Literal["confirm", "out_of_scope"] | None = None
 
 
 class WorkflowFeedbackTurn(IntakeModel):
     turn_id: Id
     stage: WorkflowStage
     step_id: Id | None = None
+    answered_issue_id: Id | None = None
     message: Text
     reply: WorkflowFeedbackReply
     review_revision: int = Field(ge=1)
     resource_refs: tuple[Id, ...] = Field(default=(), max_length=MAX_INTAKE_RESOURCES)
     transfer_scope_revision: int = Field(ge=0)
     applied: bool = False
+    plan_review: WorkflowFeasibilityReport | None = None
 
 
 class IntakeSession(IntakeModel):
@@ -356,6 +389,7 @@ class IntakeSession(IntakeModel):
     feedback_turns: tuple[WorkflowFeedbackTurn, ...] = ()
     output_design_draft: OutputDesignEdit | None = None
     feasibility: WorkflowFeasibilityReport | None = None
+    applied_plan_revision: int | None = Field(default=None, ge=1)
     pending_call: int | None = None
     input_changed: bool = True
     last_backend: str | None = None

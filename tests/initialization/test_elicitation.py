@@ -88,6 +88,36 @@ def test_evaluation_resources_are_excluded_and_failed_calls_consume_budget(tmp_p
     assert not list((tmp_path / "resources").glob("*.bin"))
 
 
+def test_invalid_output_columns_do_not_discard_the_material_readback(tmp_path: Path):
+    def respond(request):
+        ref = request.context["resource_inventory"][0]["resource_id"]
+        return {
+            **report(questions=False),
+            "deliverables": ["observations"],
+            "material_readback": {
+                "observed": [{"statement": "The notes record station readings.", "supporting_refs": [ref]}],
+            },
+            "output_design_proposal": {
+                "entity_id_column": "reading",
+                "fields": [{"name": "reading", "data_type": "number"}],
+            },
+        }
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(respond))
+    session = engine.start(IntakeInput(project_id="earth", workflow_id="readings", objective="Record readings."))
+    session = engine.attach(session.session_id, IntakeResource(
+        name="notes.txt", roles=("context",), transfer_allowed=True,
+    ), b"Record station readings.")
+
+    session = engine.advance(session.session_id, authorized=True)
+    assert session.assessment.material_readback.observed[0].supporting_refs == (session.resources[0].resource_id,)
+    assert session.assessment.output_design_proposal is None
+    assert session.needs_output_design
+    assert session.last_error is None
+    assert session.last_warnings
+    assert engine.history(session.session_id)[-1]["event"] == "assessment_recorded"
+
+
 def test_shared_scientific_conventions_are_versioned_and_explicitly_adopted(tmp_path):
     engine = Elicitation(tmp_path)
     older = engine.start(IntakeInput(project_id="earth", workflow_id="compare", objective="Compare shapes."))

@@ -99,7 +99,7 @@ data to the inventory, and orchestrated bulk acquisition require separate integr
 Open **New project**, name the project and describe what you need to produce or
 decide. Add downstream use and context if you know them. Optional uploads can be
 historical pairs, a baseline, a template, evidence or another scientific role.
-Use **Save and continue** to save the intake locally. Open the workflow and
+Use **Start conversation** to save the intake locally. Open the workflow and
 authorize **Assess scientific intent** when ready to submit its approved
 scientific description and resource excerpts to Codex.
 
@@ -220,7 +220,9 @@ sent through the interactive `codex login` flow. Existing Codex installations ar
 silently: the launcher displays the version and asks before running `codex update`.
 
 After authentication, the launcher synchronizes Python 3.12 dependencies, starts the browser
-workbench at `http://127.0.0.1:8501`, and opens the default browser. Use **Quit HIKARI** in
+workbench at `http://127.0.0.1:8501`, and opens the default browser. A repeat launch
+reopens the workbench when the configured port is already serving the same workspace.
+Use **Quit HIKARI** in
 the browser header to stop the server and interrupt active jobs. Quitting releases the
 workspace lock for the next launch and closes the tab when the browser permits it. You can
 also stop the server from the launcher terminal. Authorize any external transfer of scientific
@@ -231,22 +233,45 @@ materials within the workbench for each operation.
 1. Open **New project** and name the project. Start with a research objective, past
    examples, or both. Drop files or folders, or use the browse controls. HIKARI
    suggests pairs for canonical `input.json`/`output.csv` files and unambiguous
-   matching filenames. Attach up to 480 files, each up to 8 MiB.
-2. **Save and continue** saves a local draft and shows the detected example pairs and
-   context files. **Assess selected materials** authorizes sending their bounded previews
-   and task context to Codex. **Review files** lets you inspect, replace, pair, or exclude
-   individual files before assessment. Development, holdout, and operational files
-   stay in their separate access categories.
-3. Answer consequential questions in chat and review what HIKARI proposes to produce.
-   **Workflow details** gives access to file review, coverage, output mappings, the
-   evidence route, and readiness. Use the conversation to request changes.
-   **Prepare proposal** uses the displayed fields and scope decisions, checks feasibility,
-   and builds the draft from authorized materials.
-4. Review the process and first run together. The demonstrated case is prefilled when
-   available and can be changed before launching. **Approve and run** authorizes only the
-   task and evidence route shown. A planned web run searches for sources. A local or replay
-   proposal asks for the corresponding evidence. After launch, **Runs** shows progress,
-   source-backed results, review controls, and exports.
+   matching filenames. **Clear all files** empties the upload selection.
+   Attach up to 480 files, each up to 8 MiB.
+2. **Start conversation** saves a local draft and opens **Chat**. **Review file
+   selection** opens **Learning materials** with the suggested example pairs and
+   context files. Use
+   **Change selection** to inspect the filenames and choose which pairs or context
+   files to include. **Assess these materials** in chat authorizes sending their
+   bounded previews and task context to Codex. **Review all files and settings**
+   opens the complete inventory and file controls. Development, holdout, and
+   operational files stay in their separate access categories.
+   After an assessment, **Add files** brings the new files into a Chat review.
+   You can also ask HIKARI to re-review the uploads. Check the files you want
+   included and select **Authorize and assess selected files**.
+3. Discuss what the files show and correct HIKARI’s interpretation in chat.
+   If assessment fails, chat explains the failure and offers **Retry assessment**
+   when the intake has calls remaining. The selected files stay saved.
+   After your first reply, HIKARI gives the number of required questions and
+   asks them one at a time. Look under the current question’s answer options
+   for any supporting attachment request. Ask HIKARI to revise
+   the objective and select **Use this objective** when the wording is right.
+   **Learning materials** shows example coverage. **Output fields** holds column
+   mappings. **Workflow** shows the evidence route, readiness, and approval.
+   Use the conversation to request changes.
+   Once the evidence route is set, **Prepare pilot proposal** uses the proposed
+   or confirmed fields to check feasibility and build the draft in Chat.
+   Use **Output fields** to edit mappings before preparing the proposal.
+   If preparation stops, Chat shows what needs to change. Answer the next
+   scientific question in Chat. When a plan step is the remaining issue, use
+   **Suggest a change to the plan** to request a specific revision.
+   When Chat proposes updated steps, inspect the revised graph and choose
+   **Use revised plan**. Prepare the new draft before approving it.
+4. In Chat, review the test case, compiled graph, illustrative output, and
+   success target. **Approve and run pilot** authorizes one public web search
+   round and the reasoning needed to produce its results. Use **Review results
+   and citations** to verify the observations. Chat compares verified rows with
+   the target and shows what fell short. Choose **Retry pilot** or **Save
+   workflow for reuse** after reviewing the result. A verified shortfall is
+   eligible to save when at least one complete cited row has been accepted.
+   **Workflow → Runs** keeps the run history and exports.
 
 Use **Load project** to open projects that have a saved workflow draft or approved
 workflow. The library opens the most recently saved workflow for each project.

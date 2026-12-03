@@ -16,7 +16,7 @@ import uvicorn
 from hikari.backends.mock import MockReasoningBackend
 from hikari.workbench.browser.jobs import Jobs
 from hikari.workbench.browser.materials import Upload, UploadRole, prepare_materials
-from hikari.workbench.browser.server import _workspace_lock, create_app
+from hikari.workbench.browser.server import _workspace_lock, create_app, main as browser_main
 from hikari.workbench.browser.workspace import Workspace
 
 
@@ -138,6 +138,27 @@ def synthetic_backend(exposed, *, include_binding=False):
         if "-feedback-" in request.request_id:
             context = request.context
             message = context["scientist_message"]
+            if message == "Use absolute readings. Do the notes identify the units?":
+                return {
+                    "message": "Yes. The station notes report readings in Celsius.",
+                    "decision": "confirm",
+                }
+            if message == "What unit did the source report?":
+                return {"message": "The notes report Celsius."}
+            if message == "Add scientific validation to the proposal.":
+                proposal = context["current_plan"]["proposal"]
+                return {"message": "I’ve added a proposed validation step.", "edit": {
+                    "kind": "workflow_proposal",
+                    "proposal": {**proposal, "steps": [*proposal["steps"], {
+                        "step_id": "check", "capability_id": "scientific_validation",
+                        "purpose": "Verify the measurement against its citation.", "depends_on": ["read"],
+                    }]},
+                }}
+            if message == "Revise my objective to compare station temperatures across seasons.":
+                return {"message": "We can focus the draft on comparisons across seasons.", "edit": {
+                    "kind": "intent_text", "field": "objective",
+                    "value": "Compare cited station temperatures across seasons.",
+                }}
             if "Rename the output" in message:
                 return {"message": "Use a stable site ID and a cited temperature.", "edit": {
                     "kind": "output_design",
@@ -161,6 +182,12 @@ def synthetic_backend(exposed, *, include_binding=False):
             }}
         if "-feasibility-" in request.request_id:
             live = request.context["planned_evidence_route"] == "live"
+            unsupported = (request.context["intent"]["objective"] == "Test pilot preparation." and
+                           not request.context.get("plan_revision"))
+            if request.context.get("plan_revision"):
+                assert request.context["plan_revision"]["direction"] == "Use the pilot’s built-in search limit."
+                assert any(item["kind"] == "missing_capability"
+                           for item in request.context["plan_revision"]["blocking_findings"])
             return {"summary": "Find and read a station report." if live else "Read one supplied document.",
                     "evidence_mode": "live" if live else "local", "steps": [
                 *([{"step_id": "bind", "capability_id": "task_binding", "purpose": "Bind the run parameters.",
@@ -173,10 +200,20 @@ def synthetic_backend(exposed, *, include_binding=False):
                  "depends_on": ["retrieve"] if live else []},
                 {"step_id": "read", "capability_id": "evidence_extraction", "purpose": "Read a cited measurement.",
                  "depends_on": ["parse"]},
+                *([{"step_id": "control", "capability_id": "custom_collection_control",
+                    "purpose": "Control the number of samples collected.", "depends_on": ["read"]}]
+                  if unsupported else []),
             ]}
         if "-round-" in request.request_id and "intent" in request.context:
+            is_conversation = request.context["intent"]["objective"] == "Discuss the station notes."
             return {
                 "understanding": "Read a station temperature with a citation.",
+                **({"material_readback": {
+                    "observed": [{"statement": "The station notes report Celsius.",
+                                  "supporting_refs": [request.context["resource_inventory"][0]["resource_id"]]}],
+                    "inferred_process": "A field worker likely copied a reading from the station log.",
+                    "uncertainty": "The notes leave the calibration choice open.",
+                }} if is_conversation and request.context["resource_inventory"] else {}),
                 "deliverables": ["observations"], "operations": ["evidence_extraction"],
                 "requirements": [{
                     "requirement_id": "temperature-kind", "dimension": "scientific_semantics",
@@ -191,7 +228,7 @@ def synthetic_backend(exposed, *, include_binding=False):
                         {"interpretation": "Use absolute readings.", "consequence": "Preserve the recorded value."},
                         {"interpretation": "Use relative readings.", "consequence": "Apply a baseline."},
                     ],
-                }] if request.context["intent"]["objective"] == "Draft output fields." else [],
+                }] if is_conversation or request.context["intent"]["objective"] == "Draft output fields." else [],
                 "resource_requests": [],
                 "acceptance_checks": ["Report only supported measurements."],
                 "output_design_proposal": {
@@ -298,6 +335,7 @@ def browser_api(tmp_path: Path):
             finally:
                 connection.close()
 
+        send.port = port
         try:
             yield send, exposed
         finally:
@@ -370,6 +408,27 @@ def test_browser_quit_is_local_and_releases_the_workspace(browser_api, tmp_path:
             time.sleep(0.02)
     else:
         pytest.fail("HIKARI did not release the workspace lock.")
+
+
+def test_second_browser_launch_reopens_only_the_matching_workspace(browser_api, tmp_path, monkeypatch, capsys):
+    send, _ = browser_api
+    expected_url = f"http://127.0.0.1:{send.port}"
+    opened = []
+    monkeypatch.setattr(sys, "argv", ["hikari", "--port", str(send.port)])
+    monkeypatch.setenv("HIKARI_WORKBENCH_ROOT", str(tmp_path))
+    monkeypatch.setattr("webbrowser.open", opened.append)
+
+    browser_main()
+
+    assert opened == [expected_url]
+    assert "already running" in capsys.readouterr().out
+    assert send("GET", "/")[0] == 200
+
+    monkeypatch.setenv("HIKARI_WORKBENCH_ROOT", str(tmp_path / "another-workspace"))
+    with pytest.raises(SystemExit, match="different HIKARI workspace"):
+        browser_main()
+    assert opened == [expected_url]
+    assert send("GET", "/")[0] == 200
 
 
 @pytest.mark.parametrize("action", ["attach", "explore"])
@@ -728,18 +787,26 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     assert "station report" in observed[0]["supporting_materials"][0]["excerpts"]
 
 
-@pytest.mark.parametrize("method", ["rule", "operator_only", "empty_synthesis"])
+@pytest.mark.parametrize("method", ["rule", "operator_only", "deterministic_transformation", "evidence_synthesis",
+                                   "planned_synthesis"])
 def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method: str) -> None:
     from hikari.initialization.elicitation import Elicitation, IntakeInput
     from hikari.initialization.elicitation_models import IntakeResource
-    from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow
+    from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, repair_unplanned_calculation
+    from hikari.initialization.workflow_feasibility import review_candidate_workflow
     from hikari.persistence.database import Database
     from hikari.projects.lifecycle import PackageLifecycleRegistry
+    from hikari.projects.loader import package_digest
 
     original = synthetic_backend([])
 
     def respond(request):
         output = original.reason(request).structured_output
+        if "-feasibility-" in request.request_id and method == "planned_synthesis":
+            output["steps"].append({
+                "step_id": "derive", "capability_id": "evidence_synthesis",
+                "purpose": "Derive the requested result.", "depends_on": ["read"],
+            })
         if request.request_id.startswith("formulation-"):
             if method == "rule":
                 output["attributes"].append({
@@ -757,7 +824,9 @@ def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method:
                     "reason": "The candidate must compare measurements with an inventory.",
                 }]
             else:
-                output["required_capabilities"].append("evidence_synthesis")
+                output["required_capabilities"].append(
+                    "evidence_synthesis" if method == "planned_synthesis" else method
+                )
         return output
 
     backend = MockReasoningBackend(respond)
@@ -776,9 +845,10 @@ def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method:
         acknowledge_pilot_assumptions=False, output=candidate_path, backend=backend,
     )
     assert brief.feasibility.verdict == "pilot_ready"
-    assert {step.step.capability_id for step in brief.feasibility.steps} == {
-        "document_parsing", "evidence_extraction",
-    }
+    planned = {"document_parsing", "evidence_extraction"}
+    if method == "planned_synthesis":
+        planned.add("evidence_synthesis")
+    assert {step.step.capability_id for step in brief.feasibility.steps} == planned
     review = json.loads((candidate_path / "candidate-workflow-review.json").read_text(encoding="utf-8"))
     registry = PackageLifecycleRegistry(Database(tmp_path / "lifecycle.sqlite3"))
     if method == "rule":
@@ -793,6 +863,24 @@ def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method:
             workflow_review_digest=review["digest"],
         )
         assert registry.active(outcome.package.project_id).package_digest == digest
+    elif method in {"deterministic_transformation", "evidence_synthesis"}:
+        assert review["status"] == "ready_for_review"
+        assert method not in outcome.package.required_capabilities
+        assert method not in outcome.package.workflow["steps"]
+        assert all(method not in agent.capabilities for agent in outcome.package.agents)
+        assert method not in {item["capability_id"] for item in review["operations"]}
+        legacy = outcome.model_copy(update={"package": outcome.package.model_copy(update={
+            "required_capabilities": (*outcome.package.required_capabilities, method),
+        })})
+        original = registry.register(legacy.package)
+        assert review_candidate_workflow(legacy.package)["status"] == "blocked"
+        corrected = repair_unplanned_calculation(legacy, brief.feasibility)
+        assert corrected.parent_package_digest == original.package_digest
+        registry.register(corrected.package, parent_digest=corrected.parent_package_digest)
+        assert review_candidate_workflow(corrected.package)["status"] == "ready_for_review"
+        assert registry.load(original.package_digest) == legacy.package
+        assert package_digest(corrected.package) != original.package_digest
+        assert repair_unplanned_calculation(corrected, brief.feasibility) is corrected
     else:
         assert review["status"] == "blocked"
         if method == "operator_only":
@@ -811,7 +899,7 @@ def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method:
 
 def test_browser_build_approve_run_reopen_review_and_export(browser_api) -> None:
     send, exposed = browser_api
-    assert b"Save and continue" in send("GET", "/")[1]
+    assert b"Start conversation" in send("GET", "/")[1]
     upload = [
         ("north-input.json", b'{"region":"north"}'),
         ("north-output.csv", b"temperature\n12\n"),
@@ -1230,6 +1318,7 @@ def test_reviewed_proposal_approves_and_starts_one_run(browser_api, route, tmp_p
         assert send("POST", prefix + "/runs" + query, data=payload, files=files)[0] == 400
         assert not queries
         payload["web_authorized"] = True
+        payload["pilot_target_rows"] = 2
     assert send("POST", prefix + "/runs" + query, data=payload, files=files)[0] == 400
     assert state()["active"] is None
 
@@ -1255,6 +1344,183 @@ def test_reviewed_proposal_approves_and_starts_one_run(browser_api, route, tmp_p
             "no_relevant_candidates", "relevant_candidates",
         ]
         assert trace["search_probes"][1]["query_origin"] == "local_terminology"
+        pilot_url = prefix + "/pilots/" + job["id"]
+        status, pilot = send("GET", pilot_url + query)
+        assert status == 200, pilot
+        assert pilot["target_rows"] == 2
+        assert pilot["verified_rows"] == 0 and not pilot["can_save"]
+        assert send("POST", pilot_url + "/save" + query, data={"authorized": True})[0] == 400
+        result_url = prefix + "/runs/" + run_id
+        _, results = send("GET", result_url + query)
+        for observation in results["observations"]:
+            status, accepted = send("POST", result_url + "/observations/" + observation["observation_id"] + query,
+                                    data={"action": "accept", "actor": "reviewer", "rationale": "Checked the cited report."})
+            assert status == 200, accepted
+        status, pilot = send("GET", pilot_url + query)
+        assert status == 200, pilot
+        assert pilot["verified_rows"] == 1 and pilot["can_save"]
+        assert pilot["shortfall"] == 1
+        status, saved = send("POST", pilot_url + "/save" + query, data={"authorized": True})
+        assert status == 200, saved
+        assert state()["active"]["state"] == "approved_for_supervised_experimentation"
     status, retried = send("POST", prefix + "/runs" + query, data=payload, files=files)
     assert status == 202 and retried["id"] == job["id"]
     assert len([item for item in state()["jobs"] if item["kind"] == "run"]) == 1
+
+
+def test_prepare_preserves_a_blocked_report_until_the_scientist_requests_a_change(browser_api):
+    send, _ = browser_api
+    status, intake = send("POST", "/api/intake-projects", data={
+        "name": "Blocked plan", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "workflow-1", "objective": "Test pilot preparation."},
+    })
+    assert status == 201, intake
+    project = f"/api/projects/{intake['intent']['project_id']}"
+    actions = project + "/intakes/" + intake["session_id"]
+    query = "?workflow=workflow-1"
+
+    def state():
+        return send("GET", project + query)[1]
+
+    def post(action, **fields):
+        return send("POST", f"{actions}/{action}{query}", data={"revision": state()["intake"]["revision"], **fields})
+
+    status, job = post("advance", authorized=True)
+    assert status == 202, job
+    _finished(send, f"{project}/jobs/{job['id']}{query}")
+    assert post("plan-route", route="live")[0] == 200
+    status, job = post("prepare", authorized=True, use_suggested_fields=True)
+    assert status == 202, job
+    report = _finished(send, f"{project}/jobs/{job['id']}{query}")["result"]["feasibility"]
+    assert report["verdict"] == "blocked"
+    assert state()["candidate"] is None
+    assert state()["intake"]["feasibility_calls"] == 1
+
+    status, error = post("prepare", authorized=True, use_suggested_fields=True)
+    assert status == 400, error
+    assert state()["intake"]["feasibility_calls"] == 1
+    assert state()["intake"]["feasibility"] == report
+
+    status, job = post("prepare", authorized=True, plan_revision="Use the pilot’s built-in search limit.")
+    assert status == 202, job
+    _finished(send, f"{project}/jobs/{job['id']}{query}")
+    assert state()["intake"]["feasibility_calls"] == 2
+    draft = state()
+    assert draft["candidate_workflow_review"]["status"] == "ready_for_review"
+    before = draft["intake"]["feasibility"]
+    status, job = post("workflow-feedback", authorized=True, stage="plan",
+                       message="Add scientific validation to the proposal.")
+    assert status == 202, job
+    _finished(send, f"{project}/jobs/{job['id']}{query}")
+    discussed = state()["intake"]
+    assert discussed["feasibility"] == before
+    turn = discussed["feedback_turns"][-1]
+    assert turn["plan_review"]["verdict"] == "pilot_ready"
+    status, updated = post("apply-feedback", turn_id=turn["turn_id"])
+    assert status == 200, updated
+    assert updated["feasibility"]["steps"][-1]["step"]["step_id"] == "check"
+    assert updated["feasibility"]["basis_sha256"] != before["basis_sha256"]
+    assert state()["candidate_digest"] == draft["candidate_digest"]
+    assert state()["active"] is None
+
+
+def test_intake_conversation_reads_material_and_records_explicit_decisions(browser_api):
+    send, _ = browser_api
+    status, initial = send("POST", "/api/intake-projects", data={
+        "name": "Station notes", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "notes", "objective": "Discuss the station notes."},
+    })
+    assert status == 201, initial
+    prefix = f"/api/projects/{initial['intent']['project_id']}"
+    query = "?workflow=notes"
+    action = prefix + "/intakes/" + initial["session_id"]
+
+    def state():
+        return send("GET", prefix + query)[1]["intake"]
+
+    def run_job(name, **options):
+        status, job = send("POST", action + "/" + name + query, data={
+            "revision": state()["revision"], "authorized": True, **options,
+        })
+        assert status == 202, job
+        _finished(send, prefix + "/jobs/" + job["id"] + query)
+        return state()
+
+    status, _ = send("POST", action + "/attach" + query, data={
+        "name": "station.txt", "roles": ["context"], "transfer_allowed": True,
+    }, files=[("station.txt", b"Station readings are in Celsius.")])
+    assert status == 200
+    assessed = run_job("advance")
+    readback = assessed["assessment"]["material_readback"]
+    assert [item["statement"] for item in readback["observed"]] == ["The station notes report Celsius."]
+    assert "likely" in readback["inferred_process"]
+    assert readback["uncertainty"] == "The notes leave the calibration choice open."
+
+    question = run_job("workflow-feedback", stage="materials", question_id="calibration",
+                       message="What unit did the source report?")
+    assert question["responses"] == []
+
+    answered = run_job("workflow-feedback", stage="materials", question_id="calibration",
+                       message="Use absolute readings. Do the notes identify the units?")
+    assert answered["responses"][-1]["issue_id"] == "calibration"
+    assert answered["responses"][-1]["disposition"] == "confirm"
+    assert answered["responses"][-1]["text"] == "Use absolute readings. Do the notes identify the units?"
+    assert "Celsius" in answered["feedback_turns"][-1]["reply"]["message"]
+    assert answered["feedback_turns"][-1]["answered_issue_id"] == "calibration"
+
+    suggested = run_job("workflow-feedback", stage="materials",
+                        message="Revise my objective to compare station temperatures across seasons.")
+    assert suggested["intent"]["objective"] == "Discuss the station notes."
+    status, revised = send("POST", action + "/apply-feedback" + query, data={
+        "revision": suggested["revision"], "turn_id": suggested["feedback_turns"][-1]["turn_id"],
+    })
+    assert status == 200, revised
+    assert revised["intent"]["objective"] == "Compare cited station temperatures across seasons."
+    assert revised["input_changed"]
+
+
+def test_reassessment_reports_new_attachment_ids_and_uses_only_approved_files(browser_api):
+    send, _ = browser_api
+    status, initial = send("POST", "/api/intake-projects", data={
+        "name": "Field readings", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "notes", "objective": "Discuss the station notes."},
+    })
+    assert status == 201, initial
+    prefix = f"/api/projects/{initial['intent']['project_id']}"
+    query = "?workflow=notes"
+    action = prefix + "/intakes/" + initial["session_id"]
+
+    def attach(name, content, *, allowed=False):
+        status, updated = send("POST", action + "/attach" + query,
+                               data={"name": name, "transfer_allowed": allowed}, files=[(name, content)])
+        assert status == 200, updated
+        return updated
+
+    def state():
+        return send("GET", prefix + query)[1]["intake"]
+
+    def advance(**options):
+        status, job = send("POST", action + "/advance" + query, data={
+            "authorized": True, "revision": state()["revision"], **options,
+        })
+        assert status == 202, job
+        _finished(send, prefix + "/jobs/" + job["id"] + query)
+        return state()
+
+    attach("older-notes.txt", b"Keep this old file local.")
+    attach("station.txt", b"Station A reports temperatures in Celsius.", allowed=True)
+    assert advance()["newly_attached_resource_ids"] == []
+    add = attach("method.md", b"Calibration used the field standard.")
+    selected = add["resources"][-1]["resource_id"]
+    add = attach("private-draft.md", b"Keep this new file local.")
+    unselected = add["resources"][-1]["resource_id"]
+    assert state()["newly_attached_resource_ids"] == [selected, unselected]
+    assert not state()["pending_resource_ids"]
+    status, _ = send("POST", action + "/transfer" + query, data={
+        "revision": add["revision"], "resource_ids": [selected], "transfer_allowed": True,
+    })
+    assert status == 200
+    reviewed = advance(review_request="Re-review the calibration details.")
+    assert selected in reviewed["assessed_resource_ids"]
+    assert unselected not in reviewed["assessed_resource_ids"]
+    assert reviewed["newly_attached_resource_ids"] == []

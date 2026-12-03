@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import re
 from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager, contextmanager
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID, uuid4
@@ -53,6 +56,7 @@ from hikari.workbench.shared import PROJECT_ROOT, workbench_root
 
 STATIC = Path(__file__).with_name("static")
 BUNDLED_EMBLEM = STATIC / "hikari-emblem.svg"
+APP_STATUS_PATH = "/api/app/status"
 
 
 class WireModel(BaseModel):
@@ -84,6 +88,7 @@ class RunRequest(WireModel):
     rounds: int = Field(default=2, ge=1, le=4)
     authorized: Literal[True]
     proposal_review_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    pilot_target_rows: int | None = Field(default=None, ge=1, strict=True)
     web_authorized: bool = False
     table_as_search: bool = False
     row_quota: int | None = Field(default=None, ge=1, strict=True)
@@ -93,6 +98,10 @@ class RunRequest(WireModel):
 
 class ArtifactProposalRequest(ArtifactFormulationRequest):
     request_id: UUID
+    authorized: Literal[True]
+
+
+class SavePilotRequest(WireModel):
     authorized: Literal[True]
 
 
@@ -136,6 +145,8 @@ class IntakeReasoningRequest(WireModel):
     revision: int = Field(ge=1)
     acknowledge_pilot_assumptions: bool = False
     use_suggested_fields: bool = False
+    review_request: str = Field(default="", max_length=2500)
+    plan_revision: str = Field(default="", max_length=2500)
 
 
 class IntakeRevisionRequest(WireModel):
@@ -166,6 +177,7 @@ class IntakeFeedbackRequest(WireModel):
     stage: WorkflowStage
     message: str = Field(min_length=1, max_length=2500)
     step_id: Id | None = None
+    question_id: Id | None = None
 
 
 class ApplyIntakeFeedbackRequest(WireModel):
@@ -271,6 +283,10 @@ class LoopbackGuard(BaseHTTPMiddleware):
         return response
 
 
+class WorkspaceInUse(RuntimeError):
+    """Another process holds this workbench's workspace lock."""
+
+
 @contextmanager
 def _workspace_lock(root: Path) -> Generator[None]:
     """Keep job recovery and updates exclusive to one browser server per workspace."""
@@ -287,7 +303,7 @@ def _workspace_lock(root: Path) -> Generator[None]:
                 import fcntl
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
-            raise RuntimeError("This workspace already has a running browser workbench.") from exc
+            raise WorkspaceInUse("This workspace already has a running browser workbench.") from exc
         yield  # Closing the file releases the lock on either platform.
 
 
@@ -339,6 +355,29 @@ async def _artifact_multipart(request: Request) -> tuple[ArtifactRunRequest, dic
         return metadata, resources
 
 
+def _workspace_id(root: Path) -> str:
+    return hashlib.sha256(os.fsencode(os.path.normcase(root.resolve()))).hexdigest()
+
+
+def _running_workspace(port: int) -> str | None:
+    connection = HTTPConnection("127.0.0.1", port, timeout=0.5)
+    try:
+        connection.request("GET", APP_STATUS_PATH)
+        response = connection.getresponse()
+        if response.status != 200:
+            return None
+        status = json.loads(response.read(1024))
+        if isinstance(status, dict) and status.get("application") == "hikari":
+            identifier = status.get("workspace_id")
+            if isinstance(identifier, str) and re.fullmatch(r"[a-f0-9]{64}", identifier):
+                return identifier
+        return None
+    except (OSError, ValueError, HTTPException):
+        return None
+    finally:
+        connection.close()
+
+
 def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> Starlette:
     workspace = Workspace(root, backend_factory)
 
@@ -382,6 +421,11 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
     async def home(_: Request) -> Response:
         return FileResponse(STATIC / "index.html", media_type="text/html")
+
+    async def app_status(request: Request) -> Response:
+        if job_store(request).stopping:
+            return Response(status_code=503)
+        return JSONResponse({"application": "hikari", "workspace_id": _workspace_id(workspace.root)})
 
     async def quit_app(request: Request) -> Response:
         shutdown = getattr(request.app.state, "request_shutdown", None)
@@ -625,19 +669,22 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                 raise ValueError("The files changed during validation. Review the updated intake before proceeding.")
             if action == "prepare" and (session.assessment is None or session.input_changed):
                 raise ValueError("Assess the latest materials before preparing a proposal.")
+            report = engine.current_feasibility(session) if action != "advance" else None
+            revising = payload.plan_revision.strip()
+            if revising and (action != "prepare" or report is None or report.verdict == "pilot_ready"):
+                raise ValueError("A plan revision requires a current feasibility report with unresolved findings.")
+            if action == "prepare" and report is not None and report.verdict != "pilot_ready" and not revising:
+                raise ValueError("This plan has unresolved findings. Review them in Chat before preparing again.")
             staged = session.output_design_draft
             suggested = (staged.design if staged else session.assessment.output_design_proposal
                          if session.assessment else None)
-            accept_fields = action == "prepare" and payload.use_suggested_fields and suggested is not None
-            if (action != "advance" and session.needs_output_design
-                    and engine.current_feasibility(session) is None and not accept_fields):
+            accept_fields = action == "prepare" and not revising and payload.use_suggested_fields and suggested is not None
+            if action != "advance" and session.needs_output_design and report is None and not accept_fields:
                 raise ValueError("Confirm the output fields before checking feasibility or building.")
             if action != "advance" and session.needs_evidence_route:
                 raise ValueError("Choose how runs get evidence before checking workflow feasibility or building.")
-            if action == "build":
-                report = engine.current_feasibility(session)
-                if report is None or report.verdict != "pilot_ready":
-                    raise ValueError("Complete a current workflow feasibility check before building a compiled candidate.")
+            if action == "build" and (report is None or report.verdict != "pilot_ready"):
+                raise ValueError("Complete a current workflow feasibility check before building a compiled candidate.")
             job_id = f"intake-{uuid4().hex}"
 
             def process(progress: Any) -> dict[str, Any]:
@@ -650,6 +697,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                                  "Interpreting the scientific task")
                         updated = assessor.advance(
                             session_id, authorized=payload.authorized, expected_revision=updated.revision,
+                            review_request=payload.review_request,
                         )
                         if not updated.pending_resource_ids or updated.reasoning_calls >= updated.intent.limits.max_reasoning_calls:
                             break
@@ -661,11 +709,14 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                         out_of_scope_issue_ids=staged.out_of_scope_issue_ids if staged else (),
                     )
                 if action == "feasibility" or (
-                    action == "prepare" and getattr(engine.current_feasibility(updated), "verdict", None) != "pilot_ready"
+                    action == "prepare" and (
+                        revising or getattr(engine.current_feasibility(updated), "verdict", None) != "pilot_ready"
+                    )
                 ):
                     progress("Checking the proposed workflow against available tools")
                     updated = workspace.intake(project_id, live=True).assess_feasibility(
                         session_id, authorized=payload.authorized, expected_revision=updated.revision,
+                        plan_revision=revising,
                     )
                     if action == "feasibility" or not updated.feasibility or updated.feasibility.verdict != "pilot_ready":
                         return {"revision": updated.revision,
@@ -874,6 +925,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         run_id = f"run-{metadata.request_id.hex}"
         task = ScientificTask(task_id=run_id, objective=metadata.objective, parameters=metadata.parameters)
         review_digest = metadata.proposal_review_digest
+        if metadata.pilot_target_rows is not None and (not review_digest or metadata.mode != "codex-web"):
+            raise ValueError("A pilot target requires a reviewed web proposal.")
         if metadata.row_quota is not None and not metadata.table_as_search:
             raise ValueError("A complete-row quota requires Table-as-Search.")
         if metadata.table_as_search and (
@@ -904,9 +957,31 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                 row_quota=metadata.row_quota,
             )
 
-        job = job_store(request).submit(job_scope(request, project_id), run_id, "run", execute,
-                                        metadata={"mode": metadata.mode, "package_digest": metadata.digest})
+        job_metadata: dict[str, Any] = {"mode": metadata.mode, "package_digest": metadata.digest}
+        if metadata.pilot_target_rows is not None:
+            if any(item["id"] != run_id and item["state"] in {"queued", "running"}
+                   for item in job_store(request).for_project(job_scope(request, project_id))):
+                raise ValueError("Wait for the current workflow operation before starting another pilot.")
+            job_metadata["pilot"] = metadata.model_dump(mode="json", include={
+                "pilot_target_rows", "proposal_review_digest", "objective", "parameters", "terminology", "allowed_domains",
+            })
+        job = job_store(request).submit(job_scope(request, project_id), run_id, "run", execute, metadata=job_metadata)
         return JSONResponse(job, status_code=202)
+
+    async def pilot_result(request: Request) -> Response:
+        project_id, job_id = (request.path_params[key] for key in ("project_id", "job_id"))
+        job = job_store(request).get(job_scope(request, project_id), job_id)
+        target = scoped(request, project_id)
+        if request.method == "POST":
+            SavePilotRequest.model_validate(await request.json())
+            ensure_idle(request, project_id)
+            if not (job.get("metadata") or {}).get("pilot"):
+                raise KeyError("Pilot run not found.")
+            package = target.load_package(project_id, job["metadata"]["package_digest"])
+            require_current_scope(project_id, package)
+            require_current_intake_for_approval(workspace.intake(project_id), package)
+            return JSONResponse(target.save_pilot(project_id, package, job))
+        return JSONResponse(await run_in_threadpool(target.pilot_result, project_id, job))
 
     async def resume(request: Request) -> Response:
         project_id, run_id = (request.path_params[key] for key in ("project_id", "run_id"))
@@ -1011,6 +1086,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         routes=[
             Route("/", home),
             Route("/assets/{asset}", assets),
+            Route(APP_STATUS_PATH, app_status),
             Route("/api/app/quit", quit_app, methods=["POST"]),
             Route("/api/projects", projects, methods=["GET", "POST"]),
             Route("/api/workflows", approved_workflows),
@@ -1025,6 +1101,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route(project + "/jobs/{job_id}", job_status),
             Route(project + "/jobs/{job_id}/activity", run_activity),
             Route(project + "/run-preview", run_preview),
+            Route(project + "/pilots/{job_id}", pilot_result),
+            Route(project + "/pilots/{job_id}/save", pilot_result, methods=["POST"]),
             Route(artifacts, artifact_details),
             Route(artifacts + "/propose", artifact_propose, methods=["POST"]),
             Route(artifacts + "/approve", artifact_approve, methods=["POST"]),
@@ -1060,14 +1138,39 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8501)
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
-    app = create_app(workbench_root())
+    root = workbench_root()
+    address = f"http://127.0.0.1:{args.port}"
+    expected_workspace = _workspace_id(root)
+
+    def reopen_running_workbench() -> bool:
+        running_workspace = _running_workspace(args.port)
+        if running_workspace is None:
+            return False
+        if running_workspace != expected_workspace:
+            raise SystemExit(f"{address} is already serving a different HIKARI workspace. Use a different port.")
+        print(f"HIKARI is already running at {address}.")
+        if not args.no_browser:
+            webbrowser.open(address)
+        return True
+
+    if reopen_running_workbench():
+        return
+    try:
+        with _workspace_lock(root):
+            pass
+    except WorkspaceInUse:
+        if reopen_running_workbench():
+            return
+        raise SystemExit("This workspace is already open. Use its browser tab or choose Quit HIKARI before restarting.") from None
+
+    app = create_app(root)
 
     class BrowserServer(uvicorn.Server):
         async def startup(self, sockets: list | None = None) -> None:
             await super().startup(sockets=sockets)
             if self.started and not args.no_browser:
                 threading.Thread(
-                    target=webbrowser.open, args=(f"http://127.0.0.1:{args.port}",), daemon=True,
+                    target=webbrowser.open, args=(address,), daemon=True,
                 ).start()
 
     server = BrowserServer(uvicorn.Config(app, host="127.0.0.1", port=args.port, proxy_headers=False))

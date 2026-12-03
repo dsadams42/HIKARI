@@ -11,6 +11,7 @@ from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, workflow_cap
 from hikari.core.capability_registry import CapabilityStatus, default_capability_registry
 from hikari.coverage.models import CoverageObjective
 from hikari.initialization.elicitation_models import ScientificTaskBrief
+from hikari.initialization.workflow_feasibility import reconcile_unplanned_calculations
 from hikari.projects.models import CapabilityGap, KnowledgeRule, KnowledgeStatus, ProjectPackage
 from hikari.projects.output_design import OUTPUT_DESIGN_KEY
 
@@ -59,6 +60,9 @@ def task_brief_context(brief: ScientificTaskBrief) -> dict[str, Any]:
 
 def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) -> InitializationOutcome:
     package = outcome.package
+    if brief.feasibility:
+        package = reconcile_unplanned_calculations(package, brief.feasibility.proposal)
+    discarded_capabilities = set(outcome.package.required_capabilities) - set(package.required_capabilities)
     design = brief.intent.output_design
     if design is not None and any(field.required is not None for field in design.fields):
         previous = package.coverage_objective or CoverageObjective()
@@ -218,6 +222,10 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
     return outcome.model_copy(update={
         "package": linked, "ledger": outcome.ledger.model_copy(update={"assertions": assertions}),
         "formulation_report": outcome.formulation_report.model_copy(update={
+            "required_capabilities": tuple(
+                item for item in outcome.formulation_report.required_capabilities
+                if item not in discarded_capabilities
+            ),
             "capability_gaps": tuple(gaps.values()),
             "executable_with_current_capabilities": not gaps,
             "safe_for_supervised_pilot": outcome.formulation_report.safe_for_supervised_pilot and not gaps

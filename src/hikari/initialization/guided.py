@@ -23,7 +23,10 @@ from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.material_review import HistoricalPair, example_coverage, validated_historical_pairs
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
-from hikari.initialization.workflow_feasibility import require_candidate_workflow_review, review_candidate_workflow
+from hikari.initialization.workflow_feasibility import (
+    reconcile_unplanned_calculations, require_candidate_workflow_review, review_candidate_workflow,
+)
+from hikari.initialization.workflow_plan_models import WorkflowFeasibilityReport
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
@@ -158,6 +161,47 @@ def build_guided_workflow(
                 }) if outcome.adaptation_report else None,
             })
     return outcome, brief
+
+
+def repair_unplanned_calculation(
+    outcome: InitializationOutcome, report: WorkflowFeasibilityReport,
+) -> InitializationOutcome:
+    """Version the local correction against the same verified scientific brief."""
+    original = outcome.package
+    intent = original.extensions.get("scientific_intent", {})
+    if (intent.get("feasibility_basis_sha256") != report.basis_sha256
+            or intent.get("pre_induction_proposal") != report.proposal.model_dump(mode="json")):
+        return outcome
+    package = reconcile_unplanned_calculations(original, report.proposal)
+    if package is original:
+        return outcome
+    version = f"{original.package_version}-repair"
+    package = package.model_copy(update={"package_version": version})
+    review = review_candidate_workflow(package)
+    executable = review is not None and review["status"] == "ready_for_review"
+    discarded = set(original.required_capabilities) - set(package.required_capabilities)
+    reports = {}
+    for name in ("formulation_report", "adaptation_report"):
+        previous = getattr(outcome, name)
+        if previous is not None:
+            updates = {
+                "required_capabilities": tuple(item for item in previous.required_capabilities if item not in discarded),
+                "executable_with_current_capabilities": executable,
+            }
+            if name == "formulation_report":
+                updates["safe_for_supervised_pilot"] = (
+                    executable and not package.extensions.get("blocking_unresolved_issue_ids")
+                    and not intent.get("blocking_before_pilot")
+                )
+            reports[name] = previous.model_copy(update=updates)
+    return outcome.model_copy(update={
+        "package": package, "parent_package_digest": package_digest(original), **reports,
+        "ledger": outcome.ledger.model_copy(update={
+            "assertions": tuple(item.model_copy(update={
+                "project_package_versions": (*item.project_package_versions, version),
+            }) for item in outcome.ledger.assertions),
+        }),
+    })
 
 
 def approve_workflow_candidate(

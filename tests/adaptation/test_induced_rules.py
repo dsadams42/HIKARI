@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from hikari.adaptation.ledger import KnowledgeOrigin
 from hikari.adaptation.single_pass import SinglePassAdapter
 from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
@@ -15,7 +16,10 @@ from hikari.projects.loader import package_digest
 from hikari.projects.models import KnowledgeStatus
 
 
-def candidate(tmp_path: Path, *, operator: str = "ratio", expected: object = True, alternatives: bool = True):
+def candidate(
+    tmp_path: Path, *, operator: str = "ratio", expected: object = True, alternatives: bool = True,
+    cite_demonstrations: bool = True,
+):
     root = tmp_path / "demonstrations"
     for index, (cases, eligible, ratio, flag) in enumerate(((2, 10, 0.2, True), (3, 5, 0.6, False))):
         folder = root / f"example_{index:03d}"
@@ -53,7 +57,7 @@ def candidate(tmp_path: Path, *, operator: str = "ratio", expected: object = Tru
             "input_attributes": ["cases", "eligible"],
             "output_attribute": "rate",
             "condition": {"input_path": "include_rate", "operator": "equals", "value": expected},
-            "supporting_demonstration_ids": ids,
+            "supporting_demonstration_ids": ids if cite_demonstrations else [],
             "alternative_interpretations": ["Historic values may have been reported directly."],
         }],
     }
@@ -83,6 +87,35 @@ def test_induced_ratio_is_linked_to_evidence_and_restricted_to_pilot(tmp_path):
     assert "evidence_synthesis" in {item.capability_id for item in pilot.workflow.operations}
     assert not pilot.workflow.enforced_requirement_ids
     assert compiler.compile(package, task, approval=ExecutionApproval.APPROVED).workflow is None
+
+
+def test_uncited_method_is_retained_for_review_without_demonstration_status(tmp_path):
+    result = candidate(tmp_path, cite_demonstrations=False)
+    package = result.package
+    record = package.induced_scientific_rules[0]
+    assertion = next(item for item in result.ledger.assertions if item.assertion_id == record.assertion_id)
+    rule = next(item for item in package.knowledge_rules if item.rule_id == record.assertion_id)
+    assert assertion.origin is KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS
+    assert assertion.status is KnowledgeStatus.TENTATIVELY_INFERRED
+    assert assertion.confirmation_required and not assertion.authoritative
+    assert not assertion.supporting_demonstration_ids
+    assert rule.status is KnowledgeStatus.UNRESOLVED
+    assert not rule.supporting_demonstration_ids
+    assert record.confirmed_by is None
+
+    task = ScientificTask(task_id="sample", objective=package.objective, parameters={"include_rate": True})
+    compiler = ProjectExecutionCompiler(default_capability_registry())
+    assert compiler.compile(package, task, approval=ExecutionApproval.EXPERIMENTAL).workflow is not None
+    assert compiler.compile(package, task, approval=ExecutionApproval.APPROVED).workflow is None
+    draft = InitializationOutcome(
+        mode=OnboardingMode.DEMONSTRATION_DRIVEN, package=package, ledger=result.ledger,
+    )
+    confirmed = ProjectInitializationService().confirm_induced_rule(
+        draft, record.rule_id, actor="scientist", rationale="Reviewed the calculation and its operands.",
+    )
+    assert confirmed.ledger.assertions[-1].status is KnowledgeStatus.HUMAN_CONFIRMED
+    assert not confirmed.ledger.assertions[-1].supporting_demonstration_ids
+    assert compiler.compile(confirmed.package, task, approval=ExecutionApproval.APPROVED).workflow is not None
 
 
 @pytest.mark.parametrize(("operator", "expected"), [("ratio", "true"), ("arbitrary_python", True)])

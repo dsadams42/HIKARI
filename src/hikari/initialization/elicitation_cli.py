@@ -66,6 +66,7 @@ def session_view(engine: Elicitation, session: IntakeSession) -> dict[str, Any]:
     return {
         **session.model_dump(mode="json"), "readiness": session.readiness,
         "pending_resource_ids": session.pending_resource_ids,
+        "newly_attached_resource_ids": engine.newly_attached_resource_ids(session),
         "planned_evidence_route": session.planned_evidence_route,
         "needs_evidence_route": session.needs_evidence_route,
         "needs_output_design": session.needs_output_design,

@@ -235,6 +235,51 @@ def test_stage_feedback_is_reviewable_and_applies_against_its_own_revision(tmp_p
     assert engine.current_feasibility(applied).proposal.evidence_mode == "live"
 
 
+@pytest.mark.parametrize("back_edge", [False, True])
+def test_workflow_chat_stages_a_verified_graph_revision(tmp_path, back_edge):
+    from hikari.initialization.workflow_feedback import WorkflowAssistant
+
+    original = plan(step("parse", "document_parsing"), step("read", "evidence_extraction", "parse"))
+    revised = plan(
+        step("parse", "document_parsing", *(("check",) if back_edge else ())),
+        step("read", "evidence_extraction", "parse"),
+        step("check", "scientific_validation", "read"),
+    )
+
+    def model(request):
+        if "-feedback-" in request.request_id:
+            assert request.context["current_plan"]["proposal"] == original
+            return {"message": "Here is the revised plan.",
+                    "edit": {"kind": "workflow_proposal", "proposal": revised}}
+        if "-feasibility-" in request.request_id:
+            return original
+        return assessment()
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(model))
+    before = engine.assess_feasibility(collected(engine).session_id, authorized=True)
+    assistant = WorkflowAssistant(engine)
+    discussed = assistant.discuss(before.session_id, revision=before.revision, stage="plan",
+                                  message="Add validation and show the revised plan.", authorized=True)
+    turn = discussed.feedback_turns[-1]
+    assert engine.current_feasibility(discussed) == before.feasibility
+    assert turn.plan_review.proposal == ProposedWorkflow.model_validate(revised)
+    if back_edge:
+        assert turn.plan_review.verdict == "blocked"
+        assert turn.reply.edit is None
+        with pytest.raises(ValueError, match="suggestion"):
+            assistant.apply(before.session_id, revision=discussed.revision, turn_id=turn.turn_id)
+        return
+
+    assert turn.plan_review.verdict == "pilot_ready"
+    saved = assistant.apply(before.session_id, revision=discussed.revision, turn_id=turn.turn_id)
+    report = engine.current_feasibility(saved)
+    assert report.proposal == turn.plan_review.proposal
+    assert report.basis_sha256 != before.feasibility.basis_sha256
+    assert saved.intent == before.intent
+    assert saved.feasibility_calls == before.feasibility_calls
+    assert saved.feedback_turns[-1].applied
+
+
 def test_workflow_feedback_excludes_prior_turns_after_a_file_becomes_local(tmp_path):
     from hikari.initialization.workflow_feedback import WorkflowAssistant
 
@@ -259,6 +304,39 @@ def test_workflow_feedback_excludes_prior_turns_after_a_file_becomes_local(tmp_p
     assert contexts[0]["resources"][0]["path"] == "previously-allowed.txt"
     assert contexts[1]["resources"] == []
     assert contexts[1]["recent_discussion"] == []
+
+
+def test_scope_reply_does_not_offer_an_unchanged_file_role(tmp_path):
+    from hikari.initialization.workflow_feedback import WorkflowAssistant
+
+    payload = assessment()
+    payload["issues"] = [{
+        "issue_id": "derived-result", "dimension": "scientific_methodology", "knowledge_type": "methodological",
+        "requirement": "Apply a supplied rule.", "question": "Which rule determines readiness?",
+        "why": "Readiness is a derived judgment.", "severity": "blocking", "stage": "before_pilot", "impact": 80,
+        "alternatives": [{"interpretation": "Measure", "consequence": "Report a value."},
+                         {"interpretation": "Derive", "consequence": "Apply the supplied rule."}],
+    }]
+
+    def model(request):
+        if "-feedback-" not in request.request_id:
+            return payload
+        return {"message": "We can collect the measured values first.", "decision": "out_of_scope",
+                "edit": {"kind": "resource_role", "resource_id": request.context["resources"][0]["resource_id"],
+                         "role": "context"}}
+
+    engine = Elicitation(tmp_path, MockReasoningBackend(model))
+    prior = engine.start(IntakeInput(project_id="measurements", workflow_id="report", objective="Report values."))
+    prior = engine.attach(prior.session_id, IntakeResource(
+        name="context.txt", roles=("context",), transfer_allowed=True,
+    ), b"Record the measured values.")
+    prior = engine.advance(prior.session_id, authorized=True)
+    updated = WorkflowAssistant(engine).discuss(prior.session_id, revision=prior.revision, stage="outputs",
+                                                message="Leave the derived rule outside this pilot.",
+                                                question_id="derived-result", authorized=True)
+    assert updated.responses[-1].disposition == "out_of_scope"
+    assert updated.feedback_turns[-1].reply.edit is None
+    assert updated.assessed_resource_ids == prior.assessed_resource_ids
 
 
 def test_confirmed_output_design_parks_only_the_selected_issue(tmp_path):

@@ -670,9 +670,16 @@ class SinglePassAdapter:
             capabilities=tuple(item for item in required if item in IMPLEMENTED_CAPABILITIES),
             completion_criteria=("Return schema-valid draft output.", "Do not represent unsupported inference as supported observation."),
         )
+        # An uncited method can remain tentative in the ledger without claiming
+        # demonstration support in the package.
         rules = tuple(KnowledgeRule(
             rule_id=item.assertion_id, category=item.category, statement=item.description,
-            status=item.status, supporting_demonstration_ids=item.supporting_demonstration_ids,
+            status=(
+                KnowledgeStatus.UNRESOLVED
+                if item.status is KnowledgeStatus.TENTATIVELY_INFERRED and not item.supporting_demonstration_ids
+                else item.status
+            ),
+            supporting_demonstration_ids=item.supporting_demonstration_ids,
             notes=("Requires human confirmation before authoritative scientific use.",),
         ) for item in assertions)
         unresolved = tuple(UnresolvedKnowledge(

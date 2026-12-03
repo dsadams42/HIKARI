@@ -1,7 +1,8 @@
 import {compiledWorkflowDiagram, runDiagramReport, workflowDiagram} from "./workflow-diagram.mjs";
 import {artifactWorkbench} from "./artifact-workbench.mjs";
-import {intakeConversation, stageNames, webRunApproval, workflowStages} from "./intake-conversation.mjs";
-import {contextFilesForAssessment, droppedFiles, hidesIntakeUpload, historicalExamplesForAssessment, intakeFolderGroups, intakeRole, intakeUploadPath, ISOLATED_ROLES,
+import {assessmentFileIds, initialAssessmentSelection, intakeConversation, newFileAssessmentChoices,
+  requestsFileReassessment, webRunApproval, workflowStages} from "./intake-conversation.mjs";
+import {contextFilesForAssessment, droppedFiles, hidesIntakeUpload, intakeFolderGroups, intakeRole, intakeUploadPath, ISOLATED_ROLES,
   MAX_INTAKE_FILES, recommendedForAssessment, selectedFiles, stageUploads, suggestedUploadSelection, suggestHistoricalPairs,
   validateIntakeUpload} from "./upload-files.mjs";
 
@@ -47,8 +48,10 @@ const scopeUrl = (url, workflow = workflowRoute()) =>
     ? url + (url.includes("?") ? "&" : "?") + "workflow=" + encodeURIComponent(workflow) : url;
 const files = [];
 const unsentFeedback = new Map();
+const newFileReviewRequests = new Map();
 let project = null;
 let watchedJob = null;
+let displayedJob = null;
 let pollTimer = null;
 let pollInFlight = false;
 let initialRequest = crypto.randomUUID();
@@ -258,9 +261,15 @@ function renderIntakeUploadFeedback(projectId, workflowId, result) {
   feedback.hidden = false;
 }
 
+const uploadInputs = [byId("files"), byId("folder")];
+const clearUploads = byId("clear-uploads");
+let pendingDrops = 0;
+let savingIntake = false;
+
 function renderUploads(focusItem) {
   const uploads = byId("uploads");
   uploads.replaceChildren();
+  clearUploads.hidden = !files.length;
   if (!files.length) return;
   const {suggested, ambiguous} = suggestHistoricalPairs(files);
   const exceptions = [];
@@ -355,15 +364,20 @@ function addUploads(incoming) {
   for (const item of incoming) if (!hidesIntakeUpload(item)) files.push(item);
   renderUploads();
 }
-for (const id of ["files", "folder"]) {
-  byId(id).onchange = (event) => {
+for (const input of uploadInputs) {
+  input.onchange = (event) => {
     addUploads(selectedFiles(event.target.files));
     event.target.value = "";
   };
 }
+clearUploads.onclick = () => {
+  files.length = 0;
+  for (const input of uploadInputs) input.value = "";
+  notice();
+  renderUploads();
+  uploadInputs[0].focus();
+};
 const drop = byId("drop");
-let pendingDrops = 0;
-let savingIntake = false;
 drop.addEventListener("dragover", (event) => { event.preventDefault(); drop.classList.add("over"); });
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));
 drop.addEventListener("drop", async (event) => {
@@ -371,6 +385,7 @@ drop.addEventListener("drop", async (event) => {
   drop.classList.remove("over");
   if (savingIntake) return;
   pendingDrops += 1;
+  clearUploads.disabled = true;
   drop.setAttribute("aria-busy", "true");
   try {
     addUploads(await droppedFiles(event.dataTransfer));
@@ -378,7 +393,10 @@ drop.addEventListener("drop", async (event) => {
     notice("HIKARI could not read the dropped items. Try Browse folder or Browse files.");
   } finally {
     pendingDrops -= 1;
-    if (!pendingDrops) drop.removeAttribute("aria-busy");
+    if (!pendingDrops) {
+      drop.removeAttribute("aria-busy");
+      clearUploads.disabled = false;
+    }
   }
 });
 submit(byId("onboard"), async () => {
@@ -421,7 +439,7 @@ submit(byId("onboard"), async () => {
         if (total) progress.textContent = `Saving files locally (${index} of ${total})`;
       },
     });
-    renderIntakeUploadFeedback(item.id, workflowId, result);
+    if (result.errors.length || result.reused.length) renderIntakeUploadFeedback(item.id, workflowId, result);
   } finally {
     progress.hidden = true;
     savingIntake = false;
@@ -437,21 +455,39 @@ submit(byId("onboard"), async () => {
 });
 
 function showJob(job) {
+  displayedJob = job;
   const globalStatus = byId("job-status");
   const chatStatus = byId("intake-job-status");
-  const inChat = job?.kind?.startsWith("intake-") && chatStatus && !chatStatus.parentElement.closest("[hidden]");
+  const inChat = (job?.kind?.startsWith("intake-") || job?.metadata?.pilot) &&
+    chatStatus && !chatStatus.parentElement.closest("[hidden]");
+  const target = job ? (inChat ? chatStatus : globalStatus) : null;
   for (const status of [globalStatus, chatStatus].filter(Boolean)) {
-    status.hidden = true;
-    status.replaceChildren();
+    if (status !== target && !status.hidden) {
+      status.hidden = true;
+      status.replaceChildren();
+    }
   }
-  if (!job) return;
-  const target = inChat ? chatStatus : globalStatus;
+  if (!target) return;
   target.hidden = false;
+  // Keep the animated SVG mounted as progress updates arrive.
+  const spinner = target.querySelector(".spinner");
   if (activeStates.has(job.state)) {
-    target.append(busyEmblem());
+    if (!spinner) target.prepend(busyEmblem());
+  } else {
+    spinner?.remove();
   }
-  target.append(element("strong", job.stage));
-  if (job.error) target.append(element("span", job.error));
+  const stage = target.querySelector("strong") || target.appendChild(element("strong"));
+  const verdict = job.result?.feasibility?.verdict;
+  const progress = job.kind === "intake-prepare" && verdict && verdict !== "pilot_ready" ?
+    "Pilot proposal needs changes" : job.stage;
+  if (stage.textContent !== progress) stage.textContent = progress;
+  const error = target.querySelector("span");
+  if (job.error) {
+    const message = error || target.appendChild(element("span"));
+    if (message.textContent !== job.error) message.textContent = job.error;
+  } else {
+    error?.remove();
+  }
 }
 
 function schedulePoll() {
@@ -469,7 +505,7 @@ async function pollJob() {
       if (!activeStates.has(job.state)) await openProject(watched.projectId);
     }
   } catch {
-    if (watchedJob === watched) showJob({kind: watched.kind, stage: "Connection interrupted. Retrying status…"});
+    if (watchedJob === watched) showJob({...watched, stage: "Connection interrupted. Retrying status…"});
   } finally {
     pollInFlight = false;
     schedulePoll();
@@ -477,7 +513,8 @@ async function pollJob() {
 }
 
 function watch(projectId, job) {
-  watchedJob = job && activeStates.has(job.state) ? {projectId, id: job.id, kind: job.kind} : null;
+  watchedJob = job && activeStates.has(job.state) ?
+    {projectId, id: job.id, kind: job.kind, state: job.state, metadata: job.metadata} : null;
   schedulePoll();
 }
 
@@ -637,6 +674,18 @@ function packageRevision(current, pkg) {
   return disclosure("What changed in this version", node);
 }
 
+function pilotReview(current) {
+  const pkg = current.candidate?.package;
+  const review = current.candidate_workflow_review;
+  if (!pkg || !current.intake || review?.status !== "ready_for_review" || review.evidence_mode !== "live") return null;
+  const intent = pkg.extensions?.scientific_intent;
+  const currentBasis = current.intake.feasibility?.basis_sha256;
+  if (packageScopeChanged(current, pkg) || current.intake.input_changed ||
+      (intent?.pre_induction_proposal && intent.feasibility_basis_sha256 !== currentBasis) ||
+      intent?.pilot_only || pkg.location_resolution_policy || pkg.induced_scientific_rules?.some((item) => !item.confirmed_by)) return null;
+  return review;
+}
+
 function workflowPanel(current, busy) {
   if (!current.candidate) {
     const work = panel("Workflow draft", element("p", busy
@@ -681,14 +730,13 @@ function workflowPanel(current, busy) {
   const scopePanel = savedExampleScope(pkg.extensions?.demonstration_scope);
   if (scopePanel) work.append(scopePanel);
   const review = current.candidate_workflow_review;
-  const launchable = current.intake && !busy && !scopeChanged && !intakeChanged && !provisional &&
-    review?.status === "ready_for_review" && review.evidence_mode === "live" && !pkg.location_resolution_policy && !approved;
-  if (launchable) {
-    const diagram = compiledWorkflowDiagram(review);
-    if (diagram) work.append(diagram);
-    work.append(runForm(current, review));
+  const inChat = pilotReview(current) && (!approved || pilotApproved);
+  if (inChat && !busy) {
+    const chat = element("button", "Open pilot in Chat", {className: "secondary", type: "button"});
+    chat.onclick = () => byId("chat-tab")?.click();
+    work.append(chat);
   }
-  if (review) work.append(compiledReview(review, {expanded: !launchable, showDiagram: !launchable}));
+  if (review) work.append(compiledReview(review, {expanded: !inChat}));
   else if (pkg.workflow.steps?.length) work.append(disclosure("Package capability requests", list(pkg.workflow.steps.map(labelize))));
   const feasibility = current.intake?.feasibility;
   if (feasibility && pkg.extensions?.scientific_intent?.feasibility_basis_sha256 === feasibility.basis_sha256) {
@@ -718,13 +766,12 @@ function workflowPanel(current, busy) {
       work.append(element("p", "Review a web search plan in Workflow details to launch this workflow here."));
     } else if (provisional) {
       work.append(element("p", "Resolve the provisional scientific requirements before approving web search."));
-    } else if (!scopeChanged && !intakeChanged && (!approved || pilotApproved) &&
+    } else if (!inChat && !scopeChanged && !intakeChanged && (!approved || pilotApproved) &&
         !review?.blockers.length &&
         !pkg.extensions?.scientific_intent?.intake_capability_gaps?.length &&
         !pkg.capability_gaps.some((gap) => !pkg.required_capabilities.includes(gap.capability_id))) {
       const approvePanel = disclosure("Approve this workflow", approval(current));
-      approvePanel.open = !approved && !launchable;
-      if (launchable) approvePanel.querySelector("summary").textContent = "Approval settings";
+      approvePanel.open = !approved;
       work.append(approvePanel);
     }
   }
@@ -791,8 +838,8 @@ function intakeMessage(sender, ...children) {
 }
 
 function showIntakeDialog(title, content) {
-  const host = byId("intake-chat");
-  host.querySelector("dialog[open]")?.close();
+  const host = byId("project-body");
+  host.querySelector(".intake-dialog[open]")?.close();
   const dialog = element("dialog", "", {className: "intake-dialog"});
   dialog.setAttribute("aria-label", title);
   const header = element("header");
@@ -803,6 +850,7 @@ function showIntakeDialog(title, content) {
   dialog.addEventListener("close", () => dialog.remove(), {once: true});
   host.append(dialog);
   dialog.showModal();
+  return dialog;
 }
 
 function intakeAnswer(current, questionId, disposition, text, resourceId = null) {
@@ -814,7 +862,7 @@ function intakeAnswer(current, questionId, disposition, text, resourceId = null)
   });
 }
 
-function intakeQuestion(current, question, {label, latest} = {}) {
+function intakeQuestion(current, question, {label, latest, inChat = false, requests = []} = {}) {
   const questionId = question.issue_id;
   const contents = element("div", "", {className: "stack intake-question"});
   if (label) contents.append(element("p", label, {className: "message-speaker"}));
@@ -826,6 +874,8 @@ function intakeQuestion(current, question, {label, latest} = {}) {
   if (question.provisional_assumption) {
     contents.append(element("p", "For a supervised pilot, I suggest " + question.provisional_assumption));
   }
+  const options = inChat ? disclosure(requests.length ? "Answer options and attachments" : "Answer options") : contents;
+  if (inChat) contents.append(options);
   let sending = false;
   const save = async (disposition, text, resourceId = null) => {
     if (sending) return;
@@ -845,7 +895,7 @@ function intakeQuestion(current, question, {label, latest} = {}) {
     suggested.append(element("p", "A supplied file suggests " + proposal.proposed_answer),
       element("blockquote", proposal.supporting_excerpt), element("button", "Use suggested answer", {className: "secondary"}));
     submit(suggested, () => save("confirm", proposal.proposed_answer, proposal.resource_id));
-    contents.append(suggested);
+    options.append(suggested);
   }
   if (question.alternatives.length) {
     const choices = element("form", "", {className: "intake-answers"});
@@ -855,13 +905,10 @@ function intakeQuestion(current, question, {label, latest} = {}) {
       choices.append(choice);
     }
     submit(choices, (event) => save("confirm", event.submitter.value));
-    contents.append(choices);
+    options.append(choices);
   }
-  const compose = element("form", "", {className: "intake-compose"});
-  const answer = field("Your answer", {tag: "textarea", rows: 3, maxLength: 4000, required: true});
-  compose.append(answer.wrapper, element("p", "Your answer is saved as a scientific decision. You can edit it before building.", {className: "muted"}));
   const actions = element("div", "", {className: "button-row"});
-  actions.append(element("button", "Send answer"));
+  if (!inChat) actions.append(element("button", "Send answer"));
   if (!latest || !["unknown", "defer"].includes(latest.disposition)) {
     const unsure = element("button", "I’m not sure", {type: "button", className: "secondary"});
     unsure.onclick = async () => {
@@ -894,9 +941,15 @@ function intakeQuestion(current, question, {label, latest} = {}) {
     };
     actions.append(link);
   }
-  compose.append(actions);
-  submit(compose, () => save("confirm", answer.input.value));
-  contents.append(compose);
+  if (inChat) {
+    options.append(actions, ...requests.map((request) => resourceRequestMessage(current, request)));
+  } else {
+    const compose = element("form", "", {className: "intake-compose"});
+    const answer = field("Your answer", {tag: "textarea", rows: 3, maxLength: 4000, required: true});
+    compose.append(answer.wrapper, actions);
+    submit(compose, () => save("confirm", answer.input.value));
+    contents.append(compose);
+  }
   return contents;
 }
 
@@ -1102,7 +1155,8 @@ function folderEligibility(current) {
 
 function focusIntakeStep(current) {
   if (route() !== current.id || workflowRoute() !== current.intake.intent.workflow_id) return;
-  const heading = byId("intake-current-question")?.querySelector("h3") || byId("intake-next")?.querySelector("h3");
+  const heading = byId("intake-current-question")?.querySelector("h3") ||
+    byId("intake-preparation-blocked")?.querySelector("h3") || byId("intake-next")?.querySelector("h3, button");
   if (!heading) return;
   heading.tabIndex = -1;
   heading.scrollIntoView({block: "center"});
@@ -1112,7 +1166,10 @@ function focusIntakeStep(current) {
 function revealIntakeTurn() {
   const thread = byId("intake-chat")?.querySelector(".intake-thread");
   if (!thread || thread.closest("[hidden]")) return;
-  const turn = byId("intake-current-question") || [...thread.children].reverse().find((item) => !item.hidden);
+  const turn = byId("intake-new-file-review") || byId("intake-preparation-blocked") ||
+    byId("intake-latest-reply") || byId("intake-current-readback") || byId("intake-current-question") ||
+    byId("intake-assessment-failure") || byId("intake-pilot") || byId("intake-next-action") || byId("intake-upload-reply") ||
+    [...thread.children].reverse().find((item) => !item.hidden);
   if (turn) thread.scrollTop += turn.getBoundingClientRect().top - thread.getBoundingClientRect().top;
 }
 
@@ -1145,11 +1202,10 @@ async function selectAssessmentMaterials(current, examples, contexts, {assess = 
       });
       revision = updated.revision;
     }
-    const ids = [...examples.flatMap(({inputId, outputId}) => [inputId, outputId]),
-      ...contexts.map(({resource_id}) => resource_id)];
+    const ids = assessmentFileIds(examples, contexts);
     if (!ids.length) throw new Error("Choose at least one example or context file to assess.");
     const selected = await api(intakeUrl(current, "transfer"), {
-      revision, transfer_allowed: true, resource_ids: [...new Set(ids)],
+      revision, transfer_allowed: true, resource_ids: ids,
     });
     if (assess) await api(intakeUrl(current, "advance"), {revision: selected.revision, authorized: true});
   } finally {
@@ -1158,37 +1214,76 @@ async function selectAssessmentMaterials(current, examples, contexts, {assess = 
   focusIntakeStep(current);
 }
 
-function exampleSelection(current, showFileChoices) {
-  const resources = current.intake.resources;
-  const examples = historicalExamplesForAssessment(resources);
-  const contexts = contextFilesForAssessment(resources);
-  const view = element("div", "", {className: "form"});
-  const choose = element("button", "Choose individual files", {
-    type: "button", className: examples.length || contexts.length ? "secondary" : "",
-  });
-  choose.onclick = showFileChoices;
-  if (!examples.length && !contexts.length) {
-    view.append(element("p", `${fileCount(resources.length)} saved locally. Choose the files to include in assessment.`), choose);
-    return view;
-  }
-  const contextChoices = assessmentContextChoices(contexts);
+function suggestedAssessmentControls(current, {examples, contexts}) {
+  const {resources, intent, revision} = current.intake;
   const names = new Map(resources.map(({resource_id, resource}) => [resource_id, resource.source_path || resource.name]));
-  const count = examples.length === 1 ? "1 historical example" : `${examples.length} historical examples`;
-  const form = element("form", "", {className: "form"});
-  const buttons = element("div", "", {className: "button-row"});
-  buttons.append(element("button", "Assess selected materials"));
-  if (examples.length) {
-    form.append(element("p", `I found ${count} using ${fileCount(examples.length * 2)}.`));
-    const inspect = element("button", "Review paired files", {type: "button", className: "secondary"});
-    inspect.onclick = () => showIntakeDialog("Files in these examples", list(examples.map(({inputId, outputId}) =>
-      `${names.get(inputId)} · ${names.get(outputId)}`)));
-    buttons.append(inspect);
-  }
-  if (contexts.length) form.append(contextChoices.group);
-  buttons.append(choose);
-  form.append(element("p", "Assessment sends selected file previews and task context to Codex.", {className: "muted"}), buttons);
-  submit(form, () => selectAssessmentMaterials(current, examples, contextChoices.selected(), {assess: true}));
-  return form;
+  const nameOf = (record) => names.get(record.resource_id);
+  const pairs = element("fieldset");
+  pairs.append(element("legend", "Historical examples"));
+  const pairChoices = examples.map((example) => {
+    const input = element("input", "", {type: "checkbox", checked: true});
+    const wrapper = element("label", "", {className: "check"});
+    const label = element("span", example.name);
+    label.append(element("small", `${names.get(example.inputId)} · ${names.get(example.outputId)}`, {className: "muted"}));
+    wrapper.append(input, label);
+    pairs.append(wrapper);
+    return {example, input};
+  });
+  const contextChoices = assessmentContextChoices(contexts);
+  const choices = disclosure("Change selection",
+    ...(examples.length ? [pairs] : []), ...(contexts.length ? [contextChoices.group] : []));
+  choices.classList.add("assessment-choices");
+  const selection = element("p", "", {className: "material-selection-status", role: "status"});
+  const groups = element("dl", "", {className: "material-overview"});
+  const group = (label, count, detail = "") => {
+    const row = element("div");
+    row.append(element("dt", label), element("dd", fileCount(count)));
+    if (detail) row.append(element("dd", detail, {className: "muted material-description"}));
+    groups.append(row);
+  };
+  if (examples.length) group(`${examples.length} example ${examples.length === 1 ? "pair" : "pairs"}`,
+    assessmentFileIds(examples, []).length, "Task instructions and corresponding results");
+  if (contexts.length) group("Project context", contexts.length, contexts.length === 1 ? nameOf(contexts[0]) : "");
+  const other = resources.length - assessmentFileIds(examples, contexts).length;
+  if (other) group("Other uploaded files", other, "Saved locally");
+  const overview = element("div", "", {className: "stack"});
+  overview.append(element("p", `${fileCount(resources.length)} saved locally`, {className: "muted"}), groups, selection, choices);
+
+  const action = element("form", "", {className: "intake-assessment-action"});
+  const button = element("button");
+  const permission = element("small", "", {className: "muted"});
+  permission.id = "intake-assessment-scope";
+  button.setAttribute("aria-describedby", permission.id);
+  action.append(button, permission);
+  const selected = () => [pairChoices.filter(({input}) => input.checked).map(({example}) => example), contextChoices.selected()];
+  const render = () => {
+    const count = assessmentFileIds(...selected()).length;
+    const local = resources.length - count;
+    selection.textContent = `${fileCount(count)} selected for assessment` +
+      (local ? ` · ${fileCount(local)} ${local === 1 ? "stays" : "stay"} local` : "");
+    button.textContent = count || !intent.objective ? "Assess these materials" : "Assess objective only";
+    button.disabled = !count && !intent.objective;
+    permission.textContent = count ? `Assessing sends the task context and previews of ${fileCount(count)} to Codex.` :
+      intent.objective ? "Assessing sends the task context to Codex. Your files stay local." : "Select at least one file to assess.";
+  };
+  choices.addEventListener("change", render);
+  render();
+  submit(action, async () => {
+    const [selectedExamples, selectedContexts] = selected();
+    const inputs = choices.querySelectorAll("input");
+    for (const input of inputs) input.disabled = true;
+    try {
+      if (assessmentFileIds(selectedExamples, selectedContexts).length) {
+        await selectAssessmentMaterials(current, selectedExamples, selectedContexts, {assess: true});
+      } else if (intent.objective) {
+        await api(intakeUrl(current, "advance"), {revision, authorized: true});
+        await openProject(current.id);
+      }
+    } finally {
+      for (const input of inputs) input.disabled = false;
+    }
+  });
+  return {overview, action, choices};
 }
 
 function includePendingContext(current) {
@@ -1272,7 +1367,15 @@ function addIntakeMaterials(current) {
     const result = await stageIntakeFiles(intakeUrl(current, ""), incoming, {resources: current.intake.resources,
       onProgress: (done, total) => { progress.textContent = `Saving files locally (${done} of ${total})`; }});
     renderIntakeUploadFeedback(current.id, current.intake.intent.workflow_id, result);
+    const workflow = current.intake.intent.workflow_id;
+    const followUp = result.attached.length && current.intake.assessment && route() === current.id && workflowRoute() === workflow;
+    if (followUp) {
+      sessionStorage.setItem(workspaceKey(current, workflow), "chat");
+    }
     await openProject(current.id);
+    if (followUp && route() === current.id && workflowRoute() === workflow) {
+      byId("intake-new-file-review")?.scrollIntoView({block: "nearest"});
+    }
   });
   return form;
 }
@@ -1377,6 +1480,19 @@ function learningMaterialSummary(current, busy, openSettings) {
   return section;
 }
 
+function editIntakeAnswer(current, reply, question) {
+  const button = element("button", "Edit answer", {type: "button", className: "secondary"});
+  button.onclick = () => {
+    const form = element("form", "", {className: "form"});
+    const text = field("Your corrected decision", {tag: "textarea", rows: 3, required: true,
+      maxLength: 4000, value: reply.text});
+    form.append(text.wrapper, element("button", "Save correction"));
+    submit(form, () => intakeAnswer(current, reply.issue_id, "correct", text.input.value));
+    showIntakeDialog(question || "Edit answer", form);
+  };
+  return button;
+}
+
 function intakeTranscript(current, chat) {
   const state = current.intake;
   const transcript = [];
@@ -1388,6 +1504,7 @@ function intakeTranscript(current, chat) {
   const names = new Map(state.resources.map(({resource_id, resource}) => [resource_id, resource.source_path || resource.name]));
   const latestSaved = new Map(state.responses.map((reply) => [reply.issue_id, reply]));
   for (const reply of state.responses) {
+    if (state.feedback_turns.some((turn) => turn.answered_issue_id === reply.issue_id && turn.message === reply.text)) continue;
     const question = questions.get(reply.issue_id);
     if (!seen.has(reply.issue_id) && question) transcript.push(intakeMessage("HIKARI", element("p", question)));
     seen.add(reply.issue_id);
@@ -1398,16 +1515,7 @@ function intakeTranscript(current, chat) {
     if (label) message.append(element("p", linked ? label + " · " + linked : label));
     if (reply.text) message.append(element("p", reply.text));
     if (latestSaved.get(reply.issue_id) === reply && reply.text && ["confirm", "correct", "answer"].includes(reply.disposition)) {
-      const edit = element("button", "Edit answer", {type: "button", className: "secondary"});
-      edit.onclick = () => {
-        const form = element("form", "", {className: "form"});
-        const text = field("Your corrected decision", {tag: "textarea", rows: 3, required: true,
-          maxLength: 4000, value: reply.text});
-        form.append(text.wrapper, element("button", "Save correction"));
-        submit(form, () => intakeAnswer(current, reply.issue_id, "correct", text.input.value));
-        showIntakeDialog(question || "Edit answer", form);
-      };
-      message.append(edit);
+      message.append(editIntakeAnswer(current, reply, question));
     }
     if (reply.resource_id && chat.latest.get(reply.issue_id) !== reply && latestSaved.get(reply.issue_id) === reply) {
       message.append(element("p", "This file reference is outside the current assessment scope.", {className: "muted"}));
@@ -1624,7 +1732,11 @@ function outputFieldsPanel(current, busy) {
     source.input.checked = value.include_source ?? true;
     const remove = element("button", "Remove measurement", {type: "button", className: "secondary"});
     const row = {container, name, type, historical, meaning, required, source};
-    remove.onclick = () => { rows.splice(rows.indexOf(row), 1); container.remove(); refresh(); };
+    remove.onclick = () => {
+      rows.splice(rows.indexOf(row), 1);
+      container.remove();
+      refresh();
+    };
     container.append(name.wrapper, type.wrapper, historical.wrapper, meaning.wrapper, required.wrapper, source.wrapper, remove);
     rows.push(row);
     definitions.append(container);
@@ -1677,7 +1789,83 @@ function resourceRequestMessage(current, request) {
   return content;
 }
 
-function feedbackEditor(current, busy, workspace, thread, section) {
+function newFileAssessmentPrompt(current, groups, dismissalKey, batch) {
+  const state = current.intake;
+  const workflow = state.intent.workflow_id;
+  const key = workspaceKey(current, workflow);
+  const request = intakeMessage("You", element("p"));
+  const showRequest = (text) => {
+    request.querySelector("p:last-child").textContent = text || "";
+    request.hidden = !text;
+  };
+  showRequest(newFileReviewRequests.get(key));
+  const count = groups.flat().length;
+  const message = intakeMessage("HIKARI", element("p", `I can assess ${fileCount(count)} from your new uploads. Which should I review now?`));
+  message.id = "intake-new-file-review";
+  const form = element("form", "", {className: "form new-file-assessment"});
+  const options = element("fieldset");
+  options.append(element("legend", "New files to assess"));
+  const choices = groups.map((records) => {
+    const option = check(records.map(({resource}) => resource.source_path || resource.name).join(" and "));
+    option.input.required = false;
+    option.input.checked = true;
+    options.append(option.wrapper);
+    return {input: option.input, ids: records.map(({resource_id}) => resource_id)};
+  });
+  form.append(count > 6 ? disclosure(`Review selection (${fileCount(count)})`, options) : options);
+  const scope = element("p", "", {className: "muted", role: "status"});
+  scope.id = "new-file-assessment-scope";
+  const authorize = element("button", "Authorize and assess selected files");
+  authorize.setAttribute("aria-describedby", scope.id);
+  const skip = element("button", "Keep files local for now", {type: "button", className: "secondary"});
+  const buttons = element("div", "", {className: "button-row"});
+  buttons.append(authorize, skip);
+  form.append(scope, buttons);
+  const selected = () => choices.filter(({input}) => input.checked).flatMap(({ids}) => ids);
+  const update = () => {
+    const total = selected().length;
+    authorize.disabled = !total;
+    const pending = state.pending_resource_ids.length;
+    const also = pending ? ` It will also assess ${fileCount(pending)} previously selected for assessment.` : "";
+    scope.textContent = total ?
+      `This sends previews of ${fileCount(total)} you select here and the previously authorized context to Codex.${also}` :
+      "Select at least one new file to assess.";
+  };
+  form.addEventListener("change", update);
+  update();
+  skip.onclick = async () => {
+    sessionStorage.setItem(dismissalKey, batch);
+    newFileReviewRequests.delete(key);
+    try { await openProject(current.id); }
+    catch (error) { notice(error.message); }
+  };
+  submit(form, async () => {
+    const ids = selected();
+    if (!ids.length) return;
+    for (const {input} of choices) input.disabled = true;
+    skip.disabled = true;
+    let permissionSaved = false;
+    try {
+      const updated = await api(intakeUrl(current, "transfer"), {
+        revision: state.revision, resource_ids: ids, transfer_allowed: true,
+      }, workflow);
+      permissionSaved = true;
+      sessionStorage.setItem(dismissalKey, batch);
+      await api(intakeUrl(current, "advance"), {
+        revision: updated.revision, authorized: true, review_request: newFileReviewRequests.get(key) || "",
+      }, workflow);
+      newFileReviewRequests.delete(key);
+    } finally {
+      for (const {input} of choices) input.disabled = false;
+      skip.disabled = false;
+      if (permissionSaved && route() === current.id && workflowRoute() === workflow) await openProject(current.id);
+    }
+  });
+  message.append(form);
+  return {request, message, showRequest, authorize};
+}
+
+function feedbackEditor(current, busy, workspace, thread, section, chat, onFileReviewRequest = null) {
   const state = current.intake;
   const latestOutputEdit = state.output_design_draft &&
     state.feedback_turns.findLast((turn) => turn.applied && turn.reply.edit?.kind === "output_design");
@@ -1692,10 +1880,37 @@ function feedbackEditor(current, busy, workspace, thread, section) {
     intent_text: (edit) => labelize(edit.field) + " · " + edit.value,
   };
   for (const turn of state.feedback_turns || []) {
-    const turnLabel = stageNames[turn.stage] + (turn.step_id ? " · " + labelize(turn.step_id) : "");
-    thread.append(intakeMessage("You", element("p", turnLabel, {className: "muted"}), element("p", turn.message)));
-    const answer = intakeMessage("HIKARI", element("p", turn.reply.message));
+    thread.append(intakeMessage("You",
+      ...(turn.step_id ? [element("p", labelize(turn.step_id), {className: "muted"})] : []),
+      element("p", turn.message)));
+    const answer = intakeMessage("HIKARI");
+    if (turn.review_revision === state.revision) answer.id = "intake-latest-reply";
+    if (turn.answered_issue_id) {
+      answer.append(element("p", turn.reply.decision === "out_of_scope"
+        ? "I saved your decision to leave this question out of scope." : "I saved your answer for the draft."));
+      const latest = state.responses.findLast((response) => response.issue_id === turn.answered_issue_id);
+      if (latest?.text === turn.message && !busy && !state.pending_call) {
+        answer.append(editIntakeAnswer(current, latest, state.response_questions?.[turn.answered_issue_id]));
+      }
+    }
+    answer.append(element("p", turn.reply.message));
     const edit = turn.reply.edit;
+    const isObjective = edit?.kind === "intent_text" && edit.field === "objective";
+    const isPlan = edit?.kind === "workflow_proposal";
+    if (turn.plan_review && !turn.applied) {
+      const plan = turn.plan_review;
+      const errors = plan.findings.filter(({blocking}) => blocking).map(({message}) => message);
+      if (errors.length) answer.append(list(errors));
+      if (plan.verdict === "operator_assisted") {
+        answer.append(element("p", "This revision requires an operator step."));
+      }
+      const preview = disclosure("See revised workflow diagram", workflowDiagram(plan));
+      preview.open = Boolean(isPlan && turn.review_revision === state.revision);
+      answer.append(preview);
+    } else if (!edit && !turn.answered_issue_id && turn.review_revision === state.revision &&
+        state.feasibility && ["plan", "readiness", "approval"].includes(turn.stage)) {
+      answer.append(element("small", "Discussion only", {className: "muted"}));
+    }
     if (edit?.kind === "output_design") {
       answer.append(element("p", "Updated the Output fields draft."));
       if (turn === latestOutputEdit && state.assessment && !state.input_changed) {
@@ -1704,7 +1919,10 @@ function feedbackEditor(current, busy, workspace, thread, section) {
         answer.append(review);
       }
     } else if (edit) {
-      answer.append(element("p", (turn.applied ? "Applied · " : "Proposed edit · ") + descriptions[edit.kind](edit)));
+      answer.append(isObjective ? element("p", (turn.applied ? "I saved this research objective. " : "Here’s a revised objective for your review. ") +
+        edit.value) : isPlan ? element("p", turn.applied ?
+        "I saved this revision to the workflow plan." : "I checked this revision. Use it to update the workflow plan.") :
+        element("p", (turn.applied ? "Applied · " : "Proposed edit · ") + descriptions[edit.kind](edit)));
       const supportsEdit = edit.kind !== "evidence_route" || edit.route === "live";
       if (!supportsEdit && !turn.applied) answer.append(element("p", "Workbench runs use web discovery."));
       if (!turn.applied && turn.review_revision !== state.revision) {
@@ -1712,7 +1930,7 @@ function feedbackEditor(current, busy, workspace, thread, section) {
       }
       if (supportsEdit && !busy && !state.pending_call && !turn.applied && turn.review_revision === state.revision) {
         const confirm = element("form", "", {className: "button-row"});
-        confirm.append(element("button", "Apply proposed edit"));
+        confirm.append(element("button", isObjective ? "Use this objective" : isPlan ? "Use revised plan" : "Apply proposed edit"));
         submit(confirm, async () => {
           await api(intakeUrl(current, "apply-feedback"), {revision: state.revision, turn_id: turn.turn_id});
           await openProject(current.id);
@@ -1722,34 +1940,99 @@ function feedbackEditor(current, busy, workspace, thread, section) {
     }
     thread.append(answer);
   }
-  if (busy || state.pending_call || (!state.assessment && !state.resources.length && !state.intent.objective)) return;
+  if (busy || state.pending_call) return;
   const compose = element("form", "", {className: "form stage-chat-compose"});
   const key = workspaceKey(current);
   const pending = unsentFeedback.get(key);
   if (pending && state.feedback_turns.some((turn) => turn.review_revision > pending.revision)) unsentFeedback.delete(key);
-  const message = field("Ask HIKARI or request a change", {tag: "textarea", rows: 3, maxLength: 2500, required: true,
+  const message = field("Message HIKARI", {tag: "textarea", rows: 3, maxLength: 2500, required: true,
+    placeholder: chat.awaitingReadback ? "Tell me what I got right or what I missed" :
+      chat.next ? "Answer the question or keep discussing the examples" : "Ask about your materials or refine your objective",
     value: unsentFeedback.get(key)?.message || ""});
   const target = element("p", "", {className: "muted"});
   workspace.updateChatContext = () => {
-    target.textContent = "Discussing " + stageNames[workspace.stage] + (workspace.step ? " · " + labelize(workspace.step) : "");
+    target.textContent = workspace.step ? "Discussing " + labelize(workspace.step) : "";
+    target.hidden = !workspace.step;
   };
   compose.append(target, message.wrapper,
-    element("small", "Sending shares this message and selected workflow context with Codex.", {className: "muted"}),
+    element("small", "Sending shares your message and selected, authorized material with Codex.", {className: "muted"}),
     element("button", "Send to HIKARI"));
   submit(compose, async () => {
-    await api(intakeUrl(current, "workflow-feedback"), {revision: state.revision, stage: workspace.stage,
-      step_id: workspace.step, message: message.input.value, authorized: true});
+    if (onFileReviewRequest && requestsFileReassessment(message.input.value)) {
+      await onFileReviewRequest(message.input.value);
+      message.input.value = "";
+      return;
+    }
+    await api(intakeUrl(current, "workflow-feedback"), {revision: state.revision,
+      stage: chat.awaitingReadback ? "materials" : workspace.stage,
+      step_id: chat.awaitingReadback ? null : workspace.step,
+      question_id: chat.next?.issue_id, message: message.input.value, authorized: true});
     unsentFeedback.set(key, {message: message.input.value, revision: state.revision});
     await openProject(current.id);
   });
   section.append(compose);
 }
 
+function blockedPilotPreparation(current, chat, workspace) {
+  const state = current.intake;
+  const report = state.feasibility;
+  if (!report || report.verdict === "pilot_ready") return null;
+  const findings = report.findings.filter(({blocking}) => blocking);
+  const reasons = findings.filter(({kind}) => !chat.next || kind !== "scientific_decision").map((finding) => {
+    const step = report.proposal.steps.find(({step_id}) => step_id === finding.step_id);
+    return finding.kind === "missing_capability" && step ?
+      "This step needs a tool HIKARI doesn’t have. " + step.purpose : finding.message;
+  });
+  for (const {step, execution} of report.steps) {
+    if (execution === "operator") reasons.push("This step needs an operator. " + step.purpose);
+  }
+  const content = element("div", "", {className: "stack"});
+  content.append(element("h3", "Pilot proposal needs changes"),
+    element("p", "I checked the plan and haven’t built a proposal yet."));
+  if (reasons.length) content.append(list([...new Set(reasons)]));
+  const details = element("button", "See workflow findings", {type: "button", className: "secondary"});
+  details.onclick = () => workspace.select("readiness");
+  content.append(details);
+  if (chat.next) return content;
+  if (state.feasibility_calls >= state.intent.limits.max_feasibility_calls) {
+    content.append(element("p", "The feasibility check limit has been reached. You can change it in Intake settings."));
+    return content;
+  }
+  const revision = disclosure("Suggest a change to the plan");
+  const form = element("form", "", {className: "form"});
+  const direction = field("What should I change in the workflow?", {
+    tag: "textarea", rows: 3, maxLength: 2500, required: true,
+  });
+  form.append(direction.wrapper);
+  const assume = state.unresolved.some(({severity}) => severity === "pilot_compatible") ?
+    check("I acknowledge the documented provisional assumptions for a supervised pilot.") : null;
+  if (assume) form.append(assume.wrapper);
+  form.append(element("p", "Revising sends your direction, the findings, and the approved intake context to Codex.",
+    {className: "muted"}), element("button", "Revise plan"));
+  submit(form, async () => {
+    const planRevision = direction.input.value.trim();
+    if (!planRevision) throw new Error("Describe the change you want to try.");
+    await api(intakeUrl(current, "prepare"), {authorized: true, revision: state.revision,
+      plan_revision: planRevision, acknowledge_pilot_assumptions: Boolean(assume?.input.checked)});
+    await openProject(current.id);
+  });
+  revision.append(form);
+  content.append(revision);
+  return content;
+}
+
 function intakePanel(current, busy, workspace) {
   const state = current.intake;
   const hasExamples = Boolean(current.learning_materials?.example_coverage?.examples.length);
   const chat = intakeConversation(state, hasExamples);
-  const section = panel("HIKARI conversation");
+  const reviewKey = workspaceKey(current);
+  const dismissalKey = "hikari-new-file-review:" + reviewKey;
+  const newBatch = JSON.stringify(state.newly_attached_resource_ids || []);
+  const newChoices = !busy && !state.pending_call && state.readiness !== "budget_exhausted" ?
+    newFileAssessmentChoices(state) : [];
+  const newReview = newChoices.length && sessionStorage.getItem(dismissalKey) !== newBatch ?
+    newFileAssessmentPrompt(current, newChoices, dismissalKey, newBatch) : null;
+  const section = panel("Conversation");
   section.id = "intake-chat";
   const thread = element("div", "", {className: "intake-thread"});
   thread.setAttribute("role", "log");
@@ -1760,16 +2043,45 @@ function intakePanel(current, busy, workspace) {
   section.append(thread, tools);
   let actionStage = "materials";
 
-  const counts = current.learning_materials?.counts;
+  const material = current.learning_materials;
+  const materialsValid = material && !material.issues.some(({severity}) => severity === "error");
+  const recommended = materialsValid ? initialAssessmentSelection(state) : null;
+  const suggestedAssessment = !busy && state.readiness !== "budget_exhausted" && recommended
+    ? suggestedAssessmentControls(current, recommended) : null;
+  let uploadReply = null;
+  if (!state.assessment && state.intent.objective) thread.append(intakeMessage("You", element("p", state.intent.objective)));
   if (state.resources.length) {
     const count = fileCount(state.resources.length);
-    const note = counts?.eligible_resources ? " You selected " + fileCount(counts.eligible_resources) + " for assessment." : "";
-    thread.append(intakeMessage("HIKARI", element("p", "I saved " + count + " in your local workspace." + note)));
+    const eligible = material?.counts.eligible_resources || 0;
+    uploadReply = intakeMessage("HIKARI", element("p", `I saved ${count} in your local workspace.`));
+    if (suggestedAssessment) {
+      const pairs = recommended.examples.length;
+      const contexts = recommended.contexts.length;
+      const found = [
+        pairs ? (pairs === 1 ? "one apparent pair of task instructions and results" :
+          `${pairs} apparent pairs of task instructions and results`) : "",
+        contexts ? (contexts === 1 ? "a project context file" : `${contexts} project context files`) : "",
+      ].filter(Boolean);
+      uploadReply.append(element("p", `From the filenames and file roles, I found ${found.join(" and ")}. I’d start there to understand how the work was done.`));
+      const review = element("button", "Review file selection", {type: "button", className: "secondary"});
+      review.onclick = () => {
+        workspace.select("materials");
+        suggestedAssessment.choices.open = true;
+        suggestedAssessment.choices.querySelector("summary").focus();
+      };
+      uploadReply.append(review);
+    } else if (!state.assessment && !busy) {
+      uploadReply.append(element("p", eligible ? `I can review the ${fileCount(eligible)} you selected.` :
+        "You can choose files in Learning materials or tell me more about what you’re studying."));
+    }
+    thread.append(uploadReply);
   } else if (!state.assessment) {
-    thread.append(intakeMessage("HIKARI", element("p", state.intent.objective ?
-      "I have your research objective. I can assess it when you’re ready." :
-      "Add past task examples or tell me what you want to produce.")));
+    uploadReply = intakeMessage("HIKARI", element("p", state.intent.objective ?
+      "I’ve saved your starting objective. We can discuss it here, or you can add examples of how you did the work." :
+      "Tell me about the work or add examples, and we’ll work out the objective together."));
+    thread.append(uploadReply);
   }
+  if (uploadReply && !state.assessment) uploadReply.id = "intake-upload-reply";
   if (state.assessment) {
     const findings = element("div", "", {className: "stack"});
     if (state.assessment.deliverables.length) findings.append(element("h3", "Proposed outputs"),
@@ -1781,70 +2093,145 @@ function intakePanel(current, busy, workspace) {
     const checks = [...state.assessment.acceptance_checks, ...(state.assessment.completion_criteria || []),
       ...(state.assessment.variable_parameters || []), ...state.capability_gaps.map(labelize)];
     if (checks.length) findings.append(element("h3", "Checks and open details"), list(checks));
-    if (chat.optional.length) {
+    if (chat.optional.length && !chat.awaitingReadback) {
       findings.append(element("h3", "Other scientific questions"));
       for (const question of chat.optional) findings.append(busy || state.pending_call ? element("p", question.question) :
         intakeQuestion(current, question, {latest: chat.latest.get(question.issue_id)}));
     }
     const detail = element("button", "Review findings", {type: "button", className: "secondary"});
     detail.onclick = () => showIntakeDialog("Assessment findings", findings);
-    const opening = [element("p", state.assessment.understanding), detail];
-    if (state.assessment.deliverables.length) opening.splice(1, 0, element("p", "Proposed result · " +
-      state.assessment.deliverables.map(labelize).join(", ")));
-    thread.append(intakeMessage("HIKARI", ...opening));
+    const readback = state.assessment.material_readback;
+    const opening = readback ? [
+      element("p", "Here’s what I see in the materials."),
+      list(readback.observed.map((item) => item.statement)),
+      ...(readback.inferred_process ? [element("p", "How I think the work was done. " + readback.inferred_process)] : []),
+      ...(readback.uncertainty ? [element("p", readback.uncertainty)] : []),
+      element("p", "Does that match how you made these examples? Tell me what I missed."),
+    ] : [element("p", state.assessment.understanding)];
+    const message = intakeMessage("HIKARI", ...opening, detail);
+    if (readback && (chat.awaitingReadback ||
+        (state.history.at(-1)?.event === "assessment_recorded" && !state.feedback_turns.length && !state.responses.length))) {
+      message.id = "intake-current-readback";
+    }
+    thread.append(message);
   }
   thread.append(...intakeTranscript(current, chat));
+  const requestNewReview = newChoices.length ? async (reviewRequest) => {
+    newFileReviewRequests.set(reviewKey, reviewRequest);
+    if (newReview) {
+      newReview.showRequest(reviewRequest);
+      newReview.message.scrollIntoView({block: "nearest"});
+      (newReview.authorize.disabled ? newReview.message.querySelector("summary, input") : newReview.authorize)?.focus();
+    } else {
+      sessionStorage.removeItem(dismissalKey);
+      await openProject(current.id);
+      byId("intake-new-file-review")?.querySelector("button")?.focus();
+    }
+  } : null;
+  feedbackEditor(current, busy, workspace, thread, section, newReview ? {...chat, next: null} : chat, requestNewReview);
   if (state.feasibility_stale) thread.append(intakeMessage("HIKARI",
     element("p", "The intake changed. Check the workflow again when the affected material is ready.")));
-  if (state.last_error) thread.append(intakeMessage("HIKARI", element("p", "The previous assessment needs attention. " + labelize(state.last_error)),
-    ...(state.last_warnings?.length ? [list(state.last_warnings)] : [])));
+  const failedAssessment = state.history.at(-1)?.event === "reasoning_failed";
+  let failureReply = null;
+  if (!busy && state.last_error) {
+    const diagnostics = state.last_warnings || [];
+    const invalidFields = failedAssessment && diagnostics.length && diagnostics.every((path) =>
+      path === "output_design_proposal" || path.startsWith("output_design_proposal."));
+    const explanation = invalidFields ? "I couldn’t finish the assessment because my suggested output columns didn’t pass validation." :
+      failedAssessment ? (state.last_error === "reasoning_timeout" ? "The assessment timed out before I could finish." :
+        "I couldn’t finish the assessment.") : "I couldn’t finish checking the workflow.";
+    failureReply = intakeMessage("HIKARI", element("p", explanation),
+      ...(state.resources.length ? [element("p", "Your uploaded files and selection are still saved.")] : []));
+    if (failedAssessment) failureReply.id = "intake-assessment-failure";
+    failureReply.append(disclosure("Technical details", list([state.last_error, ...diagnostics])));
+    thread.append(failureReply);
+  }
   const status = element("div", "", {className: "job-status", hidden: true});
   status.id = "intake-job-status";
   status.setAttribute("role", "status");
+  if (newReview) thread.append(newReview.request, newReview.message);
   thread.append(status);
 
   const settings = element("div", "", {className: "stack"});
   const openSettings = () => showIntakeDialog("Intake settings", settings);
   const learning = element("section", "", {className: "material-review stack"});
+  const materialDetails = disclosure("Review all files and settings", learning);
+  materialDetails.open = Boolean(material?.issues.some(({severity}) => severity === "error"));
+  const overview = suggestedAssessment?.overview || element("div", "", {className: "stack"});
+  if (!suggestedAssessment) {
+    const eligible = material?.counts.eligible_resources || 0;
+    overview.append(element("p", state.resources.length ?
+      `${fileCount(state.resources.length)} saved locally${eligible ? ` · ${fileCount(eligible)} selected for assessment` : ""}` :
+      "Add past examples or supporting files whenever you’re ready.", {className: "muted"}));
+  }
   learning.append(learningMaterialSummary(current, busy, openSettings));
   if (!busy && current.learning_materials?.counts.eligible_resources) {
     const context = includePendingContext(current);
     if (context) learning.append(context);
   }
-  const openFiles = () => workspace.select("materials");
+  const openFiles = () => {
+    workspace.select("materials");
+    materialDetails.open = true;
+  };
   let permissions = null;
+  let outputHandoff = null;
+  const pilot = pilotProposalMessage(current, busy);
+  if (pilot) thread.insertBefore(pilot, status);
 
-  if (!busy && !state.pending_call) {
+  if (!busy && !state.pending_call && !chat.awaitingReadback && !newReview) {
     const pendingCount = state.pending_resource_ids.length;
-    const pendingExclusions = state.output_design_draft?.out_of_scope_issue_ids || [];
-    const nextQuestion = pendingExclusions.includes(chat.next?.issue_id)
-      ? chat.remaining.find((issue) => !pendingExclusions.includes(issue.issue_id)) : chat.next;
-    if (nextQuestion && !pendingCount) {
-      const count = chat.remaining.filter((issue) => !pendingExclusions.includes(issue.issue_id)).length;
-      const message = intakeMessage("HIKARI", element("p", "I have " + count +
-        (count === 1 ? " required question remaining" : " required questions remaining") + " before I can proceed."),
-      intakeQuestion(current, nextQuestion, {latest: chat.latest.get(nextQuestion.issue_id)}));
-      message.id = "intake-current-question";
+    const blocked = !workspace.currentDraft && !pendingCount ? blockedPilotPreparation(current, chat, workspace) : null;
+    if (chat.next) {
+      const count = chat.questionCount;
+      const overview = count === 1 ? "I have one question before we can continue." :
+        `I have ${count} questions before we can continue. Let’s take them one at a time.`;
+      const message = intakeMessage("HIKARI",
+        ...(blocked ? [blocked] : []),
+        element("p", overview),
+        intakeQuestion(current, chat.next, {latest: chat.latest.get(chat.next.issue_id), inChat: true,
+          requests: chat.questionResources}));
+      message.id = blocked ? "intake-preparation-blocked" : "intake-current-question";
       thread.append(message);
+    } else if (blocked) {
+      const message = intakeMessage("HIKARI", blocked);
+      message.id = "intake-preparation-blocked";
+      thread.append(message);
+    } else if (chat.standaloneRequest) {
+      thread.append(intakeMessage("HIKARI", resourceRequestMessage(current, chat.standaloneRequest)));
     } else if (state.assessment && !state.input_changed && state.needs_output_design &&
         !state.needs_evidence_route && !workspace.currentDraft && !pendingCount) {
       const chooseFields = element("button", "Review output fields", {type: "button", className: "secondary"});
       chooseFields.onclick = () => workspace.select("outputs");
-      thread.append(intakeMessage("HIKARI", element("p", "Confirm which columns the workflow should produce."), chooseFields));
+      const suggestedFields = state.output_design_draft || state.assessment.output_design_proposal;
+      const summary = element("p", suggestedFields ?
+        "Confirm which columns the workflow should produce." :
+        "Tell me which values and sources the workflow should report, or enter them in Output fields.");
+      const message = intakeMessage("HIKARI", summary, chooseFields);
+      message.id = "intake-next-action";
+      thread.append(message);
+      outputHandoff = {message, summary, button: chooseFields};
     } else if (state.assessment && !state.input_changed && state.needs_evidence_route && !workspace.currentDraft && !pendingCount) {
-      const showPlan = element("button", "Review the search plan", {type: "button", className: "secondary"});
-      showPlan.onclick = () => workspace.select("plan");
-      thread.append(intakeMessage("HIKARI",
-        element("p", "I’ll plan how to find public evidence for the task."), showPlan));
-    } else if (chat.required.length && !pendingCount) {
-      thread.append(intakeMessage("HIKARI", element("p", "I’ve saved your decisions. I’ll reassess them before checking the workflow.")));
-    } else if (state.assessment && !state.input_changed && !state.feasibility) {
+      const route = element("form", "", {className: "form"});
+      route.append(element("button", "Use web search for the pilot"));
+      submit(route, async () => {
+        await api(intakeUrl(current, "plan-route"), {revision: state.revision, route: "live"});
+        await openProject(current.id);
+      });
+      const message = intakeMessage("HIKARI",
+        element("p", "I can plan a pilot that looks for public sources. That choice sets the evidence route for the proposal."),
+        route);
+      message.id = "intake-next-action";
+      thread.append(message);
+    } else if (workspace.currentDraft && !pilot) {
+      const review = element("button", "Review workflow draft", {type: "button", className: "secondary"});
+      review.onclick = () => workspace.select("approval");
+      thread.append(intakeMessage("HIKARI", element("p", "The workflow draft is ready to review."), review));
+    } else if (chat.required.length && !pendingCount && !state.input_changed && !pilot) {
+      thread.append(intakeMessage("HIKARI", element("p", "Your decisions are saved.")));
+    } else if (state.assessment && !state.input_changed && !state.feasibility && !pilot) {
       thread.append(intakeMessage("HIKARI", element("p", hasExamples ?
         "I have no required questions before checking a workflow for the covered examples." :
         "I have no required questions at this point.")));
-    }
-    for (const request of chat.requiredResources) {
-      thread.append(intakeMessage("HIKARI", resourceRequestMessage(current, request)));
     }
     if (chat.extensionResources.length) {
       const extra = element("button", "See ways to extend coverage", {type: "button", className: "secondary"});
@@ -1936,11 +2323,6 @@ function intakePanel(current, busy, workspace) {
     group.classList.add("intake-resources");
     learning.append(group);
   }
-  if (state.resources.length || current.materialError) {
-    const files = element("button", "Review files", {type: "button", className: "secondary"});
-    files.onclick = openFiles;
-    tools.append(files);
-  }
   if (!busy) {
     if (current.project_conventions.version !== state.project_conventions.version) {
       const adopt = element("button", "Adopt updated shared project rules", {type: "button"});
@@ -1953,7 +2335,9 @@ function intakePanel(current, busy, workspace) {
     if (!state.pending_call) {
       const add = element("button", "Add files", {type: "button", className: "secondary"});
       add.onclick = () => showIntakeDialog("Add files or a folder", addIntakeMaterials(current));
-      tools.append(add);
+      const materialsActions = element("div", "", {className: "button-row"});
+      materialsActions.append(add);
+      overview.append(materialsActions);
       learning.append(disclosure("Attach one file with a specific role", intakeUpload(current)));
     }
     if (state.intent.allow_live_evidence) settings.append(disclosure("Explore evidence availability", explorationForm(current)));
@@ -1998,9 +2382,7 @@ function intakePanel(current, busy, workspace) {
     settings.prepend(edit);
     const settingsButton = element("button", "Intake settings", {type: "button", className: "secondary"});
     settingsButton.onclick = openSettings;
-    tools.append(settingsButton);
-    const material = current.learning_materials;
-    const materialsValid = material && !material.issues.some(({severity}) => severity === "error");
+    learning.append(settingsButton);
     const needsFileSelection = materialsValid && permissions && !material.counts.eligible_resources &&
       !state.pending_call && (!state.assessment || !state.intent.objective);
     const showFileChoices = () => {
@@ -2019,14 +2401,14 @@ function intakePanel(current, busy, workspace) {
       !packageScopeChanged(current, current.candidate.package);
     const suggested = state.output_design_draft?.design || state.assessment?.output_design_proposal;
     const excluded = new Set(state.output_design_draft?.out_of_scope_issue_ids || []);
-    const canCheck = hasLearningSource && state.assessment && !state.input_changed &&
+    const canCheck = hasLearningSource && state.assessment && !state.input_changed && !state.feasibility &&
       !chat.required.some((issue) => !excluded.has(issue.issue_id)) &&
-      !state.needs_evidence_route && (!state.needs_output_design || state.feasibility || suggested) &&
+      !state.needs_evidence_route && (!state.needs_output_design || suggested) &&
       state.feasibility_calls < state.intent.limits.max_feasibility_calls;
     const canBuild = hasLearningSource && !chat.required.length && !state.needs_evidence_route &&
       state.feasibility?.verdict === "pilot_ready" && state.readiness === "ready_for_candidate";
     const asking = !pendingFiles.size && chat.fresh.length > 0;
-    const action = state.pending_call ? "recover" : !canAssess || draftCurrent ? "" :
+    const action = state.pending_call ? "recover" : !canAssess || draftCurrent || chat.awaitingReadback || newReview ? "" :
       canBuild || canCheck ? "prepare" :
         !asking && state.input_changed && state.readiness !== "budget_exhausted" ? "advance" : "";
     actionStage = action === "prepare" && state.needs_output_design ? "outputs" :
@@ -2041,35 +2423,41 @@ function intakePanel(current, busy, workspace) {
       state.readiness === "budget_exhausted" ? "Increase the assessment limit in Intake settings to continue." :
         state.assessment && !state.input_changed && state.feasibility_calls >= state.intent.limits.max_feasibility_calls ?
           "Increase the feasibility limit in Intake settings to check again." : "";
-    if (needsFileSelection) {
-      nextStep.append(element("h3", "Choose files to assess"), exampleSelection(current, showFileChoices));
+    if (suggestedAssessment) {
+      nextStep.append(suggestedAssessment.action);
+    } else if (needsFileSelection) {
+      const choose = element("button", "Choose files to assess", {type: "button", className: "secondary"});
+      choose.onclick = showFileChoices;
+      nextStep.append(choose);
     }
-    if (explanation && !action && !needsFileSelection) nextStep.append(element("p", explanation));
-    if (action) {
+    if (explanation && !action && !needsFileSelection && !chat.awaitingReadback && !newReview) nextStep.append(element("p", explanation));
+    if (action && !suggestedAssessment) {
       const form = element("form", "", {className: "form"});
       const reassessing = action === "advance" && state.assessment && !pendingFiles.size && state.responses.length;
-      const heading = {advance: reassessing ? "Review your answers" : state.assessment ? "Continue assessment" : "Assess the research task",
+      const heading = {advance: reassessing ? "Apply your answers to the assessment" : "Continue assessment",
         prepare: "Prepare the workflow proposal", recover: "Resume intake"}[action];
-      nextStep.append(element("h3", needsFileSelection ? "Assess the objective on its own" : heading));
-      const auth = check(action === "prepare" ?
-        "I authorize sending this intake, authorized historical task inputs, and selected output and supporting excerpts to Codex." :
+      if (actionStage !== "outputs" && ((state.assessment && !failedAssessment) || action === "recover")) {
+        nextStep.append(element("h3", heading));
+      }
+      const scope = action === "prepare" ?
+        "Preparing sends this intake, authorized historical task inputs, and selected output and supporting excerpts to Codex." :
         action === "advance" && pendingFiles.size ?
-          `I authorize sending the intake and previews of ${fileCount(pendingFiles.size)} to Codex for assessment.` :
-          "I authorize sending this objective, responses, and selected resource excerpts to Codex.");
-      auth.input.required = action !== "recover";
+          `Assessing sends the intake and previews of ${fileCount(pendingFiles.size)} to Codex.` :
+          "Assessing sends the objective, responses, and selected resource excerpts to Codex.";
       const assume = check("I acknowledge the documented provisional assumptions for a supervised pilot.");
       const hasAssumptions = state.unresolved.some((item) => item.severity === "pilot_compatible");
       if (action === "prepare" && state.needs_output_design) {
         form.append(element("p", "The proposal will use the fields shown above."));
         if (excluded.size) form.append(element("p", "It will also apply the scope exclusions proposed in chat."));
       }
-      if (action !== "recover") form.append(element("p", auth.wrapper.textContent, {className: "muted"}));
+      if (action !== "recover") form.append(element("p", scope, {className: "muted"}));
       if (action === "prepare" && hasAssumptions) { assume.input.required = true; form.append(assume.wrapper); }
       const buttons = element("div", "", {className: "button-row"});
       buttons.append(element("button", {recover: "Recover interrupted intake",
-        advance: state.assessment && pendingFiles.size ? "Continue file assessment" :
-          pendingFiles.size ? "Assess files and intent" : reassessing ? "Reassess my answers" : "Assess scientific intent",
-        prepare: current.candidate ? "Prepare revised proposal" : "Prepare proposal"}[action]));
+        advance: failedAssessment ? "Retry assessment" : state.assessment && pendingFiles.size ? "Continue file assessment" :
+          pendingFiles.size ? "Assess these materials" : reassessing ? "Reassess my answers" :
+            needsFileSelection ? "Assess objective only" : "Assess the research objective",
+        prepare: current.candidate ? "Prepare revised pilot proposal" : "Prepare pilot proposal"}[action]));
       if (action === "advance" && pendingFiles.size && permissions) {
         const change = element("button", "Change file selection", {type: "button", className: "secondary"});
         change.onclick = showFileChoices;
@@ -2077,20 +2465,67 @@ function intakePanel(current, busy, workspace) {
       }
       form.append(buttons);
       submit(form, async () => {
+        const reviewRequest = action === "advance" ? newFileReviewRequests.get(reviewKey) : null;
         await api(intakeUrl(current, action), action === "recover" ? {} : {
           authorized: true, revision: state.revision, acknowledge_pilot_assumptions: assume.input.checked,
           use_suggested_fields: action === "prepare" && state.needs_output_design,
+          ...(reviewRequest ? {review_request: reviewRequest} : {}),
         });
+        if (reviewRequest) newFileReviewRequests.delete(reviewKey);
         await openProject(current.id);
       });
       nextStep.append(form);
     }
   }
-  feedbackEditor(current, busy, workspace, thread, section);
   settings.append(disclosure("Intake activity", list(state.history.map((item) =>
     item.revision + " · " + labelize(item.event)))));
+  if (actionStage === "materials" && nextStep.hasChildNodes()) {
+    if (failedAssessment && failureReply) failureReply.insertBefore(nextStep, failureReply.lastElementChild);
+    else if (!state.assessment && uploadReply) uploadReply.append(nextStep);
+    else thread.insertBefore(intakeMessage("HIKARI", nextStep), status);
+  } else if (actionStage === "outputs" && outputHandoff && nextStep.querySelector("form")) {
+    const route = state.planned_evidence_route === "live" ? "Web search is set for runs. " : "";
+    const design = state.output_design_draft?.design || state.assessment.output_design_proposal;
+    outputHandoff.summary.textContent = route + "I can prepare a pilot with the proposed output fields.";
+    outputHandoff.button.textContent = "Inspect output fields";
+    if (design) outputHandoff.button.before(element("p", designedColumns(design).map(labelize).join(" · ")));
+    outputHandoff.message.append(nextStep);
+  } else if (["plan", "readiness"].includes(actionStage) && nextStep.querySelector("form")) {
+    const message = intakeMessage("HIKARI", nextStep);
+    message.id = "intake-next-action";
+    thread.insertBefore(message, status);
+  }
   tools.hidden = !tools.hasChildNodes();
-  return {section, learning, nextStep, actionStage};
+  return {section, overview, materialDetails, nextStep, actionStage};
+}
+
+function workingUnderstandingPanel(current) {
+  const {intent, assessment, resources, responses, input_changed} = current.intake;
+  const summary = panel("Working understanding", element("h3", "Current research objective"),
+    element("p", intent.objective || "We’ll shape the objective as we discuss your examples."));
+  const names = new Map(resources.filter(({resource}) => resource.transfer_allowed &&
+    !resource.roles.some((role) => ISOLATED_ROLES.includes(role)))
+    .map(({resource_id, resource}) => [resource_id, resource.source_path || resource.name]));
+  const clarification = responses.findLast((response) => response.text &&
+    ["confirm", "correct", "out_of_scope"].includes(response.disposition) &&
+    (!response.resource_id || names.has(response.resource_id)));
+  if (clarification) summary.append(element("h3", "Your latest clarification"), element("p", clarification.text));
+  const readback = assessment?.material_readback;
+  if (!readback) return summary;
+  if (input_changed) summary.append(element("small", "From our last assessment", {className: "muted"}));
+  const observed = element("ul");
+  for (const observation of readback.observed) {
+    const sources = observation.supporting_refs.map((id) => names.get(id)).filter(Boolean);
+    if (!sources.length) continue;
+    const item = element("li", observation.statement);
+    item.append(disclosure("Sources", list(sources)));
+    observed.append(item);
+  }
+  if (observed.children.length) summary.append(element("h3", "What the files show"), observed);
+  if (readback.inferred_process) summary.append(element("h3", "How the work may have gone"),
+    element("p", readback.inferred_process));
+  if (readback.uncertainty) summary.append(element("h3", "Still open"), element("p", readback.uncertainty));
+  return summary;
 }
 
 function setParameter(target, dotPath, value) {
@@ -2106,22 +2541,28 @@ function setParameter(target, dotPath, value) {
   target[keys.at(-1)] = value;
 }
 
-function runForm(current, proposal = null, {onLaunch} = {}) {
+function runForm(current, proposal = null, {onLaunch, pilot = false} = {}) {
   const pkg = proposal ? current.candidate.package : current.active_package;
   const form = element("form", "", {className: "form"});
   const guided = pkg.extensions?.scientific_intent;
   const objective = field("Scientific task", {tag: "textarea", rows: 2, required: true, value: pkg.objective, readOnly: !!guided});
   if (!proposal) form.append(objective.wrapper);
+  if (pilot) form.append(element("h4", "Test case"), element("p", pkg.objective));
   const scope = pkg.extensions?.demonstration_scope;
   const caseOptions = proposal && scope?.cases.length ? select("Example scope",
     scope.cases.map(({values}, index) => [String(index), values.map(labelize).join(" · ")])) : null;
   if (caseOptions) {
     const firstCase = element("p");
-    const renderCase = () => { firstCase.textContent = scope.cases[Number(caseOptions.input.value)].values.map(labelize).join(" · "); };
+    const renderCase = () => {
+      const values = scope.cases[Number(caseOptions.input.value)].values;
+      firstCase.textContent = values.map((value, index) => pilot ?
+        `${labelize(scope.fields[index])} · ${labelize(value)}` : labelize(value)).join(" / ");
+    };
     renderCase();
     caseOptions.input.onchange = renderCase;
-    form.append(panel("First run", firstCase,
-      ...(scope.cases.length > 1 ? [disclosure("Choose a different example", caseOptions.wrapper)] : [])));
+    const change = scope.cases.length > 1 ? [disclosure("Choose a different example", caseOptions.wrapper)] : [];
+    if (pilot) form.append(firstCase, ...change);
+    else form.append(panel("First run", firstCase, ...change));
   }
   const scopedInputs = new Map();
   const parameters = pkg.task_variables.map((variable) => {
@@ -2139,6 +2580,10 @@ function runForm(current, proposal = null, {onLaunch} = {}) {
         help: variable.description + (["array", "object"].includes(variable.data_type) ? " Enter JSON." : ""),
       });
     if (scopeIndex >= 0) scopedInputs.set(scopeIndex, input.input);
+    if (pilot && scopeIndex < 0 && variable.observed_values?.length) {
+      const value = variable.observed_values[0];
+      input.input.value = typeof value === "object" ? JSON.stringify(value) : String(value);
+    }
     input.input.required = variable.required;
     form.append(input.wrapper);
     return {variable, input: input.input};
@@ -2182,11 +2627,28 @@ function runForm(current, proposal = null, {onLaunch} = {}) {
   tableSearch.input.onchange = showQuota;
   showQuota();
   const searchPreview = element("p", "", {"aria-live": "polite"});
+  const pilotTarget = pilot ? field("Target verified rows", {type: "number", min: "1", step: "1", value: "3",
+    required: true, help: "This is the benchmark for review. The pilot runs one search round."}) : null;
+  if (pilot) {
+    const flow = runDiagramReport({operations: proposal.operations, mode: "codex-web"});
+    flow.steps = flow.steps.map(({execution, step}) => ({execution, step: {...step, state: undefined}}));
+    const graph = workflowDiagram(flow);
+    if (graph) form.append(graph);
+    form.append(pilotOutputExample(pkg), element("h4", "How we’ll judge the pilot"), pilotTarget.wrapper,
+      list([
+        "Check each result against its cited evidence and the test case.",
+        "Count distinct entities with verified evidence for the required fields.",
+        "Report the reason for any shortfall. You can retry or save after reviewing the evidence.",
+      ]));
+    if (proposal.requires_acknowledgement) form.append(compiledReview(proposal, {expanded: false, showDiagram: false}));
+  }
   if (proposal) {
     form.append(element("p", "HIKARI will search the web for this case and show the cited results for review."),
       searchPreview, disclosure("Search settings", terms.wrapper),
-      element("p", "Starting the run authorizes Codex web search for this case and Codex reasoning on the task and selected evidence excerpts.", {className: "muted"}));
-    form.append(element("button", current.active?.package_digest === current.candidate_digest ? "Run this proposal" : "Approve and run"));
+      element("p", pilot ? "Approving accepts the workflow shown and authorizes one Codex web search run and reasoning on the task and selected evidence excerpts." :
+        "Starting the run authorizes Codex web search for this case and Codex reasoning on the task and selected evidence excerpts.", {className: "muted"}));
+    form.append(element("button", pilot ? "Approve and run pilot" :
+      current.active?.package_digest === current.candidate_digest ? "Run this proposal" : "Approve and run"));
   } else form.append(element("button", "Start supervised run"));
   const split = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
   const suggested = pkg.extensions?.initialization?.search_terminology || [];
@@ -2235,15 +2697,16 @@ function runForm(current, proposal = null, {onLaunch} = {}) {
       table_as_search: tableAvailable && tableSearch.input.checked,
       ...(!rowQuota.wrapper.hidden && rowQuota.input.value ? {row_quota: Number(rowQuota.input.value)} : {}),
       ...(proposal ? {proposal_review_digest: proposal.digest} : {}),
+      ...(pilot ? {pilot_target_rows: pilotTarget.input.valueAsNumber} : {}),
       authorized: proposal ? true : auth.input.checked,
       web_authorized: proposal ? true : web.input.checked,
       geocoding_authorized: geocoding.input.checked, geocoding_contact: pkg.location_resolution_policy ? contact.input.value : "",
     };
     const job = await api(projectUrl(current.id) + "/runs", multipart(payload, []), submittedWorkflow);
     requestId = crypto.randomUUID();
-    sessionStorage.setItem(workspaceKey(current, submittedWorkflow), "runs");
+    sessionStorage.setItem(workspaceKey(current, submittedWorkflow), pilot ? "chat" : "runs");
     sessionStorage.setItem(runSelectionKey(current, submittedWorkflow), job.id);
-    if (onLaunch) onLaunch(job);
+    if (onLaunch) await onLaunch(job);
     else if (route() === current.id && workflowRoute() === submittedWorkflow) {
       const destination = runnerHash(current.id, submittedWorkflow);
       if (proposal && current.active?.package_digest !== payload.digest) {
@@ -2257,6 +2720,152 @@ function runForm(current, proposal = null, {onLaunch} = {}) {
 
 const workspaceKey = (current, workflow = workflowRoute()) => "hikari-workspace:" + current.id + ":" + workflow;
 const runSelectionKey = (current, workflow = workflowRoute()) => "hikari-run:" + current.id + ":" + workflow;
+
+function pilotOutputExample(pkg) {
+  const section = element("section", "", {className: "pilot-output"});
+  section.append(element("h4", "Example result"));
+  const properties = Object.entries(pkg.output_schema.properties || {});
+  if (!properties.length) {
+    section.append(element("p", "A reviewed observation includes its entity, value, and source evidence."));
+    return section;
+  }
+  const examples = {string: "Example value", number: "12.5", integer: "12", boolean: "Yes",
+    array: "Example entries", object: "Example record"};
+  const design = pkg.extensions?.output_design;
+  const sourceNames = new Set((design?.fields || []).filter(({include_source}) => include_source)
+    .map(({name}) => name + "_source"));
+  const head = element("tr");
+  const row = element("tr");
+  for (const [name, schema] of properties) {
+    head.append(element("th", labelize(name), {scope: "col"}));
+    const value = sourceNames.has(name) ? "Cited source and excerpt" :
+      name === design?.entity_id_column ? "Example entity" : examples[schema.type] || "Example value";
+    row.append(element("td", value));
+  }
+  const table = element("table");
+  const thead = element("thead");
+  const tbody = element("tbody");
+  thead.append(head);
+  tbody.append(row);
+  table.append(thead, tbody);
+  const scroll = element("div", "", {className: "table-wrap", tabIndex: 0});
+  scroll.setAttribute("aria-label", "Illustrative example result");
+  scroll.append(table);
+  section.append(element("p", "Illustrative row using the proposed output fields.", {className: "muted"}), scroll);
+  return section;
+}
+
+const pilotUrl = (current, jobId) => projectUrl(current.id) + "/pilots/" + encodeURIComponent(jobId);
+
+function pilotResultMessage(current, busy) {
+  const job = current.pilotJob;
+  const result = current.pilotResult;
+  if (!job) return null;
+  if (activeStates.has(job.state)) return intakeMessage("HIKARI",
+    element("h3", "Pilot in progress"), element("p", "I’ll report the evidence and target together when this pilot finishes."));
+
+  const message = intakeMessage("HIKARI");
+  message.id = "intake-pilot";
+  message.classList.add("intake-pilot");
+  const title = result?.saved ? "Workflow saved for reuse" :
+    job.state !== "finished" ? "Pilot stopped" :
+      result?.unreviewed_observation_count ? "Pilot results ready for review" :
+        result?.verified_rows && result.shortfall ? "Verified shortfall" : "Pilot results";
+  message.append(element("h3", title));
+  if (result) {
+    if (result.unreviewed_observation_count) {
+      message.append(element("p", `${result.cited_rows} cited rows are available. Review their sources to verify the result.`));
+    }
+    message.append(element("p", `Verified ${result.verified_rows} of ${result.target_rows} target rows.`));
+    if (result.shortfall) {
+      if (result.selected_sources !== null) {
+        message.append(element("p", `The search selected ${result.selected_sources} public ${result.selected_sources === 1 ? "source" : "sources"} in the approved round.`));
+      }
+      if (result.candidate_entities > result.cited_rows) message.append(element("p",
+        `${result.candidate_entities - result.cited_rows} candidate entities lacked a complete, consistent set of cited fields.`));
+      if (job.state === "finished" && result.candidate_entities < result.target_rows) {
+        message.append(element("p", `The run retained ${result.candidate_entities} distinct candidate entities for review.`));
+      }
+      if (!result.unreviewed_observation_count && result.cited_rows > result.verified_rows) {
+        message.append(element("p", "Some cited rows could not be verified in review."));
+      }
+      if (result.rejected_observation_count) message.append(element("p",
+        `The reviewer rejected ${result.rejected_observation_count} ${result.rejected_observation_count === 1 ? "observation" : "observations"}.`));
+      if (job.state === "finished" && !result.unreviewed_observation_count) {
+        message.append(element("p", "The pilot ended after its one approved search round."));
+      }
+    }
+  } else if (current.pilotResultError) {
+    message.append(element("p", "I couldn’t load the saved pilot results."), disclosure("Details", element("p", current.pilotResultError)));
+  }
+  if (job.error) message.append(disclosure("Why the pilot stopped", element("p", job.error)));
+  const {objective, parameters, terminology} = job.metadata.pilot;
+  message.append(disclosure("Pilot case and search terms", element("p", objective),
+    ...(Object.keys(parameters).length ? [code(parameters)] : []),
+    element("p", terminology.join(" · "))));
+  const controls = element("div", "", {className: "button-row"});
+  if (result?.run_id) {
+    const review = element("button", "Review results and citations", {className: "secondary", type: "button"});
+    review.onclick = async () => {
+      const content = element("div", "Loading pilot observations…", {className: "stack"});
+      const dialog = showIntakeDialog("Pilot observations", content);
+      dialog.classList.add("pilot-review-dialog");
+      dialog.addEventListener("close", () => {
+        if (route() === current.id && workflowRoute() === current.intake.intent.workflow_id) {
+          openProject(current.id).catch((error) => notice(error.message));
+        }
+      }, {once: true});
+      try {
+        await displayRun(current, result.run_id, busy, content, {inPilotDialog: true});
+      } catch (error) {
+        if (content.isConnected) content.replaceChildren(element("p", error.message, {role: "alert"}));
+      }
+    };
+    controls.append(review);
+  }
+  const proposal = pilotReview(current);
+  if (!busy && !result?.saved && proposal?.digest === job.metadata.pilot.proposal_review_digest) {
+    const retry = element("form", "", {className: "form"});
+    const button = element("button", "Retry pilot", {className: "secondary"});
+    retry.append(button);
+    const requestId = crypto.randomUUID();
+    submit(retry, async () => {
+      const rerun = await api(projectUrl(current.id) + "/runs", multipart({
+        ...job.metadata.pilot, request_id: requestId, digest: current.candidate_digest,
+        authorized: true, web_authorized: true, mode: "codex-web", rounds: 1,
+      }, []));
+      sessionStorage.setItem(runSelectionKey(current), rerun.id);
+      await openProject(current.id);
+    });
+    controls.append(retry);
+    if (result?.can_save) {
+      const save = element("form", "", {className: "form"});
+      save.append(element("button", "Save workflow for reuse"));
+      submit(save, async () => {
+        await api(pilotUrl(current, job.id) + "/save", {authorized: true});
+        await openProject(current.id);
+      });
+      controls.append(save);
+    } else if (result && !result.unreviewed_observation_count && !result.verified_rows) {
+      message.append(element("p", "Saving becomes available after a pilot verifies at least one complete, cited row."));
+    }
+    message.append(element("small", "Retrying authorizes one more Codex web search run for the same case.", {className: "muted"}));
+  }
+  if (controls.hasChildNodes()) message.append(controls);
+  return message;
+}
+
+function pilotProposalMessage(current, busy) {
+  if (current.pilotJob) return pilotResultMessage(current, busy);
+  const review = pilotReview(current);
+  if (!review || busy || (current.active?.package_digest === current.candidate_digest &&
+      current.active.state === "approved_for_supervised_experimentation")) return null;
+  const message = intakeMessage("HIKARI", element("h3", "Pilot proposal"),
+    runForm(current, review, {pilot: true, onLaunch: () => openProject(current.id)}));
+  message.id = "intake-pilot";
+  message.classList.add("intake-pilot");
+  return message;
+}
 
 const readableState = (state) => ({
   requires_human_input: "Needs review", partially_completed: "Partially completed",
@@ -2385,7 +2994,7 @@ function operationRail(operations) {
 
 const runRenders = new WeakMap();
 
-async function displayRun(current, runId, busy, target) {
+async function displayRun(current, runId, busy, target, {inPilotDialog = false} = {}) {
   const token = {};
   runRenders.set(target, token);
   const response = await api(runUrl(current.id, runId));
@@ -2397,7 +3006,7 @@ async function displayRun(current, runId, busy, target) {
     {className: "technical-readout"}));
   const header = element("header", "", {className: "run-header"});
   header.append(heading, metadata);
-  target.replaceChildren(header);
+  target.replaceChildren(...(inPilotDialog ? [] : [header]));
   const progress = operationRail(response.operations);
   if (progress) target.append(progress);
   if (response.executed_scientific_rules?.length) {
@@ -2412,7 +3021,7 @@ async function displayRun(current, runId, busy, target) {
       const count = response.unreviewed_observation_count;
       target.append(element("p", count + (count === 1 ? " observation needs a decision." : " observations need a decision."),
         {className: "run-message", role: "status"}));
-    } else {
+    } else if (!inPilotDialog) {
       const form = element("form", "", {className: "form"});
       const actor = field("Reviewer name or identifier", {required: true});
       const rationale = field("Review completion rationale", {tag: "textarea", required: true});
@@ -2446,10 +3055,10 @@ async function displayRun(current, runId, busy, target) {
     continuation.classList.add("run-message");
     target.append(continuation);
   }
-  showRunObservations(current, runId, response, busy, target);
+  showRunObservations(current, runId, response, busy, target, {inPilotDialog});
 }
 
-function showRunObservations(current, runId, response, busy, target) {
+function showRunObservations(current, runId, response, busy, target, {inPilotDialog = false} = {}) {
   const observations = [...response.observations].sort((left, right) =>
     left.entity_id.localeCompare(right.entity_id, undefined, {numeric: true})
     || left.attribute_id.localeCompare(right.attribute_id));
@@ -2458,7 +3067,8 @@ function showRunObservations(current, runId, response, busy, target) {
     return;
   }
   const fields = response.field_labels || {};
-  const selection = element("section", "", {className: "panel evidence-inspector", id: "run-inspector", tabIndex: -1});
+  const selection = element("section", "", {className: "panel evidence-inspector",
+    id: inPilotDialog ? "pilot-run-inspector" : "run-inspector", tabIndex: -1});
   selection.setAttribute("aria-label", "Evidence and review");
   const selectionKey = "hikari-observation:" + current.id + ":" + workflowRoute() + ":" + runId;
   const entries = new Map();
@@ -2476,7 +3086,7 @@ function showRunObservations(current, runId, response, busy, target) {
     try {
       await inspectObservation(current, runId, id, busy, selection, isCurrent, async (replacement) => {
         if (replacement) sessionStorage.setItem(selectionKey, replacement);
-        await displayRun(current, runId, busy, target);
+        await displayRun(current, runId, busy, target, {inPilotDialog});
       });
       if (isCurrent()) {
         const back = element("button", "Back to observations", {type: "button", className: "secondary inspector-back"});
@@ -2529,7 +3139,7 @@ function showRunObservations(current, runId, response, busy, target) {
   wrap.append(table);
   const records = panel("Observations", wrap);
   records.classList.add("observations-panel");
-  if (!busy) records.append(exportControls(current, runId));
+  if (!busy && !inPilotDialog) records.append(exportControls(current, runId));
   const layout = element("div", "", {className: "run-review-layout"});
   layout.append(records, selection);
   target.append(layout);
@@ -2805,6 +3415,78 @@ async function openWorkflowRunner() {
   }
 }
 
+function projectTabs(label, entries, onSelect) {
+  const strip = element("div", "", {className: "project-views"});
+  strip.setAttribute("role", "tablist");
+  strip.setAttribute("aria-label", label);
+  const tabs = entries.map(([id, name, pane]) => {
+    const button = element("button", name, {id: `${id}-tab`, type: "button", className: "secondary"});
+    pane.id = `${id}-view`;
+    pane.setAttribute("role", "tabpanel");
+    pane.setAttribute("aria-labelledby", button.id);
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-controls", pane.id);
+    button.onclick = () => onSelect(id);
+    strip.append(button);
+    return {id, button, pane};
+  });
+  strip.addEventListener("keydown", (event) => {
+    const current = tabs.findIndex(({button}) => event.target === button);
+    if (current === -1) return;
+    const last = tabs.length - 1;
+    const target = {ArrowLeft: current === 0 ? last : current - 1,
+      ArrowRight: current === last ? 0 : current + 1, Home: 0, End: last}[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    tabs[target].button.focus();
+    onSelect(tabs[target].id);
+  });
+  return {strip, activate(selected) {
+    for (const {id, button, pane} of tabs) {
+      const active = id === selected;
+      pane.hidden = !active;
+      button.tabIndex = active ? 0 : -1;
+      button.setAttribute("aria-selected", String(active));
+    }
+  }};
+}
+
+function guidedWorkspaceViews(current, busy, workspace, draft, runLink, projectUploads) {
+  const intake = intakePanel(current, busy, workspace);
+  const chat = element("div", "", {className: "conversation-view"});
+  chat.append(intake.section);
+  const stages = {
+    materials: panel("Learning materials", intake.overview, intake.materialDetails),
+    coverage: exampleCoveragePanel(current, busy) ||
+      panel("Example coverage", element("p", "Pair historical task inputs and outputs to see the cases they cover.")),
+    outputs: outputFieldsPanel(current, busy),
+    plan: plannedWorkflowPanel(current, busy, workspace),
+    readiness: workflowReadinessPanel(current.intake.feasibility),
+    approval: element("section", "", {className: "stack"}),
+  };
+  stages.approval.append(draft || panel("Approval", element("p", "The compiled draft will appear here after it is built.")));
+  if (runLink) stages.approval.append(runLink);
+  if (intake.actionStage !== "materials" && intake.nextStep.querySelector("form")) {
+    const next = element("button", "Prepare pilot in Chat", {type: "button", className: "secondary"});
+    next.onclick = () => byId("chat-tab").click();
+    const actions = element("div", "", {className: "button-row"});
+    actions.append(next);
+    stages.plan.querySelector("h2").after(actions);
+  }
+  const materials = element("div", "", {className: "stack"});
+  materials.append(stages.materials);
+  if (current.intake.assessment) materials.append(workingUnderstandingPanel(current));
+  materials.append(stages.coverage);
+  if (projectUploads) materials.append(projectUploads);
+  const plan = element("div", "", {className: "stack"});
+  plan.append(stages.plan);
+  if (current.intake.feasibility) plan.append(stages.readiness);
+  if (draft || runLink) plan.append(stages.approval);
+  plan.append(workflowPicker(current));
+  for (const [id, node] of Object.entries(stages)) node.id = `workflow-stage-${id}`;
+  return {chat, materials, outputs: stages.outputs, plan, stages};
+}
+
 async function openProject(id) {
   const selectedWorkflow = workflowRoute();
   const data = await api(projectUrl(id));
@@ -2815,6 +3497,12 @@ async function openProject(id) {
       if (report.revision === data.intake.revision) data.learning_materials = report;
       else data.materialError = "The intake changed while reviewing files. Reload this workflow to review the latest materials.";
     } catch (error) { data.materialError = error.message; }
+    data.pilotJob = data.jobs.find((job) => job.kind === "run" && job.metadata?.pilot &&
+      job.metadata.package_digest === data.candidate_digest);
+    if (data.pilotJob && !activeStates.has(data.pilotJob.state)) {
+      try { data.pilotResult = await api(pilotUrl(data, data.pilotJob.id), undefined, selectedWorkflow); }
+      catch (error) { data.pilotResultError = error.message; }
+    }
   }
   if (route() !== id || workflowRoute() !== selectedWorkflow) return;
   const newDraft = project?.id === id && project.intake?.intent.workflow_id === selectedWorkflow &&
@@ -2825,81 +3513,16 @@ async function openProject(id) {
   const last = data.jobs[0];
   const busy = last && activeStates.has(last.state);
   watch(data.id, busy ? last : null);
-  const columns = element("div", "", {className: "columns"});
-  const primary = element("div", "", {className: "stack"});
-  const secondary = element("div", "", {className: "stack"});
   const runLink = data.active_package && !packageScopeChanged(data, data.active_package)
     ? element("a", "Run approved workflow", {className: "button", href: runnerHash(data.id, selectedWorkflow)}) : null;
   const draft = data.candidate && workflowPanel(data, busy);
-  if (data.intake) {
-    columns.classList.add("staged-workspace");
-    const progress = workflowStages(data);
-    const workspace = {stage: progress.next, step: null, currentDraft: progress.currentDraft};
-    const navigation = element("nav", "", {className: "workflow-stage-navigation"});
-    navigation.setAttribute("aria-label", "Workflow stages");
-    const stages = {};
-    const buttons = {};
-    workspace.select = (id) => {
-      if (!stages[id]) return;
-      workspace.stage = id;
-      workspace.step = null;
-      for (const [stage, node] of Object.entries(stages)) {
-        node.hidden = stage !== id;
-        if (stage === id) buttons[stage].setAttribute("aria-current", "step");
-        else buttons[stage].removeAttribute("aria-current");
-      }
-      workspace.updateChatContext?.();
-    };
-    const intake = intakePanel(data, busy, workspace);
-    stages.materials = panel("Materials", intake.learning);
-    stages.coverage = exampleCoveragePanel(data, busy) ||
-      panel("Example coverage", element("p", "Pair historical task inputs and outputs to see the cases they cover."));
-    stages.outputs = outputFieldsPanel(data, busy);
-    stages.plan = plannedWorkflowPanel(data, busy, workspace);
-    stages.readiness = workflowReadinessPanel(data.intake.feasibility);
-    stages.approval = element("section", "", {className: "stack"});
-    stages.approval.append(draft || panel("Approval", element("p", "The compiled draft will appear here after it is built.")));
-    if (runLink) stages.approval.append(runLink);
-    if (intake.nextStep.hasChildNodes()) {
-      const stage = stages[intake.actionStage];
-      if (intake.actionStage === "materials") stage.insertBefore(intake.nextStep, intake.learning);
-      else stage.append(intake.nextStep);
-    }
-    for (const {id, label, status} of progress.items) {
-      const button = element("button", label, {type: "button", className: "secondary"});
-      button.append(element("small", status));
-      stages[id].id = "workflow-stage-" + id;
-      button.setAttribute("aria-controls", stages[id].id);
-      button.onclick = () => workspace.select(id);
-      buttons[id] = button;
-      navigation.append(button);
-      primary.append(stages[id]);
-    }
-    const rail = element("ol", "", {className: "guided-progress", "aria-label": "Workflow progress"});
-    const prepareStage = {materials: 0, coverage: 0, outputs: 1, plan: 2, readiness: 2, approval: 2};
-    const activeRun = data.jobs.some((job) => job.kind === "run");
-    const phase = activeRun && progress.currentDraft ? 3 : prepareStage[progress.next];
-    ["Materials", "Questions and outputs", "Proposal", "Run"].forEach((label, index) => {
-      const item = element("li", label, {className: index < phase ? "guided-progress-complete" : ""});
-      if (index === phase) item.setAttribute("aria-current", "step");
-      rail.append(item);
-    });
-    columns.append(rail);
-    secondary.append(intake.section);
-    secondary.append(disclosure("Workflow details", navigation));
-    workspace.select(newDraft ? "approval" : progress.next);
-  } else {
-    if (runLink) primary.append(runLink);
-    if (draft || busy || !data.intakes.length) primary.append(draft || workflowPanel(data, busy));
-  }
-  secondary.append(workflowPicker(data));
   const names = data.uploads.map((item) => item.name + " · " +
     (ROLE_OPTIONS.find(([key]) => key === item.role)?.[1] || item.role) + (item.pair ? " · " + item.pair : ""));
-  if (names.length) {
-    const materials = panel("Project materials", list(names));
+  const projectUploads = names.length ? panel("Project materials", list(names)) : null;
+  if (projectUploads) {
     for (const item of data.material_report || []) {
       if (!item.complete || !item.excerpt_included || item.warnings.length) {
-        materials.append(disclosure(item.name + " · parsing notes",
+        projectUploads.append(disclosure(item.name + " · parsing notes",
           list([
             ...(item.complete ? [] : ["The parser reported incomplete extraction."]),
             ...(item.excerpt_included ? [] : ["No excerpt was included in this draft."]),
@@ -2907,47 +3530,93 @@ async function openProject(id) {
           ])));
       }
     }
-    secondary.append(materials);
   }
-  columns.append(primary, secondary);
   const history = historyPanel(data, busy);
-  const tabs = element("nav", "", {className: "project-views"});
-  tabs.setAttribute("aria-label", "Project views");
-  const workflowButton = element("button", "Workflow", {type: "button", className: "secondary"});
-  const runsButton = element("button", "Runs", {type: "button", className: "secondary"});
-  const artifactsButton = element("button", "Artifacts", {type: "button", className: "secondary"});
   const artifacts = artifactWorkbench({
     base: projectUrl(id) + "/artifacts", api: (url, value) => api(url, value, selectedWorkflow),
     scopeUrl: (url) => scopeUrl(url, selectedWorkflow), element, field, select, check, panel, disclosure, list, code, submit,
   });
-  columns.id = "workflow-view";
-  history.id = "runs-view";
-  artifacts.view.id = "artifacts-view";
-  workflowButton.setAttribute("aria-controls", columns.id);
-  runsButton.setAttribute("aria-controls", history.id);
-  artifactsButton.setAttribute("aria-controls", artifacts.view.id);
-  const selectView = (view) => {
-    sessionStorage.setItem(workspaceKey(data), view);
-    columns.hidden = view !== "workflow";
-    history.hidden = view !== "runs";
-    artifacts.view.hidden = view !== "artifacts";
-    workflowButton.setAttribute("aria-pressed", String(view === "workflow"));
-    runsButton.setAttribute("aria-pressed", String(view === "runs"));
-    artifactsButton.setAttribute("aria-pressed", String(view === "artifacts"));
-    if (view === "artifacts") artifacts.load();
-  };
-  workflowButton.onclick = () => selectView("workflow");
-  runsButton.onclick = () => selectView("runs");
-  artifactsButton.onclick = () => selectView("artifacts");
-  tabs.append(workflowButton, runsButton, artifactsButton);
-  byId("project-body").replaceChildren(tabs, columns, history, artifacts.view);
+  const runAndArtifactViews = [["runs", "Runs", history], ["artifacts", "Artifacts", artifacts.view]];
+  const workflow = element("div", "", {className: "stack"});
+  const projectBody = byId("project-body");
   const savedView = sessionStorage.getItem(workspaceKey(data));
-  selectView(["runs", "artifacts"].includes(savedView) ? savedView : "workflow");
-  byId("project-body").className = "stack";
-  showJob(busy || ["failed", "interrupted"].includes(last?.state) ? last : null);
+  let activeView;
+  let reviewNewDraft = false;
+  if (data.intake) {
+    const progress = workflowStages(data);
+    const workspace = {stage: progress.next, step: null, currentDraft: progress.currentDraft};
+    const {chat, materials, outputs, plan, stages} = guidedWorkspaceViews(data, busy, workspace, draft, runLink, projectUploads);
+    const workflowTabs = projectTabs("Workflow views", [["plan", "Plan and approval", plan], ...runAndArtifactViews],
+      (view) => selectView(view));
+    workflow.append(workflowTabs.strip, plan, history, artifacts.view);
+    const tabs = projectTabs("Project workspace", [
+      ["chat", "Chat", chat], ["materials", "Learning materials", materials],
+      ["outputs", "Output fields", outputs], ["workflow", "Workflow", workflow],
+    ], (view) => selectView(view === "workflow" ? "plan" : view));
+    tabs.strip.classList.add("project-views-main");
+    const workflowViews = new Set(["plan", "runs", "artifacts"]);
+    const selectView = (view) => {
+      const inWorkflow = workflowViews.has(view);
+      tabs.activate(inWorkflow ? "workflow" : view);
+      workflowTabs.activate(inWorkflow ? view : "plan");
+      byId("project-objective").hidden = view === "chat";
+      if (["materials", "outputs", "plan"].includes(view)) {
+        workspace.stage = view;
+        workspace.step = null;
+        workspace.updateChatContext?.();
+      }
+      recordView(view);
+    };
+    workspace.select = (stage) => {
+      selectView(stage === "outputs" ? "outputs" : ["materials", "coverage"].includes(stage) ? "materials" : "plan");
+      workspace.stage = stage;
+      const heading = stages[stage]?.querySelector("h2");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    };
+    projectBody.replaceChildren(tabs.strip, chat, materials, outputs, workflow);
+    const valid = ["materials", "outputs", ...workflowViews].includes(savedView);
+    selectView(valid ? savedView : "chat");
+  } else {
+    const primary = element("div", "", {className: "stack"});
+    const secondary = element("div", "", {className: "stack"});
+    if (runLink) primary.append(runLink);
+    if (draft || busy || !data.intakes.length) primary.append(draft || workflowPanel(data, busy));
+    secondary.append(workflowPicker(data));
+    if (projectUploads) secondary.append(projectUploads);
+    workflow.className = "columns";
+    workflow.append(primary, secondary);
+    const tabs = projectTabs("Project views", [["workflow", "Workflow", workflow], ...runAndArtifactViews], (view) => {
+      tabs.activate(view);
+      recordView(view);
+    });
+    projectBody.replaceChildren(tabs.strip, workflow, history, artifacts.view);
+    const selected = ["runs", "artifacts"].includes(savedView) ? savedView : "workflow";
+    tabs.activate(selected);
+    byId("project-objective").hidden = false;
+    recordView(selected);
+    reviewNewDraft = newDraft && selected === "workflow";
+  }
+  function recordView(view) {
+    sessionStorage.setItem(workspaceKey(data), view);
+    if (view === "artifacts") artifacts.load();
+    if (activeView) {
+      showJob(displayedJob);
+      if (view === "chat") revealIntakeTurn();
+    }
+    activeView = view;
+  }
+  projectBody.className = "stack";
+  const assessmentFailureShown = last?.kind === "intake-advance" && last.state === "failed" &&
+    Boolean(byId("intake-assessment-failure"));
+  const pilotFailureShown = last?.metadata?.pilot && ["failed", "interrupted"].includes(last.state) && Boolean(byId("intake-pilot"));
+  showJob(!assessmentFailureShown && !pilotFailureShown &&
+    (busy || ["failed", "interrupted"].includes(last?.state)) ? last : null);
   revealIntakeTurn();
   renderIntakeUploadFeedback(data.id, selectedWorkflow);
-  if (draft && newDraft && !columns.hidden) {
+  if (draft && reviewNewDraft) {
     const heading = draft.querySelector("h2");
     heading.tabIndex = -1;
     heading.scrollIntoView({block: "start"});

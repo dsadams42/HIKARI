@@ -13,6 +13,8 @@
   the output design. Revised output fields and scope exclusions require confirmation.
   Induction still requires a new assessment after a material or intent change.
   Historical pairing and transfer settings use the file controls.
+  Material interpretations reflect selected excerpts and profiles. Inferred
+  historical processes remain provisional and can be corrected in chat.
 
 - The browser's combined proposal launch runs one case with a one-round web search
   budget. Geocoding and recurring execution use recurring approval and the Workflows
@@ -33,7 +35,11 @@
   Paraphrased questions and inferred scientific conflicts still need review.
   File usefulness recommendations rely on bounded previews. Files with little
   extractable content or unclear scope may need a scientist's classification.
-  The suggested bulk selection uses local filenames and types. Review its scope
+  Initial chat suggestions and bulk selection use local filenames, types, and
+  assigned roles. Content interpretation begins with authorized assessment.
+  The assessment can retain findings if an optional column proposal fails
+  validation. The workflow still needs valid output fields before it can be built.
+  Review the transfer scope
   and classify restricted material before upload. Intake can store up to 480 files,
   but each authorized assessment previews at most 60 new eligible files.
   Ambiguous file pairings still require confirmation. A given content hash stays in
@@ -41,6 +47,19 @@
   cannot serve as an unseen evaluation reference in that project.
   Guided adaptation includes authorized historical task inputs in full.
   Large demonstration sets may exceed the reasoning provider's context limit.
+  The browser’s required-question count reflects the current assessment.
+  It can change when new files or a revised scope change the assessment.
+  The Chat follow-up selection covers supported files added since the last
+  assessment. Historical pairs are offered together and isolated files stay
+  outside the selection.
+  Chat pilots use the reviewed web route and one acquisition round. The target
+  measures reviewed row coverage. It does not extend that round. A saved
+  pilot shortfall is a scientist's decision about reuse of that version.
+  Blocked preparation offers a scientist-directed plan revision within the
+  intake's feasibility budget.
+  Chat plan edits use the existing ordered dependency graph. Multi-round
+  collection runs through the separately approved recurring workflow runner.
+  A planned calculation without a valid executable rule still blocks approval.
 - Audit, acquisition briefs, boundary comparison and feasibility reporting have
   operator contracts. Automatic execution of these reports from a compiled
   guided package is unavailable. The compiler surfaces that gap before launch.
@@ -71,6 +90,8 @@
 - Direct HTTP retrieval requires an explicit hostname allowlist and a bounded authorized request. It preserves response bytes for research and source review. Interactive sites and sources blocked by publisher rules require another approved acquisition path.
 - Direct HTTP passes the declared charset to the strict document decoder. Text in a charset outside the decoder's supported set still fails explicitly.
 - Typed research policy proposals remain tentative. Mock-backed tests cover assembly and supervised quote enforcement. Live policy generation and scientific fitness remain unverified.
+- An uncited method proposal needs explicit scientific confirmation before
+  recurring execution. The draft records its unresolved package status.
 - Browser onboarding suggests pairs from filenames and asks for roles when they are ambiguous. Supporting document excerpts are bounded, and parse warnings appear in the project tab. Use the legacy workbench or CLI for existing Streamlit projects, specialist diagnostics, and collection-level resume.
 - The Workflows picker shows the current approved version of each workflow. Historical
   versions remain in run history. Progress reflects persisted operation boundaries and

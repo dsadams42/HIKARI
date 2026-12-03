@@ -25,20 +25,43 @@ Inject a synthetic provider on the Codex web route to exercise the browser witho
 
 ## Upload-first onboarding
 
-The drop zone accepts paired historical JSON/CSV examples, downstream requirements, and
-supporting materials. Filename matches suggest demonstration pairs and ambiguous files require
-a role selection. **Build my workflow** saves the draft and makes the project available in **Load project**.
-The open project exposes the proposed workflow, clarification or revision, approval, task
-inputs derived from the active package, run history, and evidence-backed review. Previous
-workflow versions and research records retain their immutable identifiers.
+The guided workspace starts with a project name, a starting objective, and an
+optional learning-material upload. **Start conversation** saves a local draft
+and opens **Chat**. HIKARI acknowledges the upload
+and describes the example pairs and context files suggested by local filenames
+and roles. **Review file selection** opens **Learning materials**, where the
+scientist can change the selection.
+**Assess these materials** in chat authorizes Codex to receive the task context
+and bounded previews of the selected files.
+After an assessment, adding more files opens Chat with a selection for the new
+uploads. A request to re-review brings back that selection. **Authorize and
+assess selected files** makes the checked files eligible and starts assessment
+using the existing consent and revision checks.
 
-The guided workspace follows OASIS's single launch action and transition into progress.
-It opens on the next decision, with chat alongside the current proposal and graph.
-**Workflow details** holds the material inventory, example coverage, output mappings,
-planning, readiness, and approval controls. **Prepare proposal** checks feasibility
-and builds the draft. **Approve and run** authorizes web discovery for one reviewed
-case and opens the Workflows tab. The task stays in analyst review until the
-observations are reviewed.
+After assessment, chat describes what the files show and how the historical
+work may have been done, and asks for feedback. After your reply, it gives the
+number of required questions and asks them one at a time. An attachment request
+appears with the question it helps answer. **Working understanding** keeps the current
+objective, file-linked observations, and open points visible. The scientist
+can refine the objective in chat and save the proposed wording.
+The workflow graph and the single launch action follow that discussion.
+**Learning materials** holds file corrections, example coverage, and intake
+settings. **Output fields** holds the proposed columns and historical mappings.
+**Workflow** holds the plan, readiness, approval, runs, and artifacts.
+After the evidence route is set, **Prepare pilot proposal** checks feasibility
+and builds the proposed workflow in Chat. If the check blocks preparation,
+Chat shows the findings and asks the next required scientific question. It
+keeps the result visible until the intake changes or the scientist requests
+a specific plan revision. The pilot card shows one case, the compiled graph,
+an illustrative result, and the target for reviewed rows.
+When Chat proposes a change to the scientific steps, it shows a checked graph.
+**Use revised plan** updates the plan and makes the earlier draft stale.
+The scientist can then prepare a revised draft for approval.
+**Approve and run pilot** authorizes one web discovery round. Chat reports the
+results and provides access to the observation and citation reviewer.
+**Retry pilot** repeats the selected case. **Save workflow for reuse** completes
+review and promotes the pilot package for supervised reuse after at least one
+complete, cited row is verified. The scientist may accept a verified shortfall.
 
 ## Run review layout
 
@@ -52,7 +75,8 @@ and activity from the saved scientific run. Acquisition is shown as a separate p
 step. Multi-round collections show the current round. The latest run for the selected
 approved version is restored after refresh, with a link to scientific review when ready.
 
-Open projects still have separate Workflow and Runs views. Runs keeps the historical package version
+Within a guided project, **Workflow** opens the plan and approval view, **Runs**,
+and **Artifacts**. Runs keeps the historical package version
 and run status visible above the operation rail, observation table, and evidence inspector.
 The inspector sits beside the table on wide screens and below it on narrow screens. The
 browser restores the selected run and observation within the current project and workflow.

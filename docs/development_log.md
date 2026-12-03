@@ -1,5 +1,37 @@
 # HIKARI Development Log
 
+## 2026-12-03 — Conversation-led research intake
+
+- Added a HIKARI greeting, revisable starting objective, and retained the
+  learning-material upload on the landing page.
+- Opened the conversation with a local upload summary and a learning-materials
+  pane. Scientists can review the suggested pairs and context and authorize
+  assessment from the first reply.
+- Kept the material readback when only the proposed output fields fail
+  validation. A failed assessment now places its retry in the chat reply.
+- Let scientists respond to the material readback before showing the required
+  question count. Each question has its own turn and related attachment options.
+- Made chat the main intake view, added a file-linked material readback, and
+  placed the evolving objective and recent decisions alongside the conversation.
+- Gave new projects a chat-only default with separate tabs for learning
+  materials, output fields, and workflow review.
+- Linked a saved evidence route to the next field-confirmation action, and
+  skipped chat suggestions that simply repeat a file’s existing role.
+- Added a chat pilot proposal with a concrete case, graph, illustrative output,
+  and review target. Chat supports retry and saving a reviewed shortfall.
+- Added an in-chat authorization prompt for selected follow-up uploads and
+  re-review requests.
+- Made blocked preparation explain its findings in Chat, surface decisions
+  needed for live pilots, and require a specific change before rechecking the
+  same plan through preparation.
+- Added checked workflow-graph revisions from Chat. Applying one updates the
+  plan and marks the earlier compiled draft stale.
+- Removed unplanned, unbound calculation steps during guided assembly and
+  allowed existing affected drafts to be corrected as local child versions.
+- Made a repeat launch reopen the verified local workbench for the same workspace.
+- Kept uncited scientific method proposals available for review when building an
+  adaptation draft, with unresolved package status and tentative ledger status.
+
 ## 2026-12-03 — Typed scientific capability expansion
 
 - Pinned the pre-expansion observation runtime at `d501ae09a416eceb10a1a3348b433d6b2e61f86d` for OASIS reproducibility. Added opt-in artifact graph compilation and retained the existing observation package structure.

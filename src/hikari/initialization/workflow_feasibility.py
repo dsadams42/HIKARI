@@ -25,6 +25,9 @@ if TYPE_CHECKING:
     from hikari.initialization.elicitation_models import IntakeSession
 
 
+_CALCULATION_STEPS = {"deterministic_transformation", "evidence_synthesis"}
+
+
 @dataclass(frozen=True)
 class ArtifactContract:
     inputs: tuple[str, ...]
@@ -98,6 +101,27 @@ def workflow_preview_parameters(package: ProjectPackage) -> tuple[dict[str, Any]
     return parameters, tuple(placeholders)
 
 
+def reconcile_unplanned_calculations(package: ProjectPackage, proposal: ProposedWorkflow) -> ProjectPackage:
+    """Remove generated calculation capabilities that have neither a plan step nor a rule."""
+    if package.declarative_rules:
+        return package
+    planned = {step.capability_id for step in proposal.steps}
+    documented_gaps = {item.capability_id for item in package.capability_gaps}
+    removed = (set(package.required_capabilities) & _CALCULATION_STEPS) - planned - documented_gaps
+    if not removed:
+        return package
+    workflow = dict(package.workflow)
+    if isinstance(steps := workflow.get("steps"), (list, tuple)):
+        workflow["steps"] = [step for step in steps if not isinstance(step, str) or step not in removed]
+    return ProjectPackage.model_validate({
+        **package.model_dump(), "workflow": workflow,
+        "required_capabilities": tuple(item for item in package.required_capabilities if item not in removed),
+        "agents": tuple(agent.model_copy(update={
+            "capabilities": tuple(item for item in agent.capabilities if item not in removed),
+        }) for agent in package.agents),
+    })
+
+
 def review_candidate_workflow(package: ProjectPackage) -> dict[str, Any] | None:
     """Reassess the induced package using a compile-only preview, with no scientific execution."""
     intent = package.extensions.get("scientific_intent", {})
@@ -156,12 +180,11 @@ def review_candidate_workflow(package: ProjectPackage) -> dict[str, Any] | None:
     errors = list(compilation.report.errors)
     errors.extend(f"{gap.capability_id}: {gap.reason}" for gap in compilation.report.capability_gaps)
     errors.extend(f"{gap.requirement} {gap.reason}" for gap in package.capability_gaps)
-    calculation_steps = {"deterministic_transformation", "evidence_synthesis"}
-    if (planned_capabilities | compiled_capabilities) & calculation_steps and not package.declarative_rules:
+    if (planned_capabilities | compiled_capabilities) & _CALCULATION_STEPS and not package.declarative_rules:
         errors.append("The scientific workflow calls for transformation or synthesis but contains no executable calculation.")
     if package.declarative_rules and not compilation.workflow:
         errors.append("Resolve compilation blockers before exercising the proposed calculations.")
-    elif package.declarative_rules and not compiled_capabilities & calculation_steps:
+    elif package.declarative_rules and not compiled_capabilities & _CALCULATION_STEPS:
         errors.append("The package contains calculations without a scheduled runtime consumer.")
     linked = {item.assertion_id for item in package.induced_scientific_rules}
     initialization = package.extensions.get("initialization", {})
@@ -180,7 +203,7 @@ def review_candidate_workflow(package: ProjectPackage) -> dict[str, Any] | None:
         except ValueError:
             active = False
         active_rules.append({
-            **rule.model_dump(mode="json"), "active_for_preview": active and bool(compiled_capabilities & calculation_steps),
+            **rule.model_dump(mode="json"), "active_for_preview": active and bool(compiled_capabilities & _CALCULATION_STEPS),
         })
     validation_policy = package.validation_policy
     payload = {
@@ -318,11 +341,13 @@ def feasibility_basis(session: IntakeSession) -> str:
     state = session.model_dump(mode="json", include={
         "intent", "assessment", "unresolved", "responses", "resources", "project_conventions", "input_changed",
     })
+    if session.applied_plan_revision is not None:
+        state["applied_plan_revision"] = session.applied_plan_revision
     for optional in ("example_scope_fields", "evidence_route", "output_design"):
         if state["intent"].get(optional) is None:
             state["intent"].pop(optional, None)
     if state["assessment"] is not None:
-        for optional in ("evidence_route_proposal", "output_design_proposal"):
+        for optional in ("evidence_route_proposal", "output_design_proposal", "material_readback"):
             if state["assessment"].get(optional) is None:
                 state["assessment"].pop(optional, None)
     encoded = json.dumps([state, planning_context()], sort_keys=True, separators=(",", ":")).encode()

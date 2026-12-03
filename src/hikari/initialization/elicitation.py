@@ -314,6 +314,20 @@ class Elicitation:
                 )
             )
 
+    def newly_attached_resource_ids(self, session: IntakeSession) -> tuple[str, ...]:
+        if session.assessment is None:
+            return ()
+        with closing(self._connect()) as connection:
+            previous = connection.execute("""
+                SELECT snapshot FROM intake_revision
+                WHERE session_id = ? AND revision <= ? AND event = 'assessment_recorded'
+                ORDER BY revision DESC LIMIT 1
+            """, (session.session_id, session.revision)).fetchone()
+        if previous is None:
+            return ()
+        prior_ids = {item["resource_id"] for item in json.loads(previous[0])["resources"]}
+        return tuple(item.resource_id for item in session.resources if item.resource_id not in prior_ids)
+
     def response_questions(self, session: IntakeSession) -> dict[str, str]:
         missing = {reply.issue_id for reply in session.responses}
         if not missing:
@@ -453,6 +467,9 @@ class Elicitation:
 
     def respond(self, session_id: str, response: ScientistResponse) -> IntakeSession:
         session = self.load(session_id)
+        return self._change(session, "scientist_response", pending_call=None, **self._response_updates(session, response))
+
+    def _response_updates(self, session: IntakeSession, response: ScientistResponse) -> dict[str, Any]:
         if response.issue_id not in {item.issue_id for item in session.unresolved}:
             # A correction can reopen a previously confirmed requirement.
             already_answered = any(item.issue_id == response.issue_id for item in session.responses)
@@ -469,9 +486,7 @@ class Elicitation:
                 raise ValueError("Select a classified resource approved for reasoning or confirm its proposed interpretation.")
         if len(session.responses) >= 100:
             raise ValueError("Intake response limit reached.")
-        return self._change(
-            session, "scientist_response", responses=(*session.responses, response), input_changed=True, pending_call=None,
-        )
+        return {"responses": (*session.responses, response), "input_changed": True}
 
     def attach(self, session_id: str, resource: IntakeResource, content: bytes) -> IntakeSession:
         session = self.load(session_id)
@@ -942,7 +957,8 @@ class Elicitation:
         ]
         cases = [
             {"input_resource_id": item["input_resource_id"], "output_resource_id": item["output_resource_id"],
-             "values": {name: item["fields"][name] for name in fields if name in item["fields"]}}
+             "values": {name: item["fields"][name] for name in fields if name in item["fields"]},
+             "output_rows": item["output_rows"], "source_fields": item["source_fields"]}
             for item in visible_examples
         ]
         if not cases:
@@ -955,7 +971,15 @@ class Elicitation:
             "required_scope_fields": fields, "examples": cases[:60], "historical_output_columns": list(columns)[:240],
         }}
 
-    def advance(self, session_id: str, *, authorized: bool, expected_revision: int | None = None) -> IntakeSession:
+    @staticmethod
+    def discussion_context(session: IntakeSession, resource_ids: set[str]) -> list[dict[str, Any]]:
+        turns = [turn for turn in session.feedback_turns
+                 if turn.transfer_scope_revision == session.transfer_scope_revision and set(turn.resource_refs) <= resource_ids]
+        return [{"scientist": turn.message, "assistant": turn.reply.message, "applied": turn.applied} for turn in turns[-6:]]
+
+    def advance(
+        self, session_id: str, *, authorized: bool, expected_revision: int | None = None, review_request: str = "",
+    ) -> IntakeSession:
         if not authorized:
             raise ValueError("Explicitly authorize sending selected intake material to the reasoning provider.")
         if self.backend is None:
@@ -993,13 +1017,16 @@ class Elicitation:
             "previous_assessment": previous,
             "unresolved": [item.model_dump(mode="json") for item in session.unresolved],
             "scientist_responses": [item.model_dump(mode="json") for item in self._transfer_responses(session)[-24:]],
+            "recent_discussion": self.discussion_context(session, visible_refs),
+            **({"scientist_review_request": review_request} if review_request else {}),
         })
         call_number = session.reasoning_calls + 1
         request = ReasoningRequest(
             request_id=f"{session_id}-round-{call_number}", context=context,
             output_schema=Understanding.model_json_schema(),
             task_instructions=(
-                "Elicit minimum sufficient scientific knowledge. Restate the objective and downstream use. "
+                "Begin by discussing the supplied material. Explain what the files show, how the historical work "
+                "may have been done, and what remains uncertain. Then restate the scientist's current objective. "
                 "Describe a useful deliverable and give candidate operations. Use the available resources "
                 "first, and ask about consequential ambiguities only. Return alternative interpretations "
                 "with consequences, distinguish scientific meaning, method, and evidence standards, and "
@@ -1015,6 +1042,10 @@ class Elicitation:
                 "For supported operations copy exact capability_id values from the registry. Use a new ID only "
                 "for a genuinely unavailable capability. Describe substeps in requirements, not invented identifiers.",
                 "Use supplied resource IDs for references. Never invent a resource or scientific approval.",
+                "Return material_readback when files support it. Its observed statements must cite supplied resource IDs. "
+                "In inferred_process, describe the likely human procedure as a hypothesis. Use uncertainty for a "
+                "consequential ambiguity about the material or its creation. Scientist corrections in recent_discussion "
+                "clarify their meaning or workflow. Earlier assistant replies remain tentative.",
                 "Review each new resource_inventory entry exactly once in resource_reviews. Preserve relevant prior "
                 "scientific findings as new batches arrive. Use each preview and any "
                 "supplied_resources excerpt to suggest a role and rate its usefulness for learning this workflow. "
@@ -1024,6 +1055,8 @@ class Elicitation:
                 "Preserve existing historical pairs and flag ambiguous pairing instead of inventing one.",
                 "Use proposed_resolutions for issues an authorized resource appears to answer. Quote the supporting "
                 "excerpt. These are suggestions for the scientist to confirm, not closed questions.",
+                "If a scientist_review_request is supplied, address it using the authorized materials and indicate "
+                "which existing questions the new material can help answer.",
                 "Use blocking severity for unresolved scientific choices that prevent defensible execution.",
                 "Use stage before_candidate only for choices needed to formulate a workflow now. A specific task "
                 "parameter or evidence file can be supplied at execution. Scientist review of a draft is after_result "
@@ -1041,6 +1074,8 @@ class Elicitation:
                 "For observation tasks, propose output_design_proposal with a stable entity identifier when useful "
                 "and the smallest set of substantive measurement fields supported by the task. Map historical CSV "
                 "columns where appropriate and use an individual source column for each evidenced value. "
+                "Setting include_source generates a <field>_source column. Do not list that source column as a field. "
+                "Keep all output names distinct and map each historical measurement column at most once. "
                 "Omit historical bookkeeping, schema padding, and derived judgments beyond the scientist's intent. "
                 "For each proposed observation field, indicate whether it is required for a complete row or optional when supported. "
                 "A confirmed intent.output_design is authoritative for the draft. Respect its fields and scope_note "
@@ -1049,7 +1084,7 @@ class Elicitation:
                 "Propose observations where the intended work extracts scientific observations. "
                 "Routine citations and result review are "
                 "supporting work, and do not constitute a separate scientific audit.",
-                "Open with what the supplied examples and context support building and the limits of that scope. "
+                "After interpreting the supplied material, describe what the examples support building and the limits of that scope. "
                 "Use evidence_route_proposal only when the material or explicit intent establishes how a run obtains "
                 "its evidence. Cite the supplied resource IDs that show the route. Files uploaded as demonstrations "
                 "and links in a historical output are insufficient by themselves to establish the run route. "
@@ -1063,6 +1098,7 @@ class Elicitation:
         result = None
         failure = "invalid_scientific_assessment"
         diagnostic_paths = ()
+        warnings = []
         try:
             result = self.backend.reason(request)
             if result.status is not ReasoningStatus.SUCCEEDED or result.structured_output is None:
@@ -1073,7 +1109,16 @@ class Elicitation:
                     "reasoning_output_invalid"
                 )
                 raise ValueError("Reasoning returned no valid assessment.")
-            assessment = Understanding.model_validate(result.structured_output)
+            try:
+                assessment = Understanding.model_validate(result.structured_output)
+            except ValidationError as exc:
+                if any(error["loc"][:1] != ("output_design_proposal",) for error in exc.errors(include_input=False)):
+                    raise
+                # The observation schema is optional at intake and still requires scientist review before a build.
+                assessment = Understanding.model_validate({**result.structured_output, "output_design_proposal": None})
+                warnings.append("The proposed output fields did not pass validation and were omitted from the assessment.")
+            if assessment.material_readback:
+                assessment = assessment.model_copy(update={"material_readback": assessment.material_readback.scoped(visible_refs)})
             if session.intent.desired_deliverables:
                 assessment = assessment.model_copy(update={"deliverables": session.intent.desired_deliverables})
             elif not assessment.deliverables and "evidence_extraction" in assessment.operations:
@@ -1088,6 +1133,7 @@ class Elicitation:
                 for issue in assessment.issues for item in issue.alternatives
             )
             if missing_provenance:
+                warnings.append("Unsupported resource references were removed. Associated assertions are model proposals.")
                 assessment = assessment.model_copy(update={
                     "requirements": tuple(item.model_copy(update={
                         "supporting_refs": tuple(ref for ref in item.supporting_refs if ref in visible_refs),
@@ -1150,8 +1196,7 @@ class Elicitation:
             pending_call=None, last_backend=result.backend_name,
             last_backend_version=result.backend_version,
             last_usage=result.usage.model_dump() if result.usage else None, last_error=None,
-            last_warnings=("Unsupported resource references were removed. Associated assertions are model proposals.",)
-            if missing_provenance else (),
+            last_warnings=tuple(warnings),
         )
 
     def current_feasibility(self, session: IntakeSession) -> WorkflowFeasibilityReport | None:
@@ -1167,6 +1212,7 @@ class Elicitation:
 
     def assess_feasibility(
         self, session_id: str, *, authorized: bool, expected_revision: int | None = None,
+        plan_revision: str = "",
     ) -> IntakeSession:
         if not authorized:
             raise ValueError("Explicitly authorize sending the approved intake context for feasibility planning.")
@@ -1188,6 +1234,9 @@ class Elicitation:
         call_number = session.feasibility_calls + 1
         materials = self.supporting_materials(session)
         eligible_ids = {item.resource_id for item in session.resources if item.eligible_for_reasoning}
+        previous = self.current_feasibility(session) if plan_revision else None
+        if plan_revision and (previous is None or previous.verdict == "pilot_ready"):
+            raise ValueError("A plan revision requires a current feasibility report with unresolved findings.")
         context = _safe_text({
             "intent": session.intent.model_dump(mode="json"),
             "assessment": session.assessment.transfer_view(eligible_ids),
@@ -1197,6 +1246,12 @@ class Elicitation:
             "open_issues": [item.model_dump(mode="json") for item in session.unresolved],
             "shared_conventions": session.project_conventions.model_dump(mode="json"),
             "supplied_resources": list(materials),
+            **({"plan_revision": {
+                "direction": plan_revision,
+                "previous_plan": previous.proposal.model_dump(mode="json"),
+                "blocking_findings": [item.model_dump(mode="json") for item in previous.findings if item.blocking],
+                "operator_steps": [item.step.step_id for item in previous.steps if item.execution == "operator"],
+            }} if previous else {}),
         })
         request = ReasoningRequest(
             request_id=f"{session_id}-feasibility-{call_number}",
@@ -1213,8 +1268,13 @@ class Elicitation:
             constraints=(
                 "Use exact capability IDs from the registry and the provided artifact contracts. Identify any genuinely "
                 "missing operation using a descriptive capability ID. Do not claim that it is implemented.",
+                "For a plan revision, address the scientist's direction and the previous findings within the "
+                "confirmed scientific decisions and output scope. Preserve any remaining unsupported requirement.",
                 "Task binding is built in. Task parameters are supplied at launch. Include task_binding only "
                 "when it helps show those inputs. "
+                "The workbench sets the search limit for a bounded pilot. Use coverage_assessment to measure "
+                "progress toward a target when needed. Do not schedule a separate controller solely to enforce "
+                "the built-in pilot limit or to describe the target.",
                 "For supplied local documents, begin with document_parsing without selecting information_discovery "
                 "or information_acquisition. For replay and live discovery, connect search, retrieval and parsing.",
                 "When planned_evidence_route is supplied, use that route. Include both information_discovery and "

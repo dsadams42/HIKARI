@@ -52,6 +52,9 @@ mappings, an optional resolved entity identifier column, and per-measurement
 source columns. The package's `output_schema` describes extracted measurements.
 Chat revisions to the design remain in intake until the scientist confirms the
 fields and any scope exclusions.
+The objective in a new package reflects the intake wording used for its
+reviewed brief. An accepted chat edit changes the intake objective and requires
+new feasibility and a new draft before that version can be approved.
 The export projection adds the agreed identity and source columns. For a
 confirmed design, each exported row keeps one observation and its own references
 to source URIs and archived fragment locators. Repeated measurements at one
@@ -60,6 +63,11 @@ entity can share the same entity identifier.
 ## Reusable collection and review policies
 
 `induced_scientific_rules` links tentative scientific assertions to an executable `declarative_rules` entry or a validation constraint. Packages with pending scientific confirmation are restricted to experimental pilots. Scientific confirmation creates a new version. Review of an observation remains part of the observation's history. Older packages omit the new empty fields when serialized so their digests remain stable.
+
+A method proposal without a demonstration citation remains tentative in the
+scientific ledger and unresolved in the package. Its binding remains available
+for scientist review. Confirmation changes its authority through the existing
+review process and preserves its recorded evidence references.
 
 A descriptive conditional requirement can carry an evaluated predicate for inspection. The compiler reports it as enforced only when its linked executable rule is present, its condition matches, and the relevant authority requirements are met. Bound conditions use native values compatible with the declared task-variable types.
 
@@ -225,11 +233,31 @@ ID, reviewed revision and brief SHA-256, workflow ID, shared project conventions
 version, deliverable, acceptance checks, evidence modes, and execution gaps.
 New guided packages also record the basis digest of their pre-build feasibility
 report. The exact plan is retained in the saved scientific task brief.
+Preparation that stops at feasibility retains the report on the intake. A
+requested revision is checked against the same scientific and capability
+requirements before a package can be built.
+Applying a checked replacement plan from Chat changes the feasibility basis.
+Packages tied to the previous basis require a new build for approval.
+Generated calculation capabilities with neither a planned step nor an
+executable rule are omitted from the guided package and its agent declarations.
+A calculation requested by the plan still requires an executable rule.
 Intake recommendations describe a source file's possible role and usefulness.
-The browser's historical example selection records eligibility for both files
-in each selected pair. Assessment and build use separate authorization.
+The browser's first **Assess these materials** action records eligibility for
+both files in each selected pair and for the selected context files, then
+authorizes preview assessment for that intake revision. Assessment and build
+use separate authorization. An invalid suggested output design is omitted from
+the assessment. The build still requires valid, confirmed output fields for an
+observation workflow.
 Selected supporting excerpts may inform the candidate, while the brief retains
 the recommendation and the resource identifier for review.
+The browser sequences questions after the first material discussion. Required
+scientific decisions still follow the intake and package approval checks.
+Follow-up file assessment preserves the same revisioned eligibility and excerpt
+authorization boundary. A chat review request can accompany the authorized
+assessment as scientist context.
+The chat pilot receipt stores the case, result target, and compiled review
+digest with the run job. Saving the pilot uses the existing supervised
+approval transition and records the accepted coverage in its rationale.
 Packages keep the existing version and digest contracts. Confirmed scientist
 decisions become scoped knowledge rules linked to the ledger. Proposals remain
 inspectable there. The compiler enforces the approved objective, task variable

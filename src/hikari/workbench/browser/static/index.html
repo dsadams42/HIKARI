@@ -30,18 +30,19 @@
     </section>
     <section id="start" class="view" aria-labelledby="onboarding-heading">
       <div class="hero onboarding-heading">
-        <h1 id="onboarding-heading">Build a scientific workflow</h1>
-        <p>Start with a research objective, examples of past work, or both.</p>
+        <h1 id="onboarding-heading">Hello, I’m HIKARI.</h1>
+        <p>I help you understand your research materials and turn your process into a reusable workflow.</p>
+        <p>To get started, give your project a name and a short research objective.</p>
       </div>
       <div class="columns onboarding-layout">
         <form id="onboard" class="panel onboarding-form">
           <h2 class="section-bar" id="project-details">Project details</h2>
           <section class="form onboarding-body" aria-labelledby="project-details">
             <label>Project name <input name="name" required maxlength="100" placeholder="Regional monitoring inventory"></label>
-            <label>Research objective
+            <label>Starting research objective
               <textarea name="objective" rows="3" maxlength="4000" placeholder="Compare two boundary releases so I can join existing records to the new release." aria-describedby="objective-help"></textarea>
             </label>
-            <p id="objective-help" class="field-help">Describe what you want to produce and how you’ll use it. Examples can also be your starting point.</p>
+            <p id="objective-help" class="field-help">A sentence is enough. We can revise it together as we look at your materials. You can also start with examples.</p>
             <details><summary>Add optional context</summary>
               <label>Additional requirements or background
                 <textarea name="context" rows="3" maxlength="4000"></textarea>
@@ -60,14 +61,15 @@
                 <label class="button secondary file-button">Browse folder
                   <input id="folder" type="file" webkitdirectory multiple>
                 </label>
+                <button id="clear-uploads" class="secondary" type="button" aria-controls="uploads" hidden>Clear all files</button>
               </div>
             </div>
             <div id="uploads" class="uploads"></div>
           </section>
           <div class="onboarding-footer">
             <p id="upload-progress" role="status" hidden></p>
-            <p class="field-help">Files are saved locally. You’ll choose which materials to use for assessment on the next screen.</p>
-            <button type="submit">Save and continue</button>
+            <p class="field-help">HIKARI saves these files locally and suggests what to assess in the conversation.</p>
+            <button type="submit">Start conversation</button>
           </div>
         </form>
         <aside class="panel upload-guide" aria-labelledby="upload-guide-heading">

@@ -61,6 +61,7 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 - [x] Persist guided scientific intake, staged questions, authorized resources and versioned task briefs.
 - [x] Link scientific intent to existing adaptation, package approval and recurring observation workflows.
 - [x] Verify proposed workflow capabilities and artifact handoffs before starting a guided build.
+- [x] Preserve uncited method proposals for scientific review during candidate assembly.
 - [x] Visualize proposed workflow dependencies and review boundaries in the browser workbench.
 - [x] Add operator boundary comparison and evidence feasibility report tools.
 - [x] Score the small actual Codex I0/I4 comparison using developer-normalized traces.
@@ -69,7 +70,12 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 
 - [x] Add mixed upload onboarding, background workflow drafts, and persistent project tabs.
 - [x] Guide folder users from local upload through example selection and authorized assessment.
+- [x] Open post-upload intake in Chat with separate tabs for Learning materials, Output fields, and Workflow.
+- [x] Authorize newly added assessment files directly in Chat.
 - [x] Present assessment findings and required scientific decisions in an intake conversation.
+- [x] Invite feedback on the material interpretation, then give a count and ask one required question at a time.
+- [x] Preserve valid material findings when optional output fields fail validation and place assessment recovery in chat.
+- [x] Lead with an interpretation of the learning materials and let scientists refine the objective and answer questions in the same conversation.
 - [x] Show example coverage and evidence previews, retain demonstrated task combinations in guided packages, and enforce those combinations before runs.
 - [x] Show the current onboarding stage and inspectable workflow graph, elicit the run evidence route, and support versioned edits from stage chat.
 - [x] Confirm observation output fields before planning, project historical examples to those measurements, and export field-level source references.
@@ -87,7 +93,12 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 - [ ] Verify live Codex onboarding and discovery in the new workbench on an authorized public-data task.
 - [x] Reproduce the guided pilot ranking failure with replay and verify bounded query retries and local-terminology ranking.
 - [ ] Retest the revised discovery path on the authorized OASIS-derived stadium pilot and review the evidence.
-- [ ] Add bounded workflow testing, failure review, revision, and tested approval. See the [guided pilot failure note](docs/guided_pilot_failure.md).
+- [x] Review and approve one bounded web pilot in chat, then retry or save after evidence review, including a verified shortfall.
+- [x] Surface blocked preparation and live-pilot decisions in Chat. Require a change or explicit revision direction before checking the same plan through preparation.
+- [x] Verify and apply workflow graph revisions proposed in Chat before rebuilding the compiled draft.
+- [x] Reconcile unplanned calculation capabilities with the verified graph and executable calculation rules.
+- [ ] Clear the guided pilot approval blockers and verify bounded follow-up discovery. See the [blocker handoff](docs/guided_pilot_blockers.md).
+- [ ] Add automatic bounded pilot revision and retesting. See the [guided pilot failure note](docs/guided_pilot_failure.md).
 - [ ] Add direct migration of existing Streamlit projects and collection-level recovery to the browser workbench.
 
 ## Reusable acquisition and review tools

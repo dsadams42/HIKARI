@@ -200,6 +200,9 @@ The objective formulation call is bounded, receives no tools, and returns a stri
 proposal. Trusted local code assembles the package and marks model-prior methodology
 tentative. Clarification creates an immutable child package. Human-reviewed pilots re-enter
 the existing demonstration contract; unreviewed outputs cannot become reference outputs.
+Demonstration-led adaptation can also retain an uncited method as a tentative
+ledger proposal with an unresolved package rule. The linked method remains
+reviewable under the existing provisional execution and confirmation gates.
 
 `MultiRoundCollectionCoordinator` owns durable replay collection state. Each round discovers
 and acquires authorized artifacts, calls the existing scientific execution application,
@@ -280,17 +283,53 @@ requires the caller to supply those fields. The compiler and discovery entry poi
 validate the combination before execution. Linked source and review previews use the
 current eligible material selection and the existing redaction and transfer boundaries.
 
+The guided workspace opens in Chat. Learning materials, Output fields, and
+Workflow each have a separate tab. The first
+reply describes the suggested example pairs and context files from filenames
+and roles. The scientist can change the proposed selection before authorizing
+assessment in chat. The assessment records file-linked observations separately
+from hypotheses about the historical process. The browser first invites feedback
+on this interpretation. A saved chat reply opens the required question queue,
+which counts outstanding decisions and shows one at a time. Attachment requests
+linked to the current decision appear with its answer options.
+For later uploads, the browser compares the current file inventory with the last
+recorded assessment. It offers the new local files in Chat and uses the existing
+eligibility and assessment actions after explicit approval. A re-review message
+is held in the browser until the scientist authorizes the selected files.
+An invalid optional output-field
+proposal is omitted if the rest of the assessment validates. Output fields still
+require their own validation and review. Chat can record an explicit answer and respond to
+a follow-up in one turn. A reviewed objective edit updates the intake revision
+and invalidates feasibility that depended on the previous objective.
 The guided workspace uses persisted intake and package state to show the next
-decision, the proposed workflow graph, and run progress. The detailed stages remain
-accessible on demand. The scientist can plan web discovery before feasibility
+decision, the proposed workflow graph, and run progress. Chat links to the
+relevant review tab. The Workflow tab contains plan and approval, runs, and
+artifacts. The scientist can plan web discovery before feasibility
 planning. A route edit can rewire an existing source entry and run the feasibility
-verifier locally. Stage chat
-proposes typed draft edits under a revision check. The local apply action uses
+verifier locally. Stage chat proposes typed draft edits under a revision check.
+A file-role suggestion matching the current role is omitted. The local apply action uses
 the normal intake mutations and records the accepted turn in the intake history.
+Chat can stage a complete replacement of the current plan. The verifier checks its
+capabilities and dependencies before the scientist can use it. Applying the revision
+updates the feasibility basis so a previously compiled draft requires rebuilding.
+Guided assembly omits generated calculation capabilities that the verified
+plan did not request when the package contains no executable calculations.
+Preparation can correct an older affected draft locally against its current
+feasibility report and preserve the original as its parent.
+An unsuccessful preparation keeps the current feasibility report visible in Chat.
+A new preparation uses the updated intake or sends a scientist-requested plan
+revision with the prior report's findings. Live-pilot prerequisites participate
+in the same question queue as other required scientific decisions.
 The combined approval and launch requires the current compiled review digest, a
 demonstrated task scope, and explicit execution authorization. A bounded pilot may
 use one planned web discovery round from this reviewed proposal, with analyst review
 still required. Repeated execution uses the existing package approval lifecycle.
+Chat shows the case, compiled graph, illustrative output, and review target before
+approval. The job records the case, terms, target, and review digest for a repeatable
+retry. The pilot result separates cited candidates and distinct verified rows.
+Saving from chat completes review and approves the current package for supervised
+reuse after the scientist has reviewed the results and accepted at least one
+complete, cited row. A shortfall can be accepted at this step.
 
 The Output fields stage confirms a scientist-reviewed measurement vocabulary and
 the desired export columns before planning. A validated chat edit saves a revised
