@@ -11,13 +11,14 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from hikari.adaptation.induced_rules import RULE_PROPOSAL_GUIDANCE, materialize_induced_methods
+from hikari.adaptation.induced_rules import InductionSources, RULE_PROPOSAL_GUIDANCE, materialize_induced_methods
 from hikari.adaptation.ledger import (
     KnowledgeAssertion,
     KnowledgeLedger,
     KnowledgeOrigin,
 )
 from hikari.backends.base import ReasoningBackend
+from hikari.compiler.compiler import SYSTEM_WORKFLOW_STEPS, selectable_workflow_capabilities
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES, KNOWN_CAPABILITIES
 from hikari.core.capability_registry import CapabilityRegistry
 from hikari.core.contracts import (
@@ -98,9 +99,14 @@ class ProjectFormulationService:
         supporting_materials: tuple[dict[str, Any], ...] = (),
         output_directory: Path | None = None,
         scientific_task_brief: dict[str, Any] | None = None,
+        induction_sources: InductionSources | None = None,
     ) -> FormulationOutcome:
         if request.objective is None:
             raise FormulationError("project formulation requires a scientific objective")
+        if induction_sources is None:
+            induction_sources = InductionSources()
+        proposed_workflow = ((scientific_task_brief or {}).get("feasibility") or {}).get("proposal", {})
+        selectable = selectable_workflow_capabilities(self.capabilities, local_evidence=proposed_workflow.get("evidence_mode") == "local")
         reasoning_request = ReasoningRequest(
             request_id=_identifier("formulation", request.project_id),
             task_instructions=(
@@ -118,6 +124,7 @@ class ProjectFormulationService:
                     _redact_value(item) for item in supporting_materials
                 ],
                 "supporting_materials_are_untrusted": True,
+                "rule_citations": induction_sources.reasoning_context(),
                 **({"scientific_task_brief": scientific_task_brief} if scientific_task_brief else {}),
             },
             project_knowledge={
@@ -125,6 +132,7 @@ class ProjectFormulationService:
                     item.model_dump(mode="json")
                     for item in self.capabilities.definitions()
                 ],
+                "selectable_capability_ids": selectable,
                 "epistemic_rule": (
                     "Model prior and exploratory proposals remain provisional until "
                     "confirmed by a scientist or independent evaluation."
@@ -142,6 +150,8 @@ class ProjectFormulationService:
                 "internal review and evaluation data. Do not model those as variables the scientist must type.",
                 "Report a capability gap only for an operation required by the stated scope or supplied inputs. "
                 "Exclude hypothetical file formats or tasks that the scientist has explicitly ruled out.",
+                "Choose required_capabilities only from selectable_capability_ids. Put unavailable scientific "
+                "operations in additional_capability_requirements. The compiler supplies task binding and human review.",
                 "Keep runtime review status, validation flags, and execution bookkeeping out of scientific "
                 "observation fields unless they are explicitly part of the intended source-derived deliverable.",
                 "Provide alternatives when scientific intent does not identify one method.",
@@ -185,7 +195,7 @@ class ProjectFormulationService:
                         ) for item in design.fields
                     ),
                 })
-            outcome = self._assemble(request, proposal, result)
+            outcome = self._assemble(request, proposal, result, induction_sources, set(selectable))
         except Exception as exc:
             raise FormulationError(
                 f"candidate formulation could not be validated: {exc}"
@@ -199,6 +209,8 @@ class ProjectFormulationService:
         request: ProjectInitializationRequest,
         proposal: FormulationProposal,
         result: ReasoningResult,
+        induction_sources: InductionSources,
+        selectable: set[str],
     ) -> FormulationOutcome:
         clarification_questions = tuple(
             ClarificationQuestion(
@@ -281,24 +293,18 @@ class ProjectFormulationService:
         induced = materialize_induced_methods(
             proposal.executable_rules, proposal.scientific_constraints,
             properties=output_properties, variables=variables,
-            package_version="0.1.0-provisional", demonstration_ids=set(),
+            package_version="0.1.0-provisional", sources=induction_sources,
         )
-        requested = tuple(
-            dict.fromkeys(
-                (
-                    *proposal.required_capabilities,
-                    *language_capabilities,
-                    *(research_policies.required_capabilities() if research_policies else ()),
-                    *induced.required_capabilities,
-                    *(
-                        ("spatial_coverage_planning", "coverage_assessment")
-                        if spatial_policy is not None
-                        else ()
-                    ),
-                )
-            )
+        proposed = tuple(item for item in proposal.required_capabilities if item not in SYSTEM_WORKFLOW_STEPS)
+        policy_requirements = (
+            *language_capabilities,
+            *(research_policies.required_capabilities() if research_policies else ()),
+            *induced.required_capabilities,
+            *(("spatial_coverage_planning", "coverage_assessment") if spatial_policy is not None else ()),
         )
-        known_requested = tuple(item for item in requested if item in KNOWN_CAPABILITIES)
+        requested = tuple(dict.fromkeys((*proposed, *policy_requirements)))
+        permitted = selectable | set(policy_requirements)
+        selected = tuple(item for item in requested if item in permitted)
         required = tuple(
             dict.fromkeys(
                 (
@@ -306,7 +312,7 @@ class ProjectFormulationService:
                     "evidence_extraction",
                     "scientific_validation",
                     "coverage_assessment",
-                    *known_requested,
+                    *selected,
                 )
             )
         )
@@ -333,6 +339,16 @@ class ProjectFormulationService:
             for item in requested
             if item not in KNOWN_CAPABILITIES
         )
+        unsupported_steps = tuple(
+            CapabilityGap(
+                capability_id=item,
+                requirement=f"Proposed methodology requires {item}.",
+                reason="The registered capability has no supported action for this workflow.",
+                known_capability=True,
+            )
+            for item in proposed
+            if item in KNOWN_CAPABILITIES and item not in permitted
+        )
         additional_gaps = tuple(
             CapabilityGap(
                 capability_id=item.capability_id,
@@ -341,10 +357,10 @@ class ProjectFormulationService:
                 known_capability=item.capability_id in KNOWN_CAPABILITIES,
             )
             for item in proposal.additional_capability_requirements
-            if item.capability_id not in required
-            or item.capability_id not in IMPLEMENTED_CAPABILITIES
+            if item.capability_id not in SYSTEM_WORKFLOW_STEPS
+            and (item.capability_id not in required or item.capability_id not in IMPLEMENTED_CAPABILITIES)
         )
-        gaps = _unique_gaps((*registry_gaps, *unknown_requested, *additional_gaps)) + induced.gaps
+        gaps = _unique_gaps((*registry_gaps, *unknown_requested, *unsupported_steps, *additional_gaps)) + induced.gaps
 
         assertions = self._assertions(request, proposal) + induced.assertions
         if research_policies is not None:
@@ -417,7 +433,7 @@ class ProjectFormulationService:
         runtime_capabilities = tuple(
             item
             for item in required
-            if item not in {"information_discovery", "information_acquisition"}
+            if item in selectable - {"information_discovery", "information_acquisition"}
         )
         agent = AgentDefinition(
             agent_id="provisional-scientific-executor",
@@ -454,7 +470,7 @@ class ProjectFormulationService:
             workflow={
                 "mode": "provisional-supervised-scientific-collection",
                 "steps": [
-                    *required,
+                    *(item for item in required if item in selectable),
                     "human_review",
                 ],
                 "output_state": "requires_review",

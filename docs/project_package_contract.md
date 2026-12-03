@@ -255,9 +255,13 @@ scientific decisions still follow the intake and package approval checks.
 Follow-up file assessment preserves the same revisioned eligibility and excerpt
 authorization boundary. A chat review request can accompany the authorized
 assessment as scientist context.
-The chat pilot receipt stores the case, result target, and compiled review
-digest with the run job. Saving the pilot uses the existing supervised
-approval transition and records the accepted coverage in its rationale.
+The Chat pilot receipt stores the case, counting unit, result target, evidence
+route, approved limits, and compiled review digest. The collection validates the
+same review and evidence route before repeated acquisition. Saving uses the
+existing supervised approval transition and records accepted coverage in its rationale.
+Guided rule support resolves eligible historical uploads to canonical demonstration
+IDs. Context citations remain separate, and model-proposed decisions require
+explicit scientist confirmation to become authoritative.
 Packages keep the existing version and digest contracts. Confirmed scientist
 decisions become scoped knowledge rules linked to the ledger. Proposals remain
 inspectable there. The compiler enforces the approved objective, task variable

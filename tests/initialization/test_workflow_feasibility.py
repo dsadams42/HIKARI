@@ -1,9 +1,11 @@
+import sqlite3
+
 import pytest
 
 from hikari.backends.mock import MockReasoningBackend
 from hikari.cli import main
 from hikari.initialization.elicitation import Elicitation, IntakeInput
-from hikari.initialization.elicitation_models import IntakeLimits, IntakeResource
+from hikari.initialization.elicitation_models import IntakeLimits, IntakeResource, ScientistResponse, WorkflowFeedbackTurn
 from hikari.initialization.guided import build_guided_workflow
 from hikari.initialization.workflow_feasibility import verify_workflow_plan
 from hikari.initialization.workflow_plan_models import ProposedWorkflow
@@ -322,6 +324,7 @@ def test_scope_reply_does_not_offer_an_unchanged_file_role(tmp_path):
         if "-feedback-" not in request.request_id:
             return payload
         return {"message": "We can collect the measured values first.", "decision": "out_of_scope",
+                "decision_text": "Leave the derived rule outside this pilot.",
                 "edit": {"kind": "resource_role", "resource_id": request.context["resources"][0]["resource_id"],
                          "role": "context"}}
 
@@ -331,12 +334,61 @@ def test_scope_reply_does_not_offer_an_unchanged_file_role(tmp_path):
         name="context.txt", roles=("context",), transfer_allowed=True,
     ), b"Record the measured values.")
     prior = engine.advance(prior.session_id, authorized=True)
-    updated = WorkflowAssistant(engine).discuss(prior.session_id, revision=prior.revision, stage="outputs",
-                                                message="Leave the derived rule outside this pilot.",
-                                                question_id="derived-result", authorized=True)
+    assistant = WorkflowAssistant(engine)
+    proposed = assistant.discuss(prior.session_id, revision=prior.revision, stage="outputs",
+                                  message="Leave the derived rule outside this pilot.",
+                                  question_id="derived-result", authorized=True)
+    assert proposed.responses == ()
+    assert proposed.unresolved == prior.unresolved
+    assert proposed.feedback_turns[-1].reply.edit is None
+    assert engine.brief(prior.session_id).responses == ()
+    updated = assistant.confirm(prior.session_id, revision=proposed.revision, turn_id=proposed.feedback_turns[-1].turn_id,
+                                question_id="derived-result", text="Exclude the derived readiness rule from the pilot.")
     assert updated.responses[-1].disposition == "out_of_scope"
-    assert updated.feedback_turns[-1].reply.edit is None
+    assert updated.responses[-1].text == "Exclude the derived readiness rule from the pilot."
+    assert engine.brief(prior.session_id).responses == updated.responses
     assert updated.assessed_resource_ids == prior.assessed_resource_ids
+
+
+def test_reopening_legacy_chat_does_not_trust_automatic_scientific_decisions(tmp_path):
+    issue = {
+        "issue_id": "calibration", "dimension": "scientific_semantics", "knowledge_type": "semantic",
+        "requirement": "Choose a calibration.", "question": "Which calibration should be used?",
+        "why": "Calibration affects comparability.", "severity": "blocking", "stage": "before_candidate", "impact": 80,
+        "alternatives": [{"interpretation": "Absolute", "consequence": "Use absolute readings."},
+                         {"interpretation": "Relative", "consequence": "Use reference-adjusted readings."}],
+    }
+    engine = Elicitation(tmp_path, MockReasoningBackend({**assessment(), "issues": [issue, {
+        **issue, "issue_id": "rounding", "question": "How should values be rounded?",
+    }]}))
+    current = collected(engine)
+    explicit = ScientistResponse(issue_id="rounding", disposition="confirm", text="Keep the reported precision.")
+    current = engine.respond(current.session_id, explicit)
+    unsafe = ScientistResponse(issue_id="calibration", disposition="confirm", text="What calibration was previously used?")
+    legacy_turn = WorkflowFeedbackTurn.model_validate({
+        "turn_id": "feedback-legacy", "stage": "materials", "answered_issue_id": unsafe.issue_id,
+        "message": unsafe.text, "reply": {"message": "I found two calibrations.", "decision": "confirm"},
+        "review_revision": current.revision + 1, "transfer_scope_revision": 0,
+    })
+    automatic = current.model_copy(update={"revision": current.revision + 1,
+                                           "responses": (*current.responses, unsafe), "feedback_turns": (legacy_turn,)})
+    # Reassessment used the auto-saved response, and the discussion later rolled out of the visible Chat window.
+    latest = automatic.model_copy(update={"revision": automatic.revision + 1, "unresolved": (),
+                                         "feedback_turns": (), "input_changed": False})
+    with sqlite3.connect(tmp_path / "intake.sqlite3") as connection:
+        for event, saved in (("workflow_feedback_recorded", automatic), ("assessment_recorded", latest)):
+            connection.execute("INSERT INTO intake_revision (session_id, revision, event, snapshot) VALUES (?, ?, ?, ?)",
+                               (saved.session_id, saved.revision, event,
+                                saved.model_dump_json(exclude={"feedback_decision_schema"})))
+
+    reopened = engine.load(current.session_id)
+    assert reopened.responses == (explicit,)
+    assert reopened.input_changed
+    assert [item.issue_id for item in reopened.unresolved] == ["calibration"]
+    assert engine.brief(current.session_id).responses == (explicit,)
+    history = engine.load(current.session_id, automatic.revision)
+    assert history.feedback_turns[-1].answered_issue_id is None
+    assert history.feedback_turns[-1].reply.message == "I found two calibrations."
 
 
 def test_confirmed_output_design_parks_only_the_selected_issue(tmp_path):

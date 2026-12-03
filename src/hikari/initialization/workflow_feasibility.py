@@ -8,11 +8,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from hikari.compiler.compiler import (
-    PRE_WORKFLOW_CAPABILITY_ORDER, ProjectExecutionCompiler, workflow_capability_order,
+    PRE_WORKFLOW_CAPABILITY_ORDER, ProjectExecutionCompiler, selectable_workflow_capabilities, workflow_capability_order,
 )
 from hikari.compiler.conditions import evaluate_condition, matches_task_type, task_type_name
 from hikari.compiler.models import ExecutionApproval, ScientificTask
-from hikari.core.capability_registry import CapabilityRegistry, CapabilityStatus, default_capability_registry
+from hikari.core.capability_registry import CapabilityDefinition, CapabilityRegistry, CapabilityStatus, default_capability_registry
 from hikari.demonstrations.coverage import SCOPE_KEY, DemonstrationScope
 from hikari.initialization.workflow_plan_models import (
     EvidenceRoute, FeasibilityFinding, FindingKind, ProposedStep, ProposedWorkflow, StepExecution,
@@ -280,9 +280,15 @@ _RUNTIME_PREPARATION = {
 }
 
 
-def planning_context() -> dict[str, Any]:
+def _has_operator_contract(definition: CapabilityDefinition) -> bool:
+    return definition.status is CapabilityStatus.OPERATOR_ONLY or bool(
+        definition.artifact_outputs and "operator_cli" in definition.execution_modes
+    )
+
+
+def planning_context(*, for_reasoning: bool = False, evidence_mode: EvidenceRoute | None = None) -> dict[str, Any]:
     registry = default_capability_registry()
-    return {
+    context = {
         "compiler_order": workflow_capability_order(),
         "capabilities": [item.model_dump(mode="json") for item in registry.definitions()],
         "artifact_contracts": {
@@ -291,6 +297,17 @@ def planning_context() -> dict[str, Any]:
             for key, definition in _CONTRACTS.items()
         },
     }
+    # Keep the feasibility digest stable for previously verified drafts. The prompt lists
+    # choices derived entirely from the already-digested registry and contracts.
+    if for_reasoning:
+        context["selectable_step_ids"] = (
+            *selectable_workflow_capabilities(registry, local_evidence=evidence_mode == "local"),
+            *(item.capability_id for item in registry.definitions()
+              if item.capability_id in _CONTRACTS and _has_operator_contract(item)
+              and item.status in {CapabilityStatus.IMPLEMENTED, CapabilityStatus.OPERATOR_ONLY}),
+        )
+        context["system_step_ids"] = ("task_binding", "human_review")
+    return context
 
 
 def retarget_evidence_route(proposal: ProposedWorkflow, route: EvidenceRoute) -> ProposedWorkflow | None:
@@ -334,7 +351,10 @@ def retarget_evidence_route(proposal: ProposedWorkflow, route: EvidenceRoute) ->
         "local": "Use supplied source files to run the proposed scientific steps.",
         "replay": "Use the replay corpus as the source for the proposed scientific steps.",
     }[route]
-    return ProposedWorkflow(summary=summary, evidence_mode=route, steps=tuple(steps))
+    return ProposedWorkflow(
+        summary=summary, evidence_mode=route, steps=tuple(steps),
+        unavailable_requirements=proposal.unavailable_requirements,
+    )
 
 
 def feasibility_basis(session: IntakeSession) -> str:
@@ -391,6 +411,10 @@ def verify_workflow_plan(
             finding("scientific_decision" if issue.severity == "blocking" else "missing_input",
                     f"Resolve before the pilot: {issue.question}")
 
+    for unavailable in proposal.unavailable_requirements:
+        finding("missing_capability", f"Provide an available implementation of {unavailable.capability_id}. "
+                f"{unavailable.requirement}")
+
     for step in proposal.steps:
         if step.step_id in seen:
             finding("dependency", f"Assign a unique step ID to {step.step_id}.", step_id=step.step_id)
@@ -412,8 +436,7 @@ def verify_workflow_plan(
                         step_id=step.step_id)
             else:
                 finding("missing_capability", f"Provide an available implementation of {capability}.", step_id=step.step_id)
-        elif contract and (definition.status is CapabilityStatus.OPERATOR_ONLY or
-                           (definition.artifact_outputs and "operator_cli" in definition.execution_modes)):
+        elif contract and _has_operator_contract(definition):
             execution = "operator"
             command = f"hikari {definition.supported_operations[0]}"
         elif capability in order and contract:

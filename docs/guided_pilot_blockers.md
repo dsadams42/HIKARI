@@ -13,6 +13,17 @@ transformation step were fixed. Those regressions are covered by
 `tests/adaptation/test_induced_rules.py` and
 `tests/workbench/test_browser_workspace.py`.
 
+### Follow-up implementation
+
+- Guided planning now exposes the available selection catalog and framework controls. An unavailable scientific operation is a feasibility finding and cannot become an executable step. A model echo of `human_review` preserves the single compiled scientist gate.
+- Guided induction uses trusted aliases from eligible uploads to the ingested demonstration pair. Supporting context has its own ledger references. Rebuilding an affected draft keeps its prior candidate and records the lineage. Valid citations still require scientific review of the resulting rule.
+- Chat decision suggestions stay pending until the scientist explicitly records the proposed or edited text. Previously auto-saved Chat decisions without a separate scientist response require confirmation again in reopened intake sessions.
+- The reviewed pilot can use the collection coordinator for up to four rounds and ten total search and retrieval requests. The selected counting unit and target are recorded with the compiled review and budget. Pilot results show the stop reason, review status, and remaining coverage gaps. Replay tests cover a second round that supplies another cited observation, exhausted search, and acquisition budget exhaustion. Independent accounts of underlying source relationships and physical measurements still require review.
+
+The original German facility case remains a historical failure record. Its revised live pilot and an actual live follow-up experiment remain unverified. The synthetic coverage cases and authority checks are executable with `uv run pytest -q tests/workbench/test_guided_capability_and_citations.py tests/workbench/test_guided_pilot_collection.py tests/coverage/test_pilot_coverage.py tests/workbench/test_browser_workspace.py`.
+
+Verification on Windows passed 908 Python tests with 12 skips and 36 workbench JavaScript tests. The new pilot controls and explicit Chat confirmation were exercised in a headless browser at 1280 and 540 pixels.
+
 ## 1. Human review is reported as a missing capability
 
 The checked workflow includes `human_review`. The compiler already provides

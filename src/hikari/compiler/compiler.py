@@ -35,7 +35,7 @@ from hikari.transformations.models import ordered_scientific_rules
 
 
 _MISSING = object()
-_SYSTEM_STEPS = {"bind_task_variables", "task_binding", "human_review"}
+SYSTEM_WORKFLOW_STEPS = frozenset({"bind_task_variables", "task_binding", "human_review"})
 PRE_WORKFLOW_CAPABILITY_ORDER = ("information_discovery", "information_acquisition", "document_parsing")
 _PRE_WORKFLOW_STEPS = set(PRE_WORKFLOW_CAPABILITY_ORDER)
 _RUNTIME_CAPABILITY_ORDER = (
@@ -63,6 +63,15 @@ _AUTHORITATIVE_STATUSES = {
 def workflow_capability_order() -> tuple[str, ...]:
     """Return the actual application, compiler and review order."""
     return (*PRE_WORKFLOW_CAPABILITY_ORDER, *_RUNTIME_CAPABILITY_ORDER, "human_review")
+
+
+def selectable_workflow_capabilities(registry: CapabilityRegistry, *, local_evidence: bool = False) -> tuple[str, ...]:
+    """List registered capabilities selectable as actions in a compiled workflow."""
+    available = {item.capability_id for item in registry.definitions() if item.status is CapabilityStatus.IMPLEMENTED}
+    available -= SYSTEM_WORKFLOW_STEPS
+    if local_evidence:
+        available -= {"information_discovery", "information_acquisition"}
+    return tuple(item for item in workflow_capability_order() if item in available)
 
 
 class ProjectExecutionCompiler:
@@ -402,7 +411,7 @@ def _workflow_steps(
             continue
         if normalized == "task_binding":
             continue
-        if normalized not in _SYSTEM_STEPS:
+        if normalized not in SYSTEM_WORKFLOW_STEPS:
             try:
                 capabilities.get(normalized)
             except KeyError:

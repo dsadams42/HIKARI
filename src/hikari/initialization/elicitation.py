@@ -106,7 +106,7 @@ class Elicitation:
             WHERE json_type(r.snapshot, '$.transfer_scope_revision') IS NULL
         """).fetchall()
         for (snapshot,) in heads:
-            session = self._restore(snapshot)
+            session = self._restore(connection, snapshot)
             local_ids = {item.resource_id for item in session.resources if not item.eligible_for_reasoning}
             if not local_ids:
                 continue
@@ -281,9 +281,9 @@ class Elicitation:
                     "SELECT snapshot FROM intake_revision WHERE session_id = ? AND revision = ?",
                     (session_id, revision),
                 ).fetchone()
-        if row is None:
-            raise KeyError("Intake session or revision not found.")
-        return self._restore(row[0])
+            if row is None:
+                raise KeyError("Intake session or revision not found.")
+            return self._restore(connection, row[0])
 
     def sessions(self, project_id: str) -> tuple[IntakeSession, ...]:
         with closing(self._connect()) as connection:
@@ -294,14 +294,65 @@ class Elicitation:
                 WHERE json_extract(r.snapshot, '$.intent.project_id') = ?
                 ORDER BY r.recorded_at, r.session_id
             """, (project_id,)).fetchall()
-        return tuple(self._restore(row[0]) for row in rows)
+            return tuple(self._restore(connection, row[0]) for row in rows)
 
     @classmethod
-    def _restore(cls, snapshot: str) -> IntakeSession:
+    def _restore(cls, connection: sqlite3.Connection, snapshot: str) -> IntakeSession:
         session = IntakeSession.model_validate_json(snapshot)
         if "assessed_resource_ids" not in session.model_fields_set:
             session = session.model_copy(update={"assessed_resource_ids": cls._assessed_ids(session)})
+        if "feedback_decision_schema" not in session.model_fields_set:
+            session = cls._restore_legacy_feedback(connection, session)
         return session
+
+    @classmethod
+    def _restore_legacy_feedback(cls, connection: sqlite3.Connection, session: IntakeSession) -> IntakeSession:
+        # Older Chat turns appended a response whenever the model classified a message as a decision.
+        # Use the revision that appended it, since the originating turn may have rolled out of Chat.
+        tracked: list[tuple[ScientistResponse, ScientificIssue | None]] = []
+        if session.responses:
+            rows = connection.execute("""
+                WITH changes AS (
+                    SELECT revision, event, snapshot, json_extract(snapshot, '$.responses') AS responses,
+                           LAG(json_extract(snapshot, '$.responses')) OVER (ORDER BY revision) AS previous
+                    FROM intake_revision WHERE session_id = ? AND revision <= ?
+                )
+                SELECT responses,
+                       CASE WHEN event = 'workflow_feedback_recorded'
+                            THEN json_extract(snapshot, '$.feedback_turns[#-1].answered_issue_id') END,
+                       CASE WHEN event = 'workflow_feedback_recorded'
+                            THEN json_extract(snapshot, '$.unresolved') END
+                FROM changes WHERE responses IS NOT previous ORDER BY revision
+            """, (session.session_id, session.revision))
+            for payload, automatic_issue_id, questions in rows:
+                responses = [ScientistResponse.model_validate(item) for item in json.loads(payload)]
+                if len(responses) < len(tracked):
+                    # Resource withdrawal can remove responses while preserving their relative order.
+                    earlier = iter(tracked)
+                    tracked = [next(item for item in earlier if item[0] == response) for response in responses]
+                    continue
+                for response in responses[len(tracked):]:
+                    question = None
+                    if response.issue_id == automatic_issue_id:
+                        question = next(ScientificIssue.model_validate(item) for item in json.loads(questions)
+                                        if item["issue_id"] == automatic_issue_id)
+                    tracked.append((response, question))
+
+        turns = tuple(turn.model_copy(update={
+            "answered_issue_id": None,
+            "reply": turn.reply.model_copy(update={"decision": None, "decision_text": None}),
+        }) if turn.answered_issue_id and turn.confirmed_response is None else turn for turn in session.feedback_turns)
+        session = session.model_copy(update={"feedback_decision_schema": 1, "feedback_turns": turns})
+        withdrawn = {question.issue_id: question for _, question in tracked if question is not None}
+        if not withdrawn:
+            return session
+        session = session.model_copy(update={"responses": tuple(response for response, question in tracked if not question)})
+        latest = {response.issue_id: response.disposition for response in cls._transfer_responses(session)}
+        current = {issue.issue_id: issue for issue in session.unresolved}
+        for issue_id, issue in withdrawn.items():
+            if latest.get(issue_id) not in _CONFIRMATIONS | {"out_of_scope"}:
+                current.setdefault(issue_id, issue)
+        return session.model_copy(update={"unresolved": tuple(current.values()), "input_changed": True})
 
     def history(self, session_id: str) -> tuple[dict[str, Any], ...]:
         self.load(session_id)
@@ -1264,10 +1315,11 @@ class Elicitation:
             ),
             output_schema=ProposedWorkflow.model_json_schema(),
             context=context,
-            project_knowledge=planning_context(),
+            project_knowledge=planning_context(for_reasoning=True, evidence_mode=session.planned_evidence_route),
             constraints=(
-                "Use exact capability IDs from the registry and the provided artifact contracts. Identify any genuinely "
-                "missing operation using a descriptive capability ID. Do not claim that it is implemented.",
+                "Use only selectable_step_ids and system_step_ids for executable steps. Follow the supplied artifact "
+                "contracts. Report each required scientific operation that lacks a supported step in "
+                "unavailable_requirements with its descriptive capability ID and the scientific need.",
                 "For a plan revision, address the scientist's direction and the previous findings within the "
                 "confirmed scientific decisions and output scope. Preserve any remaining unsupported requirement.",
                 "Task binding is built in. Task parameters are supplied at launch. Include task_binding only "

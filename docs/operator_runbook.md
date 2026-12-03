@@ -126,8 +126,9 @@ when the proposal includes it. Resolve blocking findings or follow the listed
 operator handoff.
 Select **Build my workflow** when the check supports a compiled pilot. Changes
 to intent, resources, or shared conventions require a fresh check.
-Review the candidate and any new scientific blockers from formulation. Use
-**Approve and run** to authorize one search round with a reviewed web proposal.
+Review the candidate and any new scientific blockers from formulation. For a
+reviewed discovery pilot, open the proposal in Chat to select the counting unit,
+target, round limit, and total search and retrieval allowance before approval.
 Use **Approve recurring runs** to approve a suitable package for repeated
 supervised web runs. Workflows that were reviewed for supplied evidence or replay
 need a new web search plan and approval to launch in the browser.
@@ -264,13 +265,15 @@ materials within the workbench for each operation.
    **Suggest a change to the plan** to request a specific revision.
    When Chat proposes updated steps, inspect the revised graph and choose
    **Use revised plan**. Prepare the new draft before approving it.
-4. In Chat, review the test case, compiled graph, illustrative output, and
-   success target. **Approve and run pilot** authorizes one public web search
-   round and the reasoning needed to produce its results. Use **Review results
-   and citations** to verify the observations. Chat compares verified rows with
-   the target and shows what fell short. Choose **Retry pilot** or **Save
-   workflow for reuse** after reviewing the result. A verified shortfall is
-   eligible to save when at least one complete cited row has been accepted.
+4. In Chat, review the test case, compiled graph, illustrative output, counting
+   unit, and success target. **Approve and run pilot** authorizes the selected
+   route within the displayed round, acquisition, and reasoning limits. A replay
+   pilot takes an authorized replay corpus. Choose complete rows per entity or
+   distinct cited observations. HIKARI checks coverage after each round and may
+   search again for missing evidence. Use **Review results and citations** to
+   inspect each round. Chat reports the stopping reason and remaining gaps.
+   **Save workflow for reuse** requires reviewed, accepted evidence and the
+   approved coverage policy. A scientist may explicitly save a numerical shortfall.
    **Workflow → Runs** keeps the run history and exports.
 
 Use **Load project** to open projects that have a saved workflow draft or approved

@@ -665,6 +665,7 @@ class ResearchApplication:
         retained_discovery: DiscoveryResult | None = None,
         staged_retrievals: dict[str, RetrievedArtifact] | None = None,
         allow_live_pilot: bool = False,
+        avoid_repeat_discovery: bool = False,
     ) -> DiscoveryExecution:
         _, digest = self._authorize_package(package, approval)
         if errors := scope_errors(package.extensions, task.parameters):
@@ -687,7 +688,9 @@ class ResearchApplication:
                     prior_acquired_uris=prior_acquired_uris,
                     max_acquisition_requests=max_acquisition_requests,
                     max_acquisition_results=max_acquisition_results,
-                    avoid_repeat=collection_scope is not None and collection_scope.table_as_search,
+                    avoid_repeat=avoid_repeat_discovery or (
+                        collection_scope is not None and collection_scope.table_as_search
+                    ),
                 )
             except DiscoveryAcquisitionError as exc:
                 if receipt is not None:
@@ -779,6 +782,7 @@ class ResearchApplication:
     def require_evidence_route(
         self, package: ProjectPackage, approval: ExecutionApproval,
         route: str | None, *, max_rounds: int, allow_live_pilot: bool = False,
+        reviewed_pilot_collection: bool = False,
     ) -> None:
         intent = package.extensions.get("scientific_intent")
         if not intent:
@@ -792,8 +796,8 @@ class ResearchApplication:
                 and (intent.get("pre_induction_proposal") or {}).get("evidence_mode") == "live"
             )
             if ((route not in {"local", "replay"} and not reviewed_live_run)
-                    or max_rounds > 1 or self.geocoding_provider is not None):
-                raise ValueError("This guided pilot is restricted to local or replay evidence and one round unless a web run was explicitly reviewed.")
+                    or (max_rounds > 1 and not reviewed_pilot_collection) or self.geocoding_provider is not None):
+                raise ValueError("Use the evidence route and round limits explicitly authorized for this guided pilot.")
 
     def observations(self) -> tuple[Observation, ...]:
         return self.repository.list_observations()

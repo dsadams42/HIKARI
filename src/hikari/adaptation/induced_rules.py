@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from pint import UndefinedUnitError, UnitRegistry
@@ -42,6 +42,7 @@ class _RuleProposal(BaseModel):
     rule_id: str = Field(pattern=IDENTIFIER_PATTERN, max_length=100)
     description: str = Field(min_length=1, max_length=2000)
     supporting_demonstration_ids: tuple[str, ...] = Field(default=(), max_length=30)
+    supporting_context_artifact_ids: tuple[str, ...] = Field(default=(), max_length=30)
     alternative_interpretations: tuple[str, ...] = Field(default=(), max_length=8)
     assumptions: tuple[str, ...] = Field(default=(), max_length=8)
     origin: Literal["demonstration", "explicit_context", "model_hypothesis"] = "demonstration"
@@ -84,11 +85,28 @@ RULE_PROPOSAL_GUIDANCE = (
     "categorical mapping supply source/target entries. Include matching_context_fields only when "
     "the compared inputs must share a specific extracted context, such as temporal_context.period. "
     "For conditions name a declared task-variable path and use native JSON values, including true or false "
-    "for boolean variables. Name the evidence supporting a proposal and describe viable alternatives. "
+    "for boolean variables. Describe viable alternatives. Cite canonical demonstration IDs in "
+    "supporting_demonstration_ids and supplied context artifact IDs in supporting_context_artifact_ids. "
     "Use scientific_constraints for field type, exact target unit, numeric bounds or allowed values. "
     "The runtime abstains when a required operand is unavailable. Describe unsupported requirements separately. "
     "Do not fill derived fields by copying an apparent result from an example."
 )
+
+
+@dataclass(frozen=True)
+class InductionSources:
+    """Citation targets supplied by intake and ingestion, independent of model output."""
+
+    demonstration_ids: frozenset[str] = frozenset()
+    historical_uploads: Mapping[str, str] = field(default_factory=dict)
+    context_artifact_ids: frozenset[str] = frozenset()
+
+    def reasoning_context(self) -> dict[str, object]:
+        return {
+            "demonstration_ids": sorted(self.demonstration_ids),
+            "historical_upload_to_demonstration": dict(self.historical_uploads),
+            "context_artifact_ids": sorted(self.context_artifact_ids),
+        }
 
 
 @dataclass(frozen=True)
@@ -117,7 +135,7 @@ def materialize_induced_methods(
     properties: Mapping[str, Mapping[str, object]],
     variables: tuple[TaskVariable, ...],
     package_version: str,
-    demonstration_ids: set[str],
+    sources: InductionSources,
     context_artifact_id: str | None = None,
 ) -> InducedMethods:
     rules = []
@@ -133,22 +151,33 @@ def materialize_induced_methods(
     pending = {item.output_attribute for item in proposals}
     used_ids: set[str] = set()
     producers: set[str] = set()
+    allowed_context = sources.context_artifact_ids | ({context_artifact_id} if context_artifact_id else set())
     for item in (*proposals, *constraints):
-        material = item.model_dump_json()
+        excluded = {"supporting_context_artifact_ids"} if not item.supporting_context_artifact_ids else set()
+        material = item.model_dump_json(exclude=excluded)
         digest = hashlib.sha256(material.encode()).hexdigest()[:20]
         assertion_id = "induced-" + digest
-        support = tuple(dict.fromkeys(item.supporting_demonstration_ids))
-        origin = (
-            KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT
-            if item.origin == "explicit_context" and context_artifact_id
-            else KnowledgeOrigin.EVIDENCE_OUTPUT_INDUCTION
-            if item.origin == "demonstration" and support
-            else KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS
+        references = dict.fromkeys(item.supporting_demonstration_ids)
+        context_refs = {ref for ref in references if ref in allowed_context}
+        context_refs.update(ref for ref in item.supporting_context_artifact_ids if ref in allowed_context)
+        context = tuple(sorted(context_refs)) or (
+            (context_artifact_id,) if item.origin == "explicit_context" and context_artifact_id else ()
         )
-        scope: dict[str, object] = {"proposal": item.model_dump(mode="json")}
+        cited_demonstrations = tuple(dict.fromkeys(
+            sources.historical_uploads.get(ref, ref) for ref in references if ref not in context_refs
+        ))
+        support = tuple(ref for ref in cited_demonstrations if ref in sources.demonstration_ids)
+        origin = KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS
+        if item.origin != "model_hypothesis" and context and (not support or item.origin == "explicit_context"):
+            origin = KnowledgeOrigin.EXPLICIT_SUPPLEMENTARY_CONTEXT
+        elif item.origin == "demonstration" and support:
+            origin = KnowledgeOrigin.EVIDENCE_OUTPUT_INDUCTION
+        scope: dict[str, object] = {"proposal": item.model_dump(mode="json", exclude=excluded)}
         try:
-            if unknown := set(support) - demonstration_ids:
+            if unknown := set(cited_demonstrations) - sources.demonstration_ids:
                 raise ValueError(f"unknown demonstration references: {sorted(unknown)}")
+            if unknown := set(item.supporting_context_artifact_ids) - allowed_context:
+                raise ValueError(f"unknown context references: {sorted(unknown)}")
             if item.rule_id in used_ids:
                 raise ValueError(f"duplicate rule identifier {item.rule_id}")
             used_ids.add(item.rule_id)
@@ -188,8 +217,8 @@ def materialize_induced_methods(
         if not any(existing.assertion_id == assertion_id for existing in assertions):
             assertions.append(KnowledgeAssertion(
                 assertion_id=assertion_id, description=item.description, category="scientific-method",
-                scope=scope, supporting_demonstration_ids=tuple(x for x in support if x in demonstration_ids),
-                supporting_context_artifact_ids=(context_artifact_id,) if context_artifact_id else (),
+                scope=scope, supporting_demonstration_ids=support,
+                supporting_context_artifact_ids=context,
                 alternative_interpretations=item.alternative_interpretations, origin=origin,
                 status=KnowledgeStatus.UNRESOLVED if "binding_error" in scope else KnowledgeStatus.TENTATIVELY_INFERRED,
                 confirmation_required=True, authoritative=False, project_package_versions=(package_version,),

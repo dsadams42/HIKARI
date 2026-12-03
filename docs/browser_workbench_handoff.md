@@ -41,7 +41,10 @@ using the existing consent and revision checks.
 After assessment, chat describes what the files show and how the historical
 work may have been done, and asks for feedback. After your reply, it gives the
 number of required questions and asks them one at a time. An attachment request
-appears with the question it helps answer. **Working understanding** keeps the current
+appears with the question it helps answer. When Chat proposes a scientific answer
+or scope decision, edit the text if needed and select **Confirm answer** or
+**Confirm exclusion** to save it. Chat displays the exact saved decision.
+**Working understanding** keeps the current
 objective, file-linked observations, and open points visible. The scientist
 can refine the objective in chat and save the proposed wording.
 The workflow graph and the single launch action follow that discussion.

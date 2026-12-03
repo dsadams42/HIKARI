@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeOrigin, KnowledgeRevision
 from hikari.adaptation.single_pass import _redact_text
-from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, workflow_capability_order
+from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, SYSTEM_WORKFLOW_STEPS, workflow_capability_order
 from hikari.core.capability_registry import CapabilityStatus, default_capability_registry
 from hikari.coverage.models import CoverageObjective
 from hikari.initialization.elicitation_models import ScientificTaskBrief
@@ -146,9 +146,8 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
     ) for item in intake_knowledge if item.authoritative))
     gaps = {item.capability_id: item for item in package.capability_gaps}
     requested = (
-        {item.step.capability_id for item in brief.feasibility.steps}
-        - {*PRE_WORKFLOW_CAPABILITY_ORDER, "task_binding", "human_review"}
-        if brief.feasibility else set(brief.assessment.operations)
+        ({item.step.capability_id for item in brief.feasibility.steps} - set(PRE_WORKFLOW_CAPABILITY_ORDER)
+         if brief.feasibility else set(brief.assessment.operations)) - SYSTEM_WORKFLOW_STEPS
     )
     definitions = {item.capability_id: item for item in default_capability_registry().definitions()}
     for operation in sorted(requested - set(package.required_capabilities)):

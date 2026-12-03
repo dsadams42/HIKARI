@@ -50,6 +50,8 @@ from hikari.workbench.browser.materials import (
     MAX_FILE_BYTES, MAX_FILES, MAX_REQUEST_BYTES, Upload, UploadRole, safe_upload_name,
     validate_materials,
 )
+from hikari.collection.models import ReviewedPilotPlan
+from hikari.coverage.pilot import PilotCountingUnit
 from hikari.workbench.browser.workspace import BackendFactory, Workspace, identifier
 from hikari.workbench.shared import PROJECT_ROOT, workbench_root
 
@@ -89,6 +91,8 @@ class RunRequest(WireModel):
     authorized: Literal[True]
     proposal_review_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     pilot_target_rows: int | None = Field(default=None, ge=1, strict=True)
+    pilot_counting_unit: PilotCountingUnit | None = None
+    pilot_acquisition_requests: int | None = Field(default=None, ge=2, le=10, strict=True)
     web_authorized: bool = False
     table_as_search: bool = False
     row_quota: int | None = Field(default=None, ge=1, strict=True)
@@ -183,6 +187,11 @@ class IntakeFeedbackRequest(WireModel):
 class ApplyIntakeFeedbackRequest(WireModel):
     revision: int = Field(ge=1)
     turn_id: Id
+
+
+class ConfirmIntakeFeedbackRequest(ApplyIntakeFeedbackRequest):
+    question_id: Id
+    text: str = Field(min_length=1, max_length=4000)
 
 
 class IntakeExampleScopeRequest(WireModel):
@@ -836,6 +845,10 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             change = ApplyIntakeFeedbackRequest.model_validate(await request.json())
             check_idle()
             session = await run_in_threadpool(WorkflowAssistant(engine).apply, session_id, **change.model_dump())
+        elif action == "confirm-feedback":
+            confirmation = ConfirmIntakeFeedbackRequest.model_validate(await request.json())
+            check_idle()
+            session = await run_in_threadpool(WorkflowAssistant(engine).confirm, session_id, **confirmation.model_dump())
         elif action == "example-scope":
             update = IntakeExampleScopeRequest.model_validate(await request.json())
             check_idle()
@@ -925,8 +938,17 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         run_id = f"run-{metadata.request_id.hex}"
         task = ScientificTask(task_id=run_id, objective=metadata.objective, parameters=metadata.parameters)
         review_digest = metadata.proposal_review_digest
-        if metadata.pilot_target_rows is not None and (not review_digest or metadata.mode != "codex-web"):
-            raise ValueError("A pilot target requires a reviewed web proposal.")
+        pilot_plan = None
+        pilot_requests = metadata.pilot_acquisition_requests
+        if metadata.pilot_target_rows is not None and (not review_digest or metadata.mode not in {"codex-web", "replay"}):
+            raise ValueError("A pilot target requires a reviewed discovery proposal.")
+        if (metadata.pilot_counting_unit is None) != (pilot_requests is None):
+            raise ValueError("Approve both the scientific counting unit and the acquisition request limit.")
+        if metadata.pilot_counting_unit is not None:
+            if metadata.pilot_target_rows is None or package.coverage_objective is None:
+                raise ValueError("A repeated pilot requires a reviewed coverage objective and result target.")
+            pilot_plan = ReviewedPilotPlan(workflow_review_digest=review_digest, evidence_route=metadata.mode,
+                                           counting_unit=metadata.pilot_counting_unit, target=metadata.pilot_target_rows)
         if metadata.row_quota is not None and not metadata.table_as_search:
             raise ValueError("A complete-row quota requires Table-as-Search.")
         if metadata.table_as_search and (
@@ -938,8 +960,9 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         if review_digest:
             target.validate_proposal_launch(project_id, package, review_digest, metadata.mode, task)
             require_current_intake_for_approval(workspace.intake(project_id), package)
-            if metadata.rounds != 1 or metadata.geocoding_contact or metadata.objective != package.objective:
-                raise ValueError("Approve and run starts one run with the task and evidence source in the proposal.")
+            if ((metadata.rounds != 1 and pilot_plan is None) or metadata.geocoding_contact
+                    or metadata.objective != package.objective):
+                raise ValueError("Approve the exact task, evidence source, and discovery limits before launching the pilot.")
             if metadata.mode != "local" and not metadata.terminology:
                 raise ValueError("Provide the search terms for this proposed run.")
         def execute(progress: Any) -> dict[str, Any]:
@@ -955,6 +978,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                 rounds=metadata.rounds, progress=progress, reviewed_proposal=bool(review_digest),
                 table_as_search=metadata.table_as_search,
                 row_quota=metadata.row_quota,
+                pilot_plan=pilot_plan, pilot_requests=pilot_requests,
             )
 
         job_metadata: dict[str, Any] = {"mode": metadata.mode, "package_digest": metadata.digest}
@@ -963,7 +987,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                    for item in job_store(request).for_project(job_scope(request, project_id))):
                 raise ValueError("Wait for the current workflow operation before starting another pilot.")
             job_metadata["pilot"] = metadata.model_dump(mode="json", include={
-                "pilot_target_rows", "proposal_review_digest", "objective", "parameters", "terminology", "allowed_domains",
+                "pilot_target_rows", "pilot_counting_unit", "pilot_acquisition_requests", "proposal_review_digest",
+                "objective", "parameters", "terminology", "allowed_domains", "rounds", "mode",
             })
         job = job_store(request).submit(job_scope(request, project_id), run_id, "run", execute, metadata=job_metadata)
         return JSONResponse(job, status_code=202)

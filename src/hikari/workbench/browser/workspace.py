@@ -6,7 +6,6 @@ import json
 import mimetypes
 import re
 import shutil
-from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -22,7 +21,8 @@ from hikari.adaptation.single_pass import SinglePassAdapter
 from hikari.application.artifact_runs import ARTIFACT_MEDIA_SUFFIX, ArtifactResource, ArtifactReview
 from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
 from hikari.backends.base import ReasoningBackend
-from hikari.collection.models import TERMINAL_COLLECTION_STATES, CollectionBudget
+from hikari.collection.models import TERMINAL_COLLECTION_STATES, CollectionBudget, ReviewedPilotPlan
+from hikari.collection.pilot import assess_pilot_runs
 from hikari.collection.service import CollectionCoordinator
 from hikari.collection.store import CollectionStore
 from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, ProjectExecutionCompiler
@@ -30,6 +30,7 @@ from hikari.compiler.artifact_composition import ARTIFACT_EXTENSION
 from hikari.compiler.models import ExecutionApproval, ScientificTask, WorkflowDefinition
 from hikari.core.capability_registry import CapabilityRegistry, CapabilityStatus, default_capability_registry
 from hikari.core.contracts import ExecutionBudget
+from hikari.coverage.pilot import PilotCountingUnit
 from hikari.discovery.service import DiscoveryObjective
 from hikari.evidence.models import Observation
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
@@ -43,7 +44,7 @@ from hikari.initialization.service import InitializationOutcome, ProjectInitiali
 from hikari.initialization.workflow_feasibility import review_candidate_workflow, workflow_preview_parameters
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
-from hikari.projects.loader import compare_packages, package_content_digest, package_digest
+from hikari.projects.loader import compare_packages, package_digest
 from hikari.projects.models import ProjectPackage
 from hikari.review.models import ReviewStatus
 from hikari.workbench.shared import codex_backend, offline_backend
@@ -90,26 +91,13 @@ def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _pilot_complete_rows(package: ProjectPackage, observations: list[Observation]) -> int:
-    """Count distinct entities with a non-conflicting, cited set of required fields."""
-    coverage = package.coverage_objective
-    required = set(coverage.required_attributes) if coverage else set()
-    alternatives = coverage.entity_evidence_alternatives if coverage else ()
-    minimum = max(1, coverage.minimum_evidence_fragments) if coverage else 1
-    rows: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
-    for item in observations:
-        if item.value is None or len(set(item.evidence_fragment_ids)) < minimum:
-            continue
-        claim = package_content_digest(item.model_dump(mode="json", include={
-            "value", "unit", "temporal_context", "geographic_context", "scientific_context",
-        }))
-        rows[item.entity_id][item.attribute_id].add(claim)
-    complete = 0
-    for fields in rows.values():
-        supported = {name for name, claims in fields.items() if len(claims) == 1}
-        if supported and required <= supported and (not alternatives or any(set(item) <= supported for item in alternatives)):
-            complete += 1
-    return complete
+def _guided_candidate_needs_retry(package: ProjectPackage) -> bool:
+    return bool(package.extensions.get("scientific_intent", {}).get("pre_induction_proposal")) and any(
+        gap.capability_id in {"task_binding", "bind_task_variables", "human_review"}
+        or (gap.capability_id == "unsupported-scientific-rule"
+            and gap.reason.startswith(("unknown demonstration references:", "unknown context references:")))
+        for gap in package.capability_gaps
+    )
 
 
 class Workspace:
@@ -339,22 +327,32 @@ class Workspace:
         root = child.project(project_id)
         previous = self._current(root)
         previous_intake = previous.package.extensions.get("scientific_intent", {}) if previous else {}
+        rebuild_of = None
         if previous is not None and previous_intake.get("revision") == session.revision:
+            digest = package_digest(previous.package)
             report = engine.current_feasibility(session)
-            if report is not None and report.verdict == "pilot_ready":
+            if (report is not None and report.verdict == "pilot_ready"
+                    and self._registry(root).describe(digest).state is PackageState.CANDIDATE):
+                if _guided_candidate_needs_retry(previous.package):
+                    rebuild_of = previous.package
                 repaired = repair_unplanned_calculation(previous, report)
-                if repaired is not previous and self._registry(root).describe(package_digest(previous.package)).state is PackageState.CANDIDATE:
+                if rebuild_of is None and repaired is not previous:
                     progress("Correcting the draft against the verified plan")
                     engine.assert_current_transfer_scope(session)
                     return {"digest": child._save_candidate(root, repaired), "version": repaired.package.package_version}
-            return {"digest": package_digest(previous.package), "version": previous.package.package_version}
+            if rebuild_of is None:
+                return {"digest": digest, "version": previous.package.package_version}
         progress("Formulating a candidate from the reviewed brief")
         outcome, _ = build_guided_workflow(
             engine, session_id, project_name=_read_json(root / "browser-project.json")["name"],
             authorized=True, acknowledge_pilot_assumptions=acknowledge_pilot_assumptions,
             output=root / "browser-builds" / identifier(job_id), backend=self.backend_factory(root),
-            expected_revision=expected_revision,
+            expected_revision=expected_revision, rebuild_of=rebuild_of,
         )
+        if rebuild_of is not None and outcome.package.model_copy(update={
+            "package_version": rebuild_of.package_version,
+        }) == rebuild_of:
+            return {"digest": package_digest(rebuild_of), "version": rebuild_of.package_version}
         if previous is not None:
             outcome = outcome.model_copy(update={"parent_package_digest": package_digest(previous.package)})
         return {"digest": child._save_candidate(root, outcome), "version": outcome.package.package_version}
@@ -411,6 +409,10 @@ class Workspace:
             "candidate": candidate.model_dump(mode="json") if candidate is not None else None,
             "candidate_digest": package_digest(candidate.package) if candidate is not None else None,
             "candidate_workflow_review": review_candidate_workflow(candidate.package) if candidate is not None else None,
+            "candidate_retryable": bool(
+                candidate is not None and _guided_candidate_needs_retry(candidate.package)
+                and registry.describe(package_digest(candidate.package)).state is PackageState.CANDIDATE
+            ),
             "active": active.model_dump(mode="json") if active is not None else None,
             "active_package": registry.load(active.package_digest).model_dump(mode="json") if active else None,
             "previous_package": previous.model_dump(mode="json") if previous else None,
@@ -739,6 +741,8 @@ class Workspace:
         reviewed_proposal: bool = False,
         table_as_search: bool = False,
         row_quota: int | None = None,
+        pilot_plan: ReviewedPilotPlan | None = None,
+        pilot_requests: int | None = None,
     ) -> dict[str, Any]:
         root = self.project(project_id)
         registry = self._registry(root)
@@ -757,7 +761,11 @@ class Workspace:
         if table_as_search and (pilot_only or mode == "local" or rounds < 2 or package.coverage_objective is None):
             raise ValueError("Table-as-Search needs an approved recurring collection with at least two rounds.")
         live_pilot = pilot_only and reviewed_proposal and mode == "codex-web"
-        if pilot_only and ((mode == "codex-web" and not live_pilot) or rounds > 1 or geocoding_contact):
+        if pilot_plan is not None and (not pilot_only or not reviewed_proposal or pilot_requests is None
+                                       or mode != pilot_plan.evidence_route):
+            raise ValueError("A bounded discovery pilot requires an approved case with its original evidence route and limits.")
+        if pilot_only and ((mode == "codex-web" and not live_pilot)
+                           or (rounds > 1 and pilot_plan is None) or geocoding_contact):
             raise ValueError("This provisional pilot uses local or replay evidence and at most one collection round.")
         approval = ExecutionApproval.EXPERIMENTAL if pilot_only else ExecutionApproval.APPROVED
         app = self.application(root, live=True, geocoding_contact=geocoding_contact)
@@ -781,7 +789,7 @@ class Workspace:
             return {"state": result.workflow.state.value, "workflow_run_ids": [run_id]}
 
         progress(ACQUIRING_EVIDENCE)
-        budget = AcquisitionBudget(max_requests=10, max_results=20, max_bytes=2_000_000)
+        budget = AcquisitionBudget(max_requests=pilot_requests or 10, max_results=20, max_bytes=2_000_000)
         cache = root / "execution" / "acquisition-cache" / run_id
         if mode == "replay":
             corpus = root / "browser-builds" / f"{run_id}-replay.json"
@@ -803,7 +811,7 @@ class Workspace:
             required_attributes=package.coverage_objective.required_attributes if package.coverage_objective else (),
             scout_local_terminology=mode == "codex-web",
         )
-        if package.coverage_objective is None or live_pilot:
+        if package.coverage_objective is None or (live_pilot and pilot_plan is None):
             result = app.execute_discovery(
                 package, task, provider=provider, objective=objective, run_id=run_id,
                 approval=approval,
@@ -815,15 +823,17 @@ class Workspace:
             package, task, provider=provider, objective=objective, collection_id=run_id,
             approval=approval, table_as_search=table_as_search,
             row_quota=row_quota,
+            reviewed_pilot=pilot_plan,
             budget=CollectionBudget(max_rounds=rounds, max_follow_up_objectives=4,
                                     max_reasoning_calls=12, max_tool_calls=rounds * lookups,
-                                    max_acquisition_requests=10, max_acquisition_results=20,
+                                    max_acquisition_requests=budget.max_requests, max_acquisition_results=20,
                                     max_acquisition_bytes=2_000_000),
         )
         progress_summary = collection.row_quota_progress
         return {
             "state": collection.state.value, "collection_id": collection.collection_id,
             "stop_reason": collection.stop_reason,
+            **({"rounds_completed": len(collection.rounds)} if pilot_plan else {}),
             **({"row_quota_progress": progress_summary.model_dump(mode="json")} if progress_summary else {}),
             "workflow_run_ids": [item.workflow_run_id for item in collection.rounds if item.workflow_run_id],
             **({"search_table": collection.rounds[-1].search_table.model_dump(mode="json")}
@@ -858,11 +868,12 @@ class Workspace:
             raise KeyError("Pilot run not found.")
         root = self.project(project_id)
         target = pilot["pilot_target_rows"]
+        counting_unit = PilotCountingUnit(pilot.get("pilot_counting_unit") or "complete_rows")
         package = self.load_package(project_id, metadata["package_digest"])
         receipt = root / "execution" / "runs" / identifier(job["id"]) / "discovery.json"
         selected_sources = len(_read_json(receipt)["selected"]) if receipt.is_file() else None
-        run_ids = (job.get("result") or {}).get("workflow_run_ids", [])
-        run_id = run_ids[0] if len(run_ids) == 1 else None
+        job_result = job.get("result") or {}
+        run_ids = tuple(identifier(item) for item in job_result.get("workflow_run_ids", []))
         accepted = 0
         cited = 0
         entity_count = 0
@@ -870,38 +881,57 @@ class Workspace:
         remaining = 0
         awaiting_review = False
         review_complete = False
-        if run_id:
+        verified_policy = False
+        coverage_gaps = ()
+        if run_ids:
             app = self.application(root)
-            run = app.workflow_store.get_run(identifier(run_id))
-            if run.workflow.package_digest != metadata["package_digest"]:
+            runs = tuple(app.workflow_store.get_run(run_id) for run_id in run_ids)
+            if any(run.workflow.package_digest != metadata["package_digest"] for run in runs):
                 raise ValueError("The pilot run used a different package version.")
-            observations = app.review.reviewable_observations(run_id)
+            observations = tuple(item for run_id in run_ids for item in app.review.reviewable_observations(run_id))
             statuses = {item.observation_id: app.review.status(item.observation_id) for item in observations}
             rejected = sum(status is ReviewStatus.REJECTED for status in statuses.values())
             candidates = [item for item in observations
                           if statuses[item.observation_id] not in {ReviewStatus.REJECTED, ReviewStatus.CORRECTED}]
-            accepted = _pilot_complete_rows(package, [item for item in candidates
-                                                      if statuses[item.observation_id] is ReviewStatus.ACCEPTED])
-            cited = _pilot_complete_rows(package, candidates)
+            tally = {"counting_unit": counting_unit, "target": target}
+            verified = assess_pilot_runs(app, package.coverage_objective, run_ids, accepted_only=True, **tally)
+            accepted = verified.count
+            verified_policy = verified.policy_satisfied
+            coverage_gaps = tuple(item.description for item in verified.gaps)
+            cited = assess_pilot_runs(app, package.coverage_objective, run_ids, **tally).count
             entity_count = len({item.entity_id for item in candidates})
-            remaining = len(app.review.unreviewed_observation_ids(run_id))
-            review = run.operations.get("human-review")
-            awaiting_review = review is not None and review.state is WorkflowState.REQUIRES_HUMAN_INPUT
-            review_complete = run.state is WorkflowState.COMPLETED
+            remaining = sum(len(app.review.unreviewed_observation_ids(run_id)) for run_id in run_ids)
+            pending = tuple(run.run_id for run in runs if (review := run.operations.get("human-review"))
+                            and review.state is WorkflowState.REQUIRES_HUMAN_INPUT)
+            awaiting_review = bool(pending)
+            review_complete = all(run.state is WorkflowState.COMPLETED or run.run_id in pending for run in runs)
+        else:
+            pending = ()
+        if collection_id := job_result.get("collection_id"):
+            collection = CollectionStore(self.application(root).database).get(identifier(collection_id))
+            selected_sources = len({uri for stage in collection.rounds for uri in stage.acquired_source_uris})
         try:
             active = self._registry(root).active(project_id)
         except KeyError:
             active = None
         same_package = active is not None and active.package_digest == metadata["package_digest"]
         return {
-            "run_id": run_id, "target_rows": target, "verified_rows": accepted,
+            "run_id": run_ids[0] if run_ids else None, "workflow_run_ids": run_ids,
+            "pending_review_run_ids": pending, "counting_unit": counting_unit.value,
+            "rounds_completed": job_result.get("rounds_completed", 1 if run_ids else 0),
+            "stop_reason": job_result.get("stop_reason"),
+            "target_rows": target, "verified_rows": accepted,
             "shortfall": max(0, target - accepted), "cited_rows": cited,
+            "verified_coverage_policy": verified_policy, "coverage_gaps": coverage_gaps,
             "candidate_entities": entity_count, "selected_sources": selected_sources,
             "rejected_observation_count": rejected,
             "unreviewed_observation_count": remaining, "awaiting_scientific_review": awaiting_review,
             "saved": same_package and active.state is PackageState.APPROVED_SUPERVISED,
             "can_save": (same_package and active.state is PackageState.APPROVED_PILOT and job["state"] == "finished"
-                         and accepted > 0 and remaining == 0 and (awaiting_review or review_complete)),
+                         and not package.extensions.get("scientific_intent", {}).get("pilot_only")
+                         and not package.has_provisional_induced_rules
+                         and accepted > 0 and remaining == 0 and verified_policy and review_complete
+                         and job_result.get("state") != "failed"),
         }
 
     def save_pilot(self, project_id: str, package: ProjectPackage, job: dict[str, Any]) -> dict[str, Any]:
@@ -916,9 +946,9 @@ class Workspace:
             raise ValueError("Review the pilot's observations and verify at least one complete, cited result before saving.")
         actor = "workbench-operator"
         rationale = (f"Reviewed pilot {job['id']} with {result['verified_rows']} of {result['target_rows']} "
-                     "target rows verified and accepted the result for supervised reuse.")
-        if result["awaiting_scientific_review"]:
-            finished = self.complete_review(project_id, result["run_id"], actor=actor, rationale=rationale)
+                     f"verified {result['counting_unit'].replace('_', ' ')} and accepted the result for supervised reuse.")
+        for run_id in result["pending_review_run_ids"]:
+            finished = self.complete_review(project_id, run_id, actor=actor, rationale=rationale)
             if finished["state"] != WorkflowState.COMPLETED.value:
                 raise ValueError("The pilot review needs to finish before saving this workflow.")
         self.approve(project_id, digest, actor, rationale,

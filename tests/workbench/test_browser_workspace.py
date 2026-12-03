@@ -142,9 +142,11 @@ def synthetic_backend(exposed, *, include_binding=False):
                 return {
                     "message": "Yes. The station notes report readings in Celsius.",
                     "decision": "confirm",
+                    "decision_text": "Use absolute readings.",
                 }
             if message == "What unit did the source report?":
-                return {"message": "The notes report Celsius."}
+                return {"message": "The notes report Celsius.", "decision": "confirm",
+                        "decision_text": "Use Celsius for calibration."}
             if message == "Add scientific validation to the proposal.":
                 proposal = context["current_plan"]["proposal"]
                 return {"message": "I’ve added a proposed validation step.", "edit": {
@@ -1459,14 +1461,45 @@ def test_intake_conversation_reads_material_and_records_explicit_decisions(brows
     question = run_job("workflow-feedback", stage="materials", question_id="calibration",
                        message="What unit did the source report?")
     assert question["responses"] == []
+    question_turn = question["feedback_turns"][-1]
+    assert question_turn["reply"]["message"] == "The notes report Celsius."
+    assert question_turn["reply"]["decision_text"] == "Use Celsius for calibration."
+    assert question_turn["answered_issue_id"] is None
+    assert [item["issue_id"] for item in question["unresolved"]] == ["calibration"]
+    assert not question["input_changed"]
 
-    answered = run_job("workflow-feedback", stage="materials", question_id="calibration",
+    proposed = run_job("workflow-feedback", stage="materials", question_id="calibration",
                        message="Use absolute readings. Do the notes identify the units?")
+    turn = proposed["feedback_turns"][-1]
+    assert proposed["responses"] == []
+    assert turn["answered_issue_id"] is None
+    assert turn["question_id"] == "calibration"
+    assert turn["reply"]["decision_text"] == "Use absolute readings."
+    assert "Celsius" in turn["reply"]["message"]
+
+    confirmation = {
+        "revision": proposed["revision"], "turn_id": turn["turn_id"], "question_id": "calibration",
+        "text": "Use absolute readings in Celsius.",
+    }
+    for invalid in ({"revision": question["revision"]}, {"turn_id": question_turn["turn_id"]},
+                    {"question_id": "other-question"}, {"text": "  "}):
+        status, _ = send("POST", action + "/confirm-feedback" + query, data={**confirmation, **invalid})
+        assert status == 400
+        assert state()["responses"] == []
+
+    status, answered = send("POST", action + "/confirm-feedback" + query, data=confirmation)
+    assert status == 200, answered
     assert answered["responses"][-1]["issue_id"] == "calibration"
     assert answered["responses"][-1]["disposition"] == "confirm"
-    assert answered["responses"][-1]["text"] == "Use absolute readings. Do the notes identify the units?"
-    assert "Celsius" in answered["feedback_turns"][-1]["reply"]["message"]
+    assert answered["responses"][-1]["text"] == "Use absolute readings in Celsius."
+    assert answered["input_changed"]
     assert answered["feedback_turns"][-1]["answered_issue_id"] == "calibration"
+    assert answered["feedback_turns"][-1]["confirmed_response"] == answered["responses"][-1]
+    status, _ = send("POST", action + "/confirm-feedback" + query, data={
+        **confirmation, "revision": answered["revision"],
+    })
+    assert status == 400
+    assert state()["responses"] == answered["responses"]
 
     suggested = run_job("workflow-feedback", stage="materials",
                         message="Revise my objective to compare station temperatures across seasons.")

@@ -356,13 +356,16 @@ class WorkflowFeedbackReply(IntakeModel):
     message: Text
     edit: WorkflowEdit | None = None
     decision: Literal["confirm", "out_of_scope"] | None = None
+    decision_text: Text | None = None
 
 
 class WorkflowFeedbackTurn(IntakeModel):
     turn_id: Id
     stage: WorkflowStage
     step_id: Id | None = None
+    question_id: Id | None = None
     answered_issue_id: Id | None = None
+    confirmed_response: ScientistResponse | None = None
     message: Text
     reply: WorkflowFeedbackReply
     review_revision: int = Field(ge=1)
@@ -387,6 +390,7 @@ class IntakeSession(IntakeModel):
     reasoning_calls: int = 0
     feasibility_calls: int = 0
     feedback_turns: tuple[WorkflowFeedbackTurn, ...] = ()
+    feedback_decision_schema: Literal[1] = 1
     output_design_draft: OutputDesignEdit | None = None
     feasibility: WorkflowFeasibilityReport | None = None
     applied_plan_revision: int | None = Field(default=None, ge=1)

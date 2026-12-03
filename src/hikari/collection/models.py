@@ -14,6 +14,7 @@ from hikari.collection.working_state import ScientificWorkingState
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import IDENTIFIER_PATTERN, ReasoningUsage
 from hikari.coverage.models import CoverageReport
+from hikari.coverage.pilot import PilotCountingUnit
 from hikari.discovery.service import DiscoveryObjective, SearchProbeAttempt
 from hikari.workflow.models import WorkflowState
 
@@ -94,6 +95,13 @@ class RowQuotaProgress(CollectionModel):
     shortfall: int = Field(ge=0)
 
 
+class ReviewedPilotPlan(CollectionModel):
+    workflow_review_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    evidence_route: Literal["replay", "codex-web"]
+    counting_unit: PilotCountingUnit
+    target: int = Field(ge=1, le=100, strict=True)
+
+
 class CollectionRound(CollectionModel):
     round_number: int = Field(gt=0)
     workflow_run_id: str | None = Field(pattern=IDENTIFIER_PATTERN)
@@ -110,6 +118,7 @@ class CollectionRound(CollectionModel):
     working_state: ScientificWorkingState | None = None
     search_table: SearchTable | None = None
     table_progress: bool = False
+    pilot_count: int | None = Field(default=None, ge=0)
     workflow_state: WorkflowState
     reasoning_calls: int = Field(ge=0)
     tool_calls: int = Field(ge=0)
@@ -130,6 +139,7 @@ class CollectionRun(CollectionModel):
     discovery_objective: DiscoveryObjective
     approval: ExecutionApproval
     budget: CollectionBudget
+    reviewed_pilot: ReviewedPilotPlan | None = None
     strategy: CollectionStrategy = CollectionStrategy.DETERMINISTIC
     table_as_search: bool = False
     row_quota: int | None = Field(default=None, ge=1, strict=True)
@@ -169,6 +179,7 @@ __all__ = [
     "CollectionStrategy",
     "OperationalAction",
     "OperationalDecision",
+    "ReviewedPilotPlan",
     "RowQuotaProgress",
     "TERMINAL_COLLECTION_STATES",
 ]

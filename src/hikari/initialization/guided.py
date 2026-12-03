@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from hikari.adaptation.induced_rules import InductionSources
 from hikari.adaptation.single_pass import SinglePassAdapter
 from hikari.backends.base import ReasoningBackend
 from hikari.core.capability_registry import default_capability_registry
@@ -72,6 +73,7 @@ def build_guided_workflow(
     output: Path,
     backend: ReasoningBackend,
     expected_revision: int | None = None,
+    rebuild_of: ProjectPackage | None = None,
 ) -> tuple[InitializationOutcome, ScientificTaskBrief]:
     if not authorized:
         raise ValueError("Explicitly authorize transferring the selected intake material before building a workflow.")
@@ -95,6 +97,21 @@ def build_guided_workflow(
         collection = collection.model_copy(update={
             "metadata": {**collection.metadata, "example_scope_fields": fields},
         })
+    # Both upload halves identify the pair only after preflight and successful ingestion.
+    demonstrations = {
+        (item.task_input.content_hash, item.task_output.content_hash): item.demonstration_id
+        for item in collection.demonstrations
+    } if collection is not None else {}
+    historical_uploads = {}
+    for pair in pairs:
+        canonical = demonstrations.get((pair.task_input.sha256, pair.task_output.sha256))
+        if canonical is not None:
+            historical_uploads[pair.task_input.resource_id] = canonical
+            historical_uploads[pair.task_output.resource_id] = canonical
+    induction_sources = InductionSources(
+        demonstration_ids=frozenset(demonstrations.values()), historical_uploads=historical_uploads,
+        context_artifact_ids=frozenset(item["artifact_id"] for item in supporting),
+    )
     if collection is not None:
         mode = OnboardingMode.HYBRID if session.intent.objective else OnboardingMode.DEMONSTRATION_DRIVEN
     elif session.intent.mode is OnboardingMode.HYBRID and (supporting or session.intent.context):
@@ -113,7 +130,10 @@ def build_guided_workflow(
     outcome = ProjectInitializationService(
         formulation_service=ProjectFormulationService(reviewed_backend, capabilities),
         demonstration_adapter=SinglePassAdapter(reviewed_backend, capabilities),
-    ).initialize(request, collection=collection, supporting_materials=supporting, scientific_task_brief=brief)
+    ).initialize(
+        request, collection=collection, supporting_materials=supporting, scientific_task_brief=brief,
+        induction_sources=induction_sources,
+    )
     if outcome.formulation_report:
         blockers = set(outcome.package.extensions.get("blocking_unresolved_issue_ids", ()))
         issues = tuple(
@@ -135,7 +155,8 @@ def build_guided_workflow(
             engine.add_candidate_issues(session_id, issues, expected_revision=brief.revision)
     # Workflow version identifiers keep siblings from competing for one project version.
     lineage = hashlib.sha256(brief.intent.workflow_id.encode()).hexdigest()[:12]
-    version = f"0.1.{brief.revision}-workflow-{lineage}"
+    version = (f"{rebuild_of.package_version}-retry" if rebuild_of is not None
+               else f"0.1.{brief.revision}-workflow-{lineage}")
     outcome = outcome.model_copy(update={
         "package": outcome.package.model_copy(update={"package_version": version}),
         "ledger": outcome.ledger.model_copy(update={

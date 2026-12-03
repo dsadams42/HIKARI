@@ -1,5 +1,12 @@
 # HIKARI Development Log
 
+## 2026-12-03 — Guided pilot approval and bounded follow-up
+
+- Made the guided capability selection catalog explicit and kept analyst review in the compiler's built-in controls. Retained unavailable scientific requirements as blocking findings.
+- Resolved rule citations from eligible historical uploads to validated demonstration IDs. Recorded context citations separately and preserved the previous blocked candidate when rebuilding.
+- Required explicit scientist confirmation of Chat decisions and reopened unsupported legacy Chat confirmations on intake reload.
+- Used the collection coordinator for reviewed web or replay pilots with explicit counting units and total budgets. Verified cross-round contribution, exhaustion, shortfalls, and scientific review through synthetic replay.
+
 ## 2026-12-03 — Conversation-led research intake
 
 - Added a HIKARI greeting, revisable starting objective, and retained the

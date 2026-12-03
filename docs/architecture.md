@@ -321,15 +321,15 @@ A new preparation uses the updated intake or sends a scientist-requested plan
 revision with the prior report's findings. Live-pilot prerequisites participate
 in the same question queue as other required scientific decisions.
 The combined approval and launch requires the current compiled review digest, a
-demonstrated task scope, and explicit execution authorization. A bounded pilot may
-use one planned web discovery round from this reviewed proposal, with analyst review
-still required. Repeated execution uses the existing package approval lifecycle.
-Chat shows the case, compiled graph, illustrative output, and review target before
-approval. The job records the case, terms, target, and review digest for a repeatable
-retry. The pilot result separates cited candidates and distinct verified rows.
-Saving from chat completes review and approves the current package for supervised
-reuse after the scientist has reviewed the results and accepted at least one
-complete, cited row. A shortfall can be accepted at this step.
+demonstrated task scope, and explicit execution authorization. A discovery pilot
+uses the existing collection coordinator under a persisted review digest, counting
+unit, target, evidence route, and total budget. The coordinator checks accumulated
+coverage, advances from unresolved gaps, and stops at the target, exhaustion, or
+a limit. The browser shows the planned case, operations, conditional return to
+discovery, and stop conditions before launch. It retains reviewable work from each
+round. Saving completes each analyst gate and uses the existing package approval
+lifecycle. A scientist can accept a numerical shortfall when policy requirements
+are satisfied and at least one cited result was accepted.
 
 The Output fields stage confirms a scientist-reviewed measurement vocabulary and
 the desired export columns before planning. A validated chat edit saves a revised

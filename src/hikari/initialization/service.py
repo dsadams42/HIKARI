@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from hikari.adaptation.induced_rules import UNRESOLVED_METHOD_ALTERNATIVE
+from hikari.adaptation.induced_rules import InductionSources, UNRESOLVED_METHOD_ALTERNATIVE
 from hikari.adaptation.ledger import (
     KnowledgeAssertion,
     KnowledgeLedger,
@@ -160,19 +160,21 @@ class ProjectInitializationService:
         collection: DemonstrationCollection | None = None,
         supporting_materials: tuple[dict[str, Any], ...] = (),
         scientific_task_brief: ScientificTaskBrief | None = None,
+        induction_sources: InductionSources | None = None,
     ) -> InitializationOutcome:
         if scientific_task_brief is not None:
             validate_task_brief(scientific_task_brief, request.project_id)
         context = task_brief_context(scientific_task_brief) if scientific_task_brief else None
-        outcome = self._initialize(request, collection, supporting_materials, context)
+        outcome = self._initialize(request, collection, supporting_materials, context, induction_sources)
         return link_task_brief(outcome, scientific_task_brief) if scientific_task_brief else outcome
 
     def _initialize(
         self, request: ProjectInitializationRequest, collection: DemonstrationCollection | None,
         supporting_materials: tuple[dict[str, Any], ...], context: dict[str, Any] | None,
+        induction_sources: InductionSources | None,
     ) -> InitializationOutcome:
         if request.mode is OnboardingMode.DEMONSTRATION_DRIVEN:
-            adaptation = self._adapt(request, collection, context, supporting_materials)
+            adaptation = self._adapt(request, collection, context, supporting_materials, induction_sources)
             return InitializationOutcome(
                 mode=request.mode,
                 package=adaptation.package,
@@ -183,6 +185,7 @@ class ProjectInitializationService:
             raise ValueError("objective-driven initialization requires a formulation service")
         formulation = self.formulation_service.formulate(
             request, supporting_materials=supporting_materials, scientific_task_brief=context,
+            induction_sources=induction_sources,
         )
         if request.mode is OnboardingMode.OBJECTIVE_DRIVEN or collection is None:
             return InitializationOutcome(
@@ -191,7 +194,7 @@ class ProjectInitializationService:
                 ledger=formulation.ledger,
                 formulation_report=formulation.report,
             )
-        adaptation = self._adapt(request, collection, context, supporting_materials)
+        adaptation = self._adapt(request, collection, context, supporting_materials, induction_sources)
         package, ledger = _hybrid_package(
             formulation.package,
             formulation.ledger,
@@ -334,6 +337,7 @@ class ProjectInitializationService:
         collection: DemonstrationCollection | None,
         scientific_task_brief: dict[str, Any] | None = None,
         supporting_materials: tuple[dict[str, Any], ...] = (),
+        induction_sources: InductionSources | None = None,
     ):  # type: ignore[no-untyped-def]
         if self.demonstration_adapter is None:
             raise ValueError("demonstration-driven initialization requires an adapter")
@@ -343,7 +347,7 @@ class ProjectInitializationService:
             raise ValueError("initialization request does not reference the supplied collection")
         return self.demonstration_adapter.adapt(
             collection, project_name=request.project_name, scientific_task_brief=scientific_task_brief,
-            supporting_materials=supporting_materials,
+            supporting_materials=supporting_materials, induction_sources=induction_sources,
         )
 
 

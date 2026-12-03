@@ -97,7 +97,11 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 - [x] Surface blocked preparation and live-pilot decisions in Chat. Require a change or explicit revision direction before checking the same plan through preparation.
 - [x] Verify and apply workflow graph revisions proposed in Chat before rebuilding the compiled draft.
 - [x] Reconcile unplanned calculation capabilities with the verified graph and executable calculation rules.
-- [ ] Clear the guided pilot approval blockers and verify bounded follow-up discovery. See the [blocker handoff](docs/guided_pilot_blockers.md).
+- [x] Clear the guided pilot approval blockers and verify bounded follow-up discovery in synthetic replay. See the [blocker handoff](docs/guided_pilot_blockers.md).
+  - [x] Enforce registered scientific capabilities for proposals and retain human review as built-in control. Preserve unsupported needs as visible feasibility findings.
+  - [x] Bind rule citations to validated historical pairs and authorized context references. Preserve tentative scientific authority and historical candidate lineage.
+  - [x] Require an explicit scientist action to save a Chat-proposed decision. Verify that question-only replies leave decisions open.
+  - [x] Bind the reviewed counting policy and acquisition limits to pilot authorization, run follow-up discovery in replay, and preserve the scientist review gate.
 - [ ] Add automatic bounded pilot revision and retesting. See the [guided pilot failure note](docs/guided_pilot_failure.md).
 - [ ] Add direct migration of existing Streamlit projects and collection-level recovery to the browser workbench.
 

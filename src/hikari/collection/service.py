@@ -24,7 +24,9 @@ from hikari.collection.models import (
     CollectionStrategy,
     OperationalAction,
     OperationalDecision,
+    ReviewedPilotPlan,
 )
+from hikari.collection.pilot import assess_pilot_runs
 from hikari.collection.planning import PlanningObservation, plan_follow_up
 from hikari.collection.search_table import SearchTable, build_search_table
 from hikari.collection.store import CollectionStore
@@ -78,6 +80,7 @@ class CollectionCoordinator:
         strategy: CollectionStrategy = CollectionStrategy.DETERMINISTIC,
         table_as_search: bool = False,
         row_quota: int | None = None,
+        reviewed_pilot: ReviewedPilotPlan | None = None,
     ) -> CollectionRun:
         if errors := scope_errors(package.extensions, task.parameters):
             raise ValueError(" ".join(errors))
@@ -94,7 +97,9 @@ class CollectionCoordinator:
             raise ValueError("Reasoning-assisted collection requires an explicitly configured planning backend.")
         self._validate_location_provider(package)
         self._validate_spatial_objective(package, objective)
-        self.application.require_evidence_route(package, approval, provider.evidence_route, max_rounds=budget.max_rounds)
+        if reviewed_pilot and (table_as_search or strategy is not CollectionStrategy.DETERMINISTIC):
+            raise ValueError("Use the reviewed pilot's counting and discovery controls.")
+        self._require_evidence_route(package, approval, provider, budget, reviewed_pilot)
         content = package_document(package)
         run = CollectionRun(
             collection_id=collection_id,
@@ -105,6 +110,7 @@ class CollectionCoordinator:
             discovery_objective=objective,
             approval=approval,
             budget=budget,
+            reviewed_pilot=reviewed_pilot,
             strategy=strategy,
             table_as_search=table_as_search,
             row_quota=row_quota,
@@ -131,10 +137,28 @@ class CollectionCoordinator:
             package = ProjectPackage.model_validate(run.package_content)
             self._validate_location_provider(package)
             self._validate_spatial_objective(package, run.discovery_objective)
-            self.application.require_evidence_route(
-                package, run.approval, provider.evidence_route, max_rounds=run.budget.max_rounds,
-            )
+            self._require_evidence_route(package, run.approval, provider, run.budget, run.reviewed_pilot)
             return self._advance(run, package, provider, max_rounds_per_call)
+
+    def _require_evidence_route(
+        self, package: ProjectPackage, approval: ExecutionApproval, provider: AcquisitionProvider,
+        budget: CollectionBudget, pilot: ReviewedPilotPlan | None,
+    ) -> None:
+        if pilot is not None:
+            from hikari.initialization.workflow_feasibility import review_candidate_workflow
+
+            review = review_candidate_workflow(package)
+            if (approval is not ExecutionApproval.EXPERIMENTAL or not review or review["blockers"]
+                    or review["digest"] != pilot.workflow_review_digest or provider.evidence_route != pilot.evidence_route
+                    or {"live": "codex-web", "replay": "replay"}.get(review["evidence_mode"]) != pilot.evidence_route
+                    or budget.max_rounds > 4 or budget.max_acquisition_requests > 10
+                    or budget.max_acquisition_results > 20 or budget.max_acquisition_bytes > 2_000_000
+                    or budget.max_follow_up_objectives > 4 or budget.max_reasoning_calls > 12 or budget.max_tool_calls):
+                raise ValueError("The pilot must match its reviewed workflow, evidence route, and bounded budgets.")
+        self.application.require_evidence_route(
+            package, approval, provider.evidence_route, max_rounds=budget.max_rounds,
+            allow_live_pilot=pilot is not None, reviewed_pilot_collection=pilot is not None,
+        )
 
     def _validate_location_provider(self, package: ProjectPackage) -> None:
         if (
@@ -307,6 +331,8 @@ class CollectionCoordinator:
                         ),
                         retained_discovery=retained_discovery,
                         staged_retrievals=staged,
+                        allow_live_pilot=current.reviewed_pilot is not None,
+                        avoid_repeat_discovery=current.reviewed_pilot is not None,
                     )
                     discovery = outcome.discovery
                     workflow = outcome.execution.workflow
@@ -367,6 +393,15 @@ class CollectionCoordinator:
                 working=working if current.table_as_search else None, attempted=frozenset(attempted),
                 row_quota=current.row_quota,
             )
+            pilot_count = None
+            if pilot := current.reviewed_pilot:
+                assessed = assess_pilot_runs(
+                    self.application, package.coverage_objective, coverage_run_ids,
+                    counting_unit=pilot.counting_unit, target=pilot.target,
+                    excluded_ids=set(working_state.revalidation_required_ids),
+                )
+                pilot_count = assessed.count
+                report = report.model_copy(update={"satisfied": assessed.satisfied, "gaps": assessed.gaps})
             table_progress = search_table is not None and search_table.advanced(prior_table, package.coverage_objective)
             collection_round = CollectionRound(
                 round_number=round_number,
@@ -388,6 +423,7 @@ class CollectionCoordinator:
                 working_state=working_state,
                 search_table=search_table,
                 table_progress=table_progress,
+                pilot_count=pilot_count,
                 workflow_state=(
                     workflow.state if workflow is not None else WorkflowState.SKIPPED
                 ),
@@ -452,7 +488,9 @@ class CollectionCoordinator:
                 return self._stop(
                     current,
                     CollectionRunState.COMPLETED,
-                    "row_quota_reached" if current.row_quota is not None else "objective_satisfied",
+                    "pilot_target_reached" if current.reviewed_pilot else (
+                        "row_quota_reached" if current.row_quota is not None else "objective_satisfied"
+                    ),
                 )
             if continue_probing:
                 continue
@@ -516,7 +554,10 @@ class CollectionCoordinator:
         base = run.discovery_objective
         known = self._component_context(run, gaps)
         objective = self._round_objective(base, gaps, known_context=known)
-        if gaps and gaps[0].kind is CoverageGapKind.INSUFFICIENT_COMPLETE_ROWS:
+        quota_kinds = {CoverageGapKind.INSUFFICIENT_COMPLETE_ROWS}
+        if run.reviewed_pilot:
+            quota_kinds.add(CoverageGapKind.INSUFFICIENT_SUPPORTED_OBSERVATIONS)
+        if gaps and gaps[0].kind in quota_kinds:
             return objective.model_copy(update={"expand_entity_discovery": True})
         table = run.rounds[-1].search_table if run.rounds else None
         if table is None or not gaps or gaps[0].entity_id is None:

@@ -16,10 +16,10 @@
   Material interpretations reflect selected excerpts and profiles. Inferred
   historical processes remain provisional and can be corrected in chat.
 
-- The browser's combined proposal launch runs one case with a one-round web search
-  budget. Geocoding and recurring execution use recurring approval and the Workflows
-  controls. Versions reviewed for fixed evidence or replay need a new web search plan
-  and approval before they can launch there.
+- A browser discovery pilot runs one reviewed case with up to four rounds and ten
+  total search and retrieval requests. Geocoding and recurring execution use
+  recurring approval and the Workflows controls. A replay or fixed-evidence package
+  requires a reviewed change of evidence route before live acquisition.
 
 - Confirmed output designs currently export one measurement per row. The entity
   identifier links rows for the same entity, and the export keeps measurement
@@ -52,13 +52,15 @@
   The Chat follow-up selection covers supported files added since the last
   assessment. Historical pairs are offered together and isolated files stay
   outside the selection.
-  Chat pilots use the reviewed web route and one acquisition round. The target
-  measures reviewed row coverage. It does not extend that round. A saved
-  pilot shortfall is a scientist's decision about reuse of that version.
+  Chat discovery pilots use the reviewed route, the selected counting unit, and total
+  acquisition budget. Coverage checks count eligible candidates during collection
+  and verified results after scientific review. A saved numerical shortfall is a
+  scientist's decision about reuse of that version. The new repeat path has been
+  exercised in synthetic replay.
   Blocked preparation offers a scientist-directed plan revision within the
   intake's feasibility budget.
-  Chat plan edits use the existing ordered dependency graph. Multi-round
-  collection runs through the separately approved recurring workflow runner.
+  Chat plan edits use the existing ordered dependency graph. Guided pilot and recurring
+  collection share the repeated acquisition controller under different approval scopes.
   A planned calculation without a valid executable rule still blocks approval.
 - Audit, acquisition briefs, boundary comparison and feasibility reporting have
   operator contracts. Automatic execution of these reports from a compiled
@@ -140,7 +142,7 @@
   approved entities. Ambiguous identity or measurement context can leave fields unresolved.
   Source-host diversity is a proxy for corroboration. It does not establish that distinct
   publishers used independent underlying evidence. The existing per-observation scientific
-  validation policy still applies. Guided proposal launches remain single-round pilots.
+  validation policy still applies. Guided pilots use their own reviewed counting policy.
   A row quota measures evidence-complete drafts. Search exhaustion means the authorized
   query variants and useful follow-ups were exhausted within the configured limits.
   A final acquisition round can yield more complete rows than the requested target.

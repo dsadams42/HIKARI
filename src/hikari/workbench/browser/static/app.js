@@ -677,12 +677,13 @@ function packageRevision(current, pkg) {
 function pilotReview(current) {
   const pkg = current.candidate?.package;
   const review = current.candidate_workflow_review;
-  if (!pkg || !current.intake || review?.status !== "ready_for_review" || review.evidence_mode !== "live") return null;
+  if (!pkg || !current.intake || review?.status !== "ready_for_review" || !["live", "replay"].includes(review.evidence_mode)) return null;
   const intent = pkg.extensions?.scientific_intent;
   const currentBasis = current.intake.feasibility?.basis_sha256;
   if (packageScopeChanged(current, pkg) || current.intake.input_changed ||
       (intent?.pre_induction_proposal && intent.feasibility_basis_sha256 !== currentBasis) ||
-      intent?.pilot_only || pkg.location_resolution_policy || pkg.induced_scientific_rules?.some((item) => !item.confirmed_by)) return null;
+      (intent?.pilot_only && review.evidence_mode === "live") || pkg.location_resolution_policy ||
+      pkg.induced_scientific_rules?.some((item) => !item.confirmed_by)) return null;
   return review;
 }
 
@@ -1504,7 +1505,8 @@ function intakeTranscript(current, chat) {
   const names = new Map(state.resources.map(({resource_id, resource}) => [resource_id, resource.source_path || resource.name]));
   const latestSaved = new Map(state.responses.map((reply) => [reply.issue_id, reply]));
   for (const reply of state.responses) {
-    if (state.feedback_turns.some((turn) => turn.answered_issue_id === reply.issue_id && turn.message === reply.text)) continue;
+    if (state.feedback_turns.some(({confirmed_response: saved}) => saved?.issue_id === reply.issue_id &&
+        saved.disposition === reply.disposition && saved.text === reply.text)) continue;
     const question = questions.get(reply.issue_id);
     if (!seen.has(reply.issue_id) && question) transcript.push(intakeMessage("HIKARI", element("p", question)));
     seen.add(reply.issue_id);
@@ -1884,16 +1886,34 @@ function feedbackEditor(current, busy, workspace, thread, section, chat, onFileR
       ...(turn.step_id ? [element("p", labelize(turn.step_id), {className: "muted"})] : []),
       element("p", turn.message)));
     const answer = intakeMessage("HIKARI");
-    if (turn.review_revision === state.revision) answer.id = "intake-latest-reply";
-    if (turn.answered_issue_id) {
-      answer.append(element("p", turn.reply.decision === "out_of_scope"
-        ? "I saved your decision to leave this question out of scope." : "I saved your answer for the draft."));
-      const latest = state.responses.findLast((response) => response.issue_id === turn.answered_issue_id);
-      if (latest?.text === turn.message && !busy && !state.pending_call) {
-        answer.append(editIntakeAnswer(current, latest, state.response_questions?.[turn.answered_issue_id]));
+    const saved = turn.confirmed_response;
+    const currentDiscussion = turn.review_revision === state.revision;
+    if (currentDiscussion || (saved && turn.review_revision + 1 === state.revision)) answer.id = "intake-latest-reply";
+    answer.append(element("p", turn.reply.message));
+    if (saved) {
+      answer.append(element("strong", saved.disposition === "out_of_scope" ? "Saved scope decision" : "Saved scientific answer"),
+        element("p", saved.text));
+      const latest = state.responses.findLast((response) => response.issue_id === saved.issue_id);
+      if (latest?.text === saved.text && latest.disposition === saved.disposition && !busy && !state.pending_call) {
+        answer.append(editIntakeAnswer(current, latest, state.response_questions?.[saved.issue_id]));
+      }
+    } else if (currentDiscussion && turn.reply.decision && turn.reply.decision_text && !busy && !state.pending_call) {
+      const question = state.unresolved.find(({issue_id}) => issue_id === turn.question_id);
+      if (question) {
+        const scope = turn.reply.decision === "out_of_scope";
+        const confirm = element("form", "", {className: "form"});
+        const text = field(scope ? "Proposed scope decision" : "Proposed scientific answer", {tag: "textarea",
+          rows: 2, maxLength: 4000, required: true, value: turn.reply.decision_text});
+        confirm.append(element("p", question.question), text.wrapper,
+          element("button", scope ? "Confirm exclusion" : "Confirm answer"));
+        submit(confirm, async () => {
+          await api(intakeUrl(current, "confirm-feedback"), {revision: state.revision, turn_id: turn.turn_id,
+            question_id: question.issue_id, text: text.input.value});
+          await openProject(current.id);
+        });
+        answer.append(confirm);
       }
     }
-    answer.append(element("p", turn.reply.message));
     const edit = turn.reply.edit;
     const isObjective = edit?.kind === "intent_text" && edit.field === "objective";
     const isPlan = edit?.kind === "workflow_proposal";
@@ -1907,7 +1927,7 @@ function feedbackEditor(current, busy, workspace, thread, section, chat, onFileR
       const preview = disclosure("See revised workflow diagram", workflowDiagram(plan));
       preview.open = Boolean(isPlan && turn.review_revision === state.revision);
       answer.append(preview);
-    } else if (!edit && !turn.answered_issue_id && turn.review_revision === state.revision &&
+    } else if (!edit && !saved && !turn.reply.decision && currentDiscussion &&
         state.feasibility && ["plan", "readiness", "approval"].includes(turn.stage)) {
       answer.append(element("small", "Discussion only", {className: "muted"}));
     }
@@ -2397,7 +2417,7 @@ function intakePanel(current, busy, workspace) {
     const scopeValid = !material?.example_coverage?.missing_fields.length;
     const hasLearningSource = scopeValid && (state.intent.objective || material?.counts.complete_pairs > 0);
     const built = current.candidate?.package.extensions?.scientific_intent?.feasibility_basis_sha256;
-    const draftCurrent = built && built === state.feasibility?.basis_sha256 && !state.input_changed &&
+    const draftCurrent = !current.candidate_retryable && built && built === state.feasibility?.basis_sha256 && !state.input_changed &&
       !packageScopeChanged(current, current.candidate.package);
     const suggested = state.output_design_draft?.design || state.assessment?.output_design_proposal;
     const excluded = new Set(state.output_design_draft?.out_of_scope_issue_ids || []);
@@ -2605,7 +2625,18 @@ function runForm(current, proposal = null, {onLaunch, pilot = false} = {}) {
   const web = check("I authorize Codex web search for this task, including follow-up queries.");
   const geocoding = check("I authorize sending source-backed place queries to Nominatim.");
   const contact = field("Geocoding User-Agent", {placeholder: "HIKARI/0.1 contact=researcher@example.org", required: true});
-  const rounds = field("Maximum collection rounds", {type: "number", min: "1", max: proposal ? "1" : "4", value: proposal ? "1" : "2"});
+  const replayPilot = pilot && proposal.evidence_mode === "replay";
+  const boundedPilot = pilot && Boolean(pkg.coverage_objective);
+  const rounds = field("Maximum collection rounds", {type: "number", min: "1", step: "1",
+    max: proposal && !boundedPilot ? "1" : "4", value: proposal ? "1" : "2", required: boundedPilot});
+  const pilotRequests = boundedPilot ? field("Maximum search and retrieval requests", {
+    type: "number", min: "2", max: "10", step: "1", value: "10", required: true,
+  }) : null;
+  const countingUnit = boundedPilot ? select("What counts toward the target", [
+    ["complete_rows", "Complete rows for distinct entities"],
+    ["cited_observations", "Distinct cited observations"],
+  ]) : null;
+  const replayCorpus = replayPilot ? field("Authorized replay corpus", {type: "file", accept: ".json,application/json", required: true}) : null;
   const tableSearch = check("Follow up on missing required fields (Table-as-Search)");
   tableSearch.input.required = false;
   const rowQuota = field("Complete rows to collect (optional)", {type: "number", min: "1", step: "1",
@@ -2627,25 +2658,37 @@ function runForm(current, proposal = null, {onLaunch, pilot = false} = {}) {
   tableSearch.input.onchange = showQuota;
   showQuota();
   const searchPreview = element("p", "", {"aria-live": "polite"});
-  const pilotTarget = pilot ? field("Target verified rows", {type: "number", min: "1", step: "1", value: "3",
-    required: true, help: "This is the benchmark for review. The pilot runs one search round."}) : null;
+  const pilotTarget = pilot ? field("Target verified results", {type: "number", min: "1", max: "100", step: "1", value: "3",
+    required: true, help: "HIKARI collects cited candidates. You verify them during scientific review."}) : null;
   if (pilot) {
-    const flow = runDiagramReport({operations: proposal.operations, mode: "codex-web"});
+    const flow = runDiagramReport({operations: proposal.operations, mode: replayPilot ? "replay" : "codex-web"});
     flow.steps = flow.steps.map(({execution, step}) => ({execution, step: {...step, state: undefined}}));
     const graph = workflowDiagram(flow);
     if (graph) form.append(graph);
-    form.append(pilotOutputExample(pkg), element("h4", "How we’ll judge the pilot"), pilotTarget.wrapper,
-      list([
-        "Check each result against its cited evidence and the test case.",
-        "Count distinct entities with verified evidence for the required fields.",
-        "Report the reason for any shortfall. You can retry or save after reviewing the evidence.",
-      ]));
+    form.append(pilotOutputExample(pkg), element("h4", "How we’ll judge the pilot"), pilotTarget.wrapper);
+    if (boundedPilot) {
+      const loop = element("p");
+      loop.setAttribute("aria-live", "polite");
+      const showLoop = () => {
+        loop.textContent = rounds.input.valueAsNumber > 1
+          ? "After extraction, HIKARI checks evidence coverage and returns to discovery for missing results while rounds and requests remain. It stops when the target is reached, searches are exhausted, or a limit is reached."
+          : "HIKARI checks coverage after one round and reports any shortfall for review.";
+      };
+      form.append(countingUnit.wrapper, rounds.wrapper, pilotRequests.wrapper, loop,
+        element("p", "Counting observations allows separate measurements of the same entity when their scientific scope differs. Repeated reports count once. Each pilot also allows up to 20 acquisition results, 2 MB of retrieved evidence, and 12 reasoning calls.", {className: "muted"}));
+      rounds.input.addEventListener("input", showLoop);
+      showLoop();
+    }
+    form.append(element("p", "Check each result against its cited evidence and the test case."));
     if (proposal.requires_acknowledgement) form.append(compiledReview(proposal, {expanded: false, showDiagram: false}));
   }
   if (proposal) {
-    form.append(element("p", "HIKARI will search the web for this case and show the cited results for review."),
-      searchPreview, disclosure("Search settings", terms.wrapper),
-      element("p", pilot ? "Approving accepts the workflow shown and authorizes one Codex web search run and reasoning on the task and selected evidence excerpts." :
+    form.append(element("p", replayPilot ? "HIKARI will search the authorized replay corpus and show cited results for review." :
+      "HIKARI will search the web for this case and show the cited results for review."),
+      ...(replayCorpus ? [replayCorpus.wrapper] : []), searchPreview,
+      disclosure("Search settings", terms.wrapper, ...(replayPilot ? [] : [domains.wrapper])),
+      element("p", pilot ? (replayPilot ? "Approving authorizes the replay run and Codex reasoning on the task and selected evidence excerpts within the displayed limits." :
+        "Approving authorizes Codex web search and reasoning on the task and selected evidence excerpts within the displayed limits.") :
         "Starting the run authorizes Codex web search for this case and Codex reasoning on the task and selected evidence excerpts.", {className: "muted"}));
     form.append(element("button", pilot ? "Approve and run pilot" :
       current.active?.package_digest === current.candidate_digest ? "Run this proposal" : "Approve and run"));
@@ -2692,17 +2735,19 @@ function runForm(current, proposal = null, {onLaunch, pilot = false} = {}) {
     }
     const payload = {
       request_id: requestId, digest: proposal ? current.candidate_digest : current.active.package_digest, objective: objective.input.value,
-      parameters: task, mode: "codex-web", terminology,
+      parameters: task, mode: replayPilot ? "replay" : "codex-web", terminology,
       allowed_domains: split(domains.input.value), rounds: Number(rounds.input.value) || 2,
       table_as_search: tableAvailable && tableSearch.input.checked,
       ...(!rowQuota.wrapper.hidden && rowQuota.input.value ? {row_quota: Number(rowQuota.input.value)} : {}),
       ...(proposal ? {proposal_review_digest: proposal.digest} : {}),
       ...(pilot ? {pilot_target_rows: pilotTarget.input.valueAsNumber} : {}),
+      ...(boundedPilot ? {pilot_counting_unit: countingUnit.input.value,
+        pilot_acquisition_requests: pilotRequests.input.valueAsNumber} : {}),
       authorized: proposal ? true : auth.input.checked,
       web_authorized: proposal ? true : web.input.checked,
       geocoding_authorized: geocoding.input.checked, geocoding_contact: pkg.location_resolution_policy ? contact.input.value : "",
     };
-    const job = await api(projectUrl(current.id) + "/runs", multipart(payload, []), submittedWorkflow);
+    const job = await api(projectUrl(current.id) + "/runs", multipart(payload, replayCorpus ? [...replayCorpus.input.files] : []), submittedWorkflow);
     requestId = crypto.randomUUID();
     sessionStorage.setItem(workspaceKey(current, submittedWorkflow), pilot ? "chat" : "runs");
     sessionStorage.setItem(runSelectionKey(current, submittedWorkflow), job.id);
@@ -2773,27 +2818,36 @@ function pilotResultMessage(current, busy) {
         result?.verified_rows && result.shortfall ? "Verified shortfall" : "Pilot results";
   message.append(element("h3", title));
   if (result) {
+    const unit = result.counting_unit === "cited_observations" ? "observations" : "complete rows";
     if (result.unreviewed_observation_count) {
-      message.append(element("p", `${result.cited_rows} cited rows are available. Review their sources to verify the result.`));
+      message.append(element("p", `${result.cited_rows} candidate ${unit} meet the evidence threshold. Review their sources to verify the result.`));
     }
-    message.append(element("p", `Verified ${result.verified_rows} of ${result.target_rows} target rows.`));
+    message.append(element("p", `Verified ${result.verified_rows} of ${result.target_rows} target ${unit}.`));
+    const stop = {
+      pilot_target_reached: "Enough candidates met the pilot target.",
+      no_new_information: "The search found no new evidence to close the remaining gaps.",
+      maximum_rounds_reached: "The pilot reached its approved round limit.",
+      execution_budget_exhausted: "The pilot used its search, retrieval, or reasoning allowance.",
+      acquisition_budget_exhausted: "The pilot reached an acquisition limit.",
+      follow_up_objective_budget_exhausted: "The pilot reached its follow-up limit.",
+    }[result.stop_reason];
+    if (stop) message.append(element("p", stop));
+    if (result.rounds_completed > 0) message.append(element("p",
+      `Completed ${result.rounds_completed} ${result.rounds_completed === 1 ? "discovery round" : "discovery rounds"}.`));
+    if (!result.unreviewed_observation_count && result.coverage_gaps?.length) {
+      message.append(disclosure("Remaining coverage gaps", list(result.coverage_gaps)));
+    }
     if (result.shortfall) {
       if (result.selected_sources !== null) {
-        message.append(element("p", `The search selected ${result.selected_sources} public ${result.selected_sources === 1 ? "source" : "sources"} in the approved round.`));
+        message.append(element("p", `The search selected ${result.selected_sources} ${result.selected_sources === 1 ? "source" : "sources"}.`));
       }
-      if (result.candidate_entities > result.cited_rows) message.append(element("p",
+      if (result.counting_unit !== "cited_observations" && result.candidate_entities > result.cited_rows) message.append(element("p",
         `${result.candidate_entities - result.cited_rows} candidate entities lacked a complete, consistent set of cited fields.`));
-      if (job.state === "finished" && result.candidate_entities < result.target_rows) {
-        message.append(element("p", `The run retained ${result.candidate_entities} distinct candidate entities for review.`));
-      }
       if (!result.unreviewed_observation_count && result.cited_rows > result.verified_rows) {
-        message.append(element("p", "Some cited rows could not be verified in review."));
+        message.append(element("p", "Some candidates remain unverified after review."));
       }
       if (result.rejected_observation_count) message.append(element("p",
         `The reviewer rejected ${result.rejected_observation_count} ${result.rejected_observation_count === 1 ? "observation" : "observations"}.`));
-      if (job.state === "finished" && !result.unreviewed_observation_count) {
-        message.append(element("p", "The pilot ended after its one approved search round."));
-      }
     }
   } else if (current.pilotResultError) {
     message.append(element("p", "I couldn’t load the saved pilot results."), disclosure("Details", element("p", current.pilotResultError)));
@@ -2804,40 +2858,55 @@ function pilotResultMessage(current, busy) {
     ...(Object.keys(parameters).length ? [code(parameters)] : []),
     element("p", terminology.join(" · "))));
   const controls = element("div", "", {className: "button-row"});
-  if (result?.run_id) {
+  if (result?.workflow_run_ids?.length || result?.run_id) {
     const review = element("button", "Review results and citations", {className: "secondary", type: "button"});
     review.onclick = async () => {
       const content = element("div", "Loading pilot observations…", {className: "stack"});
-      const dialog = showIntakeDialog("Pilot observations", content);
+      const runIds = result.workflow_run_ids || [result.run_id];
+      const picker = runIds.length > 1 ? select("Discovery results", runIds.map((id, index) => [id, `Round ${index + 1}`])) : null;
+      const body = element("div", "", {className: "stack"});
+      body.append(...(picker ? [picker.wrapper] : []), content);
+      const dialog = showIntakeDialog("Pilot observations", body);
       dialog.classList.add("pilot-review-dialog");
       dialog.addEventListener("close", () => {
         if (route() === current.id && workflowRoute() === current.intake.intent.workflow_id) {
           openProject(current.id).catch((error) => notice(error.message));
         }
       }, {once: true});
-      try {
-        await displayRun(current, result.run_id, busy, content, {inPilotDialog: true});
-      } catch (error) {
-        if (content.isConnected) content.replaceChildren(element("p", error.message, {role: "alert"}));
-      }
+      const showRound = async () => {
+        const round = element("div", "Loading pilot observations…", {className: "stack"});
+        content.replaceChildren(round);
+        try {
+          await displayRun(current, picker?.input.value || runIds[0], busy, round, {inPilotDialog: true});
+        } catch (error) {
+          if (round.isConnected) round.replaceChildren(element("p", error.message, {role: "alert"}));
+        }
+      };
+      if (picker) picker.input.onchange = showRound;
+      await showRound();
     };
     controls.append(review);
   }
   const proposal = pilotReview(current);
   if (!busy && !result?.saved && proposal?.digest === job.metadata.pilot.proposal_review_digest) {
-    const retry = element("form", "", {className: "form"});
-    const button = element("button", "Retry pilot", {className: "secondary"});
-    retry.append(button);
-    const requestId = crypto.randomUUID();
-    submit(retry, async () => {
-      const rerun = await api(projectUrl(current.id) + "/runs", multipart({
-        ...job.metadata.pilot, request_id: requestId, digest: current.candidate_digest,
-        authorized: true, web_authorized: true, mode: "codex-web", rounds: 1,
-      }, []));
-      sessionStorage.setItem(runSelectionKey(current), rerun.id);
-      await openProject(current.id);
-    });
-    controls.append(retry);
+    if (proposal.evidence_mode === "replay") {
+      message.append(disclosure("Authorize another replay pilot",
+        runForm(current, proposal, {pilot: true, onLaunch: () => openProject(current.id)})));
+    } else {
+      const retry = element("form", "", {className: "form"});
+      retry.append(element("button", "Retry pilot with the same limits", {className: "secondary"}));
+      const requestId = crypto.randomUUID();
+      submit(retry, async () => {
+        const rerun = await api(projectUrl(current.id) + "/runs", multipart({
+          rounds: 1, ...job.metadata.pilot, request_id: requestId, digest: current.candidate_digest,
+          authorized: true, web_authorized: true, mode: "codex-web",
+        }, []));
+        sessionStorage.setItem(runSelectionKey(current), rerun.id);
+        await openProject(current.id);
+      });
+      controls.append(retry);
+      message.append(element("small", "Retrying authorizes a new Codex web pilot for the same case and limits.", {className: "muted"}));
+    }
     if (result?.can_save) {
       const save = element("form", "", {className: "form"});
       save.append(element("button", "Save workflow for reuse"));
@@ -2847,9 +2916,8 @@ function pilotResultMessage(current, busy) {
       });
       controls.append(save);
     } else if (result && !result.unreviewed_observation_count && !result.verified_rows) {
-      message.append(element("p", "Saving becomes available after a pilot verifies at least one complete, cited row."));
+      message.append(element("p", "Saving becomes available after a pilot verifies at least one result that meets the evidence policy."));
     }
-    message.append(element("small", "Retrying authorizes one more Codex web search run for the same case.", {className: "muted"}));
   }
   if (controls.hasChildNodes()) message.append(controls);
   return message;

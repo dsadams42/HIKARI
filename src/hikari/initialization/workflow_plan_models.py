@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
 
@@ -29,10 +29,24 @@ class ProposedStep(PlanModel):
     depends_on: tuple[Identifier, ...] = Field(default=(), max_length=12)
 
 
+class UnavailableRequirement(PlanModel):
+    capability_id: Identifier
+    requirement: str = Field(min_length=1, max_length=500)
+
+
 class ProposedWorkflow(PlanModel):
     summary: str = Field(min_length=1, max_length=1200)
     evidence_mode: EvidenceRoute
     steps: tuple[ProposedStep, ...] = Field(min_length=1, max_length=16)
+    unavailable_requirements: tuple[UnavailableRequirement, ...] = Field(default=(), max_length=16)
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler):
+        payload = handler(self)
+        if not self.unavailable_requirements:
+            # Preserve the digest and shape of previously verified plans.
+            payload.pop("unavailable_requirements", None)
+        return payload
 
 
 class VerifiedStep(PlanModel):
