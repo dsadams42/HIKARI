@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from hikari.demonstrations.models import DatasetPartition, ProjectDemonstration
+from hikari.demonstrations.source_selection import select_representative_claims
 from hikari.demonstrations.sources import (
     EvidenceRelationshipStatus,
     EvidenceVerificationStatus,
@@ -45,52 +46,6 @@ def _bounded(value: Any, limit: int) -> Any:
         return value[:limit]
     serialized = json.dumps(value, sort_keys=True, ensure_ascii=False, default=str)
     return serialized[:limit]
-
-
-def _select_claims(
-    claims: tuple[HistoricalCandidateClaim, ...],
-    verified_claim_ids: set[str],
-    maximum: int,
-) -> tuple[HistoricalCandidateClaim, ...]:
-    ordered = sorted(
-        claims,
-        key=lambda item: (
-            item.claim_id not in verified_claim_ids,
-            item.field_name,
-            item.observation_id,
-            item.claim_id,
-        ),
-    )
-    selected: list[HistoricalCandidateClaim] = []
-    selected_ids: set[str] = set()
-
-    seen_fields: set[str] = set()
-    for claim in ordered:
-        if claim.field_name in seen_fields:
-            continue
-        selected.append(claim)
-        selected_ids.add(claim.claim_id)
-        seen_fields.add(claim.field_name)
-        if len(selected) == maximum:
-            return tuple(selected)
-
-    seen_observations = {item.observation_id for item in selected}
-    for claim in ordered:
-        if claim.claim_id in selected_ids or claim.observation_id in seen_observations:
-            continue
-        selected.append(claim)
-        selected_ids.add(claim.claim_id)
-        seen_observations.add(claim.observation_id)
-        if len(selected) == maximum:
-            return tuple(selected)
-
-    for claim in ordered:
-        if claim.claim_id in selected_ids:
-            continue
-        selected.append(claim)
-        if len(selected) == maximum:
-            break
-    return tuple(selected)
 
 
 def _select_sources(
@@ -194,8 +149,10 @@ def build_source_context(
         for item in packet.evidence_links
         if item.verification_status is EvidenceVerificationStatus.VERIFIED
     }
-    selected_claims = _select_claims(
-        packet.claims, verified_claim_ids, limits.max_claims
+    selected_claims = select_representative_claims(
+        packet.claims,
+        verified_claim_ids=frozenset(verified_claim_ids),
+        maximum=limits.max_claims,
     )
     selected_sources = _select_sources(packet.sources, selected_claims, limits.max_sources)
     source_by_id = {item.source_id: item for item in packet.sources}
