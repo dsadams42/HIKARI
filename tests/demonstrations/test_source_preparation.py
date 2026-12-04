@@ -181,3 +181,26 @@ def test_preparation_reports_unique_sources_across_demonstrations(
 
     assert report.demonstration_count == 2
     assert report.unique_source_count == 1
+
+
+def test_preparation_regenerates_a_stale_schema_v1_packet(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    folder = _pair(
+        project,
+        [{"name": "Example", "value": "12", "citation": "https://example.org/report"}],
+    )
+    evidence = folder / "evidence"
+    evidence.mkdir()
+    (evidence / "source-manifest.json").write_text(
+        json.dumps({"schema_version": 1, "sources": []}), encoding="utf-8"
+    )
+    (evidence / "source-evidence-index.json").write_text(
+        json.dumps({"schema_version": 1, "claims": []}), encoding="utf-8"
+    )
+
+    report = prepare_source_packets(project)
+
+    packet = load_source_packet(folder)
+    assert packet is not None
+    assert packet.schema_version == 2
+    assert report.claim_count == 2

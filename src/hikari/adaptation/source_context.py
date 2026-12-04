@@ -48,9 +48,19 @@ def _bounded(value: Any, limit: int) -> Any:
 
 
 def _select_claims(
-    claims: tuple[HistoricalCandidateClaim, ...], maximum: int
+    claims: tuple[HistoricalCandidateClaim, ...],
+    verified_claim_ids: set[str],
+    maximum: int,
 ) -> tuple[HistoricalCandidateClaim, ...]:
-    ordered = sorted(claims, key=lambda item: (item.field_name, item.observation_id, item.claim_id))
+    ordered = sorted(
+        claims,
+        key=lambda item: (
+            item.claim_id not in verified_claim_ids,
+            item.field_name,
+            item.observation_id,
+            item.claim_id,
+        ),
+    )
     selected: list[HistoricalCandidateClaim] = []
     selected_ids: set[str] = set()
 
@@ -179,17 +189,19 @@ def build_source_context(
             "truncated": False,
         }
 
-    selected_claims = _select_claims(packet.claims, limits.max_claims)
-    selected_sources = _select_sources(packet.sources, selected_claims, limits.max_sources)
-    source_by_id = {item.source_id: item for item in packet.sources}
-    links_by_claim: dict[str, list[HistoricalEvidenceLink]] = {}
-    for link in packet.evidence_links:
-        links_by_claim.setdefault(link.claim_id, []).append(link)
     verified_claim_ids = {
         item.claim_id
         for item in packet.evidence_links
         if item.verification_status is EvidenceVerificationStatus.VERIFIED
     }
+    selected_claims = _select_claims(
+        packet.claims, verified_claim_ids, limits.max_claims
+    )
+    selected_sources = _select_sources(packet.sources, selected_claims, limits.max_sources)
+    source_by_id = {item.source_id: item for item in packet.sources}
+    links_by_claim: dict[str, list[HistoricalEvidenceLink]] = {}
+    for link in packet.evidence_links:
+        links_by_claim.setdefault(link.claim_id, []).append(link)
     payload: dict[str, Any] = {
         "source_count": len(packet.sources),
         "candidate_claim_count": len(packet.claims),

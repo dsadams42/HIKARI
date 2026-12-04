@@ -213,6 +213,33 @@ def test_claim_selection_preserves_field_and_observation_diversity() -> None:
     }
 
 
+def test_claim_selection_prioritizes_verified_evidence_over_unresolved_candidates() -> None:
+    packet = HistoricalSourcePacket(
+        sources=(_source("source-one"),),
+        claims=(
+            _claim("claim-a-unresolved", "facility-one", "alpha_field"),
+            _claim("claim-z-verified", "facility-two", "zeta_field"),
+        ),
+        citation_scopes=(
+            _scope(
+                "scope-one",
+                ("claim-a-unresolved", "claim-z-verified"),
+                ("source-one",),
+            ),
+        ),
+        evidence_links=(
+            _link("link-one", "claim-z-verified", "source-one"),
+        ),
+    )
+
+    context = build_source_context(
+        _demo(packet), limits=SourceContextLimits(max_claims=1)
+    )
+
+    assert [item["claim_id"] for item in context["claims"]] == ["claim-z-verified"]
+    assert context["claims"][0]["verified_evidence"]
+
+
 def test_context_limits_are_deterministic_and_bound_excerpts_and_total_size() -> None:
     packet = HistoricalSourcePacket(
         sources=(_source("source-one"), _source("source-two"), _source("source-three")),

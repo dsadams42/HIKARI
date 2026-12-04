@@ -136,17 +136,21 @@ def _candidate_claims(
     return tuple(claims)
 
 
-def _existing_sources(folder: Path) -> dict[str, HistoricalSource]:
+def _existing_packet(folder: Path) -> HistoricalSourcePacket | None:
     try:
-        packet = load_source_packet(folder)
+        return load_source_packet(folder)
     except ValueError:
-        return {}
-    return {source.cited_uri: source for source in packet.sources} if packet else {}
+        return None
 
 
 def _prepare_folder(folder: Path) -> tuple[HistoricalSourcePacket, int, int]:
     rows = _read_rows(folder / "output.csv")
-    existing = _existing_sources(folder)
+    existing_packet = _existing_packet(folder)
+    existing = (
+        {source.cited_uri: source for source in existing_packet.sources}
+        if existing_packet
+        else {}
+    )
     sources: dict[str, HistoricalSource] = {}
     claims: dict[str, HistoricalCandidateClaim] = {}
     scopes: list[HistoricalCitationScope] = []
@@ -183,7 +187,6 @@ def _prepare_folder(folder: Path) -> tuple[HistoricalSourcePacket, int, int]:
                 )
             )
             indexed_rows += 1
-    existing_packet = load_source_packet(folder)
     allowed_pairs = {
         (claim_id, source_id)
         for scope in scopes
