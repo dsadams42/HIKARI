@@ -113,6 +113,36 @@ def test_required_fields_cannot_be_completed_using_different_observation_scopes(
     assert not assessment.satisfied
 
 
+def test_reviewed_completion_counts_only_same_scope_entity_rows():
+    observations = [
+        _observation("a", temporal_context={"year": 2025}),
+        _observation("b", attribute_id="category", temporal_context={"year": 2026}),
+        _observation("c", attribute_id="certificate", temporal_context={"year": 2025}),
+    ]
+    objective = CoverageObjective(required_attributes=("count",),
+                                 entity_evidence_alternatives=(("category",), ("certificate",)))
+    partial = _assess(observations[:2], objective=objective, require_compatible_scope=True)
+    complete = _assess(observations, objective=objective, require_compatible_scope=True)
+    assert partial.count == 0
+    assert complete.count == 1
+    assert complete.observation_ids == ("c", "a")
+
+
+def test_reviewed_completion_preserves_global_scope_and_derivation_evidence():
+    observations = [
+        _observation("a", temporal_context={"year": 2025}),
+        _observation("b", attribute_id="category", temporal_context={"year": 2026}),
+        _observation("c", attribute_id="operand", temporal_context={"year": 2025}),
+    ]
+    objective = CoverageObjective(required_entities=("facility-a",), required_temporal_periods=("2025", "2026"),
+                                 entity_evidence_alternatives=(("count",), ("category",)),
+                                 derivation_components={"count": ("operand",)})
+    result = _assess(observations, objective=objective, require_compatible_scope=True,
+                     derivation_input_attributes={"a": ("operand",)})
+    assert result.count == 1 and result.satisfied
+    assert "c" not in result.observation_ids
+
+
 def test_required_entities_and_scopes_gate_observation_quota():
     objective = CoverageObjective(
         required_entities=("facility-a", "facility-b"), required_attributes=("count",),

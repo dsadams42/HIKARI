@@ -14,6 +14,7 @@ from hikari.compiler.conditions import evaluate_condition, matches_task_type, ta
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import CapabilityDefinition, CapabilityRegistry, CapabilityStatus, default_capability_registry
 from hikari.demonstrations.coverage import SCOPE_KEY, DemonstrationScope
+from hikari.initialization.completion_review import review_completion_rules
 from hikari.initialization.workflow_plan_models import (
     EvidenceRoute, FeasibilityFinding, FindingKind, ProposedStep, ProposedWorkflow, StepExecution,
     VerifiedStep, WorkflowFeasibilityReport,
@@ -252,6 +253,11 @@ def review_candidate_workflow(package: ProjectPackage, *, for_induction: bool = 
             "stop_conditions": ["row quota reached", "search exhausted", "budget exhausted", "unresolved entity identity"],
         }
         payload["requires_acknowledgement"] = True
+        if completion_rules := review_completion_rules(package):
+            payload["completion_rules"] = completion_rules
+            if any(item["verification"]["status"] != "verified_controller" for item in completion_rules):
+                payload["blockers"].append("A completion rule failed the partial evidence controller check.")
+                payload["status"] = "blocked"
     if for_induction or "induction_design_review" in package.extensions:
         payload["execution_policies"] = {
             key: getattr(package, key).model_dump(mode="json") for key in (

@@ -27,7 +27,7 @@ from hikari.compiler.models import (
 )
 from hikari.core.capability_registry import CapabilityGapDefinition, CapabilityRegistry, CapabilityStatus
 from hikari.core.contracts import ExecutionBudget
-from hikari.coverage.models import SpatialPolicyStatus
+from hikari.coverage.models import CoverageObjective, SpatialPolicyStatus
 from hikari.demonstrations.coverage import scope_errors
 from hikari.projects.loader import package_digest
 from hikari.projects.models import KnowledgeStatus, ProjectPackage, TaskVariable
@@ -101,7 +101,9 @@ class ProjectExecutionCompiler:
         errors.extend(type_errors)
         errors.extend(f"Missing required task variable: {path}" for path in missing)
 
-        errors.extend(error for error in scope_errors(package.extensions, task.parameters) if error not in errors)
+        scope_findings = scope_errors(package.extensions, task.parameters)
+        errors.extend(error for error in scope_findings if error not in errors)
+        task_coverage = package.coverage_objective if scope_findings else package.coverage_for_task(task.parameters)
 
         allowed_paths = {variable.input_path for variable in package.task_variables}
         unknown = tuple(sorted(_leaf_paths(task.parameters) - allowed_paths))
@@ -312,7 +314,7 @@ class ProjectExecutionCompiler:
         )
         if artifact_operations is not None:
             actual_budget = artifact_operations[0].budget
-        operations = artifact_operations or _build_operations(package, steps, actual_budget)
+        operations = artifact_operations or _build_operations(package, steps, actual_budget, task_coverage)
         completion = tuple(
             dict.fromkeys(
                 criterion
@@ -453,6 +455,7 @@ def _build_operations(
     package: ProjectPackage,
     steps: tuple[str, ...],
     workflow_budget: ExecutionBudget,
+    task_coverage: CoverageObjective | None,
 ) -> tuple[WorkflowOperation, ...]:
     operations: list[WorkflowOperation] = []
     previous: str | None = None
@@ -526,12 +529,12 @@ def _build_operations(
                     ),
                     **(
                         {
-                            "coverage_objective": package.coverage_objective.model_dump(
+                            "coverage_objective": task_coverage.model_dump(
                                 mode="json"
                             )
                         }
                         if step == "coverage_assessment"
-                        and package.coverage_objective is not None
+                        and task_coverage is not None
                         else {}
                     ),
                 },

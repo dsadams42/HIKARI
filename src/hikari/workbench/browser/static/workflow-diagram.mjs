@@ -124,7 +124,8 @@ export function workflowDiagram(report, {compiled = false, onSelect = null, onEd
   const caption = html("figcaption");
   caption.append(html("strong", "", runtime ? "Workflow progress" : compiled ? "Compiled operation graph" : "Proposed workflow diagram"));
   if (!runtime) caption.append(html("span", "muted", compiled
-    ? "Arrows show actual dependencies emitted by the compiler."
+    ? (report.repeat ? "The workflow includes bounded follow-up through evidence discovery."
+      : "Arrows show actual dependencies emitted by the compiler.")
     : onSelect && onEdgeSelect ? "Select a node or arrow to comment." : "Arrows show which proposed steps depend on earlier ones."));
   if (report.repeat && !edges.some((edge) => edge.repeat)) {
     caption.append(html("span", "muted", "Collection policy: repeat discovery until the complete-row target or a collection limit is reached."));
@@ -231,8 +232,13 @@ export function workflowDiagram(report, {compiled = false, onSelect = null, onEd
   return figure;
 }
 
-export function compiledWorkflowDiagram(review) {
-  return workflowDiagram({
+export function compiledDiagramReport(review) {
+  if (review.collection_policy && review.operations.length &&
+      review.application_steps?.some(({capability_id}) => capability_id === "information_discovery")) {
+    const report = runDiagramReport({operations: review.operations, mode: review.evidence_mode, repeat: true});
+    return {...report, steps: report.steps.map(({execution, step}) => ({execution, step: {...step, state: undefined}}))};
+  }
+  return {
     findings: [], repeat: Boolean(review.collection_policy),
     proposal: {evidence_mode: review.evidence_mode},
     steps: review.operations.map((item) => ({
@@ -240,7 +246,11 @@ export function compiledWorkflowDiagram(review) {
       step: {step_id: item.operation_id, capability_id: item.capability_id,
         purpose: item.purpose, depends_on: item.depends_on},
     })),
-  }, {compiled: true});
+  };
+}
+
+export function compiledWorkflowDiagram(review) {
+  return workflowDiagram(compiledDiagramReport(review), {compiled: true});
 }
 
 export function runDiagramReport({operations = [], mode = "local", jobState, preparing = false, persisted = false, repeat = false}) {

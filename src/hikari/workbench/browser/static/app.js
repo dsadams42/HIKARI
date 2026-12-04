@@ -555,6 +555,10 @@ function compiledReview(review, {expanded = true, showDiagram = true} = {}) {
     const {max_rounds: rounds, max_requests: requests} = review.collection_policy;
     section.append(element("p", `Search follows missing required fields for each entity. The run stops at the complete-row target, when searches run out, or at the limit of ${rounds} rounds and ${requests} search and retrieval requests.`));
   }
+  if (review.completion_rules?.length) {
+    section.append(element("h3", "What completes a result"));
+    for (const rule of review.completion_rules) section.append(completionRuleReview(rule, review.completion_rules.length > 1));
+  }
   if (review.induction_design_review) section.append(inductionDesignReview(review.induction_design_review));
   if (review.placeholder_input_paths.length) {
     section.append(element("p", "Preview uses placeholder values for " + review.placeholder_input_paths.map(labelize).join(", ") + "."));
@@ -583,6 +587,30 @@ function compiledReview(review, {expanded = true, showDiagram = true} = {}) {
     list(review.reasoning_context)));
   if (review.warnings.length) section.append(disclosure("Compiler warnings", list(review.warnings)));
   return section;
+}
+
+function completionRuleReview(rule, multiple) {
+  const binding = Object.entries(rule.task_binding).map(([name, value]) => `${labelize(name)} · ${value}`).join(" / ");
+  const details = element("div", "", {className: "stack"});
+  if (!multiple && binding) details.append(element("p", binding));
+  if (rule.required_fields.length) {
+    details.append(element("p", "Required cited fields"), list(rule.required_fields.map(labelize)));
+  }
+  if (rule.any_of.length) {
+    details.append(element("p", "One of these cited field sets must also be complete"),
+      list(rule.any_of.map((fields) => fields.map(labelize).join(" + "))));
+  }
+  const check = rule.verification;
+  if (check.status === "verified_controller") {
+    const {retained, next_search_fields: next, derived_inputs: inputs} = check.partial;
+    details.append(element("p", "Checked with example evidence", {className: "muted"}), list([
+      retained.length ? `Keep the same entity and its cited ${retained.map(labelize).join(", ")}.` : "Keep the identified entity.",
+      inputs.length ? `The result is missing ${next.map(labelize).join(", ")}. Follow-up can target missing inputs from ${inputs.map(labelize).join(", ")}.` :
+        `Search the same entity for ${next.map(labelize).join(", ")}.`,
+      "A complete result counts toward the target.",
+    ]));
+  } else details.append(element("p", "The partial evidence check failed for this rule."));
+  return multiple ? disclosure(binding || "Shared completion rule", details) : details;
 }
 
 function inductionDesignReview(evidence) {
@@ -620,7 +648,11 @@ function inductionDesignReview(evidence) {
   for (const attempt of evidence.attempts || []) {
     const notes = [...(attempt.compiled?.blockers || []), ...(attempt.review?.checks || [])
       .map((item) => `${labelize(item.disposition)} · ${item.reason}`)];
-    if (attempt.rehearsal) notes.unshift(`Development replay · ${labelize(attempt.rehearsal.stop_reason)} · ${attempt.rehearsal.rounds?.length || 0} rounds`);
+    if (attempt.rehearsal) {
+      notes.unshift(`Development replay · ${labelize(attempt.rehearsal.stop_reason)} · ${attempt.rehearsal.rounds?.length || 0} rounds`,
+        ...(attempt.rehearsal.rounds || []).flatMap((round, index) => round.targeted_fields?.length ?
+          [`Round ${index + 1} searched for ${round.targeted_fields.map(labelize).join(", ")} on ${round.target_entity}.`] : []));
+    }
     if (attempt.development_evaluation) {
       const fit = attempt.development_evaluation;
       notes.unshift(`Development checks · ${fit.passed_cases} of ${fit.cases.length} cases passed`,
@@ -774,8 +806,13 @@ function workflowPanel(current, busy) {
   const fieldNames = design ? designedColumns(design) : Object.keys(pkg.output_schema.properties || {});
   if (design) {
     work.append(element("h3", "Expected output"));
-    const required = new Set(pkg.coverage_objective?.required_attributes || []);
-    const alternatives = new Set((pkg.coverage_objective?.entity_evidence_alternatives || []).flat());
+    const rules = pkg.collection_policy?.completion_rules || [];
+    const required = new Set(rules.length
+      ? rules[0].required_fields.filter((field) => rules.every((rule) => rule.required_fields.includes(field)))
+      : pkg.coverage_objective?.required_attributes || []);
+    const alternatives = new Set(rules.length
+      ? rules.flatMap((rule) => [...rule.required_fields, ...rule.any_of.flat()])
+      : (pkg.coverage_objective?.entity_evidence_alternatives || []).flat());
     work.append(list(design.fields.map(({name}) => labelize(name) + (required.has(name) ? " · Required" :
       alternatives.has(name) ? " · Required in some cases" : " · Optional"))));
     if (design.fields.some(({include_source}) => include_source)) work.append(element("p", "Citations travel with the selected values."));
@@ -2874,7 +2911,8 @@ function runForm(current, proposal = null, {onLaunch, pilot = false} = {}) {
     {type: "number", min: "1", step: "1", required: Boolean(collectionPolicy),
     help: "A row counts once all of its required fields have supporting evidence."});
   const coverage = pkg.coverage_objective;
-  const tableAvailable = !proposal && Boolean(coverage?.required_attributes?.length || coverage?.entity_evidence_alternatives?.length);
+  const tableAvailable = !proposal && Boolean(
+    collectionPolicy || coverage?.required_attributes?.length || coverage?.entity_evidence_alternatives?.length);
   if (!proposal) {
     form.prepend(element("p", "HIKARI will search the web and collect evidence for this task."));
     rounds.wrapper.hidden = !coverage;
@@ -2894,7 +2932,8 @@ function runForm(current, proposal = null, {onLaunch, pilot = false} = {}) {
     {type: "number", min: "1", max: "100", step: "1", value: "3",
     required: true, help: "HIKARI collects cited candidates. You verify them during scientific review."}) : null;
   if (pilot) {
-    const flow = runDiagramReport({operations: proposal.operations, mode: replayPilot ? "replay" : "codex-web"});
+    const flow = runDiagramReport({operations: proposal.operations, mode: replayPilot ? "replay" : "codex-web",
+      repeat: Boolean(collectionPolicy)});
     flow.steps = flow.steps.map(({execution, step}) => ({execution, step: {...step, state: undefined}}));
     const graph = workflowDiagram(flow);
     if (graph) form.append(graph);

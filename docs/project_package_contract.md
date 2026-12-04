@@ -244,6 +244,11 @@ requested revision is checked against the same scientific and capability
 requirements before a package can be built.
 Applying a checked replacement plan from Chat changes the feasibility basis.
 Packages tied to the previous basis require a new build for approval.
+Reviewed complete-row policies can record a shared completion rule or one rule
+per demonstrated task binding. Always-required fields and alternative
+sufficient sets must use declared scientific attributes. Every rule preserves
+confirmed required and optional field designations. Approved task parameters
+select a rule before coverage and follow-up are evaluated.
 Generated calculation capabilities with neither a planned step nor an
 executable rule are omitted from the guided package and its agent declarations.
 A calculation requested by the plan still requires an executable rule.

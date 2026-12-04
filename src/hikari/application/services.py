@@ -2176,7 +2176,7 @@ class ResearchApplication:
     ) -> OperationResult:
         state = self._input_state(inputs)
         resources = self._resources(context.run_id)
-        objective = resources.package.coverage_objective
+        objective = resources.package.coverage_for_task(context.workflow.task.parameters)
         if objective is None:
             return OperationResult.completed(state)
         spatial_report_payload = state.get("spatial_coverage_report")

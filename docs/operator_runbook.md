@@ -12,6 +12,12 @@ In **Review and approve**, select a node or arrow on the proposed Mermaid graph 
 
 If repeated follow-up for complete rows is a scientific requirement, select it in **Intake settings**. HIKARI then requires a discovery route and a typed collection policy even if the reviewer misses the requirement.
 
+In **Compiled workflow and requirements**, open **What completes a result**
+to check the cited fields and any alternative combinations. If the fields vary
+by demonstrated task, inspect the rule for each binding. The example shows
+which evidence is kept and what the next search targets. A development replay
+shows the searches actually made against that corpus.
+
 For an existing intake session with current feasibility, the equivalent CLI build is as follows.
 
 ```powershell

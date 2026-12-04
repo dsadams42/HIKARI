@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {diagramModel, mermaidFlowchart, runDiagramReport} from "../../src/hikari/workbench/browser/static/workflow-diagram.mjs";
+import * as diagram from "../../src/hikari/workbench/browser/static/workflow-diagram.mjs";
+const {diagramModel, mermaidFlowchart, runDiagramReport} = diagram;
 
 function verified(step_id, capability_id, depends_on = [], execution = "compiled") {
   return {step: {step_id, capability_id, depends_on, purpose: "Proposed work"}, execution};
@@ -71,4 +72,21 @@ test("emits Mermaid dependencies and bounded repeat separately from DAG edges", 
   const graph = mermaidFlowchart(diagramModel(report));
   assert.match(graph, /n1 e1@--> n2/);
   assert.match(graph, /n2 e2@-\.->\|Missing fields and budget remains\| n0/);
+});
+
+test("compiled collection review shows the real return to application discovery", () => {
+  const review = {evidence_mode: "replay", collection_policy: {max_rounds: 2, max_requests: 6},
+    application_steps: [{capability_id: "information_discovery"}, {capability_id: "information_acquisition"}],
+    operations: [
+      {operation_id: "read", capability_id: "evidence_extraction", depends_on: []},
+      {operation_id: "cover", capability_id: "coverage_assessment", depends_on: ["read"]},
+    ]};
+  const model = diagramModel(diagram.compiledDiagramReport(review));
+  assert.deepEqual(model.edges, [
+    {from: "prepare-run-evidence", to: "read"},
+    {from: "read", to: "cover"},
+    {from: "cover", to: "prepare-run-evidence", repeat: true},
+  ]);
+  assert.equal(model.nodes[0].title, "Search and retrieve evidence");
+  assert.ok(model.nodes.every(({state}) => state === undefined));
 });

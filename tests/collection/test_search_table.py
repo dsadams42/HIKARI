@@ -54,6 +54,21 @@ def test_complete_row_never_combines_out_of_scope_periods():
     assert all(cell.status == "conflicting" for cell in unconstrained.rows[0].cells)
 
 
+def test_alternative_uses_a_complete_compatible_evidence_set():
+    fields = ("width", "capacity", "certificate")
+    requirement = CoverageObjective(required_attributes=("width",),
+                                    entity_evidence_alternatives=(("capacity",), ("certificate",)))
+    records = tuple(CoverageRecord(observation_id=field, entity_id="product", attribute_id=field,
+        temporal_period=period, evidence_fragment_ids=(field,), source_family_ids=(field,))
+        for field, period in zip(fields, ("2024", "2025", "2024"), strict=True))
+    observations = {row.observation_id: Observation(observation_id=row.observation_id, entity_id=row.entity_id,
+        attribute_id=row.attribute_id, value=1) for row in records}
+    table = build_search_table(requirement, fields, records, observations)
+    assert table.complete_rows == 1
+    assert not table.gaps()
+    assert {cell.attribute_id for cell in table.rows[0].cells if cell.required} == {"width", "certificate"}
+
+
 def test_identity_requires_literal_attestation_and_rejects_a_contradictory_location():
     target = EntityDiscoveryTarget(entity_id="site", label="North Park", identity_context={"city": "Marshport"})
     parameters = {

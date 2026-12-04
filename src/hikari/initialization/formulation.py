@@ -41,6 +41,7 @@ from hikari.initialization.schemas import AttributeProposal, FormulationProposal
 from hikari.projects.loader import package_digest
 from hikari.projects.output_design import OUTPUT_DESIGN_KEY, OutputDesign
 from hikari.projects.models import (
+    COVERAGE_MINIMUM_FROM_FIELDS,
     CapabilityGap,
     ConditionalRequirement,
     KnowledgeRule,
@@ -507,6 +508,7 @@ class ProjectFormulationService:
             ),
             extensions={
                 "initialization": {
+                    COVERAGE_MINIMUM_FROM_FIELDS: True,
                     "mode": request.mode.value,
                     "provisional": True,
                     "intended_downstream_use": request.intended_downstream_use,

@@ -26,7 +26,8 @@ from hikari.projects.models import ProjectPackage
 from hikari.workflow.models import WorkflowState
 
 ReplayStopReason = Literal["row_quota_reached", "pilot_target_reached", "row_quota_search_exhausted",
-                           "maximum_rounds_reached", "execution_budget_exhausted", "single_pass"]
+                           "maximum_rounds_reached", "execution_budget_exhausted",
+                           "acquisition_budget_exhausted", "single_pass"]
 MAX_DESIGN_REPLAY_BYTES = 1_048_576
 MAX_DESIGN_REPLAY_REASONING_CALLS = 6
 
@@ -42,7 +43,9 @@ class DesignReplayCase(BaseModel):
 
 def replay_clears(state: str, stop: str, accepted_stops: tuple[ReplayStopReason, ...]) -> bool:
     completed = state in {"completed", "requires_human_input", "no_new_information"}
-    budget_stop = state == "budget_exhausted" and stop in {"execution_budget_exhausted", "maximum_rounds_reached"}
+    budget_stop = state == "budget_exhausted" and stop in {
+        "execution_budget_exhausted", "maximum_rounds_reached", "acquisition_budget_exhausted",
+    }
     return (not accepted_stops or stop in accepted_stops) and (completed or (budget_stop and stop in accepted_stops))
 
 
@@ -120,7 +123,15 @@ def execute_design_replay(
             quota = run.row_quota_progress
             report.update(state=run.state.value, stop_reason=run.stop_reason, complete_rows=quota.complete_rows if quota else 0,
                           reasoning_calls=run.reasoning_calls,
-                          rounds=[{"queries": item.queries, "sources": item.acquired_source_uris} for item in run.rounds])
+                          rounds=[{
+                              "queries": item.queries,
+                              "sources": item.acquired_source_uris,
+                              "complete_rows": item.search_table.complete_rows if item.search_table else 0,
+                              **({
+                                  "target_entity": item.objective.entity_target.label,
+                                  "targeted_fields": list(item.objective.required_attributes),
+                              } if item.objective.entity_target else {}),
+                          } for item in run.rounds])
         else:
             run = app.execute_discovery(package, task, provider=provider, objective=objective, run_id="design-rehearsal",
                 approval=ExecutionApproval.EXPERIMENTAL, budget=ExecutionBudget(max_reasoning_calls=MAX_DESIGN_REPLAY_REASONING_CALLS))

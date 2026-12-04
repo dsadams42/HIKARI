@@ -983,10 +983,10 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                                           pilot_plan=pilot_plan, pilot_requests=pilot_requests)
         if metadata.row_quota is not None and not metadata.table_as_search and package.collection_policy is None:
             raise ValueError("A complete-row quota requires Table-as-Search.")
+        coverage = package.coverage_for_task(task.parameters)
         if metadata.table_as_search and (
             review_digest or metadata.mode == "local" or metadata.rounds < 2
-            or package.coverage_objective is None
-            or not (package.coverage_objective.required_attributes or package.coverage_objective.entity_evidence_alternatives)
+            or coverage is None or not (coverage.required_attributes or coverage.entity_evidence_alternatives)
         ):
             raise ValueError("Table-as-Search needs an approved collection with required fields and at least two rounds.")
         if review_digest:

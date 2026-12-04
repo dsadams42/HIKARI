@@ -26,7 +26,7 @@ from hikari.initialization.domain_research import (
 from hikari.initialization.elicitation_models import ScientificTaskBrief
 from hikari.initialization.workflow_feasibility import planning_context, review_candidate_workflow
 from hikari.projects.loader import package_digest
-from hikari.projects.models import INDUCTION_REVIEW_KEY as REVIEW_KEY, CompleteRowCollectionPolicy, ProjectPackage
+from hikari.projects.models import INDUCTION_REVIEW_KEY as REVIEW_KEY, CompleteRowCollectionPolicy, ProjectPackage, TaskCompletionRule
 
 if TYPE_CHECKING:
     from hikari.initialization.service import InitializationOutcome
@@ -181,11 +181,13 @@ def collect_methods_sources(
 class DesignerBackend(ReasoningBackend):
     """Use the existing formulation and adaptation schemas with one additional typed policy."""
 
-    def __init__(self, backend: ReasoningBackend, packet: dict[str, Any], *, timeout: int, require_policy: bool) -> None:
+    def __init__(self, backend: ReasoningBackend, packet: dict[str, Any], *, timeout: int, require_policy: bool,
+                 policy_owner: Literal["formulation", "adaptation"]) -> None:
         self.backend = backend
         self.packet = packet
         self.timeout = timeout
         self.require_policy = require_policy
+        self.policy_owner = policy_owner
         self.policy: CompleteRowCollectionPolicy | None = None
         self.calls: list[dict[str, Any]] = []
 
@@ -194,7 +196,11 @@ class DesignerBackend(ReasoningBackend):
         primary = dict(request.output_schema)
         schema_defs = primary.pop("$defs", {})
         policy_schema = CompleteRowCollectionPolicy.model_json_schema()
-        if not self.require_policy:
+        schema_defs = {**schema_defs, **policy_schema.pop("$defs", {})}
+        owns_policy = field == self.policy_owner
+        if not owns_policy:
+            policy_schema = {"type": "null"}
+        elif not self.require_policy:
             policy_schema = {"anyOf": [policy_schema, {"type": "null"}]}
         schema = {"type": "object", "additionalProperties": False, "$defs": schema_defs,
                   "required": [field, "collection_policy"], "properties": {
@@ -208,6 +214,14 @@ class DesignerBackend(ReasoningBackend):
                 " Implement the methods sheets and address the previous review using only supported typed policy. "
                 "Use collection_policy only for live/replay entity-complete collection with required coverage fields. "
                 "It invokes bounded follow-up on missing fields and requires a task-level complete-row target. "
+                "For a discovery task that needs several cited fields or alternative evidence sets, propose a "
+                "completion rule and bounded follow-up even if the brief does not ask for a loop. A completed "
+                "historical result does not establish that one search found all its evidence. In completion_rules, "
+                "required_fields are always required and any_of contains alternate sufficient sets of additional "
+                "fields. Use only declared scientific field IDs. Provide a rule for every demonstrated case when "
+                "its evidence fields differ, with the exact case_values in demonstrated field order. Otherwise "
+                "provide one common rule with empty case_values. Preserve explicit required and optional decisions. "
+                "When the evidence does not establish which requirements apply, surface a scientific decision. "
                 "The collection launch supplies the quota, round limit and request budget outside scientific task parameters. "
                 "Identity and source citations are preserved by the evidence system. Keep them out of measured attributes "
                 "unless explicitly declared as scientific output fields. "
@@ -220,7 +234,9 @@ class DesignerBackend(ReasoningBackend):
                 "research_policies when the ordinary required-field coverage is sufficient. Entity-specific "
                 "search is built into the complete-row controller. If a search probe template is needed, the "
                 "only placeholders are {terminology}, {geography}, {temporal}, and {attributes}."
-            ) + (" This revision requires a non-null top-level collection_policy with max_rounds and max_requests. "
+            ) + (" Return null for collection_policy at this stage. The adaptation pass selects it using the "
+                 "validated demonstration cases." if not owns_policy else
+                 " This revision requires a non-null top-level collection_policy with max_rounds and max_requests. "
                  "The scientist supplies the numeric quota at each launch through the collection interface. "
                  "Keep the quota out of the scientific task schema." if self.require_policy else ""),
             "budget": ExecutionBudget(timeout_seconds=self.timeout),
@@ -229,10 +245,7 @@ class DesignerBackend(ReasoningBackend):
         if result.status is ReasoningStatus.SUCCEEDED and result.structured_output is not None:
             payload = result.structured_output
             if payload["collection_policy"] is not None:
-                policy = CompleteRowCollectionPolicy.model_validate(payload["collection_policy"])
-                if self.policy is not None and self.policy != policy:
-                    raise ValueError("Formulation and adaptation proposed conflicting collection limits.")
-                self.policy = policy
+                self.policy = CompleteRowCollectionPolicy.model_validate(payload["collection_policy"])
             return result.model_copy(update={"structured_output": payload[field]})
         return result
 
@@ -273,6 +286,10 @@ def _apply_policy(package: ProjectPackage, policy: CompleteRowCollectionPolicy |
     conflicting = {item.input_path for item in package.task_variables if item.input_path in launch_fields}
     if conflicting:
         raise ValueError("Move collection launch controls out of scientific task parameters: " + ", ".join(sorted(conflicting)))
+    if not policy.completion_rules and (coverage := package.coverage_objective) is not None:
+        policy = policy.model_copy(update={"completion_rules": (TaskCompletionRule(
+            required_fields=coverage.required_attributes, any_of=coverage.entity_evidence_alternatives,
+        ),)})
     declared = tuple(dict.fromkeys((*package.required_capabilities, "information_discovery", "information_acquisition")))
     return ProjectPackage.model_validate({**package.model_dump(), "required_capabilities": declared,
                                          "collection_policy": policy})
@@ -286,6 +303,7 @@ def run_design_review(
     development_suite: tuple[DevelopmentSuite, Path | bytes] | None = None,
     research_scope: PublicResearchScope | None = None,
     research_refresh_of: str | None = None,
+    policy_owner: Literal["formulation", "adaptation"] = "formulation",
 ) -> InitializationOutcome:
     from hikari.adaptation.single_pass import AdaptationError
     from hikari.initialization.formulation import FormulationError
@@ -348,8 +366,9 @@ def run_design_review(
                  "follow-up when scientifically needed. Identify gaps in the failure behavior. Use only listed "
                  "capabilities and source identifiers. Complete-row collection and retry limits are controller "
                  "configuration, not capability identifiers. Use distinct check IDs across all modules. "
-                 "Set collection_requirement to complete_rows when the reviewed brief requires finding multiple fields "
-                 "for distinct entities and repeating discovery until a complete-row quota or a stopping condition. "
+                 "Set collection_requirement to complete_rows when discovery must assemble multiple cited fields "
+                 "or alternative evidence sets for an entity and incomplete evidence can require follow-up. "
+                 "Propose a partial-result check even if the brief never mentions a loop. "
                  "Ground required checks in the scientific brief. Do not invent a same-source restriction, file-format "
                  "requirement, scientific tolerance, or other policy. Frame unstated methods as proposals. "
                  "Complete domain_summary with domain-specific meanings, authoritative publisher types and evidence traps. "
@@ -400,6 +419,10 @@ def run_design_review(
     if regional_policy is not None and route == "local":
         research_blockers.append("Regional discovery needs an approved replay or live discovery route.")
     trace["research_blockers"] = research_blockers
+    output_fields = brief.intent.output_design.fields if brief.intent.output_design else ()
+    requires_collection = route != "local" and (
+        methods.collection_requirement == "complete_rows" or sum(field.required is True for field in output_fields) > 1
+    )
     previous = previous_compiled = None
     outcome = None
     previous_basis = None
@@ -412,8 +435,8 @@ def run_design_review(
                                              "domain_research": trace.get("domain_research"),
                                              "regional_discovery_policy": regional_policy.model_dump(mode="json") if regional_policy else None},
                                    timeout=brief.intent.limits.timeout_seconds,
-                                   require_policy=brief.intent.require_complete_rows or bool(
-                                       number and route != "local" and methods.collection_requirement == "complete_rows"))
+                                   require_policy=brief.intent.require_complete_rows or bool(number and requires_collection),
+                                   policy_owner=policy_owner)
         attempt = {"number": number + 1, "designer_calls": designer.calls}
         trace["attempts"].append(attempt)
         save()
@@ -450,8 +473,8 @@ def run_design_review(
         (output / f"candidate-attempt-{number + 1}.json").write_text(json.dumps({
             "kind": "unreviewed_design_attempt", "candidate": package.model_dump(mode="json"),
         }, indent=2, ensure_ascii=False), encoding="utf-8")
-        if methods.collection_requirement == "complete_rows" and package.collection_policy is None:
-            compiled["blockers"].append("The methods sheets require complete-row follow-up, but no typed collection policy compiled.")
+        if requires_collection and package.collection_policy is None:
+            compiled["blockers"].append("The task requires complete-row follow-up, but no typed collection policy compiled.")
         if attempt.get("configuration_blocker"):
             compiled["blockers"].append(attempt["configuration_blocker"])
         compiled["blockers"].extend(research_blockers)

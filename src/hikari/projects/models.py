@@ -8,20 +8,23 @@ from typing import Any, Literal
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from hikari.core.contracts import AgentDefinition, IDENTIFIER_PATTERN
 from hikari.core.capabilities import KNOWN_CAPABILITIES
 from hikari.coverage.models import CoverageObjective
+from hikari.demonstrations.coverage import SCOPE_KEY, DemonstrationScope
 from hikari.discovery.regional import RegionalDiscoveryPolicy
 from hikari.discovery.service import SearchProbePolicy
 from hikari.geocoding.assessment import LocationScope
+from hikari.projects.output_design import OUTPUT_DESIGN_KEY
 from hikari.resolution.models import EntityCandidate, Polygon
 from hikari.transformations.models import DeclarativeRule
 from hikari.validation.models import ScientificValidationPolicy
 from hikari.multilingual.models import LanguageTag
 
 INDUCTION_REVIEW_KEY = "induction_design_review"
+COVERAGE_MINIMUM_FROM_FIELDS = "coverage_minimum_from_fields"
 
 
 class ProjectModel(BaseModel):
@@ -187,11 +190,47 @@ class LocationResolutionPolicy(ProjectModel):
     max_lookups: int = Field(default=1, ge=1, le=10)
 
 
+class TaskCompletionRule(ProjectModel):
+    """Evidence fields that complete one entity for a demonstrated task binding."""
+
+    case_values: tuple[str, ...] = Field(default=(), max_length=2)
+    required_fields: tuple[str, ...] = Field(default=(), max_length=24)
+    any_of: tuple[tuple[str, ...], ...] = Field(default=(), max_length=12)
+
+    @model_validator(mode="after")
+    def validate_fields(self) -> TaskCompletionRule:
+        if not (self.required_fields or self.any_of) or any(
+            not group or len(group) > 24 or len(set(group)) != len(group) or any(not name.strip() for name in group)
+            for group in (self.any_of + ((self.required_fields,) if self.required_fields else ()))
+        ):
+            raise ValueError("Completion rules need nonempty sets of distinct scientific fields.")
+        if len({frozenset(group) for group in self.any_of}) != len(self.any_of):
+            raise ValueError("Alternative evidence sets must be distinct.")
+        return self
+
+    def apply(self, objective: CoverageObjective, *, derive_minimum: bool = False) -> CoverageObjective:
+        minimum = objective.minimum_supported_observations
+        if derive_minimum and minimum:
+            minimum = min(len(set(self.required_fields).union(group)) for group in self.any_of or ((),))
+        return objective.model_copy(update={
+            "required_attributes": self.required_fields, "entity_evidence_alternatives": self.any_of,
+            "minimum_supported_observations": minimum,
+        })
+
+
 class CompleteRowCollectionPolicy(ProjectModel):
     """Reviewed discovery limits for runs that fill required fields per entity."""
 
     max_rounds: int = Field(ge=2, le=4, strict=True)
     max_requests: int = Field(ge=4, le=10, strict=True)
+    completion_rules: tuple[TaskCompletionRule, ...] = Field(default=(), max_length=24)
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler):
+        payload = handler(self)
+        if not self.completion_rules:
+            payload.pop("completion_rules", None)
+        return payload
 
 
 class ProjectPackage(ProjectModel):
@@ -232,6 +271,21 @@ class ProjectPackage(ProjectModel):
     def has_provisional_induced_rules(self) -> bool:
         return any(item.confirmed_by is None for item in self.induced_scientific_rules)
 
+    def coverage_for_task(self, parameters: dict[str, Any]) -> CoverageObjective | None:
+        objective = self.coverage_objective
+        rules = self.collection_policy.completion_rules if self.collection_policy else ()
+        if objective is None or not rules:
+            return objective
+        derive_minimum = self.extensions.get("initialization", {}).get(COVERAGE_MINIMUM_FROM_FIELDS) is True
+        if not rules[0].case_values:
+            return rules[0].apply(objective, derive_minimum=derive_minimum)
+        scope = DemonstrationScope.model_validate(self.extensions[SCOPE_KEY])
+        values = tuple(parameters.get(field) for field in scope.fields)
+        rule = next((item for item in rules if item.case_values == values), None)
+        if rule is None:
+            raise ValueError("Select a demonstrated task case with a reviewed completion rule.")
+        return rule.apply(objective, derive_minimum=derive_minimum)
+
     @model_validator(mode="after")
     def validate_contract(self) -> ProjectPackage:
         invalid_capabilities = [
@@ -259,9 +313,29 @@ class ProjectPackage(ProjectModel):
         declared = set(self.required_capabilities)
         if self.collection_policy is not None and (
             not {"information_discovery", "information_acquisition", "coverage_assessment"} <= declared
-            or self.coverage_objective is None or not self.coverage_objective.required_attributes
+            or self.coverage_objective is None
+            or not (self.coverage_objective.required_attributes or self.coverage_objective.entity_evidence_alternatives
+                    or self.collection_policy.completion_rules)
         ):
             raise ValueError("Complete-row collection requires discovery, acquisition and required coverage fields.")
+        if self.collection_policy is not None and self.collection_policy.completion_rules:
+            rules = self.collection_policy.completion_rules
+            values = {rule.case_values for rule in rules}
+            if values != {()} or len(rules) != 1:
+                scope_data = self.extensions.get(SCOPE_KEY)
+                if not scope_data:
+                    raise ValueError("Case completion rules require a demonstrated task scope.")
+                scope = DemonstrationScope.model_validate(scope_data)
+                if values != {case.values for case in scope.cases} or len(values) != len(rules):
+                    raise ValueError("Supply exactly one completion rule for each demonstrated task case.")
+            fields = set(self.output_schema.get("properties", {}))
+            confirmed = self.extensions.get(OUTPUT_DESIGN_KEY, {}).get("fields", [])
+            mandatory = {field["name"] for field in confirmed if field.get("required") is True}
+            optional = {field["name"] for field in confirmed if field.get("required") is False}
+            for rule in rules:
+                used = set(rule.required_fields).union(*rule.any_of)
+                if used - fields or used & optional or not mandatory <= set(rule.required_fields):
+                    raise ValueError("Completion rules must use declared fields and preserve confirmed required and optional fields.")
         if self.location_resolution_policy is not None and not {
             "geocoding", "evidence_extraction", "scientific_validation"
         } <= declared:

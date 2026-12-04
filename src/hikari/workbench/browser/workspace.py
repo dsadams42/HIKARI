@@ -942,12 +942,14 @@ class Workspace:
             rejected = sum(status is ReviewStatus.REJECTED for status in statuses.values())
             candidates = [item for item in observations
                           if statuses[item.observation_id] not in {ReviewStatus.REJECTED, ReviewStatus.CORRECTED}]
-            tally = {"counting_unit": counting_unit, "target": target}
-            verified = assess_pilot_runs(app, package.coverage_objective, run_ids, accepted_only=True, **tally)
+            tally = {"counting_unit": counting_unit, "target": target,
+                     "require_compatible_scope": bool(package.collection_policy and package.collection_policy.completion_rules)}
+            coverage = package.coverage_for_task(runs[0].workflow.task.parameters)
+            verified = assess_pilot_runs(app, coverage, run_ids, accepted_only=True, **tally)
             accepted = verified.count
             verified_policy = verified.policy_satisfied
             coverage_gaps = tuple(item.description for item in verified.gaps)
-            cited = assess_pilot_runs(app, package.coverage_objective, run_ids, **tally).count
+            cited = assess_pilot_runs(app, coverage, run_ids, **tally).count
             entity_count = len({item.entity_id for item in candidates})
             remaining = sum(len(app.review.unreviewed_observation_ids(run_id)) for run_id in run_ids)
             pending = tuple(run.run_id for run in runs if (review := run.operations.get("human-review"))

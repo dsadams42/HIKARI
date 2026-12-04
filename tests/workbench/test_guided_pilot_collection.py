@@ -208,7 +208,11 @@ def test_workbench_revised_design_controls_the_pilot_counting_and_limits(browser
     review = current["candidate_workflow_review"]
     assert review["status"] == "ready_for_review"
     assert review["induction_design_review"]["attempts"][0]["review"]["checks"][0]["disposition"] == "revision"
-    assert review["collection_policy"] == {"max_rounds": 3, "max_requests": 8}
+    assert review["collection_policy"] == {"max_rounds": 3, "max_requests": 8, "completion_rules": [
+        {"case_values": [], "required_fields": ["temperature"], "any_of": []},
+    ]}
+    completion, = review["completion_rules"]
+    assert completion["verification"]["partial"]["next_search_fields"] == ["temperature"]
     assert review["execution_policies"]["coverage_objective"]["required_attributes"] == ["temperature"]
     if fit_drafts:
         first, final = review["induction_design_review"]["attempts"]

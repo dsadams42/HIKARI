@@ -71,6 +71,10 @@
   Chat plan edits use the existing ordered dependency graph. Guided pilot and recurring
   collection share the repeated acquisition controller under different approval scopes.
   A planned calculation without a valid executable rule still blocks approval.
+  The completion-rule preview uses example evidence to check gap targeting.
+  Search quality and scientific interpretation still need authorized replay
+  or pilot evidence. The rule can express cited fields and alternative sets.
+  Conditional calculations still need their own supported, reviewed policy.
 - Audit, acquisition briefs, boundary comparison and feasibility reporting have
   operator contracts. Automatic execution of these reports from a compiled
   guided package is unavailable. The compiler surfaces that gap before launch.

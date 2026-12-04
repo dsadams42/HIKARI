@@ -1,5 +1,17 @@
 # HIKARI Development Log
 
+## 2026-12-04 — Task completion and evidence follow-up
+
+- Guided induction proposes cited completion fields and optional alternative
+  sets. Where demonstrated task bindings need different fields, one collection
+  workflow selects the corresponding rule.
+- The workflow review checks a partial example using the actual evidence table
+  and shows what is retained and what drives the next search. Replays record
+  their actual targeted fields and completed rows by round.
+- Verified the water-quality and product-inventory cases with synthetic replay.
+  The product case covers first-round completion, targeted follow-up, and a
+  budgeted stop that retains a partial result.
+
 ## 2026-12-04 — Counterexample-guided induction
 
 - Guided web-collection drafts can run an optional frozen development suite before scientist review. The local scorer checks scientific values, units, citations, abstention, and stopping. A fresh critic diagnoses failed cases and the designer receives only the failure summary and critique. Every executable revision reruns the suite.

@@ -199,6 +199,7 @@ def build_guided_workflow(
             current_scope=lambda: engine.assert_current_transfer_scope(session),
             design_replay=design_replay, development_suite=development_suite, research_scope=research_scope,
             research_refresh_of=package_digest(refresh_parent.package) if refresh_parent else None,
+            policy_owner="adaptation" if collection is not None else "formulation",
         )
     else:
         if research_provider is not None or design_replay is not None or research_scope is not None:

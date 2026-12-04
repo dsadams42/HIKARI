@@ -35,7 +35,8 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                   methods_provider=None, design_replay=None, objective_text=None, premature_clearance=False,
                   confirm_fields=False, review_options=None, unresolved_across_revisions=False,
                   development_suite=None, observe_request=lambda request: None,
-                  extraction=station_extraction, methods_require_collection=True, evidence_route='replay'):
+                  extraction=station_extraction, methods_require_collection=True, evidence_route='replay',
+                  scoped=False):
     calls = []
 
     def respond(request):
@@ -112,7 +113,31 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                                                   'tradeoffs': ['Lower row coverage.']}],
                     'required_capabilities': ['evidence_extraction', 'entity_resolution'],
                 },
-                'collection_policy': {'max_rounds': 3, 'max_requests': 8} if needs_follow_up and not unchanged else None,
+                'collection_policy': {'max_rounds': 3, 'max_requests': 8}
+                if needs_follow_up and not unchanged and not scoped else None,
+            }
+        if identifier.startswith('adapt-') and scoped:
+            assert len(request.context['demonstrations']) == 2
+            methods = request.context['reviewed_induction']
+            return {
+                'adaptation': {
+                    'project_summary': 'Collect readings by survey type.',
+                    'scientific_objective': 'Collect the cited reading for the requested survey.',
+                    'entity_types': ['station'],
+                    'attribute_definitions': [{'name': field, 'description': field}
+                                              for field in ('temperature', 'conductance')],
+                    'knowledge_assertions': [],
+                    'task_variables': [{'input_path': 'survey', 'description': 'Survey type.', 'data_type': 'string'}],
+                    'conditional_requirements': [], 'unresolved_requirements': [],
+                    'required_capabilities': ['evidence_extraction', 'entity_resolution'],
+                    'additional_capability_gaps': [],
+                },
+                'collection_policy': {
+                    'max_rounds': 3, 'max_requests': 8, 'completion_rules': [
+                        {'case_values': ['thermal'], 'required_fields': ['temperature']},
+                        {'case_values': ['chemical'], 'any_of': [['conductance']]},
+                    ],
+                } if methods['previous_review'] else None,
             }
         if identifier.startswith(('extract-', 'semantic-validation-')):
             return extraction(request)
@@ -122,6 +147,18 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
     engine = Elicitation(tmp_path / 'intake', backend)
     session = engine.start(IntakeInput(project_id='stations', workflow_id='readings',
         objective=objective_text or 'Collect complete temperature and conductance rows from station reports.'))
+    if scoped:
+        from hikari.initialization.elicitation_models import IntakeResource
+
+        for survey, field, value in (('thermal', 'temperature', 12), ('chemical', 'conductance', 65)):
+            for role, name, content in (
+                ('historical_input', f'{survey}.json', json.dumps({'survey': survey}).encode()),
+                ('historical_output', f'{survey}.csv', f'{field}\n{value}\n'.encode()),
+            ):
+                session = engine.attach(session.session_id, IntakeResource(
+                    name=name, roles=(role,), pair=survey, transfer_allowed=True,
+                ), content)
+        session = engine.set_example_scope(session.session_id, ('survey',), revision=session.revision)
     session = engine.advance(session.session_id, authorized=True)
     if confirm_fields:
         from hikari.projects.output_design import OutputDesign
@@ -160,6 +197,11 @@ def test_research_precedes_design_and_review_revises_the_compiled_candidate(tmp_
     assert trace['status'] == 'ready_for_scientist'
     assert [item['compiled']['collection_policy'] is not None for item in trace['attempts']] == [False, True]
     review = review_candidate_workflow(package)
+    completion, = review["completion_rules"]
+    assert completion["required_fields"] == ["temperature", "conductance"]
+    assert completion["verification"]["status"] == "verified_controller"
+    assert completion["verification"]["partial"]["missing"] == ["conductance"]
+    assert completion["verification"]["complete"]["counts_toward_target"]
     assert require_candidate_workflow_review(package, review['digest'])
     changed = package.model_copy(update={'objective': 'An unrelated objective.'})
     with pytest.raises(ValueError, match='stale'):
@@ -191,6 +233,9 @@ def test_induction_rehearses_each_draft_and_exposes_real_results_to_critique(tmp
     assert [value['attribute'] for value in before['draft_observations']] == ['temperature']
     assert after['stop_reason'] == 'row_quota_reached' and after['matches_expectation']
     assert after['complete_rows'] == 1 and len(after['rounds']) == 2
+    assert [item['complete_rows'] for item in after['rounds']] == [0, 1]
+    assert after['rounds'][1]['target_entity'] == 'Station Cedar'
+    assert after['rounds'][1]['targeted_fields'] == ['conductance']
 
 
 def test_method_requirement_blocks_a_positive_review_without_a_compiled_policy(tmp_path):

@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from hikari.coverage.models import CoverageGap, CoverageGapKind, CoverageObjective, CoverageRecord
-from hikari.discovery.service import EntityDiscoveryTarget
+from hikari.discovery.service import DiscoveryObjective, EntityDiscoveryTarget
 from hikari.discovery.terminology import contains_phrase, normalized_text
 from hikari.evidence.models import Observation
 from hikari.projects.loader import package_content_digest
@@ -20,6 +20,18 @@ def public_search_text(value: str) -> bool:
         value and len(value) <= 160 and re.fullmatch(r"[\w .,()'’%\-]+", value)
         and not re.search(r"\b(?:AND|OR|NOT)\b", value)
     )
+
+
+def target_table_gap(
+    objective: DiscoveryObjective, target: EntityDiscoveryTarget, gap: CoverageGap,
+) -> DiscoveryObjective:
+    attributes = gap.missing_attribute_ids or ((gap.attribute_id,) if gap.attribute_id else ())
+    return objective.model_copy(update={
+        "entity_target": target,
+        "terminology": tuple(attribute.replace("_", " ") for attribute in attributes) or objective.terminology,
+        "geographic_constraints": tuple(dict.fromkeys((*objective.geographic_constraints, *target.identity_context.values()))),
+        "required_attributes": attributes,
+    })
 
 
 def identify_search_row(
@@ -232,11 +244,22 @@ def build_search_table(
                 supporting_observation_ids=tuple(item.observation_id for item in supporting),
                 evidence_fragment_ids=fragments, source_family_ids=families,
             )
-        alternative = min(alternatives, key=lambda fields: sum(cells[field].status != "supported" for field in fields))
-        required = set(objective.required_attributes) | set(alternative)
+        scopes_by_field = {
+            field: {(item.geographic_unit, item.temporal_period) for item in by_pair[(entity_id, field)]
+                    if item.observation_id in cell.supporting_observation_ids}
+            for field, cell in cells.items() if cell.status == "supported"
+        }
+
+        def alternative_priority(fields: set[str]) -> tuple[bool, bool, int, int]:
+            scopes = set().union(*(scopes_by_field.get(field, ()) for field in fields))
+            missing = [cells[field] for field in fields if cells[field].status != "supported"]
+            searched = sum(cell.searched for cell in missing)
+            return len(scopes) > 1, bool(missing) and searched == len(missing), len(missing), searched
+
+        required = min((set(objective.required_attributes).union(alternative) for alternative in alternatives),
+                       key=alternative_priority)
         supported_fields = [field for field in required if cells[field].status == "supported"]
-        scopes = {(item.geographic_unit, item.temporal_period) for field in supported_fields
-                  for item in by_pair[(entity_id, field)] if item.observation_id in cells[field].supporting_observation_ids}
+        scopes = set().union(*(scopes_by_field[field] for field in supported_fields))
         if len(scopes) > 1:
             for field in supported_fields:
                 cells[field] = cells[field].model_copy(update={"status": "conflicting", "value": None, "unit": None})

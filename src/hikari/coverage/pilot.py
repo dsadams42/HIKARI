@@ -45,6 +45,7 @@ def assess_pilot_coverage(
     reviewed_observation_ids: Collection[str] = (),
     derivation_input_attributes: Mapping[str, tuple[str, ...]] | None = None,
     spatial_resolution_statuses: Mapping[str, SpatialStatus] | None = None,
+    require_compatible_scope: bool = False,
 ) -> PilotCoverage:
     """Count eligible entity rows or attribute claims within a common scientific scope.
 
@@ -149,6 +150,20 @@ def assess_pilot_coverage(
             continue
         if supported:
             eligible_fields = required.union(*matching) or supported.keys()
+            if require_compatible_scope:
+                compatible = tuple(fields for fields in (
+                    required.union(group) for group in matching or (set(),)
+                ) if len({(supported[field].geographic_unit, supported[field].temporal_period)
+                          for field in fields}) <= 1)
+                if not compatible:
+                    gaps.append(_gap(
+                        CoverageGapKind.CONFLICTING_EVIDENCE, 100, f"{entity}:scope",
+                        f"The cited fields for {entity} do not share a geographic and temporal scope.",
+                        f"Find an evidence-complete set for {entity} within one scope.",
+                        entity=entity,
+                    ))
+                    continue
+                eligible_fields = set().union(*compatible) or eligible_fields
             counted_claims.extend(supported[field].observation_id for field in sorted(eligible_fields))
             records.extend(supported.values())
             complete_rows += 1

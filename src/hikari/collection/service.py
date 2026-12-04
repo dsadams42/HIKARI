@@ -28,12 +28,12 @@ from hikari.collection.models import (
 )
 from hikari.collection.pilot import assess_pilot_runs
 from hikari.collection.planning import PlanningObservation, plan_follow_up
-from hikari.collection.search_table import SearchTable, build_search_table
+from hikari.collection.search_table import SearchTable, build_search_table, target_table_gap
 from hikari.collection.store import CollectionStore
 from hikari.collection.working_state import WorkingObservationSet
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import ExecutionBudget
-from hikari.coverage.models import CoverageGap, CoverageGapKind, CoverageRecord, CoverageReport
+from hikari.coverage.models import CoverageGap, CoverageGapKind, CoverageObjective, CoverageRecord, CoverageReport
 from hikari.coverage.pilot import PilotCountingUnit
 from hikari.coverage.service import CoverageService
 from hikari.coverage.spatial import SpatialCoveragePlanner
@@ -87,7 +87,8 @@ class CollectionCoordinator:
             raise ValueError(" ".join(errors))
         if package.regional_discovery_policy is not None:
             objective = package.regional_discovery_policy.apply(task.parameters, objective)
-        if package.coverage_objective is None:
+        coverage = package.coverage_for_task(task.parameters)
+        if coverage is None:
             raise ValueError("repeated collection requires a project coverage objective")
         if policy := package.collection_policy:
             if not 2 <= budget.max_rounds <= policy.max_rounds or budget.max_acquisition_requests > policy.max_requests:
@@ -99,10 +100,12 @@ class CollectionCoordinator:
             if row_quota is None:
                 raise ValueError("The complete-row collection policy requires a task-level row target.")
             table_as_search = True
+            if policy.completion_rules:
+                initial_fields = coverage.required_attributes or coverage.entity_evidence_alternatives[0]
+                objective = objective.model_copy(update={"required_attributes": initial_fields})
         if row_quota is not None and not table_as_search:
             raise ValueError("A complete-row quota requires Table-as-Search.")
-        if table_as_search and not (package.coverage_objective.required_attributes
-                                    or package.coverage_objective.entity_evidence_alternatives):
+        if table_as_search and not (coverage.required_attributes or coverage.entity_evidence_alternatives):
             raise ValueError("Table-as-Search requires approved coverage fields or evidence alternatives.")
         if table_as_search and objective.entity_target is not None:
             raise ValueError("Table-as-Search derives follow-up targets from recorded evidence.")
@@ -233,6 +236,9 @@ class CollectionCoordinator:
         current = run.model_copy(
             update={"state": CollectionRunState.RUNNING, "updated_at": _now()}
         )
+        coverage = package.coverage_for_task(run.task.parameters)
+        if coverage is None:
+            raise ValueError("collection package has no coverage objective")
         self.store.save(current)
         requires_geocoding = package.location_resolution_policy is not None
         for _ in range(permitted):
@@ -403,16 +409,17 @@ class CollectionCoordinator:
                 attempted.update((gap.entity_id, attribute) for gap in targeted if gap.entity_id is not None
                                  for attribute in gap.missing_attribute_ids or ((gap.attribute_id,) if gap.attribute_id else ()))
             report, has_new_evidence, search_table = self._coverage_for_run_ids(
-                package, coverage_run_ids, excluded_ids=set(working_state.revalidation_required_ids),
+                package, coverage, coverage_run_ids, excluded_ids=set(working_state.revalidation_required_ids),
                 working=working if current.table_as_search else None, attempted=frozenset(attempted),
                 row_quota=current.row_quota,
             )
             pilot_count = None
             if pilot := current.reviewed_pilot:
                 assessed = assess_pilot_runs(
-                    self.application, package.coverage_objective, coverage_run_ids,
+                    self.application, coverage, coverage_run_ids,
                     counting_unit=pilot.counting_unit, target=pilot.target,
                     excluded_ids=set(working_state.revalidation_required_ids),
+                    require_compatible_scope=bool(package.collection_policy and package.collection_policy.completion_rules),
                 )
                 pilot_count = assessed.count
                 if current.table_as_search:
@@ -421,7 +428,7 @@ class CollectionCoordinator:
                                                         "gaps": tuple(gaps.values())})
                 else:
                     report = report.model_copy(update={"satisfied": assessed.satisfied, "gaps": assessed.gaps})
-            table_progress = search_table is not None and search_table.advanced(prior_table, package.coverage_objective)
+            table_progress = search_table is not None and search_table.advanced(prior_table, coverage)
             collection_round = CollectionRound(
                 round_number=round_number,
                 workflow_run_id=workflow_run_id if workflow is not None else None,
@@ -500,7 +507,7 @@ class CollectionCoordinator:
             if failure is not None:
                 return self._stop(current, CollectionRunState.FAILED, "workflow_failure", error=failure.error)
             quota = current.row_quota_progress
-            fixed_entities = set(package.coverage_objective.required_entities)
+            fixed_entities = set(coverage.required_entities)
             if quota is not None and quota.shortfall and fixed_entities and quota.complete_rows == len(fixed_entities):
                 return self._stop(current, CollectionRunState.NO_NEW_INFORMATION, "row_quota_scope_exhausted")
             if report.satisfied:
@@ -584,14 +591,7 @@ class CollectionCoordinator:
         gap = gaps[0]
         target = next(row.identity for row in table.rows if row.entity_id == gap.entity_id)
         assert target is not None
-        attributes = gap.missing_attribute_ids or ((gap.attribute_id,) if gap.attribute_id else ())
-        terms = tuple(attribute.replace("_", " ") for attribute in attributes)
-        return objective.model_copy(update={
-            "entity_target": target,
-            "terminology": terms or base.terminology,
-            "geographic_constraints": tuple(dict.fromkeys((*objective.geographic_constraints, *target.identity_context.values()))),
-            "required_attributes": attributes,
-        })
+        return target_table_gap(objective, target, gap)
 
     @staticmethod
     def _select_table_gaps(table: SearchTable, report: CoverageReport, stalled: set[str]) -> tuple[CoverageGap, ...]:
@@ -746,14 +746,11 @@ class CollectionCoordinator:
         )
 
     def _coverage_for_run_ids(
-        self, package: ProjectPackage, run_ids: tuple[str, ...], *, excluded_ids: set[str],
+        self, package: ProjectPackage, objective: CoverageObjective, run_ids: tuple[str, ...], *, excluded_ids: set[str],
         working: WorkingObservationSet | None = None,
         attempted: frozenset[tuple[str, str]] = frozenset(),
         row_quota: int | None = None,
     ) -> tuple[CoverageReport, bool, SearchTable | None]:
-        objective = package.coverage_objective
-        if objective is None:
-            raise ValueError("collection package has no coverage objective")
         digest = package_content_digest(package_document(package))
         records: dict[str, CoverageRecord] = {}
         has_new_evidence = False

@@ -110,6 +110,7 @@ The [readiness assessment](docs/experimental_readiness_sprint.md) maps the audit
 - [x] Surface blocked preparation and live-pilot decisions in Chat. Require a change or explicit revision direction before checking the same plan through preparation.
 - [x] Verify and apply workflow graph revisions proposed in Chat before rebuilding the compiled draft.
 - [x] Reconcile unplanned calculation capabilities with the verified graph and executable calculation rules.
+- [x] Propose task-specific completion rules during reviewed induction and verify bounded follow-up in water-quality and product-inventory replay.
 - [x] Clear the guided pilot approval blockers and verify bounded follow-up discovery in synthetic replay. See the [blocker handoff](docs/guided_pilot_blockers.md).
   - [x] Enforce registered scientific capabilities for proposals and retain human review as built-in control. Preserve unsupported needs as visible feasibility findings.
   - [x] Bind rule citations to validated historical pairs and authorized context references. Preserve tentative scientific authority and historical candidate lineage.

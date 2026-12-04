@@ -20,6 +20,7 @@ def assess_pilot_runs(
     application: ResearchApplication, objective: CoverageObjective | None, run_ids: tuple[str, ...], *,
     counting_unit: PilotCountingUnit, target: int, accepted_only: bool = False,
     excluded_ids: Collection[str] = (),
+    require_compatible_scope: bool = False,
 ) -> PilotCoverage:
     repository = application.repository
     observations = []
@@ -67,4 +68,5 @@ def assess_pilot_runs(
         objective, observations, counting_unit=counting_unit, fragments=fragments, artifacts=artifacts, target=target,
         reviewed_observation_ids=reviewed_ids, derivation_input_attributes=derivations,
         spatial_resolution_statuses=spatial,
+        require_compatible_scope=require_compatible_scope,
     )
