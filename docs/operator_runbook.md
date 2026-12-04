@@ -794,3 +794,47 @@ for review.
 
 Follow [`oasis_demonstration_onboarding.md`](oasis_demonstration_onboarding.md). Supply paired historical JSON configurations and CSV outputs plus optional context. Keep development and independent references separate. Do not manually build an ontology or HIKARI workflow, and do not provide real materials until their external-processing authorization is established.
 
+### Prepare claim-linked historical sources
+
+If historical output rows contain `source_url` or `source_urls`, prepare portable source
+packets before adaptation:
+
+```powershell
+uv run hikari review-demonstration-sources `
+  --workspace runs/historical-source-review `
+  --demonstrations PATH_TO_DEMONSTRATIONS `
+  --format-hint auto `
+  --prepare-only
+```
+
+This writes `evidence/source-manifest.json` and
+`evidence/source-evidence-index.json` beside each pair. The structured-evidence adapter additionally
+maps facility identity, direct or component argument, value, unit, quote, QAQC status,
+and all cited URLs from `raw-harvest-evidence.json`. Inspect the reported sourced-row and
+indexed-row counts; they should match before adaptation.
+
+To recheck the exact cited public URLs through the authenticated Codex CLI, add explicit
+authorization and cumulative limits:
+
+```powershell
+uv run hikari review-demonstration-sources `
+  --workspace runs/historical-source-review `
+  --demonstrations PATH_TO_DEMONSTRATIONS `
+  --authorize-codex-web `
+  --max-acquisition-requests 50 `
+  --max-acquisition-results 100 `
+  --max-acquisition-bytes 25000000
+```
+
+The browser exposes the same operation under **Historical source review** after complete
+historical pairs are selected. Live review is off by default. It requires its own
+authorization and shows the request, result, and byte budgets before launch. Codex-web
+content is model-mediated provisional evidence requiring human review. It is stored as a
+current recheck below `evidence/source_artifacts/`; it does not overwrite or impersonate
+the original historical source. An inaccessible URL remains visible as a review result.
+Moved-source search is bounded to one attempt when enabled.
+
+Firecrawl is not yet selected by this command. A future Firecrawl provider must satisfy
+the same acquisition and source-review interfaces, retain explicit credentials and
+transfer authorization, and preserve the same fidelity distinctions.
+

@@ -86,7 +86,7 @@ def _read_rows(path: Path) -> list[dict[str, str]]:
         ]
 
 
-def _read_oasis_evidence(folder: Path) -> dict[str, Any] | None:
+def _read_structured_evidence(folder: Path) -> dict[str, Any] | None:
     path = folder / "evidence" / "raw-harvest-evidence.json"
     if not path.is_file():
         return None
@@ -102,7 +102,9 @@ def _facility_name(entry: dict[str, Any]) -> str:
     return str(location.get("facility_name", "")) if isinstance(location, dict) else ""
 
 
-def _oasis_entries(raw: dict[str, Any], uri: str, facility_name: str) -> tuple[dict[str, Any], ...]:
+def _structured_entries(
+    raw: dict[str, Any], uri: str, facility_name: str
+) -> tuple[dict[str, Any], ...]:
     values: list[dict[str, Any]] = []
     for group in ("occupancy_leads", "component_leads", "allocated_component_leads"):
         entries = raw.get(group, [])
@@ -172,12 +174,12 @@ def _generic_claim(row: dict[str, str], uri: str, source_id: str) -> HistoricalC
     )
 
 
-def _oasis_claims(
+def _structured_claims(
     row: dict[str, str], uri: str, source_id: str, raw: dict[str, Any]
 ) -> tuple[HistoricalClaimLink, ...]:
     observation_id = row.get("item_id") or row.get("row_id") or _identifier("row", uri)
     results: list[HistoricalClaimLink] = []
-    for entry in _oasis_entries(raw, uri, row.get("facility_name", "")):
+    for entry in _structured_entries(raw, uri, row.get("facility_name", "")):
         quote = str(entry.get("evidence_quote") or "") or None
         occupancy = entry.get("occupancy_data", [])
         if isinstance(occupancy, list):
@@ -224,12 +226,12 @@ def _existing_sources(folder: Path) -> dict[str, HistoricalSource]:
 
 
 def _prepare_folder(
-    folder: Path, *, format_hint: Literal["auto", "generic", "oasis"]
+    folder: Path, *, format_hint: Literal["auto", "generic", "structured"]
 ) -> tuple[HistoricalSourcePacket, int, int, str]:
     rows = _read_rows(folder / "output.csv")
-    raw = _read_oasis_evidence(folder)
+    raw = _read_structured_evidence(folder)
     selected_format = (
-        "oasis" if format_hint == "auto" and raw is not None else format_hint
+        "structured" if format_hint == "auto" and raw is not None else format_hint
     )
     if selected_format == "auto":
         selected_format = "generic"
@@ -255,8 +257,8 @@ def _prepare_folder(
             )
             sources[source.source_id] = source
             prepared = (
-                _oasis_claims(row, uri, source.source_id, raw)
-                if selected_format == "oasis" and raw is not None
+                _structured_claims(row, uri, source.source_id, raw)
+                if selected_format == "structured" and raw is not None
                 else (_generic_claim(row, uri, source.source_id),)
             )
             for claim in prepared:
@@ -302,7 +304,7 @@ def _write_packet(folder: Path, packet: HistoricalSourcePacket) -> tuple[Path, P
 def prepare_source_packets(
     root: Path,
     *,
-    format_hint: Literal["auto", "generic", "oasis"] = "auto",
+    format_hint: Literal["auto", "generic", "structured"] = "auto",
 ) -> SourcePreparationReport:
     root = root.resolve(strict=True)
     folders = sorted(

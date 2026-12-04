@@ -1,5 +1,24 @@
 # HIKARI Development Log
 
+## 2026-12-04 — Claim-linked historical source review
+
+- Added portable source manifests, claim indexes, and content-addressed snapshots beside
+  paired demonstrations. Legacy pairs remain loadable, unsafe paths and private URLs fail
+  closed, and binary source bytes never enter adaptation prompts.
+- Added deterministic bounded source context across fields and observations. Adaptation
+  now receives source identity, citation, field, value, quote, excerpt, fidelity, and
+  review status instead of opaque artifact identifiers alone.
+- Added provider-neutral live source review with exact-URL deduplication, deterministic
+  quote location, immutable rechecks, and one optional moved-source search. Codex web is
+  explicit, budgeted, and always model-mediated provisional.
+- Added CLI preparation and browser controls. Live review remains disabled until the
+  scientist authorizes the displayed request, result, and byte budgets; the adaptation
+  model itself receives no browser capability.
+- Retrofitted the six Germany OASIS demonstrations: all 50 sourced rows produced portable
+  indexes with 163 claim links across 45 unique cited URLs. The bounded Codex-web pass
+  archived 40 provisional current snapshots and recorded five acquisition failures for
+  analyst follow-up without deleting their historical citations.
+
 ## 2026-12-04 — Counterexample-guided induction
 
 - Guided web-collection drafts can run an optional frozen development suite before scientist review. The local scorer checks scientific values, units, citations, abstention, and stopping. A fresh critic diagnoses failed cases and the designer receives only the failure summary and critique. Every executable revision reruns the suite.

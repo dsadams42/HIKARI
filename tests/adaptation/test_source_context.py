@@ -13,13 +13,12 @@ from hikari.demonstrations.models import (
     TaskInputArtifact,
     TaskOutputArtifact,
 )
+from hikari.demonstrations.profiling import profile_csv
 from hikari.demonstrations.sources import (
     HistoricalClaimLink,
     HistoricalSource,
     HistoricalSourcePacket,
 )
-from hikari.demonstrations.profiling import profile_csv
-
 
 HASH = "1" * 64
 

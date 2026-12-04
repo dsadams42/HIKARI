@@ -103,7 +103,7 @@ class HistoricalClaimLink(HistoricalSourceModel):
     observation_id: str = Field(min_length=1, max_length=300)
     field_name: str = Field(min_length=1, max_length=300)
     reported_value: Any = None
-    unit: str | None = Field(default=None, max_length=100)
+    unit: str | None = Field(default=None, max_length=300)
     supporting_quote: str | None = Field(default=None, max_length=8000)
     excerpt: str | None = Field(default=None, max_length=16000)
     source_id: str = Field(pattern=IDENTIFIER_PATTERN)

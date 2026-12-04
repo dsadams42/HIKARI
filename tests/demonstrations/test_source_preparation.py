@@ -161,11 +161,11 @@ def test_oasis_preparation_maps_direct_count_quote_value_and_group(tmp_path: Pat
         encoding="utf-8",
     )
 
-    report = prepare_source_packets(tmp_path / "project", format_hint="oasis")
+    report = prepare_source_packets(tmp_path / "project", format_hint="structured")
 
     packet = load_source_packet(folder)
     assert packet is not None
-    assert report.format_counts == {"oasis": 1}
+    assert report.format_counts == {"structured": 1}
     assert len(packet.claims) == 1
     claim = packet.claims[0]
     assert claim.observation_id == "restaurant-one"

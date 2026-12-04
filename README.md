@@ -120,6 +120,18 @@ The first technical increment provides:
 
 Phase II added paired-folder ingestion, deterministic profiling, bounded Codex-backed adaptation, knowledge ledgers, package generation, capability gaps, controlled parsing, and experimental partitions.
 
+Historical demonstrations may also carry portable source packets. A packet links each
+reported field to its cited public URL, quote, value, unit, and an optional archived
+source snapshot. HIKARI validates and stores the bytes through its existing
+content-addressed artifact store, while adaptation receives only deterministic bounded
+excerpts. Legacy JSON/CSV pairs without packets remain valid.
+
+Current public sources can be rechecked through an explicitly authorized, budgeted
+preprocessing action. Codex web is the initial provider and its returned content is
+always labeled `model_mediated_provisional`; it never replaces the historical citation
+or counts as a byte-exact historical archive. Firecrawl can later implement the same
+provider-neutral review contract without changing demonstration or adaptation schemas.
+
 Phase III adds:
 
 - a learned-package execution compiler with task-variable binding and conditional requirements;

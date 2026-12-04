@@ -6,7 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from hikari.demonstrations.ingestion import DemonstrationIngestionError, ingest_collection
+from hikari.demonstrations.ingestion import (
+    DemonstrationIngestionError,
+    ingest_collection,
+)
+from hikari.demonstrations.sources import HistoricalClaimLink
 from hikari.evidence.store import ArtifactStore
 
 
@@ -98,6 +102,17 @@ def test_legacy_pair_without_source_packet_remains_loadable(tmp_path: Path) -> N
     assert collection.demonstrations[0].source_packet is None
 
 
+def test_rejects_non_object_source_manifest_as_ingestion_error(tmp_path: Path) -> None:
+    source = tmp_path / "project"
+    folder = _write_pair(source)
+    evidence = folder / "evidence"
+    evidence.mkdir()
+    (evidence / "source-manifest.json").write_text("[]", encoding="utf-8")
+
+    with pytest.raises(DemonstrationIngestionError, match="root must be an object"):
+        ingest_collection(source, tmp_path / "internal", project_id="project")
+
+
 def test_rejects_source_snapshot_path_traversal_before_reading(tmp_path: Path) -> None:
     source = tmp_path / "project"
     folder = _write_pair(source)
@@ -164,3 +179,21 @@ def test_preserves_binary_source_bytes_without_decoding(tmp_path: Path) -> None:
     assert ArtifactStore(tmp_path / "internal" / "artifacts").read_bytes(
         packet.sources[0].artifact_id
     ) == content
+
+
+def test_historical_claim_preserves_descriptive_scientific_unit() -> None:
+    unit = (
+        "annual-average full-time equivalents of Gesundheits- und Krankenpflegerinnen "
+        "und Gesundheits- und Krankenpfleger"
+    )
+
+    claim = HistoricalClaimLink(
+        claim_id="claim-long-unit",
+        observation_id="hospital-one",
+        field_name="Nurse",
+        reported_value=334.14,
+        unit=unit,
+        source_id="source-hospital",
+    )
+
+    assert claim.unit == unit

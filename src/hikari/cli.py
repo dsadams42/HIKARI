@@ -175,7 +175,7 @@ def _parser() -> argparse.ArgumentParser:
     source_review.add_argument("--workspace", type=Path, required=True)
     source_review.add_argument("--demonstrations", type=Path, required=True)
     source_review.add_argument(
-        "--format-hint", choices=("auto", "generic", "oasis"), default="auto"
+        "--format-hint", choices=("auto", "generic", "structured"), default="auto"
     )
     source_review.add_argument("--prepare-only", action="store_true")
     source_review.add_argument("--provider", choices=("codex-web",), default="codex-web")
