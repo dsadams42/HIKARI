@@ -8,7 +8,7 @@ import json
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Self
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -39,6 +39,19 @@ class HistoricalClaimReviewStatus(StrEnum):
     NOT_LOCATED = "not_located"
     RETRIEVAL_FAILED = "retrieval_failed"
     HUMAN_REVIEW_REQUIRED = "human_review_required"
+
+
+class EvidenceRelationshipStatus(StrEnum):
+    SUPPORTED = "supported"
+    PARTIALLY_SUPPORTED = "partially_supported"
+    AMBIGUOUS = "ambiguous"
+    UNSUPPORTED = "unsupported"
+
+
+class EvidenceVerificationStatus(StrEnum):
+    UNVERIFIED = "unverified"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
 
 
 def require_public_http_uri(uri: str) -> str:
@@ -98,36 +111,129 @@ class HistoricalSource(HistoricalSourceModel):
         return self
 
 
-class HistoricalClaimLink(HistoricalSourceModel):
+class HistoricalCandidateClaim(HistoricalSourceModel):
     claim_id: str = Field(pattern=IDENTIFIER_PATTERN)
     observation_id: str = Field(min_length=1, max_length=300)
+    row_index: int = Field(ge=0)
     field_name: str = Field(min_length=1, max_length=300)
     reported_value: Any = None
     unit: str | None = Field(default=None, max_length=300)
-    supporting_quote: str | None = Field(default=None, max_length=8000)
-    excerpt: str | None = Field(default=None, max_length=16000)
-    source_id: str = Field(pattern=IDENTIFIER_PATTERN)
-    quote_located: bool | None = None
-    review_status: HistoricalClaimReviewStatus = HistoricalClaimReviewStatus.UNREVIEWED
+    value_type: str | None = Field(default=None, min_length=1, max_length=100)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class HistoricalSourcePacket(HistoricalSourceModel):
-    schema_version: int = Field(default=1, ge=1, le=1)
-    sources: tuple[HistoricalSource, ...] = ()
-    claims: tuple[HistoricalClaimLink, ...] = ()
+class HistoricalCitationScope(HistoricalSourceModel):
+    scope_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    observation_id: str = Field(min_length=1, max_length=300)
+    claim_ids: tuple[str, ...] = Field(min_length=1)
+    source_ids: tuple[str, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def references_are_complete(self) -> HistoricalSourcePacket:
+    def references_are_unique(self) -> Self:
+        if len(self.claim_ids) != len(set(self.claim_ids)):
+            raise ValueError("citation scope claim IDs must be unique")
+        if len(self.source_ids) != len(set(self.source_ids)):
+            raise ValueError("citation scope source IDs must be unique")
+        return self
+
+
+class HistoricalEvidenceLink(HistoricalSourceModel):
+    link_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    claim_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    source_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    segment_id: str | None = Field(default=None, pattern=IDENTIFIER_PATTERN)
+    supporting_quote: str | None = Field(default=None, max_length=8000)
+    excerpt: str | None = Field(default=None, max_length=16000)
+    relationship_status: EvidenceRelationshipStatus
+    verification_status: EvidenceVerificationStatus = EvidenceVerificationStatus.UNVERIFIED
+    character_start: int | None = Field(default=None, ge=0)
+    character_end: int | None = Field(default=None, ge=0)
+    value_match: bool | None = None
+    unit_match: bool | None = None
+    provider: str | None = Field(default=None, min_length=1, max_length=100)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def verified_links_are_complete(self) -> Self:
+        if (self.character_start is None) != (self.character_end is None):
+            raise ValueError("character_start and character_end must be supplied together")
+        if (
+            self.character_start is not None
+            and self.character_end is not None
+            and self.character_end < self.character_start
+        ):
+            raise ValueError("character_end must not precede character_start")
+        if self.verification_status is EvidenceVerificationStatus.VERIFIED:
+            if not self.supporting_quote or not self.supporting_quote.strip():
+                raise ValueError("verified evidence link requires a supporting quote")
+            if self.segment_id is None:
+                raise ValueError("verified evidence link requires a segment ID")
+            if self.character_start is None:
+                raise ValueError("verified evidence link requires character offsets")
+            if self.relationship_status not in {
+                EvidenceRelationshipStatus.SUPPORTED,
+                EvidenceRelationshipStatus.PARTIALLY_SUPPORTED,
+            }:
+                raise ValueError("verified evidence link must support the claim")
+        return self
+
+
+class HistoricalSourcePacket(HistoricalSourceModel):
+    schema_version: int = Field(default=2, ge=2, le=2)
+    sources: tuple[HistoricalSource, ...] = ()
+    claims: tuple[HistoricalCandidateClaim, ...] = ()
+    citation_scopes: tuple[HistoricalCitationScope, ...] = ()
+    evidence_links: tuple[HistoricalEvidenceLink, ...] = ()
+
+    @model_validator(mode="before")
+    @classmethod
+    def schema_v2_is_required(cls, value: Any) -> Any:
+        if isinstance(value, dict) and value.get("schema_version", 2) != 2:
+            raise ValueError("historical source packet schema changed; regenerate schema version 2")
+        return value
+
+    @model_validator(mode="after")
+    def references_are_complete(self) -> Self:
         source_ids = [item.source_id for item in self.sources]
         claim_ids = [item.claim_id for item in self.claims]
+        scope_ids = [item.scope_id for item in self.citation_scopes]
+        link_ids = [item.link_id for item in self.evidence_links]
         if len(source_ids) != len(set(source_ids)):
             raise ValueError("source IDs must be unique")
         if len(claim_ids) != len(set(claim_ids)):
             raise ValueError("claim IDs must be unique")
-        unknown = sorted({item.source_id for item in self.claims} - set(source_ids))
-        if unknown:
-            raise ValueError("claim references unknown source IDs: " + ", ".join(unknown))
+        if len(scope_ids) != len(set(scope_ids)):
+            raise ValueError("citation scope IDs must be unique")
+        if len(link_ids) != len(set(link_ids)):
+            raise ValueError("link IDs must be unique")
+        known_sources = set(source_ids)
+        known_claims = set(claim_ids)
+        for scope in self.citation_scopes:
+            unknown_claims = sorted(set(scope.claim_ids) - known_claims)
+            if unknown_claims:
+                raise ValueError(
+                    "citation scope references unknown claim IDs: "
+                    + ", ".join(unknown_claims)
+                )
+            unknown_sources = sorted(set(scope.source_ids) - known_sources)
+            if unknown_sources:
+                raise ValueError(
+                    "citation scope references unknown source IDs: "
+                    + ", ".join(unknown_sources)
+                )
+        allowed_pairs = {
+            (claim_id, source_id)
+            for scope in self.citation_scopes
+            for claim_id in scope.claim_ids
+            for source_id in scope.source_ids
+        }
+        for link in self.evidence_links:
+            if link.claim_id not in known_claims:
+                raise ValueError(f"evidence link references unknown claim: {link.claim_id}")
+            if link.source_id not in known_sources:
+                raise ValueError(f"evidence link references unknown source: {link.source_id}")
+            if (link.claim_id, link.source_id) not in allowed_pairs:
+                raise ValueError("evidence link falls outside the claim's citation scope")
         return self
 
 
@@ -158,12 +264,23 @@ def load_source_packet(folder: Path) -> HistoricalSourcePacket | None:
     if not manifest_path.is_file():
         raise ValueError("source-manifest.json is required when a source evidence index exists")
     manifest = _read_object(manifest_path)
-    index = _read_object(index_path) if index_path.is_file() else {"schema_version": 1, "claims": []}
+    index = (
+        _read_object(index_path)
+        if index_path.is_file()
+        else {
+            "schema_version": 2,
+            "claims": [],
+            "citation_scopes": [],
+            "evidence_links": [],
+        }
+    )
     packet = HistoricalSourcePacket.model_validate(
         {
-            "schema_version": manifest.get("schema_version", 1),
+            "schema_version": manifest.get("schema_version", 2),
             "sources": manifest.get("sources", []),
             "claims": index.get("claims", []),
+            "citation_scopes": index.get("citation_scopes", []),
+            "evidence_links": index.get("evidence_links", []),
         }
     )
     for source in packet.sources:
@@ -185,8 +302,12 @@ def source_snapshot_path(folder: Path, source: HistoricalSource) -> Path:
 
 
 __all__ = [
-    "HistoricalClaimLink",
     "HistoricalClaimReviewStatus",
+    "EvidenceRelationshipStatus",
+    "EvidenceVerificationStatus",
+    "HistoricalCandidateClaim",
+    "HistoricalCitationScope",
+    "HistoricalEvidenceLink",
     "HistoricalSource",
     "HistoricalSourcePacket",
     "HistoricalSourceStatus",

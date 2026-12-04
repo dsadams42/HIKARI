@@ -10,7 +10,14 @@ from hikari.demonstrations.ingestion import (
     DemonstrationIngestionError,
     ingest_collection,
 )
-from hikari.demonstrations.sources import HistoricalClaimLink
+from hikari.demonstrations.sources import (
+    EvidenceRelationshipStatus,
+    EvidenceVerificationStatus,
+    HistoricalCandidateClaim,
+    HistoricalCitationScope,
+    HistoricalEvidenceLink,
+    HistoricalSourcePacket,
+)
 from hikari.evidence.store import ArtifactStore
 
 
@@ -40,7 +47,7 @@ def _write_packet(
     snapshot.parent.mkdir(parents=True, exist_ok=True)
     snapshot.write_bytes(content)
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "sources": [
             {
                 "source_id": "source-1",
@@ -55,19 +62,39 @@ def _write_packet(
         ],
     }
     index = {
-        "schema_version": 1,
+        "schema_version": 2,
         "claims": [
             {
                 "claim_id": "claim-1",
                 "observation_id": "facility-1",
+                "row_index": 0,
                 "field_name": "employee_count",
                 "reported_value": "42",
                 "unit": "employees",
+            }
+        ],
+        "citation_scopes": [
+            {
+                "scope_id": "scope-1",
+                "observation_id": "facility-1",
+                "claim_ids": ["claim-1"],
+                "source_ids": ["source-1"],
+            }
+        ],
+        "evidence_links": [
+            {
+                "link_id": "link-1",
+                "claim_id": "claim-1",
+                "source_id": "source-1",
+                "segment_id": "segment-1",
                 "supporting_quote": "employs 42 people",
                 "excerpt": "Example Plant employs 42 people at this site.",
-                "source_id": "source-1",
-                "quote_located": True,
-                "review_status": "verified_in_snapshot",
+                "relationship_status": "supported",
+                "verification_status": "verified",
+                "character_start": 14,
+                "character_end": 31,
+                "value_match": True,
+                "unit_match": True,
             }
         ],
     }
@@ -86,7 +113,7 @@ def test_ingests_claim_linked_source_packet_and_preserves_snapshot(tmp_path: Pat
     packet = collection.demonstrations[0].source_packet
     assert packet is not None
     assert packet.claims[0].field_name == "employee_count"
-    assert packet.claims[0].source_id == packet.sources[0].source_id
+    assert packet.evidence_links[0].source_id == packet.sources[0].source_id
     assert packet.sources[0].artifact_id is not None
     assert ArtifactStore(tmp_path / "internal" / "artifacts").read_bytes(
         packet.sources[0].artifact_id
@@ -121,7 +148,7 @@ def test_rejects_source_snapshot_path_traversal_before_reading(tmp_path: Path) -
     outside = folder / "outside.md"
     outside.write_text("must not be read", encoding="utf-8")
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "sources": [
             {
                 "source_id": "source-1",
@@ -137,7 +164,8 @@ def test_rejects_source_snapshot_path_traversal_before_reading(tmp_path: Path) -
     }
     (evidence / "source-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (evidence / "source-evidence-index.json").write_text(
-        '{"schema_version": 1, "claims": []}', encoding="utf-8"
+        '{"schema_version": 2, "claims": [], "citation_scopes": [], "evidence_links": []}',
+        encoding="utf-8",
     )
 
     with pytest.raises(DemonstrationIngestionError, match="safe relative path"):
@@ -187,13 +215,206 @@ def test_historical_claim_preserves_descriptive_scientific_unit() -> None:
         "und Gesundheits- und Krankenpfleger"
     )
 
-    claim = HistoricalClaimLink(
+    claim = HistoricalCandidateClaim(
         claim_id="claim-long-unit",
         observation_id="hospital-one",
+        row_index=0,
         field_name="Nurse",
         reported_value=334.14,
         unit=unit,
-        source_id="source-hospital",
     )
 
     assert claim.unit == unit
+
+
+def test_schema_v2_separates_claims_citation_scopes_and_evidence_links() -> None:
+    packet = HistoricalSourcePacket.model_validate(
+        {
+            "schema_version": 2,
+            "sources": [
+                {
+                    "source_id": "source-one",
+                    "cited_uri": "https://example.org/one",
+                    "provider": "historical-citation",
+                    "fidelity": "normalized_source",
+                    "status": "cited",
+                },
+                {
+                    "source_id": "source-two",
+                    "cited_uri": "https://example.org/two",
+                    "provider": "historical-citation",
+                    "fidelity": "normalized_source",
+                    "status": "cited",
+                },
+            ],
+            "claims": [
+                {
+                    "claim_id": "claim-employees",
+                    "observation_id": "row-one",
+                    "row_index": 0,
+                    "field_name": "employee_count",
+                    "reported_value": 42,
+                    "unit": "employees",
+                },
+                {
+                    "claim_id": "claim-area",
+                    "observation_id": "row-one",
+                    "row_index": 0,
+                    "field_name": "reported_area",
+                    "reported_value": 1000,
+                    "unit": "m2",
+                },
+            ],
+            "citation_scopes": [
+                {
+                    "scope_id": "scope-row-one",
+                    "observation_id": "row-one",
+                    "claim_ids": ["claim-employees", "claim-area"],
+                    "source_ids": ["source-one", "source-two"],
+                }
+            ],
+            "evidence_links": [
+                {
+                    "link_id": "link-employees-one",
+                    "claim_id": "claim-employees",
+                    "source_id": "source-one",
+                    "segment_id": "segment-one",
+                    "supporting_quote": "The site employs 42 people.",
+                    "relationship_status": "supported",
+                    "verification_status": "verified",
+                    "character_start": 0,
+                    "character_end": 28,
+                    "value_match": True,
+                    "unit_match": True,
+                },
+                {
+                    "link_id": "link-employees-two",
+                    "claim_id": "claim-employees",
+                    "source_id": "source-two",
+                    "segment_id": "segment-two",
+                    "supporting_quote": "There are 42 employees at the site.",
+                    "relationship_status": "supported",
+                    "verification_status": "verified",
+                    "character_start": 10,
+                    "character_end": 45,
+                    "value_match": True,
+                    "unit_match": True,
+                },
+                {
+                    "link_id": "link-area-one",
+                    "claim_id": "claim-area",
+                    "source_id": "source-one",
+                    "segment_id": "segment-one",
+                    "supporting_quote": "The building covers 1,000 m2.",
+                    "relationship_status": "partially_supported",
+                    "verification_status": "verified",
+                    "character_start": 29,
+                    "character_end": 59,
+                    "value_match": True,
+                    "unit_match": True,
+                },
+            ],
+        }
+    )
+
+    assert not hasattr(packet.claims[0], "source_id")
+    assert packet.citation_scopes[0].source_ids == ("source-one", "source-two")
+    assert len([item for item in packet.evidence_links if item.claim_id == "claim-employees"]) == 2
+    assert len([item for item in packet.evidence_links if item.source_id == "source-one"]) == 2
+    assert packet.evidence_links[0].relationship_status is EvidenceRelationshipStatus.SUPPORTED
+    assert packet.evidence_links[0].verification_status is EvidenceVerificationStatus.VERIFIED
+
+
+@pytest.mark.parametrize(
+    ("update", "message"),
+    [
+        ({"claim_id": "claim-missing"}, "unknown claim"),
+        ({"source_id": "source-missing"}, "unknown source"),
+        ({"character_start": 20, "character_end": 10}, "character_end"),
+        ({"supporting_quote": ""}, "supporting quote"),
+    ],
+)
+def test_schema_v2_rejects_invalid_verified_links(
+    update: dict[str, object], message: str
+) -> None:
+    link = {
+        "link_id": "link-one",
+        "claim_id": "claim-one",
+        "source_id": "source-one",
+        "segment_id": "segment-one",
+        "supporting_quote": "The reported value is 12.",
+        "relationship_status": "supported",
+        "verification_status": "verified",
+        "character_start": 0,
+        "character_end": 25,
+    }
+    link.update(update)
+
+    with pytest.raises(ValueError, match=message):
+        HistoricalSourcePacket.model_validate(
+            {
+                "schema_version": 2,
+                "sources": [
+                    {
+                        "source_id": "source-one",
+                        "cited_uri": "https://example.org/source",
+                        "provider": "historical-citation",
+                        "fidelity": "normalized_source",
+                        "status": "cited",
+                    }
+                ],
+                "claims": [
+                    {
+                        "claim_id": "claim-one",
+                        "observation_id": "row-one",
+                        "row_index": 0,
+                        "field_name": "value",
+                        "reported_value": 12,
+                    }
+                ],
+                "citation_scopes": [
+                    {
+                        "scope_id": "scope-one",
+                        "observation_id": "row-one",
+                        "claim_ids": ["claim-one"],
+                        "source_ids": ["source-one"],
+                    }
+                ],
+                "evidence_links": [link],
+            }
+        )
+
+
+def test_schema_v2_rejects_duplicate_cross_record_ids() -> None:
+    with pytest.raises(ValueError, match="link IDs must be unique"):
+        HistoricalSourcePacket.model_validate(
+            {
+                "schema_version": 2,
+                "sources": [],
+                "claims": [],
+                "citation_scopes": [],
+                "evidence_links": [
+                    {
+                        "link_id": "link-one",
+                        "claim_id": "claim-one",
+                        "source_id": "source-one",
+                        "relationship_status": "unsupported",
+                        "verification_status": "unverified",
+                    },
+                    {
+                        "link_id": "link-one",
+                        "claim_id": "claim-one",
+                        "source_id": "source-one",
+                        "relationship_status": "unsupported",
+                        "verification_status": "unverified",
+                    },
+                ],
+            }
+        )
+
+
+def test_schema_v1_packet_requires_regeneration() -> None:
+    with pytest.raises(ValueError, match="regenerate"):
+        HistoricalSourcePacket.model_validate(
+            {"schema_version": 1, "sources": [], "claims": []}
+        )
