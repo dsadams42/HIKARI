@@ -117,7 +117,6 @@ Each candidate contains:
 - field name;
 - reported value;
 - optional unit when a deterministic adjacent-unit relationship is available;
-- row-associated source IDs;
 - deterministic type/profile metadata.
 
 Empty cells, nested binary values, and source URI cells do not become claims. Framework-level
@@ -132,6 +131,10 @@ The packet separates scientific assertions from provenance relationships.
 retrieval time, provider, language, fidelity, and review status.
 
 `HistoricalCandidateClaim` records the row/field/value assertion independently of any source.
+
+`HistoricalCitationScope` records that one or more cited sources appeared in the same
+historical row as a set of candidate claims. It narrows what the linker may inspect but does
+not assert that any source supports any claim.
 
 `HistoricalEvidenceLink` records:
 
