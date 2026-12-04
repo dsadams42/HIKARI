@@ -444,6 +444,18 @@ def _load_checkpoint(path: Path) -> SourceLinkingCheckpoint | None:
         return None
 
 
+def load_evidence_readiness(folder: Path) -> HistoricalEvidenceReadiness | None:
+    """Load the last operational readiness result for one demonstration."""
+    path = folder / "evidence" / "source-linking.json"
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        return HistoricalEvidenceReadiness.model_validate(payload["readiness"])
+    except (KeyError, OSError, UnicodeError, ValueError, TypeError):
+        return None
+
+
 def _selected_claims(
     packet: HistoricalSourcePacket,
     segments: tuple[HistoricalSourceSegment, ...],
@@ -736,7 +748,6 @@ def link_prepared_sources(
                 validation_errors=errors,
                 reasoning_call_count=calls,
             )
-            rejected_count += len(errors)
             checkpoint = SourceLinkingCheckpoint(
                 selection_fingerprint=selection_fingerprint,
                 selected_claim_ids=selected_ids,
@@ -752,6 +763,9 @@ def link_prepared_sources(
             completed_by_id[item.batch_id]
             for item in batches
             if item.batch_id in completed_by_id
+        )
+        rejected_count += sum(
+            len(item.validation_errors) for item in current_completed
         )
         if not checkpoint_path.is_file() or not batches:
             checkpoint = SourceLinkingCheckpoint(
@@ -803,7 +817,10 @@ def link_prepared_sources(
                     if item.verification_status is EvidenceVerificationStatus.VERIFIED
                 ],
                 "validation_errors": validation_errors,
-                "reasoning_calls": demo_reasoning_calls,
+                "reasoning_calls": sum(
+                    item.reasoning_call_count for item in current_completed
+                ),
+                "run_reasoning_calls": demo_reasoning_calls,
                 "readiness": demo_readiness.model_dump(mode="json"),
             },
         )
@@ -850,6 +867,7 @@ __all__ = [
     "HistoricalSourceSegment",
     "SourceLinkingLimits",
     "SourceLinkingRunReport",
+    "load_evidence_readiness",
     "link_prepared_sources",
     "segment_source_text",
     "verify_link_proposals",

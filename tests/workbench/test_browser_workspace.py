@@ -858,6 +858,8 @@ def test_browser_prepares_and_explicitly_authorizes_live_historical_source_revie
         "human_review_required": True,
         "live_review_enabled": False,
         "semantic_linking_enabled": False,
+        "operational_readiness": "unavailable",
+        "readiness_counts": {"ready": 0, "partial": 0, "unavailable": 0},
     }
 
     status, denied = send("POST", endpoint + "/source-review", data={
@@ -895,6 +897,12 @@ def test_browser_prepares_and_explicitly_authorizes_live_historical_source_revie
     assert summary["verified_link_count"] == 2
     assert summary["unresolved_claim_count"] == 0
     assert summary["semantic_linking_enabled"] is True
+    assert summary["operational_readiness"] == "ready"
+    assert summary["readiness_counts"] == {
+        "ready": 1,
+        "partial": 0,
+        "unavailable": 0,
+    }
 
 
 def test_browser_source_review_controls_are_explicit_and_show_fidelity(browser_api) -> None:
@@ -906,6 +914,7 @@ def test_browser_source_review_controls_are_explicit_and_show_fidelity(browser_a
     assert b"Live review is off until you authorize it" in app
     assert b"Candidate claims" in app
     assert b"Verified links" in app
+    assert b"Evidence readiness" in app
 
 
 @pytest.mark.parametrize("objective", ["", "Collect cited field measurements."])

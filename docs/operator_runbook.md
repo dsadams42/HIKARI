@@ -849,8 +849,25 @@ The linker may propose only supplied claim, source, and segment IDs. Determinist
 reject invented identifiers, quotes absent from the archived segment, source-scope
 mismatches, and numeric contradictions. Verified links preserve exact quotes and offsets.
 Ambiguous, unsupported, unavailable, and unresolved candidates remain visible and do not
-enter adaptation as supporting evidence. The browser exposes retrieval and semantic
-linking as separate actions with separate authorization checkboxes.
+enter adaptation as supporting evidence.
+
+Linking is representative rather than exhaustive. By default HIKARI selects at most 32
+claims per demonstration while balancing fields and observations, then reviews up to four
+citation scopes per reasoning call. It writes
+`evidence/source-linking-checkpoint.json` after every terminal batch. Rerunning the command
+skips compatible completed batches; a changed source content hash reopens only batches
+that used that source. The Workbench reports:
+
+- `ready` when all representative batches completed and the bounded verified-evidence
+  threshold was reached;
+- `partial` when some representative evidence verified but the threshold was not reached;
+- `unavailable` when no representative claim obtained verified support.
+
+These states measure operational preparation for adaptation. They do not establish that
+the historical observation, induced project knowledge, or scientific method is correct.
+Those claims still require the later validation, evaluation, and scientist-review gates.
+The browser exposes retrieval and semantic linking as separate actions with separate
+authorization checkboxes.
 
 Firecrawl is not yet selected by this command. A future Firecrawl provider must satisfy
 the same acquisition and source-review interfaces, retain explicit credentials and

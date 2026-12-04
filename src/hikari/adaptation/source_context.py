@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from hikari.demonstrations.models import DatasetPartition, ProjectDemonstration
+from hikari.demonstrations.source_linking import HistoricalEvidenceReadiness
 from hikari.demonstrations.source_selection import select_representative_claims
 from hikari.demonstrations.sources import (
     EvidenceRelationshipStatus,
@@ -118,6 +119,18 @@ def _claim_payload(
     }
 
 
+def _operational_readiness(
+    demonstration: ProjectDemonstration,
+) -> dict[str, Any] | None:
+    value = demonstration.metadata.get("historical_evidence_readiness")
+    if value is None:
+        return None
+    try:
+        return HistoricalEvidenceReadiness.model_validate(value).model_dump(mode="json")
+    except ValueError:
+        return None
+
+
 def build_source_context(
     demonstration: ProjectDemonstration,
     *,
@@ -139,6 +152,7 @@ def build_source_context(
             "fidelity_counts": {},
             "evidence_relationship_counts": {},
             "verification_status_counts": {},
+            "operational_readiness": _operational_readiness(demonstration),
             "sources": [],
             "claims": [],
             "truncated": False,
@@ -186,6 +200,7 @@ def build_source_context(
         "verification_status_counts": dict(
             sorted(Counter(item.verification_status.value for item in packet.evidence_links).items())
         ),
+        "operational_readiness": _operational_readiness(demonstration),
         "sources": [_source_payload(item) for item in selected_sources],
         "claims": [
             _claim_payload(

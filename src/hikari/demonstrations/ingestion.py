@@ -21,14 +21,20 @@ from hikari.demonstrations.models import (
     TaskInputArtifact,
     TaskOutputArtifact,
 )
-from hikari.evidence.models import ArtifactType
-from hikari.evidence.store import ArtifactStore
-from hikari.demonstrations.profiling import JsonProfile, TableProfile, profile_csv, profile_json
+from hikari.demonstrations.profiling import (
+    JsonProfile,
+    TableProfile,
+    profile_csv,
+    profile_json,
+)
+from hikari.demonstrations.source_linking import load_evidence_readiness
 from hikari.demonstrations.sources import (
     HistoricalSourcePacket,
     load_source_packet,
     source_snapshot_path,
 )
+from hikari.evidence.models import ArtifactType
+from hikari.evidence.store import ArtifactStore
 
 
 class DemonstrationIngestionError(ValueError):
@@ -292,6 +298,12 @@ def ingest_collection(
         demonstration_id = _identifier(
             "demo", f"{project_id}:{input_hash}:{output_hash}"
         )
+        readiness = load_evidence_readiness(folder)
+        metadata: dict[str, Any] = {"source_folder": folder.name}
+        if readiness is not None:
+            metadata["historical_evidence_readiness"] = readiness.model_dump(
+                mode="json"
+            )
         demonstrations.append(
             ProjectDemonstration(
                 demonstration_id=demonstration_id,
@@ -315,7 +327,7 @@ def ingest_collection(
                 evidence_artifact_ids=evidence_ids,
                 review_artifact_ids=review_ids,
                 source_packet=source_packet,
-                metadata={"source_folder": folder.name},
+                metadata=metadata,
                 partition=partition,
             )
         )
@@ -356,6 +368,12 @@ def ingest_collection(
             "source_packets": {
                 d.demonstration_id: (
                     d.source_packet.model_dump(mode="json") if d.source_packet else None
+                )
+                for d in demonstrations
+            },
+            "historical_evidence_readiness": {
+                d.demonstration_id: d.metadata.get(
+                    "historical_evidence_readiness"
                 )
                 for d in demonstrations
             },

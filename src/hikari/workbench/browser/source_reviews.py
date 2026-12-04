@@ -8,7 +8,11 @@ from typing import Any
 
 from hikari.acquisition.base import AcquisitionProvider
 from hikari.backends.base import ReasoningBackend
-from hikari.demonstrations.source_linking import link_prepared_sources
+from hikari.demonstrations.source_linking import (
+    EvidenceReadinessStatus,
+    link_prepared_sources,
+    load_evidence_readiness,
+)
 from hikari.demonstrations.source_preparation import (
     prepare_source_packets,
     review_prepared_sources,
@@ -68,6 +72,7 @@ def intake_source_review_status(corpus: Path) -> dict[str, Any]:
     unavailable_source_ids: set[str] = set()
     live_review_enabled = False
     semantic_linking_enabled = False
+    readiness_counts = {item.value: 0 for item in EvidenceReadinessStatus}
     for folder in sorted(path for path in corpus.iterdir() if path.is_dir()):
         packet = load_source_packet(folder)
         if packet is None:
@@ -78,6 +83,9 @@ def intake_source_review_status(corpus: Path) -> dict[str, Any]:
         semantic_linking_enabled = semantic_linking_enabled or (
             folder / "evidence" / "source-linking.json"
         ).is_file()
+        readiness = load_evidence_readiness(folder)
+        if readiness is not None:
+            readiness_counts[readiness.status.value] += 1
         review_path = folder / "evidence" / "source-review.json"
         if review_path.is_file():
             review = HistoricalSourceReview.model_validate_json(
@@ -113,6 +121,15 @@ def intake_source_review_status(corpus: Path) -> dict[str, Any]:
         unresolved_claim_count += len(
             {item.claim_id for item in packet.claims} - verified_claim_ids
         )
+    assessed_readiness_count = sum(readiness_counts.values())
+    if assessed_readiness_count and readiness_counts[EvidenceReadinessStatus.READY.value] == assessed_readiness_count:
+        operational_readiness = EvidenceReadinessStatus.READY.value
+    elif assessed_readiness_count and readiness_counts[EvidenceReadinessStatus.UNAVAILABLE.value] == assessed_readiness_count:
+        operational_readiness = EvidenceReadinessStatus.UNAVAILABLE.value
+    elif assessed_readiness_count:
+        operational_readiness = EvidenceReadinessStatus.PARTIAL.value
+    else:
+        operational_readiness = EvidenceReadinessStatus.UNAVAILABLE.value
     return {
         "cited_source_count": len(sources),
         "candidate_claim_count": candidate_claim_count,
@@ -129,6 +146,8 @@ def intake_source_review_status(corpus: Path) -> dict[str, Any]:
         "human_review_required": True,
         "live_review_enabled": live_review_enabled,
         "semantic_linking_enabled": semantic_linking_enabled,
+        "operational_readiness": operational_readiness,
+        "readiness_counts": readiness_counts,
     }
 
 
@@ -149,6 +168,8 @@ def empty_intake_source_review_status() -> dict[str, Any]:
         "human_review_required": True,
         "live_review_enabled": False,
         "semantic_linking_enabled": False,
+        "operational_readiness": EvidenceReadinessStatus.UNAVAILABLE.value,
+        "readiness_counts": {item.value: 0 for item in EvidenceReadinessStatus},
     }
 
 

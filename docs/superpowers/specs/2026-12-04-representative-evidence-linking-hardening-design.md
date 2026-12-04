@@ -39,8 +39,8 @@ Readiness is operational and explicit:
 
 - `ready`: all planned batches completed and the configurable minimum verified claims and
   observations were reached.
-- `partial`: some work completed or some verified evidence exists, but the operational
-  threshold or batch completion condition was not reached.
+- `partial`: some representative evidence verified, but the operational threshold or
+  batch completion condition was not reached.
 - `unavailable`: no representative claim obtained verified evidence.
 
 Defaults are eight verified representative claims and two represented observations,

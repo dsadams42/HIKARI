@@ -99,6 +99,7 @@ def _demo(
     packet: HistoricalSourcePacket | None,
     *,
     partition: DatasetPartition = DatasetPartition.ADAPTATION,
+    metadata: dict[str, object] | None = None,
 ) -> ProjectDemonstration:
     return ProjectDemonstration(
         demonstration_id="demo-one",
@@ -123,6 +124,7 @@ def _demo(
             ).model_dump(mode="json"),
         ),
         source_packet=packet,
+        metadata=metadata or {},
         partition=partition,
     )
 
@@ -157,6 +159,31 @@ def test_builds_claim_linked_source_context() -> None:
         "provider": "mock-linker",
     }]
     assert claim["review_outcomes"] == []
+
+
+def test_source_context_exposes_operational_linking_readiness() -> None:
+    packet = HistoricalSourcePacket(
+        sources=(_source("source-one"),),
+        claims=(_claim("claim-one", "facility-one", "employee_count"),),
+    )
+    readiness = {
+        "demonstration_id": "example-001",
+        "status": "ready",
+        "candidate_claim_count": 1,
+        "selected_claim_count": 1,
+        "verified_selected_claim_count": 1,
+        "verified_observation_count": 1,
+        "required_verified_claim_count": 1,
+        "required_verified_observation_count": 1,
+        "batch_count": 1,
+        "completed_batch_count": 1,
+    }
+
+    context = build_source_context(
+        _demo(packet, metadata={"historical_evidence_readiness": readiness})
+    )
+
+    assert context["operational_readiness"] == readiness
 
 
 def test_unverified_or_unsupported_links_never_masquerade_as_verified_evidence() -> None:

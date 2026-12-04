@@ -14,8 +14,6 @@ from hikari.demonstrations.sources import (
     EvidenceRelationshipStatus,
     EvidenceVerificationStatus,
     HistoricalCandidateClaim,
-    HistoricalCitationScope,
-    HistoricalEvidenceLink,
     HistoricalSourcePacket,
 )
 from hikari.evidence.store import ArtifactStore
@@ -118,6 +116,38 @@ def test_ingests_claim_linked_source_packet_and_preserves_snapshot(tmp_path: Pat
     assert ArtifactStore(tmp_path / "internal" / "artifacts").read_bytes(
         packet.sources[0].artifact_id
     ) == content
+
+
+def test_ingestion_carries_operational_evidence_readiness_into_metadata(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "project"
+    folder = _write_pair(source)
+    _write_packet(folder, b"Example Plant employs 42 people at this site.")
+    readiness = {
+        "demonstration_id": "example",
+        "status": "ready",
+        "candidate_claim_count": 1,
+        "selected_claim_count": 1,
+        "verified_selected_claim_count": 1,
+        "verified_observation_count": 1,
+        "required_verified_claim_count": 1,
+        "required_verified_observation_count": 1,
+        "batch_count": 1,
+        "completed_batch_count": 1,
+    }
+    (folder / "evidence" / "source-linking.json").write_text(
+        json.dumps({"schema_version": 1, "readiness": readiness}),
+        encoding="utf-8",
+    )
+
+    collection = ingest_collection(
+        source, tmp_path / "internal", project_id="project"
+    )
+
+    assert collection.demonstrations[0].metadata[
+        "historical_evidence_readiness"
+    ] == readiness
 
 
 def test_legacy_pair_without_source_packet_remains_loadable(tmp_path: Path) -> None:

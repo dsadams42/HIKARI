@@ -124,9 +124,14 @@ Historical demonstrations may also carry portable source packets. Preparation tr
 nonempty output cells as candidate claims and records row-associated public citations
 without assuming that every cited source supports every value. A separately authorized,
 backend-neutral semantic-linking step compares those candidates with bounded archived
-source segments. Only deterministically verified links expose exact quotes and bounded
-excerpts to adaptation; ambiguous, unsupported, unavailable, and unresolved candidates
-remain explicit. Legacy JSON/CSV pairs without packets remain valid.
+source segments. Linking selects a deterministic, cross-field and cross-observation
+sample, processes up to four citation scopes per model request, and checkpoints every
+completed batch so an interrupted corpus can resume without repeating prior work. Only
+deterministically verified links expose exact quotes and bounded excerpts to adaptation;
+ambiguous, unsupported, unavailable, and unresolved candidates remain explicit. The
+reported `ready`, `partial`, or `unavailable` state describes operational evidence-linking
+coverage, not scientific correctness or approval. Legacy JSON/CSV pairs without packets
+remain valid.
 
 Current public sources can be rechecked through an explicitly authorized, budgeted
 preprocessing action. Codex web is the initial provider and its returned content is

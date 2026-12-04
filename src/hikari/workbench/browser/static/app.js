@@ -1849,6 +1849,7 @@ function historicalSourceReviewPanel(current, busy) {
     ["Unsupported", status.unsupported_link_count],
     ["Reviewed", status.reviewed_source_count],
     ["Unavailable", status.unavailable_source_count],
+    ["Evidence readiness", status.operational_readiness],
   ]) {
     const item = element("div");
     item.append(element("strong", String(value)), element("span", label));

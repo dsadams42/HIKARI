@@ -417,6 +417,82 @@ def test_linker_batches_four_citation_scopes_per_reasoning_call(
     assert report.readiness[0].status is EvidenceReadinessStatus.UNAVAILABLE
 
 
+def test_linker_reports_ready_when_representative_thresholds_are_verified(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "demonstrations"
+    _multi_scope_folder(root)
+
+    def response(request: ReasoningRequest) -> dict[str, object]:
+        segment = request.context["segments"][0]
+        return {
+            "links": [
+                {
+                    "claim_id": claim["claim_id"],
+                    "source_id": segment["source_id"],
+                    "segment_id": segment["segment_id"],
+                    "supporting_quote": (
+                        f"Observation {claim['row_index']} reports "
+                        f"{claim['reported_value']} units."
+                    ),
+                    "relationship_status": "supported",
+                    "value_match": True,
+                }
+                for claim in request.context["claims"]
+            ]
+        }
+
+    report = link_prepared_sources(
+        root,
+        tmp_path / "workspace",
+        MockReasoningBackend(response),
+    )
+
+    readiness = report.readiness[0]
+    assert readiness.status is EvidenceReadinessStatus.READY
+    assert readiness.verified_selected_claim_count == 5
+    assert readiness.verified_observation_count == 5
+
+
+def test_linker_reports_partial_when_only_some_representative_claims_verify(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "demonstrations"
+    _multi_scope_folder(root)
+    calls = 0
+
+    def response(request: ReasoningRequest) -> dict[str, object]:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            return {"links": []}
+        claim = request.context["claims"][0]
+        segment = request.context["segments"][0]
+        return {
+            "links": [
+                {
+                    "claim_id": claim["claim_id"],
+                    "source_id": segment["source_id"],
+                    "segment_id": segment["segment_id"],
+                    "supporting_quote": (
+                        f"Observation {claim['row_index']} reports "
+                        f"{claim['reported_value']} units."
+                    ),
+                    "relationship_status": "supported",
+                    "value_match": True,
+                }
+            ]
+        }
+
+    report = link_prepared_sources(
+        root,
+        tmp_path / "workspace",
+        MockReasoningBackend(response),
+    )
+
+    assert report.readiness[0].status is EvidenceReadinessStatus.PARTIAL
+
+
 def test_linker_resumes_without_repeating_completed_batches(tmp_path: Path) -> None:
     root = tmp_path / "demonstrations"
     folder = _multi_scope_folder(root)
@@ -455,6 +531,31 @@ def test_linker_resumes_without_repeating_completed_batches(tmp_path: Path) -> N
     assert resumed_calls == 1
     assert report.completed_batch_count == 2
     assert report.skipped_batch_count == 1
+
+
+def test_resumed_report_preserves_checkpointed_validation_error_counts(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "demonstrations"
+    _multi_scope_folder(root)
+    limits = SourceLinkingLimits(max_retries=0)
+    first = link_prepared_sources(
+        root,
+        tmp_path / "workspace",
+        MockReasoningBackend({"invalid": []}),
+        limits=limits,
+    )
+
+    resumed = link_prepared_sources(
+        root,
+        tmp_path / "workspace",
+        MockReasoningBackend({"links": []}),
+        limits=limits,
+    )
+
+    assert first.rejected_proposal_count == 2
+    assert resumed.rejected_proposal_count == 2
+    assert resumed.skipped_batch_count == 2
 
 
 def test_linker_rechecks_batches_when_source_content_changes(tmp_path: Path) -> None:

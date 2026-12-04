@@ -34,10 +34,10 @@
 - Modify: `src/hikari/adaptation/source_context.py`
 - Modify: `tests/adaptation/test_source_context.py`
 
-- [ ] Write failing tests for deterministic field/observation diversity and verified-first selection.
-- [ ] Implement `select_representative_claims(...)` with a default cap of 32.
-- [ ] Replace adaptation's private selector with the shared selector.
-- [ ] Run focused tests and commit.
+- [x] Write failing tests for deterministic field/observation diversity and verified-first selection.
+- [x] Implement `select_representative_claims(...)` with a default cap of 32.
+- [x] Replace adaptation's private selector with the shared selector.
+- [x] Run focused tests and commit.
 
 ### Task 2: Batched resumable linking
 
@@ -45,10 +45,10 @@
 - Modify: `src/hikari/demonstrations/source_linking.py`
 - Modify: `tests/demonstrations/test_source_linking.py`
 
-- [ ] Write failing tests for four-scope batching, stable IDs, checkpoint writes, resume, and source-change invalidation.
-- [ ] Add typed checkpoint, batch, and per-demonstration readiness models.
-- [ ] Persist packet links and checkpoint after every terminal batch.
-- [ ] Run focused tests and commit.
+- [x] Write failing tests for four-scope batching, stable IDs, checkpoint writes, resume, and source-change invalidation.
+- [x] Add typed checkpoint, batch, and per-demonstration readiness models.
+- [x] Persist packet links and checkpoint after every terminal batch.
+- [x] Run focused tests and commit.
 
 ### Task 3: Readiness integration and verification
 
@@ -60,8 +60,8 @@
 - Modify: `docs/operator_runbook.md`
 - Modify tests for adaptation, Workbench, and CLI reporting.
 
-- [ ] Write failing tests for ready, partial, and unavailable summaries.
-- [ ] Expose operational readiness in adaptation and Workbench status.
-- [ ] Document that readiness is not scientific validation.
-- [ ] Run focused lint, type, integration, and full pytest verification.
-- [ ] Commit.
+- [x] Write failing tests for ready, partial, and unavailable summaries.
+- [x] Expose operational readiness in adaptation and Workbench status.
+- [x] Document that readiness is not scientific validation.
+- [x] Run focused lint, type, integration, and full pytest verification.
+- [x] Commit.
