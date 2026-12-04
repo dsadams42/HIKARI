@@ -5,7 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from hikari.acquisition.base import AcquisitionDenied, AcquisitionProvider, AcquisitionProviderError
+from hikari.acquisition.base import (
+    AcquisitionDenied,
+    AcquisitionProvider,
+    AcquisitionProviderError,
+)
 from hikari.acquisition.models import (
     AcquisitionBudget,
     AcquisitionMode,
@@ -153,6 +157,24 @@ def test_retrieves_each_unique_uri_once_and_locates_claim_quotes(tmp_path: Path)
     assert {item.source_id for item in review.rechecks} == {"source-one", "source-two"}
     assert all(item.content_artifact_id for item in review.rechecks)
     assert {item.quote_reviews[0].quote_located for item in review.rechecks} == {True}
+
+
+def test_shared_review_cache_deduplicates_uri_across_demonstrations(tmp_path: Path) -> None:
+    provider = FixtureProvider(tmp_path)
+    shared_cache = {}
+
+    HistoricalSourceReviewer(
+        provider,
+        ArtifactStore(tmp_path / "first-artifacts"),
+        retrieval_cache=shared_cache,
+    ).review(_packet())
+    HistoricalSourceReviewer(
+        provider,
+        ArtifactStore(tmp_path / "second-artifacts"),
+        retrieval_cache=shared_cache,
+    ).review(_packet())
+
+    assert len(provider.retrieval_requests) == 1
 
 
 def test_codex_web_retrieval_is_always_provisional_and_requires_review(tmp_path: Path) -> None:

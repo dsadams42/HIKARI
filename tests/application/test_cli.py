@@ -5,13 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from hikari.backends.mock import MockReasoningBackend
 from hikari.application.services import FrozenEvidenceCorpus
+from hikari.backends.mock import MockReasoningBackend
 from hikari.cli import _evidence, _parser, main
-from hikari.core.contracts import AgentDefinition
-from hikari.coverage.models import CoverageObjective
-from hikari.coverage.models import CoverageRecord, SpatialCoveragePolicy
-from hikari.coverage.spatial import SpatialCoveragePlanner
 from hikari.collection.models import (
     CollectionBudget,
     CollectionRound,
@@ -20,17 +16,24 @@ from hikari.collection.models import (
 )
 from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
+from hikari.core.contracts import AgentDefinition
+from hikari.coverage.models import (
+    CoverageObjective,
+    CoverageRecord,
+    SpatialCoveragePolicy,
+)
+from hikari.coverage.spatial import SpatialCoveragePlanner
 from hikari.discovery.service import DiscoveryObjective
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.store import ArtifactStore
-from hikari.resolution.models import Coordinate, Polygon
-from hikari.workflow.models import WorkflowState
-from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry
 from hikari.projects.loader import load_project_package
 from hikari.projects.models import ProjectPackage
+from hikari.resolution.models import Coordinate, Polygon
 from hikari.validation.models import ScientificValidationPolicy
+from hikari.workflow.models import WorkflowState
 
 
 def test_discover_sources_emits_one_json_result(tmp_path: Path, capsys) -> None:
@@ -444,6 +447,105 @@ def test_collection_cli_exposes_explicit_codex_web_provider_controls() -> None:
     assert arguments.replay_corpus is None
     assert arguments.authorize_codex_web is True
     assert arguments.codex_web_allowed_domain == ["usgs.gov"]
+
+
+def test_source_review_cli_defaults_to_codex_web_with_explicit_authorization() -> None:
+    arguments = _parser().parse_args(
+        [
+            "review-demonstration-sources",
+            "--workspace",
+            "workspace",
+            "--demonstrations",
+            "demonstrations",
+            "--authorize-codex-web",
+            "--max-acquisition-requests",
+            "5",
+        ]
+    )
+
+    assert arguments.provider == "codex-web"
+    assert arguments.authorize_codex_web is True
+    assert arguments.max_acquisition_requests == 5
+
+
+def test_source_review_cli_can_prepare_without_live_authorization(
+    tmp_path: Path, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    demonstrations = tmp_path / "demonstrations"
+    pair = demonstrations / "example"
+    pair.mkdir(parents=True)
+    (pair / "input.json").write_text('{"country": "Germany"}', encoding="utf-8")
+    (pair / "output.csv").write_text(
+        "item_id,source_url\nrow-one,https://example.org/report\n", encoding="utf-8"
+    )
+
+    assert main(
+        [
+            "review-demonstration-sources",
+            "--workspace",
+            str(tmp_path / "workspace"),
+            "--demonstrations",
+            str(demonstrations),
+            "--prepare-only",
+        ]
+    ) == 0
+
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["unique_source_count"] == 1
+    assert (pair / "evidence" / "source-manifest.json").is_file()
+
+
+def test_source_review_cli_rejects_live_run_without_authorization(
+    tmp_path: Path, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    demonstrations = tmp_path / "demonstrations"
+    pair = demonstrations / "example"
+    pair.mkdir(parents=True)
+    (pair / "input.json").write_text('{"country": "Germany"}', encoding="utf-8")
+    (pair / "output.csv").write_text(
+        "item_id,source_url\nrow-one,https://example.org/report\n", encoding="utf-8"
+    )
+
+    assert main(
+        [
+            "review-demonstration-sources",
+            "--workspace",
+            str(tmp_path / "workspace"),
+            "--demonstrations",
+            str(demonstrations),
+        ]
+    ) == 1
+
+    assert "--authorize-codex-web" in capsys.readouterr().err
+
+
+def test_source_review_cli_cannot_bypass_authorization_with_injected_provider(
+    tmp_path: Path, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    demonstrations = tmp_path / "demonstrations"
+    pair = demonstrations / "example"
+    pair.mkdir(parents=True)
+    (pair / "input.json").write_text('{"country": "Germany"}', encoding="utf-8")
+    (pair / "output.csv").write_text(
+        "item_id,source_url\nrow-one,https://example.org/report\n", encoding="utf-8"
+    )
+
+    class UnexpectedProvider:
+        def retrieve(self, request):  # type: ignore[no-untyped-def]
+            raise AssertionError("provider must not run without operator authorization")
+
+    assert main(
+        [
+            "review-demonstration-sources",
+            "--workspace",
+            str(tmp_path / "workspace"),
+            "--demonstrations",
+            str(demonstrations),
+        ],
+        source_review_provider=UnexpectedProvider(),  # type: ignore[arg-type]
+    ) == 1
+
+    assert "--authorize-codex-web" in capsys.readouterr().err
 
 
 def test_cli_objective_initialization_writes_shared_package_artifacts(

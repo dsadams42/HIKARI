@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import StrEnum
-from pathlib import Path
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -153,10 +152,28 @@ class HistoricalSourceReviewer:
         store: ArtifactStore,
         *,
         partition: DatasetPartition = DatasetPartition.ADAPTATION,
+        retrieval_cache: dict[str, RetrievedArtifact | AcquisitionError] | None = None,
     ) -> None:
         self.provider = provider
         self.store = store
         self.partition = partition
+        self.retrieval_cache = retrieval_cache if retrieval_cache is not None else {}
+
+    def _retrieve(self, request: RetrievalRequest) -> RetrievedArtifact:
+        cached = self.retrieval_cache.get(request.uri)
+        if isinstance(cached, AcquisitionError):
+            raise cached
+        if cached is not None:
+            return cached
+        try:
+            retrieved = self.provider.retrieve(request)
+        except AcquisitionDenied:
+            raise
+        except AcquisitionError as exc:
+            self.retrieval_cache[request.uri] = exc
+            raise
+        self.retrieval_cache[request.uri] = retrieved
+        return retrieved
 
     def review(
         self,
@@ -166,7 +183,7 @@ class HistoricalSourceReviewer:
     ) -> HistoricalSourceReview:
         if self.partition is not DatasetPartition.ADAPTATION:
             raise ValueError("live source review is restricted to the adaptation partition")
-        reviewed_at = datetime.now(timezone.utc)
+        reviewed_at = datetime.now(UTC)
         sources_by_uri: dict[str, list[HistoricalSource]] = {}
         for source in packet.sources:
             sources_by_uri.setdefault(source.cited_uri, []).append(source)
@@ -182,7 +199,7 @@ class HistoricalSourceReviewer:
         for uri, sources in sources_by_uri.items():
             request_id = _identifier("historical-retrieve", uri)
             try:
-                retrieved = self.provider.retrieve(
+                retrieved = self._retrieve(
                     RetrievalRequest(request_id=request_id, uri=uri, formats=("markdown",))
                 )
             except AcquisitionDenied:
