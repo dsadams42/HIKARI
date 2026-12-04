@@ -11,6 +11,7 @@ from hikari.core.contracts import ReasoningRequest
 from hikari.demonstrations.models import DatasetPartition
 from hikari.demonstrations.source_linking import (
     EvidenceLinkProposal,
+    EvidenceReadinessStatus,
     HistoricalSourceSegment,
     SourceLinkingLimits,
     link_prepared_sources,
@@ -258,6 +259,50 @@ def _prepared_folder(root: Path, *, with_snapshot: bool = True) -> Path:
     return folder
 
 
+def _multi_scope_folder(root: Path, scope_count: int = 5) -> Path:
+    folder = root / "demo-many"
+    folder.mkdir(parents=True)
+    content = " ".join(f"Observation {index} reports {index + 10} units." for index in range(scope_count))
+    relative = Path("source_artifacts") / "source-one" / "snapshot.md"
+    destination = folder / "evidence" / relative
+    destination.parent.mkdir(parents=True)
+    destination.write_text(content, encoding="utf-8")
+    source = HistoricalSource(
+        source_id="source-one",
+        cited_uri="https://example.org/report",
+        snapshot_path=relative.as_posix(),
+        content_hash=hashlib.sha256(content.encode()).hexdigest(),
+        media_type="text/markdown",
+        provider="historical-corpus",
+        fidelity="original_bytes",
+        status="archived",
+    )
+    claims = tuple(
+        HistoricalCandidateClaim(
+            claim_id=f"claim-{index}",
+            observation_id=f"observation-{index}",
+            row_index=index,
+            field_name=f"field-{index}",
+            reported_value=str(index + 10),
+        )
+        for index in range(scope_count)
+    )
+    scopes = tuple(
+        HistoricalCitationScope(
+            scope_id=f"scope-{index}",
+            observation_id=f"observation-{index}",
+            claim_ids=(f"claim-{index}",),
+            source_ids=("source-one",),
+        )
+        for index in range(scope_count)
+    )
+    write_source_packet(
+        folder,
+        HistoricalSourcePacket(sources=(source,), claims=claims, citation_scopes=scopes),
+    )
+    return folder
+
+
 def test_linker_writes_verified_links_and_retries_one_invalid_response(
     tmp_path: Path,
 ) -> None:
@@ -345,6 +390,109 @@ def test_linker_exhausts_one_repair_and_leaves_claims_unresolved(
     assert report.verified_link_count == 0
     assert report.unresolved_claim_count == len(packet.claims)
     assert packet.evidence_links == ()
+
+
+def test_linker_batches_four_citation_scopes_per_reasoning_call(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "demonstrations"
+    _multi_scope_folder(root)
+    calls = 0
+
+    def response(_request: ReasoningRequest) -> dict[str, object]:
+        nonlocal calls
+        calls += 1
+        return {"links": []}
+
+    report = link_prepared_sources(
+        root,
+        tmp_path / "workspace",
+        MockReasoningBackend(response),
+    )
+
+    assert calls == 2
+    assert report.batch_count == 2
+    assert report.completed_batch_count == 2
+    assert report.skipped_batch_count == 0
+    assert report.readiness[0].status is EvidenceReadinessStatus.UNAVAILABLE
+
+
+def test_linker_resumes_without_repeating_completed_batches(tmp_path: Path) -> None:
+    root = tmp_path / "demonstrations"
+    folder = _multi_scope_folder(root)
+    initial_calls = 0
+
+    def interrupted(request: ReasoningRequest) -> dict[str, object]:
+        nonlocal initial_calls
+        initial_calls += 1
+        if initial_calls == 2:
+            raise RuntimeError("simulated interruption")
+        return {"links": []}
+
+    with pytest.raises(RuntimeError, match="simulated interruption"):
+        link_prepared_sources(
+            root,
+            tmp_path / "workspace",
+            MockReasoningBackend(interrupted),
+        )
+
+    assert initial_calls == 2
+    assert (folder / "evidence" / "source-linking-checkpoint.json").is_file()
+
+    resumed_calls = 0
+
+    def resumed(_request: ReasoningRequest) -> dict[str, object]:
+        nonlocal resumed_calls
+        resumed_calls += 1
+        return {"links": []}
+
+    report = link_prepared_sources(
+        root,
+        tmp_path / "workspace",
+        MockReasoningBackend(resumed),
+    )
+
+    assert resumed_calls == 1
+    assert report.completed_batch_count == 2
+    assert report.skipped_batch_count == 1
+
+
+def test_linker_rechecks_batches_when_source_content_changes(tmp_path: Path) -> None:
+    root = tmp_path / "demonstrations"
+    folder = _multi_scope_folder(root)
+    link_prepared_sources(
+        root,
+        tmp_path / "workspace",
+        MockReasoningBackend({"links": []}),
+    )
+    packet = load_source_packet(folder)
+    assert packet is not None
+    source = packet.sources[0]
+    assert source.snapshot_path is not None
+    snapshot = folder / "evidence" / source.snapshot_path
+    changed = snapshot.read_text(encoding="utf-8") + " Updated source content."
+    snapshot.write_text(changed, encoding="utf-8")
+    changed_source = source.model_copy(
+        update={"content_hash": hashlib.sha256(changed.encode()).hexdigest()}
+    )
+    write_source_packet(
+        folder, packet.model_copy(update={"sources": (changed_source,)})
+    )
+    calls = 0
+
+    def response(_request: ReasoningRequest) -> dict[str, object]:
+        nonlocal calls
+        calls += 1
+        return {"links": []}
+
+    report = link_prepared_sources(
+        root,
+        tmp_path / "workspace",
+        MockReasoningBackend(response),
+    )
+
+    assert calls == 2
+    assert report.skipped_batch_count == 0
 
 
 def test_holdout_linking_is_rejected_before_reasoning(tmp_path: Path) -> None:
