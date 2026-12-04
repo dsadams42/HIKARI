@@ -1,4 +1,13 @@
-# Historical Demonstration Source Review Implementation Plan
+# Superseded Historical Demonstration Source Review Plan
+
+> This provisional plan is retained as development history only. It included an
+> OASIS-specific translator that is no longer part of HIKARI. The active generalized
+> design and implementation plan are:
+>
+> - `docs/superpowers/specs/2026-12-04-historical-source-review-design.md`
+> - `docs/superpowers/plans/2026-12-04-generalized-historical-evidence-linking.md`
+>
+> Do not implement the project-specific adapters or schema-v1 contracts described below.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

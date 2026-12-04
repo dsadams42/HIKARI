@@ -1,6 +1,34 @@
 # HIKARI Development Log
 
+## 2026-12-04 — Generalized historical evidence linking
+
+- Replaced the project-specific historical-source translator with generic claim-first
+  preparation. HIKARI now discovers public citations in arbitrary output cells, creates
+  candidate claims from nonempty scalar values, and records row-level citation scopes
+  without treating citation presence as proof.
+- Added schema-v2 source packets that keep candidate claims, citation scopes, and semantic
+  evidence links separate. One claim may have several sources and one source may support
+  several claims.
+- Added deterministic source segmentation plus a backend-neutral semantic linker. Model
+  proposals are accepted only when IDs are in scope, exact quotes occur in the archived
+  segment, and reported numeric values and units are not contradicted.
+- Adaptation receives bounded exact quotes and excerpts only from verified links. Counts
+  for ambiguous, unsupported, unavailable, and unresolved candidates remain explicit.
+- Added separate CLI and Workbench authorization gates for source retrieval and semantic
+  linking. This establishes a general experimental substrate; it does not establish that
+  HIKARI can infer OASIS or any other project's scientific rules correctly.
+- Regenerated a clean six-demonstration Germany corpus from paired inputs and outputs only:
+  50 sourced rows produced 2,607 generic candidates and 50 citation scopes without trace
+  ingestion. A bounded live review archived eight source snapshots; one completed semantic
+  linking demonstration produced 88 verified, 6 ambiguous, and 106 unsupported links.
+  The full corpus linker was stopped at ten minutes, establishing a clear future need for
+  batching or concurrency before routine corpus-scale adjudication.
+
 ## 2026-12-04 — Claim-linked historical source review
+
+> Superseded by the generalized claim-first implementation above. The provisional
+> project-specific translator and schema-v1 claim links described in this milestone were
+> removed rather than retained as a compatibility path.
 
 - Added portable source manifests, claim indexes, and content-addressed snapshots beside
   paired demonstrations. Legacy pairs remain loadable, unsafe paths and private URLs fail

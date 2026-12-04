@@ -794,24 +794,25 @@ for review.
 
 Follow [`oasis_demonstration_onboarding.md`](oasis_demonstration_onboarding.md). Supply paired historical JSON configurations and CSV outputs plus optional context. Keep development and independent references separate. Do not manually build an ontology or HIKARI workflow, and do not provide real materials until their external-processing authorization is established.
 
-### Prepare claim-linked historical sources
+### Prepare and verify historical source evidence
 
-If historical output rows contain `source_url` or `source_urls`, prepare portable source
-packets before adaptation:
+Prepare portable source packets before adaptation when historical output tables contain
+public HTTP(S) citations. HIKARI scans every cell for public URLs rather than requiring
+project-specific source-column names. It creates candidate claims from other nonempty
+scalar cells and records row-level citation scopes without asserting support:
 
 ```powershell
 uv run hikari review-demonstration-sources `
   --workspace runs/historical-source-review `
   --demonstrations PATH_TO_DEMONSTRATIONS `
-  --format-hint auto `
   --prepare-only
 ```
 
 This writes `evidence/source-manifest.json` and
-`evidence/source-evidence-index.json` beside each pair. The structured-evidence adapter additionally
-maps facility identity, direct or component argument, value, unit, quote, QAQC status,
-and all cited URLs from `raw-harvest-evidence.json`. Inspect the reported sourced-row and
-indexed-row counts; they should match before adaptation.
+`evidence/source-evidence-index.json` beside each pair. Preparation reads only the paired
+historical output table for claim and citation discovery. It does not read project traces,
+execution artifacts, formula definitions, or benchmark-specific evidence structures.
+Inspect the candidate-claim, citation-scope, and source counts before continuing.
 
 To recheck the exact cited public URLs through the authenticated Codex CLI, add explicit
 authorization and cumulative limits:
@@ -833,6 +834,23 @@ content is model-mediated provisional evidence requiring human review. It is sto
 current recheck below `evidence/source_artifacts/`; it does not overwrite or impersonate
 the original historical source. An inaccessible URL remains visible as a review result.
 Moved-source search is bounded to one attempt when enabled.
+
+After source review, authorize the configured reasoning backend separately to compare
+candidate claims with bounded source segments:
+
+```powershell
+uv run hikari link-demonstration-sources `
+  --workspace runs/historical-source-review `
+  --demonstrations PATH_TO_DEMONSTRATIONS `
+  --authorize-reasoning-transfer
+```
+
+The linker may propose only supplied claim, source, and segment IDs. Deterministic checks
+reject invented identifiers, quotes absent from the archived segment, source-scope
+mismatches, and numeric contradictions. Verified links preserve exact quotes and offsets.
+Ambiguous, unsupported, unavailable, and unresolved candidates remain visible and do not
+enter adaptation as supporting evidence. The browser exposes retrieval and semantic
+linking as separate actions with separate authorization checkboxes.
 
 Firecrawl is not yet selected by this command. A future Firecrawl provider must satisfy
 the same acquisition and source-review interfaces, retain explicit credentials and
