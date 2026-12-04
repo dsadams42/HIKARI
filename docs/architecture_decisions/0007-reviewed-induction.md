@@ -42,4 +42,10 @@ queries and counts provide separate evidence.
 
 Counterexample-guided induction optionally runs the same frozen development suite against each executable draft. Each case receives a separate working directory, replay provider, task, and reasoning budget. The deterministic grader checks exact values, units, evidence locations, draft validation, abstention after the designated evidence reaches extraction, and optional stop conditions. The critic diagnoses each failed case in a fresh request using only evaluator codes and compiled workflow details. The designer receives that diagnosis and revises the registered capabilities or typed policy. Every revised candidate runs the complete suite, with regressions recorded against cases that passed earlier. Failed cases prevent design clearance even when the critique otherwise passes. Draft snapshots are diagnostic envelopes. The final candidate still requires explicit approval.
 
+Guided demonstration adaptation can include representative links to historical
+evidence. The intake resolves local review results against the exact authorized input
+and output pair, and the selected output fields bound the claim context. A source
+can inform the designer's draft while completion rules remain subject to controller
+checks, critique, and scientist approval.
+
 The reviewed build covers guided demonstration-driven, objective-driven, and hybrid observation workflows. The lower-level single-pass interfaces and the typed artifact-workflow composer remain available for their existing uses. Development suite performance measures fit to those cases. Independent scientific evaluation requires separately prepared references and adjudication.

@@ -12,6 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeLedger, KnowledgeOrigin
+from hikari.adaptation.source_context import build_source_context
 from hikari.adaptation.induced_rules import (
     ExecutableRuleProposal, ProposedTaskCondition, RULE_PROPOSAL_GUIDANCE,
     InductionSources, ValidationConstraintProposal, materialize_induced_methods,
@@ -23,6 +24,8 @@ from hikari.compiler.conditions import task_type_name
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES, KNOWN_CAPABILITIES
 from hikari.core.capability_registry import CapabilityRegistry
 from hikari.core.contracts import AgentDefinition, ExecutionBudget, ReasoningRequest, ReasoningResult, ReasoningStatus
+from hikari.core.redaction import is_sensitive_key
+from hikari.core.redaction import redact_text as _redact_text
 from hikari.demonstrations.coverage import SCOPE_KEY, DemonstrationScope, categorical_fields, scope_from_examples
 from hikari.demonstrations.models import DatasetPartition, DemonstrationCollection
 from hikari.demonstrations.profiling import JsonProfile, TableProfile, compare_json_profiles, profile_json
@@ -264,11 +267,8 @@ def _adapted_spatial_policy(
     )
 
 
-_SENSITIVE_KEY = re.compile(r"(?:api[_-]?key|access[_-]?token|auth(?:orization)?|password|passwd|secret|credential)", re.I)
-
-
 def _redact(value: Any, *, parent_key: str = "") -> Any:
-    if _SENSITIVE_KEY.search(parent_key):
+    if is_sensitive_key(parent_key):
         return "[REDACTED]"
     if isinstance(value, dict):
         return {str(key): _redact(item, parent_key=str(key)) for key, item in value.items()}
@@ -283,14 +283,6 @@ def _safe_input_profile(parsed: dict[str, Any]) -> JsonProfile:
     return profile_json(_redact(parsed))
 
 
-def _redact_text(value: str) -> str:
-    assignment = re.compile(
-        r"(?im)(\b(?:api[_-]?key|access[_-]?token|authorization|password|passwd|secret|credential)\b\s*[:=]\s*)([^\r\n]+)"
-    )
-    redacted = assignment.sub(lambda match: f"{match.group(1)}[REDACTED]", value)
-    return re.sub(r"\bsk-[A-Za-z0-9_-]{8,}\b", "[REDACTED]", redacted)
-
-
 def _safe_categorical_fields(parsed: dict[str, Any]) -> dict[str, str]:
     return {name: value for name, value in categorical_fields(_redact(parsed)).items()
             if _redact_text(value) == value}
@@ -299,20 +291,20 @@ def _safe_categorical_fields(parsed: dict[str, Any]) -> dict[str, str]:
 def _safe_table_profile(table: TableProfile) -> dict[str, Any]:
     payload = table.model_dump(mode="json")
     for column in payload["columns"]:
-        if _SENSITIVE_KEY.search(column["name"]):
+        if is_sensitive_key(column["name"]):
             column["categorical_values"] = {}
             column["numeric_min"] = None
             column["numeric_max"] = None
     for record in payload["representative_records"]:
         record["values"] = {
-            key: ("[REDACTED]" if _SENSITIVE_KEY.search(key) else value)
+            key: ("[REDACTED]" if is_sensitive_key(key) else value)
             for key, value in record["values"].items()
         }
         record["selection_reasons"] = [
             (
                 f"rare:{reason.split(':', 1)[1].split('=', 1)[0]}=[REDACTED]"
                 if reason.startswith("rare:")
-                and _SENSITIVE_KEY.search(
+                and is_sensitive_key(
                     reason.split(":", 1)[1].split("=", 1)[0]
                 )
                 else reason
@@ -353,10 +345,15 @@ def _output_schema(collection: DemonstrationCollection) -> dict[str, Any]:
     return {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": properties, "required": required, "additionalProperties": False}
 
 
-def _project_historical_output(table: dict[str, Any], design: OutputDesign) -> dict[str, Any]:
+def _historical_field_names(design: OutputDesign) -> dict[str, str]:
     names = {field.historical_column or field.name: field.name for field in design.fields}
     if design.historical_entity_column:
         names.setdefault(design.historical_entity_column, design.historical_entity_column)
+    return names
+
+
+def _project_historical_output(table: dict[str, Any], design: OutputDesign) -> dict[str, Any]:
+    names = _historical_field_names(design)
     for column in table["columns"]:
         if "source_url" in column["candidate_roles"]:
             names.setdefault(column["name"], column["name"])
@@ -392,6 +389,10 @@ def _context(collection: DemonstrationCollection, output_design: OutputDesign | 
             },
             "representative_output_records": safe_table["representative_records"],
             "optional_evidence_artifact_ids": list(item.evidence_artifact_ids),
+            "historical_source_evidence": (
+                build_source_context(item, field_names=_historical_field_names(output_design) if output_design else None)
+                if item.source_packet is not None else None
+            ),
         })
     context = collection.supplementary_context
     return {

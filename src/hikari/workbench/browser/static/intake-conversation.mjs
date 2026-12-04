@@ -119,7 +119,7 @@ export function workflowStages(current) {
   const report = state.feasibility;
   const currentDraft = Boolean(current.candidate_digest && report &&
     current.candidate?.package.extensions?.scientific_intent?.feasibility_basis_sha256 === report.basis_sha256 &&
-    !state.input_changed);
+    !state.input_changed && !current.candidate_historical_evidence_changed);
   const approved = currentDraft && current.active?.package_digest === current.candidate_digest;
 
   const statuses = {

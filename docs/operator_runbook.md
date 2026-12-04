@@ -800,3 +800,89 @@ for review.
 
 Follow [`oasis_demonstration_onboarding.md`](oasis_demonstration_onboarding.md). Supply paired historical JSON configurations and CSV outputs plus optional context. Keep development and independent references separate. Do not manually build an ontology or HIKARI workflow, and do not provide real materials until their external-processing authorization is established.
 
+### Prepare and verify historical source evidence
+
+Prepare portable source packets before adaptation when historical output tables contain
+public HTTP(S) citations. HIKARI scans every cell for public URLs rather than requiring
+project-specific source-column names. It creates candidate claims from other nonempty
+scalar cells and records row-level citation scopes without asserting support:
+
+```powershell
+uv run hikari review-demonstration-sources `
+  --workspace runs/historical-source-review `
+  --demonstrations PATH_TO_DEMONSTRATIONS `
+  --prepare-only
+```
+
+This writes `evidence/source-manifest.json` and
+`evidence/source-evidence-index.json` beside each pair. Preparation reads only the paired
+historical output table for claim and citation discovery. It does not read project traces,
+execution artifacts, formula definitions, or benchmark-specific evidence structures.
+Inspect the candidate-claim, citation-scope, and source counts before continuing.
+
+To recheck the exact cited public URLs through the authenticated Codex CLI, add explicit
+authorization and cumulative limits:
+
+```powershell
+uv run hikari review-demonstration-sources `
+  --workspace runs/historical-source-review `
+  --demonstrations PATH_TO_DEMONSTRATIONS `
+  --authorize-codex-web `
+  --max-acquisition-requests 50 `
+  --max-acquisition-results 100 `
+  --max-acquisition-bytes 25000000
+```
+
+The browser exposes the same operation under **Historical source review** after complete
+historical pairs are selected. Live review is off by default. It requires its own
+authorization and shows the request, result, and byte budgets before launch. Codex-web
+content is model-mediated provisional evidence requiring human review. It is stored as a
+current recheck below `evidence/source_artifacts/`; it does not overwrite or impersonate
+the original historical source. An inaccessible URL remains visible as a review result.
+Moved-source search is bounded to one attempt when enabled and uses terms from the public citation URL.
+
+After source review, authorize the configured reasoning backend separately to compare
+candidate claims with bounded source segments:
+
+```powershell
+uv run hikari link-demonstration-sources `
+  --workspace runs/historical-source-review `
+  --demonstrations PATH_TO_DEMONSTRATIONS `
+  --authorize-reasoning-transfer
+```
+
+The linker may propose only supplied claim, source, and segment IDs. Deterministic checks
+reject invented identifiers, quotes absent from the archived segment, source-scope
+mismatches, and numeric contradictions. Verified links preserve exact quotes and offsets.
+Ambiguous, unsupported, unavailable, and unresolved candidates remain visible and do not
+enter adaptation as supporting evidence.
+
+Linking is representative rather than exhaustive. By default HIKARI selects at most 32
+claims per demonstration while balancing fields and observations, then reviews up to four
+citation scopes per reasoning call. It writes
+`evidence/source-linking-checkpoint.json` after every terminal batch. Rerunning the command
+skips compatible completed batches; a changed source content hash reopens only batches
+that used that source. The Workbench reports:
+
+- `ready` when all representative batches completed and the bounded verified-evidence
+  threshold was reached;
+- `partial` when some representative evidence verified but the threshold was not reached;
+- `unavailable` when no representative claim obtained verified support.
+
+These states measure operational preparation for adaptation. They do not establish that
+the historical observation, induced project knowledge, or scientific method is correct.
+Those claims still require the later validation, evaluation, and scientist-review gates.
+The browser exposes retrieval and semantic linking as separate actions with separate
+authorization checkboxes. Link evidence before preparing a draft to include it in guided
+induction. If you link or refresh evidence after drafting, prepare the draft again before
+approval. HIKARI reuses a review across planning edits while the authorized example pairs
+and transfer scope still match. Existing archived snapshots remain available alongside any
+live rechecks. A changed live snapshot removes links to its earlier contents until the
+affected claims are reviewed again. For a separate portable corpus prepared by
+the CLI, use `initialize-project --demonstrations` with that corpus. Guided
+`intake build` resolves reviews stored for the same intake and authorized pairs.
+
+Firecrawl is not yet selected by this command. A future Firecrawl provider must satisfy
+the same acquisition and source-review interfaces, retain explicit credentials and
+transfer authorization, and preserve the same fidelity distinctions.
+

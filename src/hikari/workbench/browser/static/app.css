@@ -513,6 +513,20 @@ a { color: var(--primary); }
 .example-coverage { min-width: 0; }
 .example-matrix td { vertical-align: middle; text-align: center; }
 .example-matrix button { min-width: 2.3rem; padding: .3rem .55rem; }
+.source-review-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: .75rem;
+}
+.source-review-summary > div {
+  border: 1px solid var(--line);
+  padding: .65rem .75rem;
+  background: var(--surface);
+}
+.source-review-summary strong,
+.source-review-summary span { display: block; }
+.source-review-summary strong { color: var(--primary); font-size: 1.15rem; }
+.source-review-summary span { color: var(--muted); font-size: .82rem; }
 .intake-resource-request + .intake-resource-request { border-top: 1px solid var(--line); padding-top: .75rem; }
 
 .plan-step-inspector:empty { display: none; }

@@ -120,6 +120,26 @@ The first technical increment provides:
 
 Phase II added paired-folder ingestion, deterministic profiling, bounded Codex-backed adaptation, knowledge ledgers, package generation, capability gaps, controlled parsing, and experimental partitions.
 
+Historical demonstrations may also carry portable source packets. Preparation treats
+nonempty output cells as candidate claims and records row-associated public citations
+without assuming that every cited source supports every value. A separately authorized,
+backend-neutral semantic-linking step compares those candidates with bounded archived
+source segments. Linking selects a deterministic, cross-field and cross-observation
+sample, processes up to four citation scopes per model request, and checkpoints every
+completed batch so an interrupted corpus can resume without repeating prior work. Only
+deterministically verified links expose exact quotes and bounded excerpts to adaptation;
+ambiguous, unsupported, unavailable, and unresolved candidates remain explicit. The
+reported `ready`, `partial`, or `unavailable` state describes operational evidence-linking
+coverage, not scientific correctness or approval. Legacy JSON/CSV pairs without packets
+remain valid.
+
+Current public sources can be rechecked through an explicitly authorized, budgeted
+preprocessing action. Codex web is the initial provider and its returned content is
+always labeled `model_mediated_provisional`; it never replaces the historical citation
+or counts as a byte-exact historical archive. Source retrieval and semantic linking have
+independent authorization gates. Firecrawl can later implement the same provider-neutral
+review contract without changing demonstration or adaptation schemas.
+
 Phase III adds:
 
 - a learned-package execution compiler with task-variable binding and conditional requirements;

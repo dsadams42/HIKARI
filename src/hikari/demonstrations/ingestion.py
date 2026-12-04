@@ -21,9 +21,20 @@ from hikari.demonstrations.models import (
     TaskInputArtifact,
     TaskOutputArtifact,
 )
+from hikari.demonstrations.profiling import (
+    JsonProfile,
+    TableProfile,
+    profile_csv,
+    profile_json,
+)
+from hikari.demonstrations.source_linking import load_evidence_readiness
+from hikari.demonstrations.sources import (
+    HistoricalSourcePacket,
+    load_source_packet,
+    source_snapshot_path,
+)
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.store import ArtifactStore
-from hikari.demonstrations.profiling import JsonProfile, TableProfile, profile_csv, profile_json
 
 
 class DemonstrationIngestionError(ValueError):
@@ -125,7 +136,17 @@ def ingest_collection(
     project_id = project_id or _default_project_id(root.name)
     store_root.mkdir(parents=True, exist_ok=True)
     issues: list[IngestionIssue] = []
-    candidates: list[tuple[Path, bytes, dict[str, Any], JsonProfile, bytes, TableProfile]] = []
+    candidates: list[
+        tuple[
+            Path,
+            bytes,
+            dict[str, Any],
+            JsonProfile,
+            bytes,
+            TableProfile,
+            HistoricalSourcePacket | None,
+        ]
+    ] = []
 
     for folder in sorted(path for path in root.iterdir() if path.is_dir()):
         input_path = folder / "input.json"
@@ -160,6 +181,8 @@ def ingest_collection(
         output_bytes = output_path.read_bytes()
         parsed_input = None
         output_profile = None
+        source_packet: HistoricalSourcePacket | None = None
+        source_packet_valid = True
         try:
             parsed_input = validate_historical_input(input_path, input_bytes)
         except DemonstrationIngestionError as exc:
@@ -168,8 +191,22 @@ def ingest_collection(
             output_profile = validate_historical_output(output_path, output_bytes)
         except DemonstrationIngestionError as exc:
             issues.extend(exc.issues)
-        if parsed_input is not None and output_profile is not None:
-            candidates.append((folder, input_bytes, *parsed_input, output_bytes, output_profile))
+        try:
+            source_packet = load_source_packet(folder)
+        except ValueError as exc:
+            source_packet_valid = False
+            issues.append(
+                IngestionIssue(
+                    code="invalid_source_packet",
+                    severity=IssueSeverity.ERROR,
+                    path=str(folder / "evidence"),
+                    message=str(exc),
+                )
+            )
+        if parsed_input is not None and output_profile is not None and source_packet_valid:
+            candidates.append(
+                (folder, input_bytes, *parsed_input, output_bytes, output_profile, source_packet)
+            )
 
     fatal = [issue for issue in issues if issue.severity is IssueSeverity.ERROR]
     if fatal:
@@ -189,7 +226,15 @@ def ingest_collection(
     store = ArtifactStore(store_root / "artifacts")
     demonstrations: list[ProjectDemonstration] = []
     pair_keys: dict[str, str] = {}
-    for folder, input_bytes, parsed_input, input_profile, output_bytes, output_profile in candidates:
+    for (
+        folder,
+        input_bytes,
+        parsed_input,
+        input_profile,
+        output_bytes,
+        output_profile,
+        source_packet,
+    ) in candidates:
         input_hash = _digest(input_bytes)
         output_hash = _digest(output_bytes)
         pair_key = f"{input_hash}:{output_hash}"
@@ -211,10 +256,39 @@ def ingest_collection(
         output_path = folder / "output.csv"
         input_artifact = _put_file(store, input_path, ArtifactType.DOCUMENT)
         output_artifact = _put_file(store, output_path, ArtifactType.DATASET)
+        if source_packet is not None:
+            archived_sources = []
+            for source in source_packet.sources:
+                if source.snapshot_path is None:
+                    archived_sources.append(source)
+                    continue
+                source_artifact = store.put_bytes(
+                    source_snapshot_path(folder, source).read_bytes(),
+                    source_uri=source.cited_uri,
+                    artifact_type=(
+                        ArtifactType.WEBPAGE
+                        if (source.media_type or "").startswith("text/")
+                        else ArtifactType.DOCUMENT
+                    ),
+                    media_type=source.media_type,
+                    language=source.language,
+                    metadata={
+                        "historical_demonstration": True,
+                        "historical_source_id": source.source_id,
+                        "provider": source.provider,
+                        "fidelity": source.fidelity.value,
+                    },
+                )
+                archived_sources.append(
+                    source.model_copy(update={"artifact_id": source_artifact.artifact_id})
+                )
+            source_packet = source_packet.model_copy(update={"sources": tuple(archived_sources)})
         evidence_ids = tuple(
             _put_file(store, path, ArtifactType.DOCUMENT).artifact_id
             for path in sorted((folder / "evidence").rglob("*"))
             if path.is_file()
+            and path.name not in {"source-manifest.json", "source-evidence-index.json"}
+            and "source_artifacts" not in path.relative_to(folder / "evidence").parts
         ) if (folder / "evidence").is_dir() else ()
         review_ids = tuple(
             _put_file(store, path, ArtifactType.DOCUMENT).artifact_id
@@ -224,6 +298,12 @@ def ingest_collection(
         demonstration_id = _identifier(
             "demo", f"{project_id}:{input_hash}:{output_hash}"
         )
+        readiness = load_evidence_readiness(folder, source_packet)
+        metadata: dict[str, Any] = {"source_folder": folder.name}
+        if readiness is not None:
+            metadata["historical_evidence_readiness"] = readiness.model_dump(
+                mode="json"
+            )
         demonstrations.append(
             ProjectDemonstration(
                 demonstration_id=demonstration_id,
@@ -246,7 +326,8 @@ def ingest_collection(
                 ),
                 evidence_artifact_ids=evidence_ids,
                 review_artifact_ids=review_ids,
-                metadata={"source_folder": folder.name},
+                source_packet=source_packet,
+                metadata=metadata,
                 partition=partition,
             )
         )
@@ -284,6 +365,18 @@ def ingest_collection(
             "project_id": project_id,
             "partition": partition.value,
             "demonstrations": sorted(d.demonstration_id for d in demonstrations),
+            "source_packets": {
+                d.demonstration_id: (
+                    d.source_packet.model_dump(mode="json") if d.source_packet else None
+                )
+                for d in demonstrations
+            },
+            "historical_evidence_readiness": {
+                d.demonstration_id: d.metadata.get(
+                    "historical_evidence_readiness"
+                )
+                for d in demonstrations
+            },
             "context": context.content_hash if context else None,
         },
         sort_keys=True,

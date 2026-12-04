@@ -2,6 +2,11 @@
 
 ## Implemented but intentionally narrow
 
+- Historical evidence review samples claims and matches them to stored source text.
+  Exact quote checks establish traceability to a snapshot. Scientific entailment and
+  the benefits of evidence linking on held-out workflows still require independent
+  evaluation. Live rechecks describe the source as retrieved during review.
+
 - Counterexample-guided induction scores up to three declared development cases per
   draft using authorized replay evidence. The scorer covers exact scalar values,
   units, citation text in a persisted fragment, draft validation, abstention

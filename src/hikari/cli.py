@@ -17,7 +17,11 @@ from hikari.acquisition.direct import DirectHttpAcquisitionProvider, DirectHttpC
 from hikari.acquisition.models import AcquisitionBudget, RetrievalRequest
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.single_pass import SinglePassAdapter
-from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
+from hikari.application.services import (
+    EvidenceInput,
+    FrozenEvidenceCorpus,
+    ResearchApplication,
+)
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.codex_cli import CodexCliBackend, CodexCliConfig
 from hikari.backends.mock import MockReasoningBackend
@@ -27,19 +31,24 @@ from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
 from hikari.demonstrations.ingestion import ingest_collection
+from hikari.demonstrations.source_linking import link_prepared_sources
+from hikari.demonstrations.source_preparation import (
+    prepare_source_packets,
+    review_prepared_sources,
+)
 from hikari.discovery.service import DiscoveryObjective, ScientificDiscoveryService
 from hikari.evidence.ingestion import DocumentIngestor, IngestedDocument
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.pdf_layout import PdfLayoutPolicy, extract_pdf_layout
 from hikari.evidence.store import ArtifactStore
-from hikari.initialization.formulation import ProjectFormulationService
-from hikari.initialization.elicitation_cli import add_intake_cli, run_intake_cli
-from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
-from hikari.initialization.service import ProjectInitializationService
-from hikari.inventory.cli import add_inventory_commands, run_inventory
 from hikari.geocoding.base import GeocodingProvider
 from hikari.geocoding.models import ForwardGeocodeRequest, ReverseGeocodeRequest
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
+from hikari.initialization.elicitation_cli import add_intake_cli, run_intake_cli
+from hikari.initialization.formulation import ProjectFormulationService
+from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
+from hikari.initialization.service import ProjectInitializationService
+from hikari.inventory.cli import add_inventory_commands, run_inventory
 from hikari.multilingual.base import LanguageDetector, TranslationProvider
 from hikari.multilingual.catalog import ModelCatalog, ModelStore
 from hikari.multilingual.m2m100_installer import M2M100Installer
@@ -51,9 +60,9 @@ from hikari.persistence.database import Database
 from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.projects.lifecycle import PackageLifecycleRegistry
 from hikari.projects.loader import load_project_package
+from hikari.workbench.viewmodels import collection_operator_summary
 from hikari.workflow.artifact_cli import add_artifact_commands, run_artifact_cli
 from hikari.workflow.store import WorkflowStore
-from hikari.workbench.viewmodels import collection_operator_summary
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -159,6 +168,37 @@ def _parser() -> argparse.ArgumentParser:
     pilot_export.add_argument("--workspace", type=Path, required=True)
     pilot_export.add_argument("--collection-id", required=True)
     pilot_export.add_argument("--destination", type=Path, required=True)
+
+    source_review = commands.add_parser(
+        "review-demonstration-sources",
+        help="prepare historical source packets and optionally review cited sources live",
+    )
+    source_review.add_argument("--workspace", type=Path, required=True)
+    source_review.add_argument("--demonstrations", type=Path, required=True)
+    source_review.add_argument("--prepare-only", action="store_true")
+    source_review.add_argument("--provider", choices=("codex-web",), default="codex-web")
+    source_review.add_argument("--authorize-codex-web", action="store_true")
+    source_review.add_argument("--codex-web-allowed-domain", action="append", default=[])
+    source_review.add_argument("--max-acquisition-requests", type=int, default=50)
+    source_review.add_argument("--max-acquisition-results", type=int, default=100)
+    source_review.add_argument("--max-acquisition-bytes", type=int, default=25_000_000)
+    source_review.add_argument("--model")
+    source_review.add_argument("--timeout-seconds", type=float, default=120.0)
+    source_review.add_argument("--no-moved-source-search", action="store_true")
+
+    source_link = commands.add_parser(
+        "link-demonstration-sources",
+        help="semantically link historical candidate claims to reviewed source evidence",
+    )
+    source_link.add_argument("--workspace", type=Path, required=True)
+    source_link.add_argument("--demonstrations", type=Path, required=True)
+    source_link.add_argument(
+        "--authorize-reasoning-transfer",
+        action="store_true",
+        dest="authorize_external_transfer",
+    )
+    source_link.add_argument("--model")
+    source_link.add_argument("--timeout-seconds", type=float, default=120.0)
 
     models = commands.add_parser(
         "models", help="inspect and manage approved local translation models"
@@ -387,6 +427,32 @@ def _collection_provider(
     )
 
 
+def _source_review_provider(
+    arguments: argparse.Namespace, workspace: Path
+) -> AcquisitionProvider:
+    if not arguments.authorize_codex_web:
+        raise ValueError("live source review requires --authorize-codex-web")
+    executable = shutil.which("codex")
+    if executable is None:
+        raise ValueError("Codex CLI is not on PATH")
+    return CodexWebSearchProvider(
+        CodexWebConfig(
+            executable=executable,
+            scratch_root=workspace / "historical-source-review" / "codex-web-scratch",
+            timeout_seconds=arguments.timeout_seconds,
+            external_transfer_authorized=True,
+            model=arguments.model,
+            allowed_domains=tuple(arguments.codex_web_allowed_domain),
+        ),
+        cache_root=workspace / "historical-source-review" / "codex-web-cache",
+        budget=AcquisitionBudget(
+            max_requests=arguments.max_acquisition_requests,
+            max_results=arguments.max_acquisition_results,
+            max_bytes=arguments.max_acquisition_bytes,
+        ),
+    )
+
+
 def _task(path: Path) -> ScientificTask:
     value = json.loads(path.read_text(encoding="utf-8"))
     return ScientificTask.model_validate(value)
@@ -574,6 +640,7 @@ def main(
     translation_provider: TranslationProvider | None = None,
     geocoding_provider: GeocodingProvider | None = None,
     direct_http_provider: AcquisitionProvider | None = None,
+    source_review_provider: AcquisitionProvider | None = None,
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
@@ -586,6 +653,34 @@ def main(
             payload = run_artifact_cli(arguments, backend)
         elif arguments.command == "intake":
             payload = run_intake_cli(arguments, reasoning_backend)
+        elif arguments.command == "review-demonstration-sources":
+            preparation = prepare_source_packets(arguments.demonstrations)
+            payload = preparation.model_dump(mode="json")
+            if not arguments.prepare_only:
+                if not arguments.authorize_codex_web:
+                    raise ValueError("live source review requires --authorize-codex-web")
+                provider = source_review_provider or _source_review_provider(
+                    arguments, arguments.workspace.resolve()
+                )
+                review = review_prepared_sources(
+                    arguments.demonstrations,
+                    arguments.workspace,
+                    provider,
+                    allow_search=not arguments.no_moved_source_search,
+                )
+                payload["live_review"] = review.model_dump(mode="json")
+        elif arguments.command == "link-demonstration-sources":
+            if not arguments.authorize_external_transfer:
+                raise ValueError(
+                    "historical source linking requires --authorize-reasoning-transfer"
+                )
+            prepare_source_packets(arguments.demonstrations)
+            backend = reasoning_backend or _codex_backend(arguments)
+            payload = link_prepared_sources(
+                arguments.demonstrations,
+                arguments.workspace,
+                backend,
+            ).model_dump(mode="json")
         elif arguments.command == "geocode":
             if arguments.geocode_command == "status":
                 from hikari.workbench.viewmodels import geocoding_diagnostics

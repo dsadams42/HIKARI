@@ -23,6 +23,11 @@ from hikari.initialization.elicitation_models import (
     Dimension, Interpretation, ScientificIssue, ScientificTaskBrief,
 )
 from hikari.initialization.formulation import ProjectFormulationService
+from hikari.initialization.historical_sources import (
+    historical_evidence_changed,
+    materialize_historical_pairs,
+    reviewed_historical_corpus,
+)
 from hikari.initialization.material_review import HistoricalPair, example_coverage, validated_historical_pairs
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
@@ -57,15 +62,14 @@ class _ReviewedScopeBackend(ReasoningBackend):
 
 def _demonstrations(
     engine: Elicitation, session: IntakeSession, root: Path, pairs: tuple[HistoricalPair, ...],
+    reviewed_corpus: Path | None,
 ) -> DemonstrationCollection | None:
     if not pairs:
         return None
-    source = root / "demonstrations"
-    for number, pair in enumerate(pairs, 1):
-        target = source / f"example-{number:03d}"
-        target.mkdir(parents=True, exist_ok=False)
-        (target / "input.json").write_bytes(engine.approved_content(pair.task_input))
-        (target / "output.csv").write_bytes(engine.approved_content(pair.task_output))
+    source = reviewed_corpus
+    if source is None:
+        source = root / "demonstrations"
+        materialize_historical_pairs(engine, pairs, source)
     return ingest_collection(source, root / "ingestion", project_id=session.intent.project_id)
 
 
@@ -121,7 +125,8 @@ def build_guided_workflow(
     # Record the exact reviewed brief even if preparation or reasoning subsequently fails.
     (output / "scientific-task-brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
     fields = example_coverage(session, pairs)["scope_fields"]
-    collection = _demonstrations(engine, session, output, pairs)
+    reviewed_corpus, evidence_digest = reviewed_historical_corpus(engine, session, pairs)
+    collection = _demonstrations(engine, session, output, pairs, reviewed_corpus)
     if collection is not None and fields:
         collection = collection.model_copy(update={
             "metadata": {**collection.metadata, "example_scope_fields": fields},
@@ -180,6 +185,12 @@ def build_guided_workflow(
                 request, collection=collection, supporting_materials=supporting, scientific_task_brief=brief,
                 induction_sources=induction_sources,
             )
+        if evidence_digest is not None and refresh_parent is None:
+            package = outcome.package
+            intent = package.extensions.get("scientific_intent", {})
+            outcome = outcome.model_copy(update={"package": package.model_copy(update={"extensions": {
+                **package.extensions, "scientific_intent": {**intent, "historical_evidence_sha256": evidence_digest},
+            }})})
         candidate_version = f"{version}-review-{revision}" if revision else version
         return outcome.model_copy(update={
             "package": outcome.package.model_copy(update={"package_version": candidate_version}),
@@ -332,3 +343,5 @@ def require_current_intake_for_approval(engine: Elicitation, package: ProjectPac
     feasibility = engine.current_feasibility(session)
     if feasibility is None or feasibility.basis_sha256 != intent["feasibility_basis_sha256"]:
         raise ValueError("Scientific intake changed after the preliminary feasibility check. Reassess and build a new draft.")
+    if historical_evidence_changed(engine, session, intent.get("historical_evidence_sha256")):
+        raise ValueError("Historical source evidence changed after drafting. Prepare a new draft before approval.")

@@ -227,3 +227,17 @@ test("opens a current approved legacy workflow at approval", async () => {
   assert.equal(state.next, "approval");
   assert.equal(state.items.find(({id}) => id === "approval").status, "Approved");
 });
+
+
+test("returns to readiness when historical links change after drafting", async () => {
+  const {workflowStages} = await import("../../src/hikari/workbench/browser/static/intake-conversation.mjs");
+  const state = workflowStages({
+    intake: {assessment: {}, input_changed: false, pending_resource_ids: [],
+      feasibility: {basis_sha256: "current", verdict: "pilot_ready"}},
+    candidate: {package: {extensions: {scientific_intent: {feasibility_basis_sha256: "current"}}}},
+    candidate_digest: "draft",
+    candidate_historical_evidence_changed: true,
+  });
+  assert.equal(state.next, "readiness");
+  assert.equal(state.items.find(({id}) => id === "approval").status, "Earlier draft");
+});

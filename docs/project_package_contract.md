@@ -244,6 +244,10 @@ requested revision is checked against the same scientific and capability
 requirements before a package can be built.
 Applying a checked replacement plan from Chat changes the feasibility basis.
 Packages tied to the previous basis require a new build for approval.
+When guided induction consumes linked historical packets, the package records
+`extensions.scientific_intent.historical_evidence_sha256`. It binds the draft to the
+reviewed packets and their readiness records for the authorized pairs. Updated
+historical evidence requires a revised draft before guided approval.
 Reviewed complete-row policies can record a shared completion rule or one rule
 per demonstrated task binding. Always-required fields and alternative
 sufficient sets must use declared scientific attributes. Every rule preserves

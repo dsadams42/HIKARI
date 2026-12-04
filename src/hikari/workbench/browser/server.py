@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
@@ -25,40 +25,72 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from hikari.application.artifact_runs import ARTIFACT_MEDIA_SUFFIX, ArtifactResource, ArtifactReview
-from hikari.compiler.models import ScientificTask
+from hikari.acquisition.base import AcquisitionProvider
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
+from hikari.application.artifact_runs import (
+    ARTIFACT_MEDIA_SUFFIX,
+    ArtifactResource,
+    ArtifactReview,
+)
+from hikari.collection.models import ReviewedPilotPlan
+from hikari.compiler.models import ScientificTask
 from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.coverage.pilot import PilotCountingUnit
+from hikari.demonstrations.coverage import ScopeField, scope_errors
 from hikari.initialization.artifact_formulation import ArtifactFormulationRequest
-from hikari.initialization.counterexamples import MAX_DEVELOPMENT_SUITE_BYTES, parse_development_suite
+from hikari.initialization.counterexamples import (
+    MAX_DEVELOPMENT_SUITE_BYTES,
+    parse_development_suite,
+)
 from hikari.initialization.design_replay import MAX_DESIGN_REPLAY_BYTES, validate_replay
-from hikari.initialization.elicitation_cli import session_view
 from hikari.initialization.domain_research import PublicResearchScope
+from hikari.initialization.elicitation_cli import session_view
 from hikari.initialization.elicitation_models import (
-    MAX_INTAKE_RESOURCES, Deliverable, Id, IntakeInput, IntakeResource, ProjectConventions, Role, ScientistResponse,
-    WorkflowConnection, WorkflowStage,
+    MAX_INTAKE_RESOURCES,
+    Deliverable,
+    Id,
+    IntakeInput,
+    IntakeResource,
+    ProjectConventions,
+    Role,
+    ScientistResponse,
+    WorkflowConnection,
+    WorkflowStage,
 )
 from hikari.initialization.exploration import explore_intake
 from hikari.initialization.guided import require_current_intake_for_approval
-from hikari.demonstrations.coverage import ScopeField, scope_errors
-from hikari.initialization.material_review import review_example, review_materials, validate_learning_materials
+from hikari.initialization.historical_sources import historical_evidence_changed
+from hikari.initialization.material_review import (
+    review_example,
+    review_materials,
+    validate_learning_materials,
+)
 from hikari.initialization.models import ClarificationResponse
 from hikari.initialization.workflow_feedback import WorkflowAssistant
 from hikari.initialization.workflow_plan_models import EvidenceRoute
+from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
 from hikari.projects.output_design import OutputDesign
 from hikari.workbench.browser.jobs import Jobs
 from hikari.workbench.browser.materials import (
-    MAX_FILE_BYTES, MAX_FILES, MAX_REQUEST_BYTES, Upload, UploadRole, safe_upload_name,
+    MAX_FILE_BYTES,
+    MAX_FILES,
+    MAX_REQUEST_BYTES,
+    Upload,
+    UploadRole,
+    safe_upload_name,
     validate_materials,
 )
-from hikari.collection.models import ReviewedPilotPlan
-from hikari.coverage.pilot import PilotCountingUnit
+from hikari.workbench.browser.source_reviews import (
+    empty_intake_source_review_status,
+    prepare_intake_source_review,
+    run_intake_source_linking,
+    run_intake_source_review,
+)
 from hikari.workbench.browser.workspace import BackendFactory, Workspace, identifier
 from hikari.workbench.shared import PROJECT_ROOT, workbench_root
-
 
 STATIC = Path(__file__).with_name("static")
 BUNDLED_EMBLEM = STATIC / "hikari-emblem.svg"
@@ -210,6 +242,21 @@ class IntakeExampleScopeRequest(WireModel):
     fields: tuple[ScopeField, ...] | None = Field(max_length=2)
 
 
+class IntakeSourceReviewRequest(WireModel):
+    revision: int = Field(ge=1)
+    authorized: Literal[True]
+    max_requests: int = Field(default=50, ge=1, le=200, strict=True)
+    max_results: int = Field(default=100, ge=1, le=500, strict=True)
+    max_bytes: int = Field(default=25_000_000, ge=1_000, le=250_000_000, strict=True)
+    allowed_domains: tuple[str, ...] = Field(default=(), max_length=25)
+    search_for_moved_sources: bool = True
+
+
+class IntakeSourceLinkRequest(WireModel):
+    revision: int = Field(ge=1)
+    authorized: Literal[True]
+
+
 class IntakeTransferRequest(WireModel):
     revision: int = Field(ge=1)
     resource_ids: tuple[Id, ...] = Field(min_length=1, max_length=MAX_INTAKE_RESOURCES)
@@ -332,7 +379,7 @@ def _workspace_lock(root: Path) -> Generator[None]:
 
 async def _multipart(
     request: Request,
-    model: type[ProjectRequest] | type[RunRequest],
+    model: type[ProjectRequest | RunRequest],
 ) -> tuple[ProjectRequest | RunRequest, tuple[Upload, ...]]:
     async with request.form(max_files=MAX_FILES, max_fields=2, max_part_size=64_000) as form:
         fields = form.getlist("metadata")
@@ -401,8 +448,36 @@ def _running_workspace(port: int) -> str | None:
         connection.close()
 
 
-def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> Starlette:
+SourceReviewProviderFactory = Callable[
+    [Path, AcquisitionBudget, tuple[str, ...]], AcquisitionProvider
+]
+
+
+def create_app(
+    root: Path,
+    *,
+    backend_factory: BackendFactory | None = None,
+    source_review_provider_factory: SourceReviewProviderFactory | None = None,
+) -> Starlette:
     workspace = Workspace(root, backend_factory)
+
+    def source_review_provider(
+        project_root: Path,
+        budget: AcquisitionBudget,
+        allowed_domains: tuple[str, ...],
+    ) -> AcquisitionProvider:
+        if source_review_provider_factory is not None:
+            return source_review_provider_factory(project_root, budget, allowed_domains)
+        review_root = project_root / "historical-source-review"
+        return CodexWebSearchProvider(
+            CodexWebConfig(
+                scratch_root=review_root / "codex-web-scratch",
+                external_transfer_authorized=True,
+                allowed_domains=allowed_domains,
+            ),
+            cache_root=review_root / "codex-web-cache",
+            budget=budget,
+        )
 
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncGenerator[None]:
@@ -514,8 +589,20 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         sessions = engine.sessions(project_id)
         workflow_id = request.query_params.get("workflow")
         current = next((item for item in sessions if item.intent.workflow_id == workflow_id), None)
+        details = scoped(request, project_id).details(project_id)
+        package = (details["candidate"] or {}).get("package", {})
+        intent = package.get("extensions", {}).get("scientific_intent", {})
+        evidence_changed = False
+        if current is not None and not current.input_changed and current.session_id == intent.get("session_id"):
+            try:
+                evidence_changed = await run_in_threadpool(
+                    historical_evidence_changed, engine, current, intent.get("historical_evidence_sha256"),
+                )
+            except (OSError, ValueError):
+                evidence_changed = True
         return JSONResponse({
-            **scoped(request, project_id).details(project_id),
+            **details,
+            "candidate_historical_evidence_changed": evidence_changed,
             "archived": workspace.project_archived(project_id),
             "root_workflow_saved": workspace.has_saved_workflow(project_id),
             "jobs": job_store(request).for_project(job_scope(request, project_id)),
@@ -638,11 +725,96 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         return JSONResponse(engine.confirm_conventions(project_id, proposed).model_dump(mode="json"))
 
     async def intake_materials(request: Request) -> Response:
-        engine = workspace.intake(request.path_params["project_id"])
+        project_id = request.path_params["project_id"]
+        engine = workspace.intake(project_id)
         session = engine.load(request.path_params["session_id"])
         if request.query_params.get("workflow", session.intent.workflow_id) != session.intent.workflow_id:
             raise ValueError("This intake belongs to another workflow.")
-        return JSONResponse(await run_in_threadpool(review_materials, engine, session))
+        report = await run_in_threadpool(review_materials, engine, session)
+        report["source_review"] = (
+            await run_in_threadpool(
+                prepare_intake_source_review,
+                engine,
+                session,
+            )
+            if report["counts"]["complete_pairs"] and not report["has_blockers"]
+            else empty_intake_source_review_status()
+        )
+        return JSONResponse(report)
+
+    async def intake_source_review(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        engine = workspace.intake(project_id)
+        session = engine.load(request.path_params["session_id"])
+        if request.query_params.get("workflow", session.intent.workflow_id) != session.intent.workflow_id:
+            raise ValueError("This intake belongs to another workflow.")
+        payload = IntakeSourceReviewRequest.model_validate(await request.json())
+        if payload.revision != session.revision:
+            raise ValueError("Review the latest intake revision before authorizing historical source review.")
+        budget = AcquisitionBudget(
+            max_requests=payload.max_requests,
+            max_results=payload.max_results,
+            max_bytes=payload.max_bytes,
+        )
+        provider = source_review_provider(
+            workspace.project(project_id), budget, payload.allowed_domains
+        )
+
+        def execute(progress: Any) -> dict[str, Any]:
+            if engine.load(session.session_id).revision != payload.revision:
+                raise ValueError("The intake changed before historical source review began.")
+            progress("Reviewing cited historical sources through Codex web")
+            return {
+                "source_review": run_intake_source_review(
+                    engine,
+                    session,
+                    workspace.project(project_id),
+                    provider,
+                    allow_search=payload.search_for_moved_sources,
+                )
+            }
+
+        job_id = f"source-review-{uuid4().hex}"
+        scope = f"{project_id}:{identifier(session.intent.workflow_id)}"
+        return JSONResponse(
+            job_store(request).submit(
+                scope, job_id, "historical-source-review", execute
+            ),
+            status_code=202,
+        )
+
+    async def intake_source_link(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        engine = workspace.intake(project_id)
+        session = engine.load(request.path_params["session_id"])
+        if request.query_params.get("workflow", session.intent.workflow_id) != session.intent.workflow_id:
+            raise ValueError("This intake belongs to another workflow.")
+        payload = IntakeSourceLinkRequest.model_validate(await request.json())
+        if payload.revision != session.revision:
+            raise ValueError("Review the latest intake revision before authorizing historical source linking.")
+        project_root = workspace.project(project_id)
+
+        def execute(progress: Any) -> dict[str, Any]:
+            if engine.load(session.session_id).revision != payload.revision:
+                raise ValueError("The intake changed before historical source linking began.")
+            progress("Linking historical candidate claims to reviewed evidence")
+            return {
+                "source_review": run_intake_source_linking(
+                    engine,
+                    session,
+                    project_root,
+                    workspace.backend_factory(project_root),
+                )
+            }
+
+        job_id = f"source-link-{uuid4().hex}"
+        scope = f"{project_id}:{identifier(session.intent.workflow_id)}"
+        return JSONResponse(
+            job_store(request).submit(
+                scope, job_id, "historical-source-linking", execute
+            ),
+            status_code=202,
+        )
 
     async def intake_example(request: Request) -> Response:
         engine = workspace.intake(request.path_params["project_id"])
@@ -741,6 +913,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                     return {"revision": updated.revision, "readiness": updated.readiness}
                 updated = session
                 if accept_fields and session.needs_output_design:
+                    assert suggested is not None
                     updated = engine.confirm_output_design(
                         session_id, suggested, revision=session.revision,
                         out_of_scope_issue_ids=staged.out_of_scope_issue_ids if staged else (),
@@ -977,6 +1150,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         if metadata.pilot_counting_unit is not None:
             if metadata.pilot_target_rows is None or package.coverage_objective is None:
                 raise ValueError("A repeated pilot requires a reviewed coverage objective and result target.")
+            assert review_digest is not None
+            assert metadata.mode in {"codex-web", "replay"}
             pilot_plan = ReviewedPilotPlan(workflow_review_digest=review_digest, evidence_route=metadata.mode,
                                            counting_unit=metadata.pilot_counting_unit, target=metadata.pilot_target_rows)
         target.validate_collection_launch(package, mode=metadata.mode, rounds=metadata.rounds, row_quota=metadata.row_quota,
@@ -1154,6 +1329,16 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             Route(project + "/conventions", confirm_conventions, methods=["POST"]),
             Route(project + "/intakes/{session_id}/materials", intake_materials),
             Route(project + "/intakes/{session_id}/examples/{input_id}", intake_example),
+            Route(
+                project + "/intakes/{session_id}/source-review",
+                intake_source_review,
+                methods=["POST"],
+            ),
+            Route(
+                project + "/intakes/{session_id}/source-link",
+                intake_source_link,
+                methods=["POST"],
+            ),
             Route(project + "/intakes/{session_id}/{action}", intake_action, methods=["POST"]),
             Route(project + "/jobs/{job_id}", job_status),
             Route(project + "/jobs/{job_id}/activity", run_activity),

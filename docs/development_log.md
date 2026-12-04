@@ -1,5 +1,14 @@
 # HIKARI Development Log
 
+## 2026-12-04 — Historical evidence in guided induction
+
+- Bound historical source review to the approved pairs and transfer scope so
+  guided induction can use reviewed evidence after ordinary planning edits.
+  New links change the draft's evidence digest and require a fresh review.
+- Checked verified packet quotes and excerpts against the stored snapshot.
+  Preserved original archives and invalidated links after the bytes of a live
+  recheck changed.
+
 ## 2026-12-04 — Task completion and evidence follow-up
 
 - Guided induction proposes cited completion fields and optional alternative
@@ -11,6 +20,53 @@
 - Verified the water-quality and product-inventory cases with synthetic replay.
   The product case covers first-round completion, targeted follow-up, and a
   budgeted stop that retains a partial result.
+
+## 2026-12-04 — Generalized historical evidence linking
+
+- Replaced the project-specific historical-source translator with generic claim-first
+  preparation. HIKARI now discovers public citations in arbitrary output cells, creates
+  candidate claims from nonempty scalar values, and records row-level citation scopes
+  without treating citation presence as proof.
+- Added schema-v2 source packets that keep candidate claims, citation scopes, and semantic
+  evidence links separate. One claim may have several sources and one source may support
+  several claims.
+- Added deterministic source segmentation plus a backend-neutral semantic linker. Model
+  proposals are accepted only when IDs are in scope, exact quotes occur in the archived
+  segment, and reported numeric values and units are not contradicted.
+- Adaptation receives bounded exact quotes and excerpts only from verified links. Counts
+  for ambiguous, unsupported, unavailable, and unresolved candidates remain explicit.
+- Added separate CLI and Workbench authorization gates for source retrieval and semantic
+  linking. This establishes a general experimental substrate; it does not establish that
+  HIKARI can infer OASIS or any other project's scientific rules correctly.
+- Regenerated a clean six-demonstration Germany corpus from paired inputs and outputs only:
+  50 sourced rows produced 2,607 generic candidates and 50 citation scopes without trace
+  ingestion. A bounded live review archived eight source snapshots; one completed semantic
+  linking demonstration produced 88 verified, 6 ambiguous, and 106 unsupported links.
+  The full corpus linker was stopped at ten minutes, establishing a clear future need for
+  batching or concurrency before routine corpus-scale adjudication.
+
+## 2026-12-04 — Claim-linked historical source review
+
+> Superseded by the generalized claim-first implementation above. The provisional
+> project-specific translator and schema-v1 claim links described in this milestone were
+> removed rather than retained as a compatibility path.
+
+- Added portable source manifests, claim indexes, and content-addressed snapshots beside
+  paired demonstrations. Legacy pairs remain loadable, unsafe paths and private URLs fail
+  closed, and binary source bytes never enter adaptation prompts.
+- Added deterministic bounded source context across fields and observations. Adaptation
+  now receives source identity, citation, field, value, quote, excerpt, fidelity, and
+  review status instead of opaque artifact identifiers alone.
+- Added provider-neutral live source review with exact-URL deduplication, deterministic
+  quote location, immutable rechecks, and one optional moved-source search. Codex web is
+  explicit, budgeted, and always model-mediated provisional.
+- Added CLI preparation and browser controls. Live review remains disabled until the
+  scientist authorizes the displayed request, result, and byte budgets; the adaptation
+  model itself receives no browser capability.
+- Retrofitted the six Germany OASIS demonstrations: all 50 sourced rows produced portable
+  indexes with 163 claim links across 45 unique cited URLs. The bounded Codex-web pass
+  archived 40 provisional current snapshots and recorded five acquisition failures for
+  analyst follow-up without deleting their historical citations.
 
 ## 2026-12-04 — Counterexample-guided induction
 

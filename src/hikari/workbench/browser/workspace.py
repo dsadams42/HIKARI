@@ -39,6 +39,7 @@ from hikari.initialization.counterexamples import DevelopmentSuite
 from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.elicitation_models import IntakeInput, IntakeSession
 from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, repair_unplanned_calculation
+from hikari.initialization.historical_sources import historical_evidence_changed
 from hikari.initialization.design_review import DesignReviewOptions, REVIEW_KEY, methods_web_provider
 from hikari.initialization.domain_research import PublicResearchScope
 from hikari.initialization.formulation import ProjectFormulationService
@@ -96,7 +97,8 @@ def _read_json(path: Path) -> Any:
 
 def _guided_candidate_needs_retry(package: ProjectPackage) -> bool:
     if report := package.extensions.get(REVIEW_KEY):
-        return report["status"] == "blocked" or bool(review_candidate_workflow(package)["blockers"])
+        review = review_candidate_workflow(package)
+        return report["status"] == "blocked" or review is None or bool(review["blockers"])
     return bool(package.extensions.get("scientific_intent", {}).get("pre_induction_proposal")) and any(
         gap.capability_id in {"task_binding", "bind_task_variables", "human_review"}
         or (gap.capability_id == "unsupported-scientific-rule"
@@ -347,11 +349,14 @@ class Workspace:
             digest = package_digest(previous.package)
             report = engine.current_feasibility(session)
             previous_scope = previous.package.extensions.get(REVIEW_KEY, {}).get("domain_research", {}).get("scope")
+            changed_evidence = historical_evidence_changed(
+                engine, session, previous_intake.get("historical_evidence_sha256"),
+            )
             changed_scope = research_scope is not None and previous_scope != research_scope.model_dump(mode="json")
             if (report is not None and report.verdict == "pilot_ready"
-                    and self._registry(root).describe(digest).state is PackageState.CANDIDATE):
+                    and (changed_evidence or self._registry(root).describe(digest).state is PackageState.CANDIDATE)):
                 if (_guided_candidate_needs_retry(previous.package) or changed_scope or development_suite is not None
-                        or (design_review and REVIEW_KEY not in previous.package.extensions)):
+                        or changed_evidence or (design_review and REVIEW_KEY not in previous.package.extensions)):
                     if previous.package.extensions.get(REVIEW_KEY, {}).get("development_case_count") and development_suite is None:
                         raise ValueError("Select the development suite and replay again to revise this checked draft.")
                     rebuild_of = previous.package
@@ -363,6 +368,8 @@ class Workspace:
             if rebuild_of is None:
                 if development_suite is not None:
                     raise ValueError("Prepare a new workflow revision before fitting an already approved workflow.")
+                if changed_evidence:
+                    raise ValueError("Prepare a new workflow revision to incorporate the updated historical source evidence.")
                 if changed_scope:
                     raise ValueError("Create a versioned research refresh for the approved workflow before changing its regional scope.")
                 return {"digest": digest, "version": previous.package.package_version}
@@ -942,14 +949,19 @@ class Workspace:
             rejected = sum(status is ReviewStatus.REJECTED for status in statuses.values())
             candidates = [item for item in observations
                           if statuses[item.observation_id] not in {ReviewStatus.REJECTED, ReviewStatus.CORRECTED}]
-            tally = {"counting_unit": counting_unit, "target": target,
-                     "require_compatible_scope": bool(package.collection_policy and package.collection_policy.completion_rules)}
+            require_compatible_scope = bool(package.collection_policy and package.collection_policy.completion_rules)
             coverage = package.coverage_for_task(runs[0].workflow.task.parameters)
-            verified = assess_pilot_runs(app, coverage, run_ids, accepted_only=True, **tally)
+            verified = assess_pilot_runs(
+                app, coverage, run_ids, counting_unit=counting_unit, target=target,
+                accepted_only=True, require_compatible_scope=require_compatible_scope,
+            )
             accepted = verified.count
             verified_policy = verified.policy_satisfied
             coverage_gaps = tuple(item.description for item in verified.gaps)
-            cited = assess_pilot_runs(app, coverage, run_ids, **tally).count
+            cited = assess_pilot_runs(
+                app, coverage, run_ids, counting_unit=counting_unit, target=target,
+                require_compatible_scope=require_compatible_scope,
+            ).count
             entity_count = len({item.entity_id for item in candidates})
             remaining = sum(len(app.review.unreviewed_observation_ids(run_id)) for run_id in run_ids)
             pending = tuple(run.run_id for run in runs if (review := run.operations.get("human-review"))

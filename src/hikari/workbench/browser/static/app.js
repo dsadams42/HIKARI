@@ -770,7 +770,7 @@ function pilotReview(current) {
   if (!pkg || !current.intake || review?.status !== "ready_for_review" || !["live", "replay"].includes(review.evidence_mode)) return null;
   const intent = pkg.extensions?.scientific_intent;
   const currentBasis = current.intake.feasibility?.basis_sha256;
-  if (packageScopeChanged(current, pkg) || current.intake.input_changed ||
+  if (packageScopeChanged(current, pkg) || current.intake.input_changed || current.candidate_historical_evidence_changed ||
       (intent?.pre_induction_proposal && intent.feasibility_basis_sha256 !== currentBasis) ||
       (intent?.pilot_only && review.evidence_mode === "live") || pkg.location_resolution_policy ||
       pkg.induced_scientific_rules?.some((item) => !item.confirmed_by)) return null;
@@ -787,6 +787,7 @@ function workflowPanel(current, busy) {
   }
   const {package: pkg, ledger, formulation_report: report, adaptation_report: adaptation} = current.candidate;
   const scopeChanged = packageScopeChanged(current, pkg);
+  const evidenceChanged = current.candidate_historical_evidence_changed;
   const intent = pkg.extensions?.scientific_intent;
   const intakeChanged = Boolean(intent?.pre_induction_proposal && current.intake &&
     intent.feasibility_basis_sha256 !== current.intake.feasibility?.basis_sha256);
@@ -794,13 +795,16 @@ function workflowPanel(current, busy) {
   const pilotApproved = approved && current.active?.state === "approved_for_bounded_pilot";
   const provisional = pkg.extensions?.scientific_intent?.pilot_only
     || pkg.induced_scientific_rules?.some((item) => !item.confirmed_by);
-  const work = panel(scopeChanged ? "Earlier workflow draft" : approved ? "Approved workflow" : "Here’s the workflow I propose.",
+  const work = panel(scopeChanged || evidenceChanged ? "Earlier workflow draft" : approved ? "Approved workflow" : "Here’s the workflow I propose.",
     element("span", (pilotApproved ? "Approved for bounded pilot" : approved ? "Approved for supervised runs" : "Draft for review")
       + " · v" + pkg.package_version, {className: "tag"}),
     element("p", adaptation?.project_summary || report?.project_summary || pkg.objective));
   if (scopeChanged) work.append(element("p", "File permissions changed. Assess the current materials and build a new draft before using this workflow."));
   if (intakeChanged && !scopeChanged) {
     work.append(element("p", "Scientific intake changed. Check feasibility and build a new draft before recording an approval."));
+  }
+  if (evidenceChanged && !scopeChanged) {
+    work.append(element("p", "Historical source evidence changed. Prepare the workflow again to review it with the current evidence."));
   }
   const design = pkg.extensions?.output_design;
   const fieldNames = design ? designedColumns(design) : Object.keys(pkg.output_schema.properties || {});
@@ -862,7 +866,7 @@ function workflowPanel(current, busy) {
       work.append(element("p", "Review a web search plan in Workflow details to launch this workflow here."));
     } else if (provisional) {
       work.append(element("p", "Resolve the provisional scientific requirements before approving web search."));
-    } else if (!inChat && !scopeChanged && !intakeChanged && (!approved || pilotApproved) &&
+    } else if (!inChat && !scopeChanged && !intakeChanged && !evidenceChanged && (!approved || pilotApproved) &&
         !review?.blockers.length &&
         !pkg.extensions?.scientific_intent?.intake_capability_gaps?.length &&
         !pkg.capability_gaps.some((gap) => !pkg.required_capabilities.includes(gap.capability_id))) {
@@ -1873,6 +1877,82 @@ function exampleCoveragePanel(current, busy) {
   return scope;
 }
 
+function historicalSourceReviewPanel(current, busy) {
+  const status = current.learning_materials?.source_review;
+  if (!status?.cited_source_count) return null;
+  const summary = element("div", "", {className: "source-review-summary"});
+  for (const [label, value] of [
+    ["Cited sources", status.cited_source_count],
+    ["Candidate claims", status.candidate_claim_count],
+    ["Verified links", status.verified_link_count],
+    ["Unresolved", status.unresolved_claim_count],
+    ["Ambiguous", status.ambiguous_link_count],
+    ["Unsupported", status.unsupported_link_count],
+    ["Reviewed", status.reviewed_source_count],
+    ["Unavailable", status.unavailable_source_count],
+    ["Evidence readiness", status.operational_readiness],
+  ]) {
+    const item = element("div");
+    item.append(element("strong", String(value)), element("span", label));
+    summary.append(item);
+  }
+  const section = panel("Historical source review", summary,
+    element("p", "Live review is off until you authorize it. Codex web retrieval is model-mediated provisional evidence and always requires human review.", {className: "muted"}));
+  section.classList.add("source-review-panel");
+  if (status.live_review_enabled) {
+    section.append(element("p", "A current provisional source review is available. Run semantic linking separately to test which candidate claims the reviewed evidence supports.", {role: "status"}));
+  }
+  if (status.semantic_linking_enabled) {
+    section.append(element("p", "A current semantic linking review is available. Only verified links enter adaptation as supporting evidence.", {role: "status"}));
+  }
+  if (busy) return section;
+
+  const form = element("form", "", {className: "form compact-form"});
+  const requests = field("Maximum acquisition requests", {type: "number", min: 1, max: 200, value: 50});
+  const results = field("Maximum returned results", {type: "number", min: 1, max: 500, value: 100});
+  const bytes = field("Maximum downloaded bytes", {type: "number", min: 1000, max: 250000000, value: 25000000});
+  const domains = field("Allowed public domains (optional)", {placeholder: "publisher.example, catalog.example"});
+  const moved = check("Search once for a moved source when an exact cited URL cannot be retrieved.");
+  moved.input.required = false;
+  moved.input.checked = true;
+  const authorize = check("I authorize Codex web to review these cited public sources within the displayed budgets.");
+  form.append(requests.wrapper, results.wrapper, bytes.wrapper, domains.wrapper, moved.wrapper, authorize.wrapper,
+    element("button", "Review cited sources live", {type: "submit"}));
+  submit(form, async () => {
+    const job = await api(intakeUrl(current, "source-review"), {
+      revision: current.intake.revision,
+      authorized: authorize.input.checked,
+      max_requests: Number(requests.input.value),
+      max_results: Number(results.input.value),
+      max_bytes: Number(bytes.input.value),
+      allowed_domains: domains.input.value.split(",").map((value) => value.trim()).filter(Boolean),
+      search_for_moved_sources: moved.input.checked,
+    });
+    showJob(job);
+    watch(current.id, job);
+  });
+  section.append(disclosure("Live review settings", form));
+  if (status.live_review_enabled) {
+    const linkForm = element("form", "", {className: "form compact-form"});
+    const authorizeLinking = check("I authorize the configured reasoning backend to compare historical candidate claims with the reviewed source excerpts.");
+    linkForm.append(
+      element("p", "This does not infer a project-specific execution format. It verifies generic claim-to-evidence relationships and keeps unresolved or unsupported candidates visibly separate.", {className: "muted"}),
+      authorizeLinking.wrapper,
+      element("button", "Link claims to reviewed evidence", {type: "submit"}),
+    );
+    submit(linkForm, async () => {
+      const job = await api(intakeUrl(current, "source-link"), {
+        revision: current.intake.revision,
+        authorized: authorizeLinking.input.checked,
+      });
+      showJob(job);
+      watch(current.id, job);
+    });
+    section.append(disclosure("Semantic evidence linking", linkForm));
+  }
+  return section;
+}
+
 function designedColumns(design) {
   return [design.entity_id_column,
     ...design.fields.flatMap(({name, include_source}) => include_source ? [name, name + "_source"] : [name])].filter(Boolean);
@@ -2627,7 +2707,8 @@ function intakePanel(current, busy, workspace) {
     const scopeValid = !material?.example_coverage?.missing_fields.length;
     const hasLearningSource = scopeValid && (state.intent.objective || material?.counts.complete_pairs > 0);
     const built = current.candidate?.package.extensions?.scientific_intent?.feasibility_basis_sha256;
-    const draftCurrent = !current.candidate_retryable && built && built === state.feasibility?.basis_sha256 && !state.input_changed &&
+    const draftCurrent = !current.candidate_retryable && !current.candidate_historical_evidence_changed &&
+      built && built === state.feasibility?.basis_sha256 && !state.input_changed &&
       !packageScopeChanged(current, current.candidate.package);
     const suggested = state.output_design_draft?.design || state.assessment?.output_design_proposal;
     const excluded = new Set(state.output_design_draft?.out_of_scope_issue_ids || []);
@@ -2670,7 +2751,7 @@ function intakePanel(current, busy, workspace) {
         nextStep.append(element("h3", heading));
       }
       const scope = action === "prepare" ?
-        "Preparing sends this intake, authorized historical task inputs, and selected output and supporting excerpts to Codex." :
+        "Preparing sends this intake, authorized task examples, and selected excerpts from outputs, supporting materials, and linked sources to Codex." :
         action === "advance" && pendingFiles.size ?
           `Assessing sends the intake and previews of ${fileCount(pendingFiles.size)} to Codex.` :
           "Assessing sends the objective, responses, and selected resource excerpts to Codex.";
@@ -3858,6 +3939,8 @@ function guidedWorkspaceViews(current, busy, workspace, draft, runLink, projectU
   materials.append(stages.materials);
   if (current.intake.assessment) materials.append(workingUnderstandingPanel(current));
   materials.append(stages.coverage);
+  const sourceReview = historicalSourceReviewPanel(current, busy);
+  if (sourceReview) materials.append(sourceReview);
   if (projectUploads) materials.append(projectUploads);
   const plan = element("div", "", {className: "stack"});
   plan.append(stages.plan);

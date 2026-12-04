@@ -36,7 +36,7 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                   confirm_fields=False, review_options=None, unresolved_across_revisions=False,
                   development_suite=None, observe_request=lambda request: None,
                   extraction=station_extraction, methods_require_collection=True, evidence_route='replay',
-                  scoped=False):
+                  scoped=False, prepare_history=None):
     calls = []
 
     def respond(request):
@@ -153,12 +153,16 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
         for survey, field, value in (('thermal', 'temperature', 12), ('chemical', 'conductance', 65)):
             for role, name, content in (
                 ('historical_input', f'{survey}.json', json.dumps({'survey': survey}).encode()),
-                ('historical_output', f'{survey}.csv', f'{field}\n{value}\n'.encode()),
+                ('historical_output', f'{survey}.csv', (
+                    f'{field},source_url\n{value},https://reports.example/{survey}\n'
+                    if prepare_history else f'{field}\n{value}\n').encode()),
             ):
                 session = engine.attach(session.session_id, IntakeResource(
                     name=name, roles=(role,), pair=survey, transfer_allowed=True,
                 ), content)
         session = engine.set_example_scope(session.session_id, ('survey',), revision=session.revision)
+    if prepare_history:
+        prepare_history(engine, session)
     session = engine.advance(session.session_id, authorized=True)
     if confirm_fields:
         from hikari.projects.output_design import OutputDesign
@@ -348,3 +352,47 @@ def test_approved_induction_uses_targeted_replay_and_enforces_complete_row_polic
                       'draft_checks': [item['review']['checks'] for item in trace['attempts']]},
         'observations': observations,
     }, indent=2), encoding='utf-8')
+
+
+def test_guided_design_receives_reviewed_quotes_after_feasibility_revision(tmp_path):
+    import hashlib
+
+    from hikari.demonstrations.source_linking import link_prepared_sources
+    from hikari.demonstrations.source_preparation import write_source_packet
+    from hikari.demonstrations.sources import load_source_packet
+    from hikari.workbench.browser.source_reviews import prepare_intake_source_packets
+
+    quote = 'The station recorded 12 degrees.'
+
+    def prepare(engine, session):
+        corpus = prepare_intake_source_packets(engine, session)
+        for folder in corpus.iterdir():
+            packet = load_source_packet(folder)
+            assert packet is not None
+            source, = packet.sources
+            if not source.cited_uri.endswith('/thermal'):
+                continue
+            snapshot = folder / 'evidence' / 'review.txt'
+            snapshot.write_text(quote, encoding='utf-8')
+            write_source_packet(folder, packet.model_copy(update={'sources': (source.model_copy(update={
+                'snapshot_path': 'review.txt', 'content_hash': hashlib.sha256(snapshot.read_bytes()).hexdigest(),
+            }),)}))
+
+        def link(request):
+            claim, = request.context['claims']
+            segment, = request.context['segments']
+            return {'links': [{'claim_id': claim['claim_id'], 'source_id': segment['source_id'],
+                'segment_id': segment['segment_id'], 'supporting_quote': quote, 'relationship_status': 'supported'}]}
+
+        result = link_prepared_sources(corpus, tmp_path, MockReasoningBackend(link))
+        assert result.verified_link_count == 1
+
+    def verify(request):
+        if request.request_id.startswith('adapt-'):
+            thermal = next(item for item in request.context['demonstrations'] if item['input']['survey'] == 'thermal')
+            evidence = thermal['historical_source_evidence']
+            assert evidence['operational_readiness']['status'] == 'ready'
+            assert evidence['claims'][0]['verified_evidence'][0]['supporting_quote'] == quote
+
+    package, _, _ = reviewed_case(tmp_path, scoped=True, prepare_history=prepare, observe_request=verify)
+    assert package.extensions['scientific_intent']['historical_evidence_sha256']
