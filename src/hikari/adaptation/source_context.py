@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from hikari.demonstrations.models import DatasetPartition, ProjectDemonstration
-from hikari.demonstrations.sources import HistoricalClaimLink, HistoricalSource
+from hikari.demonstrations.sources import HistoricalCandidateClaim, HistoricalSource
 
 
 @dataclass(frozen=True)
@@ -42,10 +42,10 @@ def _bounded(value: Any, limit: int) -> Any:
 
 
 def _select_claims(
-    claims: tuple[HistoricalClaimLink, ...], maximum: int
-) -> tuple[HistoricalClaimLink, ...]:
+    claims: tuple[HistoricalCandidateClaim, ...], maximum: int
+) -> tuple[HistoricalCandidateClaim, ...]:
     ordered = sorted(claims, key=lambda item: (item.field_name, item.observation_id, item.claim_id))
-    selected: list[HistoricalClaimLink] = []
+    selected: list[HistoricalCandidateClaim] = []
     selected_ids: set[str] = set()
 
     seen_fields: set[str] = set()
@@ -79,17 +79,11 @@ def _select_claims(
 
 def _select_sources(
     sources: tuple[HistoricalSource, ...],
-    claims: tuple[HistoricalClaimLink, ...],
+    claims: tuple[HistoricalCandidateClaim, ...],
     maximum: int,
 ) -> tuple[HistoricalSource, ...]:
-    by_id = {source.source_id: source for source in sources}
-    selected_ids = list(dict.fromkeys(claim.source_id for claim in claims))
-    selected_ids.extend(
-        source.source_id
-        for source in sorted(sources, key=lambda item: item.source_id)
-        if source.source_id not in selected_ids
-    )
-    return tuple(by_id[source_id] for source_id in selected_ids[:maximum])
+    del claims
+    return tuple(sorted(sources, key=lambda item: item.source_id)[:maximum])
 
 
 def _source_payload(source: HistoricalSource) -> dict[str, Any]:
@@ -107,7 +101,7 @@ def _source_payload(source: HistoricalSource) -> dict[str, Any]:
 
 
 def _claim_payload(
-    claim: HistoricalClaimLink, limits: SourceContextLimits
+    claim: HistoricalCandidateClaim, limits: SourceContextLimits
 ) -> dict[str, Any]:
     return {
         "claim_id": claim.claim_id,
@@ -115,11 +109,7 @@ def _claim_payload(
         "field_name": claim.field_name,
         "reported_value": _bounded(claim.reported_value, limits.max_value_characters),
         "unit": claim.unit,
-        "supporting_quote": _bounded(claim.supporting_quote, limits.max_quote_characters),
-        "excerpt": _bounded(claim.excerpt, limits.max_excerpt_characters),
-        "source_id": claim.source_id,
-        "quote_located": claim.quote_located,
-        "review_status": claim.review_status.value,
+        "row_index": claim.row_index,
     }
 
 
@@ -154,14 +144,6 @@ def build_source_context(
         "truncated": (
             len(selected_claims) < len(packet.claims)
             or len(selected_sources) < len(packet.sources)
-            or any(
-                (item.excerpt is not None and len(item.excerpt) > limits.max_excerpt_characters)
-                or (
-                    item.supporting_quote is not None
-                    and len(item.supporting_quote) > limits.max_quote_characters
-                )
-                for item in selected_claims
-            )
         ),
     }
     while len(json.dumps(payload, sort_keys=True, ensure_ascii=False)) > limits.max_total_characters:

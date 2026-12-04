@@ -174,9 +174,6 @@ def _parser() -> argparse.ArgumentParser:
     )
     source_review.add_argument("--workspace", type=Path, required=True)
     source_review.add_argument("--demonstrations", type=Path, required=True)
-    source_review.add_argument(
-        "--format-hint", choices=("auto", "generic", "structured"), default="auto"
-    )
     source_review.add_argument("--prepare-only", action="store_true")
     source_review.add_argument("--provider", choices=("codex-web",), default="codex-web")
     source_review.add_argument("--authorize-codex-web", action="store_true")
@@ -642,9 +639,7 @@ def main(
         elif arguments.command == "intake":
             payload = run_intake_cli(arguments, reasoning_backend)
         elif arguments.command == "review-demonstration-sources":
-            preparation = prepare_source_packets(
-                arguments.demonstrations, format_hint=arguments.format_hint
-            )
+            preparation = prepare_source_packets(arguments.demonstrations)
             payload = preparation.model_dump(mode="json")
             if not arguments.prepare_only:
                 if not arguments.authorize_codex_web:

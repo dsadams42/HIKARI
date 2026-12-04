@@ -7,24 +7,21 @@ import hashlib
 import json
 import os
 import re
-from collections import Counter
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
 from hikari.acquisition.base import AcquisitionProvider
 from hikari.demonstrations.models import DatasetPartition
-from hikari.demonstrations.source_review import (
-    HistoricalSourceReview,
-    HistoricalSourceReviewer,
-)
 from hikari.demonstrations.sources import (
-    HistoricalClaimLink,
+    HistoricalCandidateClaim,
+    HistoricalCitationScope,
     HistoricalSource,
     HistoricalSourcePacket,
     HistoricalSourceStatus,
     load_source_packet,
+    require_public_http_uri,
 )
 from hikari.evidence.store import ArtifactStore
 
@@ -39,7 +36,6 @@ class SourcePreparationReport(SourcePreparationModel):
     indexed_output_rows: int
     unique_source_count: int
     claim_count: int
-    format_counts: dict[str, int]
     packet_paths: tuple[str, ...]
     warnings: tuple[str, ...] = ()
 
@@ -66,16 +62,32 @@ def _write_json(path: Path, value: Any) -> None:
     os.replace(temporary, path)
 
 
+URL_PATTERN = re.compile(r"https?://[^\s<>\"']+")
+URL_TRAILING_PUNCTUATION = ".,;:!?)]}"
+URL_CONTAINER_PUNCTUATION = " \t\r\n[]{}(),;:\"'"
+
+
 def _source_urls(row: dict[str, str]) -> tuple[str, ...]:
     urls: list[str] = []
-    for name, raw in row.items():
-        if "source_url" not in name.casefold() or not raw:
+    for raw in row.values():
+        if not raw:
             continue
-        for value in re.findall(r"https?://[^\s;]+", raw):
-            normalized = value.rstrip(".,")
+        for value in URL_PATTERN.findall(raw):
+            normalized = value.rstrip(URL_TRAILING_PUNCTUATION)
+            try:
+                normalized = require_public_http_uri(normalized)
+            except ValueError:
+                continue
             if normalized not in urls:
                 urls.append(normalized)
     return tuple(urls)
+
+
+def _contains_only_urls(value: str) -> bool:
+    if not value.strip():
+        return False
+    remainder = URL_PATTERN.sub("", value)
+    return not remainder.strip(URL_CONTAINER_PUNCTUATION)
 
 
 def _read_rows(path: Path) -> list[dict[str, str]]:
@@ -86,135 +98,39 @@ def _read_rows(path: Path) -> list[dict[str, str]]:
         ]
 
 
-def _read_structured_evidence(folder: Path) -> dict[str, Any] | None:
-    path = folder / "evidence" / "raw-harvest-evidence.json"
-    if not path.is_file():
-        return None
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError):
-        return None
-    return value if isinstance(value, dict) else None
-
-
-def _facility_name(entry: dict[str, Any]) -> str:
-    location = entry.get("location")
-    return str(location.get("facility_name", "")) if isinstance(location, dict) else ""
-
-
-def _structured_entries(
-    raw: dict[str, Any], uri: str, facility_name: str
-) -> tuple[dict[str, Any], ...]:
-    values: list[dict[str, Any]] = []
-    for group in ("occupancy_leads", "component_leads", "allocated_component_leads"):
-        entries = raw.get(group, [])
-        if not isinstance(entries, list):
-            continue
-        for entry in entries:
-            if not isinstance(entry, dict) or entry.get("source_url") != uri:
-                continue
-            values.append(entry)
-    exact = [
-        entry
-        for entry in values
-        if _facility_name(entry).casefold() == facility_name.casefold()
-    ]
-    return tuple(exact or values)
-
-
-def _claim(
-    *,
-    observation_id: str,
-    field_name: str,
-    reported_value: Any,
-    unit: str | None,
-    quote: str | None,
-    source_id: str,
-    row: dict[str, str],
-) -> HistoricalClaimLink:
+def _observation_id(row_index: int, row: dict[str, str]) -> str:
     material = json.dumps(
-        [observation_id, field_name, reported_value, unit, quote, source_id],
+        [row_index, sorted(row.items())],
         ensure_ascii=False,
         sort_keys=True,
-        default=str,
     )
-    return HistoricalClaimLink(
-        claim_id=_identifier("claim", material),
-        observation_id=observation_id,
-        field_name=field_name,
-        reported_value=reported_value,
-        unit=unit,
-        supporting_quote=quote or None,
-        excerpt=quote or None,
-        source_id=source_id,
-        metadata={
-            key: row[key]
-            for key in ("facility_name", "evidence_role", "qaqc_status", "recommended_action")
-            if row.get(key)
-        },
-    )
+    return _identifier("observation", material)
 
 
-def _generic_claim(row: dict[str, str], uri: str, source_id: str) -> HistoricalClaimLink:
-    observation_id = row.get("item_id") or row.get("row_id") or _identifier("row", uri)
-    value = (
-        row.get("value")
-        or row.get("count")
-        or row.get("facility_name")
-        or observation_id
-    )
-    return _claim(
-        observation_id=observation_id,
-        field_name="historical_observation",
-        reported_value=value,
-        unit=row.get("unit") or None,
-        quote=None,
-        source_id=source_id,
-        row=row,
-    )
-
-
-def _structured_claims(
-    row: dict[str, str], uri: str, source_id: str, raw: dict[str, Any]
-) -> tuple[HistoricalClaimLink, ...]:
-    observation_id = row.get("item_id") or row.get("row_id") or _identifier("row", uri)
-    results: list[HistoricalClaimLink] = []
-    for entry in _structured_entries(raw, uri, row.get("facility_name", "")):
-        quote = str(entry.get("evidence_quote") or "") or None
-        occupancy = entry.get("occupancy_data", [])
-        if isinstance(occupancy, list):
-            for datum in occupancy:
-                if not isinstance(datum, dict):
-                    continue
-                group = str(datum.get("group_type") or "occupancy")
-                results.append(
-                    _claim(
-                        observation_id=observation_id,
-                        field_name=f"count_{group}",
-                        reported_value=datum.get("count"),
-                        unit="people",
-                        quote=quote,
-                        source_id=source_id,
-                        row=row,
-                    )
-                )
-        components = entry.get("component_data", [])
-        if isinstance(components, list):
-            for datum in components:
-                if not isinstance(datum, dict) or not datum.get("component_type"):
-                    continue
-                results.append(
-                    _claim(
-                        observation_id=observation_id,
-                        field_name=str(datum["component_type"]),
-                        reported_value=datum.get("value"),
-                        unit=str(datum.get("unit")) if datum.get("unit") is not None else None,
-                        quote=quote,
-                        source_id=source_id,
-                        row=row,
-                    )
-                )
-    return tuple(results) or (_generic_claim(row, uri, source_id),)
+def _candidate_claims(
+    row: dict[str, str], row_index: int, observation_id: str
+) -> tuple[HistoricalCandidateClaim, ...]:
+    claims: list[HistoricalCandidateClaim] = []
+    for field_name, raw_value in row.items():
+        value = raw_value.strip()
+        if not value or _contains_only_urls(value):
+            continue
+        material = json.dumps(
+            [observation_id, field_name, value],
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+        claims.append(
+            HistoricalCandidateClaim(
+                claim_id=_identifier("claim", material),
+                observation_id=observation_id,
+                row_index=row_index,
+                field_name=field_name,
+                reported_value=value,
+                value_type="string",
+            )
+        )
+    return tuple(claims)
 
 
 def _existing_sources(folder: Path) -> dict[str, HistoricalSource]:
@@ -225,27 +141,20 @@ def _existing_sources(folder: Path) -> dict[str, HistoricalSource]:
     return {source.cited_uri: source for source in packet.sources} if packet else {}
 
 
-def _prepare_folder(
-    folder: Path, *, format_hint: Literal["auto", "generic", "structured"]
-) -> tuple[HistoricalSourcePacket, int, int, str]:
+def _prepare_folder(folder: Path) -> tuple[HistoricalSourcePacket, int, int]:
     rows = _read_rows(folder / "output.csv")
-    raw = _read_structured_evidence(folder)
-    selected_format = (
-        "structured" if format_hint == "auto" and raw is not None else format_hint
-    )
-    if selected_format == "auto":
-        selected_format = "generic"
     existing = _existing_sources(folder)
     sources: dict[str, HistoricalSource] = {}
-    claims: dict[str, HistoricalClaimLink] = {}
+    claims: dict[str, HistoricalCandidateClaim] = {}
+    scopes: list[HistoricalCitationScope] = []
     sourced_rows = 0
     indexed_rows = 0
-    for row in rows:
+    for row_index, row in enumerate(rows):
         urls = _source_urls(row)
         if not urls:
             continue
         sourced_rows += 1
-        row_claims = 0
+        row_sources: list[str] = []
         for uri in urls:
             source_id = _identifier("source", uri)
             source = existing.get(uri) or HistoricalSource(
@@ -256,24 +165,46 @@ def _prepare_folder(
                 status="cited",
             )
             sources[source.source_id] = source
-            prepared = (
-                _structured_claims(row, uri, source.source_id, raw)
-                if selected_format == "structured" and raw is not None
-                else (_generic_claim(row, uri, source.source_id),)
-            )
-            for claim in prepared:
-                claims[claim.claim_id] = claim
-                row_claims += 1
+            row_sources.append(source.source_id)
+        observation_id = _observation_id(row_index, row)
+        row_claims = _candidate_claims(row, row_index, observation_id)
+        for claim in row_claims:
+            claims[claim.claim_id] = claim
         if row_claims:
+            scopes.append(
+                HistoricalCitationScope(
+                    scope_id=_identifier("scope", observation_id),
+                    observation_id=observation_id,
+                    claim_ids=tuple(claim.claim_id for claim in row_claims),
+                    source_ids=tuple(row_sources),
+                )
+            )
             indexed_rows += 1
+    existing_packet = load_source_packet(folder)
+    allowed_pairs = {
+        (claim_id, source_id)
+        for scope in scopes
+        for claim_id in scope.claim_ids
+        for source_id in scope.source_ids
+    }
+    preserved_links = (
+        tuple(
+            link
+            for link in existing_packet.evidence_links
+            if (link.claim_id, link.source_id) in allowed_pairs
+        )
+        if existing_packet
+        else ()
+    )
     return (
         HistoricalSourcePacket(
             sources=tuple(sorted(sources.values(), key=lambda item: item.source_id)),
             claims=tuple(sorted(claims.values(), key=lambda item: item.claim_id)),
+            citation_scopes=tuple(scopes),
+            evidence_links=preserved_links,
         ),
         sourced_rows,
         indexed_rows,
-        selected_format,
     )
 
 
@@ -296,16 +227,20 @@ def _write_packet(folder: Path, packet: HistoricalSourcePacket) -> tuple[Path, P
         {
             "schema_version": packet.schema_version,
             "claims": [claim.model_dump(mode="json", exclude_none=True) for claim in packet.claims],
+            "citation_scopes": [
+                scope.model_dump(mode="json", exclude_none=True)
+                for scope in packet.citation_scopes
+            ],
+            "evidence_links": [
+                link.model_dump(mode="json", exclude_none=True)
+                for link in packet.evidence_links
+            ],
         },
     )
     return manifest_path, index_path
 
 
-def prepare_source_packets(
-    root: Path,
-    *,
-    format_hint: Literal["auto", "generic", "structured"] = "auto",
-) -> SourcePreparationReport:
+def prepare_source_packets(root: Path) -> SourcePreparationReport:
     root = root.resolve(strict=True)
     folders = sorted(
         folder
@@ -319,19 +254,15 @@ def prepare_source_packets(
     indexed_rows = 0
     unique_uris: set[str] = set()
     claim_count = 0
-    formats: Counter[str] = Counter()
     warnings: list[str] = []
     for folder in folders:
-        packet, sourced, indexed, selected_format = _prepare_folder(
-            folder, format_hint=format_hint
-        )
+        packet, sourced, indexed = _prepare_folder(folder)
         manifest_path, index_path = _write_packet(folder, packet)
         paths.extend((str(manifest_path), str(index_path)))
         total_rows += sourced
         indexed_rows += indexed
         unique_uris.update(source.cited_uri for source in packet.sources)
         claim_count += len(packet.claims)
-        formats[selected_format] += 1
         if sourced != indexed:
             warnings.append(f"{folder.name}: indexed {indexed} of {sourced} sourced rows")
     return SourcePreparationReport(
@@ -340,7 +271,6 @@ def prepare_source_packets(
         indexed_output_rows=indexed_rows,
         unique_source_count=len(unique_uris),
         claim_count=claim_count,
-        format_counts=dict(sorted(formats.items())),
         packet_paths=tuple(paths),
         warnings=tuple(warnings),
     )

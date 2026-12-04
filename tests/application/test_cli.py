@@ -468,6 +468,21 @@ def test_source_review_cli_defaults_to_codex_web_with_explicit_authorization() -
     assert arguments.max_acquisition_requests == 5
 
 
+def test_source_review_cli_has_no_project_specific_format_hint() -> None:
+    with pytest.raises(SystemExit):
+        _parser().parse_args(
+            [
+                "review-demonstration-sources",
+                "--workspace",
+                "workspace",
+                "--demonstrations",
+                "demonstrations",
+                "--format-hint",
+                "structured",
+            ]
+        )
+
+
 def test_source_review_cli_can_prepare_without_live_authorization(
     tmp_path: Path, capsys
 ) -> None:  # type: ignore[no-untyped-def]
