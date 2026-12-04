@@ -146,6 +146,24 @@ def test_quit_stops_owned_command_and_its_child(tmp_path: Path) -> None:
 
 def synthetic_backend(exposed, *, include_binding=False):
     def respond(request):
+        if request.request_id.startswith("historical-link-"):
+            segment = request.context["segments"][0]
+            links = []
+            for claim in request.context["claims"]:
+                value = str(claim["reported_value"])
+                if value not in segment["content"]:
+                    continue
+                quote = "12 C" if value == "12" else value
+                links.append({
+                    "claim_id": claim["claim_id"],
+                    "source_id": segment["source_id"],
+                    "segment_id": segment["segment_id"],
+                    "supporting_quote": quote,
+                    "relationship_status": "supported",
+                    "value_match": True,
+                    "unit_match": True,
+                })
+            return {"links": links}
         if "-feedback-" in request.request_id:
             context = request.context
             message = context["scientist_message"]
@@ -826,14 +844,20 @@ def test_browser_prepares_and_explicitly_authorizes_live_historical_source_revie
     assert status == 200, materials
     assert materials["source_review"] == {
         "cited_source_count": 1,
-        "claim_count": 1,
+        "candidate_claim_count": 2,
+        "citation_scope_count": 1,
+        "evidence_link_count": 0,
+        "verified_link_count": 0,
+        "ambiguous_link_count": 0,
+        "unsupported_link_count": 0,
+        "unresolved_claim_count": 2,
         "reviewed_source_count": 0,
         "unavailable_source_count": 0,
-        "quote_located_count": 0,
         "provider": "codex-web",
         "fidelity": "model_mediated_provisional",
         "human_review_required": True,
         "live_review_enabled": False,
+        "semantic_linking_enabled": False,
     }
 
     status, denied = send("POST", endpoint + "/source-review", data={
@@ -857,13 +881,31 @@ def test_browser_prepares_and_explicitly_authorizes_live_historical_source_revie
     assert summary["fidelity"] == "model_mediated_provisional"
     assert summary["human_review_required"] is True
 
+    status, denied = send("POST", endpoint + "/source-link", data={
+        "authorized": False,
+    })
+    assert status == 400 and "authorized" in denied["error"].lower()
+
+    status, job = send("POST", endpoint + "/source-link", data={
+        "authorized": True,
+    })
+    assert status == 202, job
+    finished = _finished(send, f"/api/projects/{project_id}/jobs/{job['id']}?workflow=reports")
+    summary = finished["result"]["source_review"]
+    assert summary["verified_link_count"] == 2
+    assert summary["unresolved_claim_count"] == 0
+    assert summary["semantic_linking_enabled"] is True
+
 
 def test_browser_source_review_controls_are_explicit_and_show_fidelity(browser_api) -> None:
     send, _ = browser_api
     _, app = send("GET", "/assets/app.js")
     assert b"Review cited sources live" in app
+    assert b"Link claims to reviewed evidence" in app
     assert b"model-mediated provisional" in app
     assert b"Live review is off until you authorize it" in app
+    assert b"Candidate claims" in app
+    assert b"Verified links" in app
 
 
 @pytest.mark.parametrize("objective", ["", "Collect cited field measurements."])

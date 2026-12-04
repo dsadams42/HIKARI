@@ -85,6 +85,7 @@ from hikari.workbench.browser.materials import (
 from hikari.workbench.browser.source_reviews import (
     empty_intake_source_review_status,
     prepare_intake_source_review,
+    run_intake_source_linking,
     run_intake_source_review,
 )
 from hikari.workbench.browser.workspace import BackendFactory, Workspace, identifier
@@ -247,6 +248,10 @@ class IntakeSourceReviewRequest(WireModel):
     max_bytes: int = Field(default=25_000_000, ge=1_000, le=250_000_000, strict=True)
     allowed_domains: tuple[str, ...] = Field(default=(), max_length=25)
     search_for_moved_sources: bool = True
+
+
+class IntakeSourceLinkRequest(WireModel):
+    authorized: Literal[True]
 
 
 class IntakeTransferRequest(WireModel):
@@ -757,6 +762,36 @@ def create_app(
         return JSONResponse(
             job_store(request).submit(
                 scope, job_id, "historical-source-review", execute
+            ),
+            status_code=202,
+        )
+
+    async def intake_source_link(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        engine = workspace.intake(project_id)
+        session = engine.load(request.path_params["session_id"])
+        if request.query_params.get("workflow", session.intent.workflow_id) != session.intent.workflow_id:
+            raise ValueError("This intake belongs to another workflow.")
+        IntakeSourceLinkRequest.model_validate(await request.json())
+        ensure_idle(request, project_id)
+        project_root = workspace.project(project_id)
+
+        def execute(progress: Any) -> dict[str, Any]:
+            progress("Linking historical candidate claims to reviewed evidence")
+            return {
+                "source_review": run_intake_source_linking(
+                    engine,
+                    session,
+                    project_root,
+                    workspace.backend_factory(project_root),
+                )
+            }
+
+        job_id = f"source-link-{uuid4().hex}"
+        scope = f"{project_id}:{identifier(session.intent.workflow_id)}"
+        return JSONResponse(
+            job_store(request).submit(
+                scope, job_id, "historical-source-linking", execute
             ),
             status_code=202,
         )
@@ -1277,6 +1312,11 @@ def create_app(
             Route(
                 project + "/intakes/{session_id}/source-review",
                 intake_source_review,
+                methods=["POST"],
+            ),
+            Route(
+                project + "/intakes/{session_id}/source-link",
+                intake_source_link,
                 methods=["POST"],
             ),
             Route(project + "/intakes/{session_id}/{action}", intake_action, methods=["POST"]),

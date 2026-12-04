@@ -15,7 +15,11 @@ from hikari.demonstrations.models import (
 )
 from hikari.demonstrations.profiling import profile_csv
 from hikari.demonstrations.sources import (
-    HistoricalClaimLink,
+    EvidenceRelationshipStatus,
+    EvidenceVerificationStatus,
+    HistoricalCandidateClaim,
+    HistoricalCitationScope,
+    HistoricalEvidenceLink,
     HistoricalSource,
     HistoricalSourcePacket,
 )
@@ -39,25 +43,55 @@ def _source(source_id: str, *, media_type: str = "text/markdown") -> HistoricalS
 
 def _claim(
     claim_id: str,
-    source_id: str,
     observation_id: str,
     field_name: str,
     *,
-    excerpt: str | None = None,
-) -> HistoricalClaimLink:
-    return HistoricalClaimLink.model_validate(
+    row_index: int = 0,
+) -> HistoricalCandidateClaim:
+    return HistoricalCandidateClaim.model_validate(
         {
             "claim_id": claim_id,
-            "source_id": source_id,
             "observation_id": observation_id,
+            "row_index": row_index,
             "field_name": field_name,
             "reported_value": "42",
             "unit": "people",
-            "supporting_quote": "reported 42 people",
-            "excerpt": excerpt,
-            "quote_located": True,
-            "review_status": "verified_in_snapshot",
         }
+    )
+
+
+def _scope(scope_id: str, claim_ids: tuple[str, ...], source_ids: tuple[str, ...]) -> HistoricalCitationScope:
+    return HistoricalCitationScope(
+        scope_id=scope_id,
+        observation_id="facility-one",
+        claim_ids=claim_ids,
+        source_ids=source_ids,
+    )
+
+
+def _link(
+    link_id: str,
+    claim_id: str,
+    source_id: str,
+    *,
+    relationship: EvidenceRelationshipStatus = EvidenceRelationshipStatus.SUPPORTED,
+    verification: EvidenceVerificationStatus = EvidenceVerificationStatus.VERIFIED,
+) -> HistoricalEvidenceLink:
+    verified = verification is EvidenceVerificationStatus.VERIFIED
+    return HistoricalEvidenceLink(
+        link_id=link_id,
+        claim_id=claim_id,
+        source_id=source_id,
+        segment_id="segment-one" if verified else None,
+        supporting_quote="reported 42 people" if verified else None,
+        excerpt="Example Plant reported 42 people at the facility." if verified else None,
+        relationship_status=relationship,
+        verification_status=verification,
+        character_start=14 if verified else None,
+        character_end=32 if verified else None,
+        value_match=True if verified else None,
+        unit_match=True if verified else None,
+        provider="mock-linker",
     )
 
 
@@ -96,43 +130,72 @@ def _demo(
 def test_builds_claim_linked_source_context() -> None:
     packet = HistoricalSourcePacket(
         sources=(_source("source-one"),),
-        claims=(
-            _claim(
+        claims=(_claim("claim-one", "facility-one", "employee_count"),),
+        citation_scopes=(_scope("scope-one", ("claim-one",), ("source-one",)),),
+        evidence_links=(_link("link-one", "claim-one", "source-one"),),
+    )
+
+    context = build_source_context(_demo(packet))
+
+    assert context["source_count"] == 1
+    assert context["candidate_claim_count"] == 1
+    assert context["verified_link_count"] == 1
+    assert context["unresolved_claim_count"] == 0
+    assert context["sources"][0]["uri"] == "https://example.org/source-one"
+    claim = context["claims"][0]
+    assert claim["claim_id"] == "claim-one"
+    assert claim["field_name"] == "employee_count"
+    assert claim["verified_evidence"] == [{
+        "link_id": "link-one",
+        "source_id": "source-one",
+        "source_uri": "https://example.org/source-one",
+        "source_fidelity": "normalized_source",
+        "relationship_status": "supported",
+        "verification_status": "verified",
+        "supporting_quote": "reported 42 people",
+        "excerpt": "Example Plant reported 42 people at the facility.",
+        "provider": "mock-linker",
+    }]
+    assert claim["review_outcomes"] == []
+
+
+def test_unverified_or_unsupported_links_never_masquerade_as_verified_evidence() -> None:
+    packet = HistoricalSourcePacket(
+        sources=(_source("source-one"),),
+        claims=(_claim("claim-one", "facility-one", "employee_count"),),
+        citation_scopes=(_scope("scope-one", ("claim-one",), ("source-one",)),),
+        evidence_links=(
+            _link(
+                "link-one",
                 "claim-one",
                 "source-one",
-                "facility-one",
-                "employee_count",
-                excerpt="Example Plant reported 42 people at the facility.",
+                relationship=EvidenceRelationshipStatus.UNSUPPORTED,
+                verification=EvidenceVerificationStatus.UNVERIFIED,
             ),
         ),
     )
 
     context = build_source_context(_demo(packet))
 
-    assert context["source_count"] == 1
-    assert context["claim_count"] == 1
-    assert context["sources"][0]["uri"] == "https://example.org/source-one"
-    assert context["claims"][0] == {
-        "claim_id": "claim-one",
-        "observation_id": "facility-one",
-        "field_name": "employee_count",
-        "reported_value": "42",
-        "unit": "people",
-        "supporting_quote": "reported 42 people",
-        "excerpt": "Example Plant reported 42 people at the facility.",
+    assert context["verified_link_count"] == 0
+    assert context["unsupported_link_count"] == 1
+    assert context["unresolved_claim_count"] == 1
+    assert context["claims"][0]["verified_evidence"] == []
+    assert context["claims"][0]["review_outcomes"] == [{
+        "link_id": "link-one",
         "source_id": "source-one",
-        "quote_located": True,
-        "review_status": "verified_in_snapshot",
-    }
+        "relationship_status": "unsupported",
+        "verification_status": "unverified",
+    }]
 
 
 def test_claim_selection_preserves_field_and_observation_diversity() -> None:
     packet = HistoricalSourcePacket(
         sources=(_source("source-one"), _source("source-two"), _source("source-three")),
         claims=(
-            _claim("claim-one", "source-one", "facility-one", "employee_count"),
-            _claim("claim-two", "source-two", "facility-one", "employee_count"),
-            _claim("claim-three", "source-three", "facility-two", "reported_area"),
+            _claim("claim-one", "facility-one", "employee_count"),
+            _claim("claim-two", "facility-one", "employee_count"),
+            _claim("claim-three", "facility-two", "reported_area"),
         ),
     )
 
@@ -156,10 +219,8 @@ def test_context_limits_are_deterministic_and_bound_excerpts_and_total_size() ->
         claims=tuple(
             _claim(
                 f"claim-{name}",
-                f"source-{name}",
                 f"facility-{name}",
                 f"field-{name}",
-                excerpt=name * 200,
             )
             for name in ("one", "two", "three")
         ),
@@ -176,7 +237,7 @@ def test_context_limits_are_deterministic_and_bound_excerpts_and_total_size() ->
 
     assert first == second
     assert len(first["claims"]) == 2
-    assert all(len(item["excerpt"]) <= 24 for item in first["claims"])
+    assert all(not item["verified_evidence"] for item in first["claims"])
     assert len(json.dumps(first, sort_keys=True)) <= 1800
     assert first["truncated"] is True
 
@@ -185,10 +246,10 @@ def test_binary_sources_expose_metadata_without_attempting_to_decode_content() -
     packet = HistoricalSourcePacket(
         sources=(_source("source-one", media_type="application/pdf"),),
         claims=(
-            HistoricalClaimLink(
+            HistoricalCandidateClaim(
                 claim_id="claim-one",
-                source_id="source-one",
                 observation_id="facility-one",
+                row_index=0,
                 field_name="employee_count",
                 reported_value="42",
             ),
@@ -199,7 +260,7 @@ def test_binary_sources_expose_metadata_without_attempting_to_decode_content() -
 
     assert context["sources"][0]["media_type"] == "application/pdf"
     assert "content" not in context["sources"][0]
-    assert context["claims"][0]["excerpt"] is None
+    assert context["claims"][0]["verified_evidence"] == []
 
 
 def test_holdout_source_packets_cannot_enter_adaptation_context() -> None:
@@ -212,7 +273,7 @@ def test_holdout_source_packets_cannot_enter_adaptation_context() -> None:
 def test_single_pass_context_includes_bounded_historical_source_evidence() -> None:
     packet = HistoricalSourcePacket(
         sources=(_source("source-one"),),
-        claims=(_claim("claim-one", "source-one", "facility-one", "employee_count"),),
+        claims=(_claim("claim-one", "facility-one", "employee_count"),),
     )
     demo = _demo(packet)
     collection = DemonstrationCollection(
@@ -227,3 +288,4 @@ def test_single_pass_context_includes_bounded_historical_source_evidence() -> No
     evidence = context["demonstrations"][0]["historical_source_evidence"]
     assert evidence["source_count"] == 1
     assert evidence["claims"][0]["field_name"] == "employee_count"
+    assert evidence["unresolved_claim_count"] == 1

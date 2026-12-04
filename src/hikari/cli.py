@@ -31,6 +31,7 @@ from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
 from hikari.demonstrations.ingestion import ingest_collection
+from hikari.demonstrations.source_linking import link_prepared_sources
 from hikari.demonstrations.source_preparation import (
     prepare_source_packets,
     review_prepared_sources,
@@ -184,6 +185,20 @@ def _parser() -> argparse.ArgumentParser:
     source_review.add_argument("--model")
     source_review.add_argument("--timeout-seconds", type=float, default=120.0)
     source_review.add_argument("--no-moved-source-search", action="store_true")
+
+    source_link = commands.add_parser(
+        "link-demonstration-sources",
+        help="semantically link historical candidate claims to reviewed source evidence",
+    )
+    source_link.add_argument("--workspace", type=Path, required=True)
+    source_link.add_argument("--demonstrations", type=Path, required=True)
+    source_link.add_argument(
+        "--authorize-reasoning-transfer",
+        action="store_true",
+        dest="authorize_external_transfer",
+    )
+    source_link.add_argument("--model")
+    source_link.add_argument("--timeout-seconds", type=float, default=120.0)
 
     models = commands.add_parser(
         "models", help="inspect and manage approved local translation models"
@@ -654,6 +669,18 @@ def main(
                     allow_search=not arguments.no_moved_source_search,
                 )
                 payload["live_review"] = review.model_dump(mode="json")
+        elif arguments.command == "link-demonstration-sources":
+            if not arguments.authorize_external_transfer:
+                raise ValueError(
+                    "historical source linking requires --authorize-reasoning-transfer"
+                )
+            prepare_source_packets(arguments.demonstrations)
+            backend = reasoning_backend or _codex_backend(arguments)
+            payload = link_prepared_sources(
+                arguments.demonstrations,
+                arguments.workspace,
+                backend,
+            ).model_dump(mode="json")
         elif arguments.command == "geocode":
             if arguments.geocode_command == "status":
                 from hikari.workbench.viewmodels import geocoding_diagnostics

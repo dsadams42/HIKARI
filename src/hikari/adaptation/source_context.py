@@ -8,7 +8,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from hikari.demonstrations.models import DatasetPartition, ProjectDemonstration
-from hikari.demonstrations.sources import HistoricalCandidateClaim, HistoricalSource
+from hikari.demonstrations.sources import (
+    EvidenceRelationshipStatus,
+    EvidenceVerificationStatus,
+    HistoricalCandidateClaim,
+    HistoricalEvidenceLink,
+    HistoricalSource,
+)
 
 
 @dataclass(frozen=True)
@@ -101,8 +107,40 @@ def _source_payload(source: HistoricalSource) -> dict[str, Any]:
 
 
 def _claim_payload(
-    claim: HistoricalCandidateClaim, limits: SourceContextLimits
+    claim: HistoricalCandidateClaim,
+    links: tuple[HistoricalEvidenceLink, ...],
+    sources: dict[str, HistoricalSource],
+    limits: SourceContextLimits,
 ) -> dict[str, Any]:
+    verified_evidence = []
+    review_outcomes = []
+    for link in sorted(links, key=lambda item: item.link_id):
+        if link.verification_status is EvidenceVerificationStatus.VERIFIED:
+            source = sources[link.source_id]
+            verified_evidence.append(
+                {
+                    "link_id": link.link_id,
+                    "source_id": link.source_id,
+                    "source_uri": source.cited_uri[:1000],
+                    "source_fidelity": source.fidelity.value,
+                    "relationship_status": link.relationship_status.value,
+                    "verification_status": link.verification_status.value,
+                    "supporting_quote": _bounded(
+                        link.supporting_quote, limits.max_quote_characters
+                    ),
+                    "excerpt": _bounded(link.excerpt, limits.max_excerpt_characters),
+                    "provider": link.provider,
+                }
+            )
+        else:
+            review_outcomes.append(
+                {
+                    "link_id": link.link_id,
+                    "source_id": link.source_id,
+                    "relationship_status": link.relationship_status.value,
+                    "verification_status": link.verification_status.value,
+                }
+            )
     return {
         "claim_id": claim.claim_id,
         "observation_id": claim.observation_id,
@@ -110,6 +148,8 @@ def _claim_payload(
         "reported_value": _bounded(claim.reported_value, limits.max_value_characters),
         "unit": claim.unit,
         "row_index": claim.row_index,
+        "verified_evidence": verified_evidence,
+        "review_outcomes": review_outcomes,
     }
 
 
@@ -124,9 +164,16 @@ def build_source_context(
     if packet is None:
         return {
             "source_count": 0,
-            "claim_count": 0,
+            "candidate_claim_count": 0,
+            "evidence_link_count": 0,
+            "verified_link_count": 0,
+            "ambiguous_link_count": 0,
+            "unsupported_link_count": 0,
+            "unresolved_claim_count": 0,
             "status_counts": {},
             "fidelity_counts": {},
+            "evidence_relationship_counts": {},
+            "verification_status_counts": {},
             "sources": [],
             "claims": [],
             "truncated": False,
@@ -134,13 +181,52 @@ def build_source_context(
 
     selected_claims = _select_claims(packet.claims, limits.max_claims)
     selected_sources = _select_sources(packet.sources, selected_claims, limits.max_sources)
+    source_by_id = {item.source_id: item for item in packet.sources}
+    links_by_claim: dict[str, list[HistoricalEvidenceLink]] = {}
+    for link in packet.evidence_links:
+        links_by_claim.setdefault(link.claim_id, []).append(link)
+    verified_claim_ids = {
+        item.claim_id
+        for item in packet.evidence_links
+        if item.verification_status is EvidenceVerificationStatus.VERIFIED
+    }
     payload: dict[str, Any] = {
         "source_count": len(packet.sources),
-        "claim_count": len(packet.claims),
+        "candidate_claim_count": len(packet.claims),
+        "evidence_link_count": len(packet.evidence_links),
+        "verified_link_count": sum(
+            item.verification_status is EvidenceVerificationStatus.VERIFIED
+            for item in packet.evidence_links
+        ),
+        "ambiguous_link_count": sum(
+            item.relationship_status is EvidenceRelationshipStatus.AMBIGUOUS
+            for item in packet.evidence_links
+        ),
+        "unsupported_link_count": sum(
+            item.relationship_status is EvidenceRelationshipStatus.UNSUPPORTED
+            for item in packet.evidence_links
+        ),
+        "unresolved_claim_count": len(
+            {item.claim_id for item in packet.claims} - verified_claim_ids
+        ),
         "status_counts": dict(sorted(Counter(item.status.value for item in packet.sources).items())),
         "fidelity_counts": dict(sorted(Counter(item.fidelity.value for item in packet.sources).items())),
+        "evidence_relationship_counts": dict(
+            sorted(Counter(item.relationship_status.value for item in packet.evidence_links).items())
+        ),
+        "verification_status_counts": dict(
+            sorted(Counter(item.verification_status.value for item in packet.evidence_links).items())
+        ),
         "sources": [_source_payload(item) for item in selected_sources],
-        "claims": [_claim_payload(item, limits) for item in selected_claims],
+        "claims": [
+            _claim_payload(
+                item,
+                tuple(links_by_claim.get(item.claim_id, ())),
+                source_by_id,
+                limits,
+            )
+            for item in selected_claims
+        ],
         "truncated": (
             len(selected_claims) < len(packet.claims)
             or len(selected_sources) < len(packet.sources)

@@ -483,6 +483,77 @@ def test_source_review_cli_has_no_project_specific_format_hint() -> None:
         )
 
 
+def test_source_linking_cli_requires_separate_reasoning_authorization() -> None:
+    arguments = _parser().parse_args(
+        [
+            "link-demonstration-sources",
+            "--workspace",
+            "workspace",
+            "--demonstrations",
+            "demonstrations",
+            "--authorize-reasoning-transfer",
+        ]
+    )
+
+    assert arguments.authorize_external_transfer is True
+
+
+def test_source_linking_cli_cannot_bypass_authorization_with_injected_backend(
+    tmp_path: Path, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    demonstrations = tmp_path / "demonstrations"
+    pair = demonstrations / "example"
+    pair.mkdir(parents=True)
+    (pair / "input.json").write_text('{"country": "Germany"}', encoding="utf-8")
+    (pair / "output.csv").write_text(
+        "item_id,value,source_url\nrow-one,12,https://example.org/report\n",
+        encoding="utf-8",
+    )
+
+    assert main(
+        [
+            "link-demonstration-sources",
+            "--workspace",
+            str(tmp_path / "workspace"),
+            "--demonstrations",
+            str(demonstrations),
+        ],
+        reasoning_backend=MockReasoningBackend({"links": []}),
+    ) == 1
+
+    assert "--authorize-reasoning-transfer" in capsys.readouterr().err
+
+
+def test_source_linking_cli_reports_unresolved_candidates(
+    tmp_path: Path, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    demonstrations = tmp_path / "demonstrations"
+    pair = demonstrations / "example"
+    pair.mkdir(parents=True)
+    (pair / "input.json").write_text('{"country": "Germany"}', encoding="utf-8")
+    (pair / "output.csv").write_text(
+        "item_id,value,source_url\nrow-one,12,https://example.org/report\n",
+        encoding="utf-8",
+    )
+
+    assert main(
+        [
+            "link-demonstration-sources",
+            "--workspace",
+            str(tmp_path / "workspace"),
+            "--demonstrations",
+            str(demonstrations),
+            "--authorize-reasoning-transfer",
+        ],
+        reasoning_backend=MockReasoningBackend({"links": []}),
+    ) == 0
+
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["candidate_claim_count"] == 2
+    assert payload["verified_link_count"] == 0
+    assert payload["unresolved_claim_count"] == 2
+
+
 def test_source_review_cli_can_prepare_without_live_authorization(
     tmp_path: Path, capsys
 ) -> None:  # type: ignore[no-untyped-def]

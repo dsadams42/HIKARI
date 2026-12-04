@@ -1842,10 +1842,13 @@ function historicalSourceReviewPanel(current, busy) {
   const summary = element("div", "", {className: "source-review-summary"});
   for (const [label, value] of [
     ["Cited sources", status.cited_source_count],
-    ["Claim links", status.claim_count],
+    ["Candidate claims", status.candidate_claim_count],
+    ["Verified links", status.verified_link_count],
+    ["Unresolved", status.unresolved_claim_count],
+    ["Ambiguous", status.ambiguous_link_count],
+    ["Unsupported", status.unsupported_link_count],
     ["Reviewed", status.reviewed_source_count],
     ["Unavailable", status.unavailable_source_count],
-    ["Quotes located", status.quote_located_count],
   ]) {
     const item = element("div");
     item.append(element("strong", String(value)), element("span", label));
@@ -1855,7 +1858,10 @@ function historicalSourceReviewPanel(current, busy) {
     element("p", "Live review is off until you authorize it. Codex web retrieval is model-mediated provisional evidence and always requires human review.", {className: "muted"}));
   section.classList.add("source-review-panel");
   if (status.live_review_enabled) {
-    section.append(element("p", "A current provisional review is available. Historical citations remain unchanged.", {role: "status"}));
+    section.append(element("p", "A current provisional source review is available. Run semantic linking separately to test which candidate claims the reviewed evidence supports.", {role: "status"}));
+  }
+  if (status.semantic_linking_enabled) {
+    section.append(element("p", "A current semantic linking review is available. Only verified links enter adaptation as supporting evidence.", {role: "status"}));
   }
   if (busy) return section;
 
@@ -1883,6 +1889,23 @@ function historicalSourceReviewPanel(current, busy) {
     watch(current.id, job);
   });
   section.append(disclosure("Live review settings", form));
+  if (status.live_review_enabled) {
+    const linkForm = element("form", "", {className: "form compact-form"});
+    const authorizeLinking = check("I authorize the configured reasoning backend to compare historical candidate claims with the reviewed source excerpts.");
+    linkForm.append(
+      element("p", "This does not infer a project-specific execution format. It verifies generic claim-to-evidence relationships and keeps unresolved or unsupported candidates visibly separate.", {className: "muted"}),
+      authorizeLinking.wrapper,
+      element("button", "Link claims to reviewed evidence", {type: "submit"}),
+    );
+    submit(linkForm, async () => {
+      const job = await api(intakeUrl(current, "source-link"), {
+        authorized: authorizeLinking.input.checked,
+      });
+      showJob(job);
+      watch(current.id, job);
+    });
+    section.append(disclosure("Semantic evidence linking", linkForm));
+  }
   return section;
 }
 
