@@ -1,0 +1,212 @@
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from hikari.acquisition.base import AcquisitionDenied, AcquisitionProvider, AcquisitionProviderError
+from hikari.acquisition.models import (
+    AcquisitionBudget,
+    AcquisitionMode,
+    RetrievalRequest,
+    RetrievedArtifact,
+    SearchCandidate,
+    SearchRequest,
+    SearchResponse,
+)
+from hikari.demonstrations.models import DatasetPartition
+from hikari.demonstrations.source_review import HistoricalSourceReviewer
+from hikari.demonstrations.sources import (
+    HistoricalClaimLink,
+    HistoricalSource,
+    HistoricalSourcePacket,
+)
+from hikari.evidence.store import ArtifactStore
+
+
+class FixtureProvider(AcquisitionProvider):
+    def __init__(
+        self,
+        root: Path,
+        *,
+        provider_name: str = "fixture-web",
+        content: bytes = b"Example Plant employs 42 people at this site.",
+        denied: bool = False,
+        fail_retrieval: bool = False,
+        candidates: tuple[SearchCandidate, ...] = (),
+    ) -> None:
+        super().__init__(
+            cache_root=root / "cache",
+            budget=AcquisitionBudget(max_requests=20, max_results=20, max_bytes=100_000),
+        )
+        self.provider_name = provider_name
+        self.content = content
+        self.denied = denied
+        self.fail_retrieval = fail_retrieval
+        self.candidates = candidates
+        self.retrieval_requests: list[RetrievalRequest] = []
+        self.search_requests: list[SearchRequest] = []
+
+    def retrieve(self, request: RetrievalRequest) -> RetrievedArtifact:
+        if self.denied:
+            raise AcquisitionDenied("live review not authorized")
+        self.retrieval_requests.append(request)
+        if self.fail_retrieval:
+            raise AcquisitionProviderError("source unavailable")
+        return RetrievedArtifact(
+            request_id=request.request_id,
+            uri=request.uri,
+            mode=AcquisitionMode.LIVE,
+            provider=self.provider_name,
+            media_type="text/markdown",
+            content=self.content,
+            content_hash=hashlib.sha256(self.content).hexdigest(),
+            provider_metadata={"human_review_required": self.provider_name == "codex-web"},
+        )
+
+    def search(self, request: SearchRequest) -> SearchResponse:
+        if self.denied:
+            raise AcquisitionDenied("live review not authorized")
+        self.search_requests.append(request)
+        return SearchResponse(
+            request_id=request.request_id,
+            query=request.query,
+            mode=AcquisitionMode.LIVE,
+            provider=self.provider_name,
+            candidates=self.candidates,
+        )
+
+
+def _packet(*, duplicate_uri: bool = False) -> HistoricalSourcePacket:
+    sources = [
+        HistoricalSource(
+            source_id="source-one",
+            cited_uri="https://example.org/report",
+            provider="historical-corpus",
+            fidelity="normalized_source",
+            status="archived",
+        )
+    ]
+    claims = [
+        HistoricalClaimLink(
+            claim_id="claim-one",
+            source_id="source-one",
+            observation_id="facility-one",
+            field_name="employee_count",
+            reported_value="42",
+            unit="employees",
+            supporting_quote="employs 42 people",
+        )
+    ]
+    if duplicate_uri:
+        sources.append(
+            HistoricalSource(
+                source_id="source-two",
+                cited_uri="https://example.org/report",
+                provider="historical-corpus",
+                fidelity="normalized_source",
+                status="archived",
+            )
+        )
+        claims.append(
+            HistoricalClaimLink(
+                claim_id="claim-two",
+                source_id="source-two",
+                observation_id="facility-two",
+                field_name="reported_area",
+                reported_value="1000",
+                unit="m2",
+                supporting_quote="at this site",
+            )
+        )
+    return HistoricalSourcePacket(sources=tuple(sources), claims=tuple(claims))
+
+
+def _reviewer(
+    tmp_path: Path,
+    provider: AcquisitionProvider,
+    *,
+    partition: DatasetPartition = DatasetPartition.ADAPTATION,
+) -> HistoricalSourceReviewer:
+    return HistoricalSourceReviewer(
+        provider,
+        ArtifactStore(tmp_path / "artifacts"),
+        partition=partition,
+    )
+
+
+def test_live_review_propagates_provider_authorization_denial(tmp_path: Path) -> None:
+    provider = FixtureProvider(tmp_path, denied=True)
+
+    with pytest.raises(AcquisitionDenied, match="not authorized"):
+        _reviewer(tmp_path, provider).review(_packet())
+
+
+def test_retrieves_each_unique_uri_once_and_locates_claim_quotes(tmp_path: Path) -> None:
+    provider = FixtureProvider(tmp_path)
+
+    review = _reviewer(tmp_path, provider).review(_packet(duplicate_uri=True))
+
+    assert len(provider.retrieval_requests) == 1
+    assert len(review.rechecks) == 2
+    assert {item.source_id for item in review.rechecks} == {"source-one", "source-two"}
+    assert all(item.content_artifact_id for item in review.rechecks)
+    assert {item.quote_reviews[0].quote_located for item in review.rechecks} == {True}
+
+
+def test_codex_web_retrieval_is_always_provisional_and_requires_review(tmp_path: Path) -> None:
+    provider = FixtureProvider(tmp_path, provider_name="codex-web")
+
+    review = _reviewer(tmp_path, provider).review(_packet())
+
+    recheck = review.rechecks[0]
+    assert recheck.fidelity == "model_mediated_provisional"
+    assert recheck.status == "human_review_required"
+
+
+def test_failed_retrieval_runs_one_bounded_moved_source_search(tmp_path: Path) -> None:
+    candidate = SearchCandidate(
+        uri="https://example.org/moved-report",
+        title="Moved report",
+        snippet="The current facility report",
+        source_category="web",
+    )
+    provider = FixtureProvider(tmp_path, fail_retrieval=True, candidates=(candidate,))
+
+    review = _reviewer(tmp_path, provider).review(_packet(), allow_search=True)
+
+    assert review.rechecks[0].status == "retrieval_failed"
+    assert len(provider.search_requests) == 1
+    assert provider.search_requests[0].limit <= 5
+    assert review.replacement_candidates[0].uri == candidate.uri
+    assert review.replacement_candidates[0].review_status == "human_review_required"
+
+
+def test_failed_retrieval_does_not_search_when_disabled(tmp_path: Path) -> None:
+    provider = FixtureProvider(tmp_path, fail_retrieval=True)
+
+    review = _reviewer(tmp_path, provider).review(_packet(), allow_search=False)
+
+    assert review.rechecks[0].status == "retrieval_failed"
+    assert provider.search_requests == []
+    assert review.replacement_candidates == ()
+
+
+def test_live_review_never_mutates_historical_source_packet(tmp_path: Path) -> None:
+    packet = _packet()
+    before = packet.model_dump(mode="json")
+
+    _reviewer(tmp_path, FixtureProvider(tmp_path)).review(packet)
+
+    assert packet.model_dump(mode="json") == before
+    assert packet.sources[0].provider == "historical-corpus"
+
+
+def test_holdout_source_packets_cannot_be_reviewed_live(tmp_path: Path) -> None:
+    provider = FixtureProvider(tmp_path)
+
+    with pytest.raises(ValueError, match="adaptation partition"):
+        _reviewer(tmp_path, provider, partition=DatasetPartition.HOLDOUT).review(_packet())
+
+    assert provider.retrieval_requests == []
