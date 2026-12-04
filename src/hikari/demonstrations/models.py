@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.demonstrations.sources import HistoricalSourcePacket
 
 
 class DemonstrationModel(BaseModel):
@@ -73,6 +74,7 @@ class ProjectDemonstration(DemonstrationModel):
     evidence_artifact_ids: tuple[str, ...] = ()
     trace_artifact_ids: tuple[str, ...] = ()
     review_artifact_ids: tuple[str, ...] = ()
+    source_packet: HistoricalSourcePacket | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     partition: DatasetPartition = DatasetPartition.ADAPTATION
     ingestion_status: IngestionStatus = IngestionStatus.ACCEPTED
