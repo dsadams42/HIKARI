@@ -1,5 +1,4 @@
-from pathlib import Path
-from contextlib import closing
+import hashlib
 import http.client
 import json
 import os
@@ -8,15 +7,27 @@ import sqlite3
 import sys
 import threading
 import time
+from contextlib import closing
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 import uvicorn
 
+from hikari.acquisition.base import AcquisitionProvider
+from hikari.acquisition.models import (
+    AcquisitionBudget,
+    AcquisitionMode,
+    RetrievalRequest,
+    RetrievedArtifact,
+    SearchRequest,
+    SearchResponse,
+)
 from hikari.backends.mock import MockReasoningBackend
 from hikari.workbench.browser.jobs import Jobs
 from hikari.workbench.browser.materials import Upload, UploadRole, prepare_materials
-from hikari.workbench.browser.server import _workspace_lock, create_app, main as browser_main
+from hikari.workbench.browser.server import _workspace_lock, create_app
+from hikari.workbench.browser.server import main as browser_main
 from hikari.workbench.browser.workspace import Workspace
 
 
@@ -294,7 +305,39 @@ def synthetic_backend(exposed, *, include_binding=False):
 def browser_api(tmp_path: Path):
     """Drive the real loopback server without external model or provider calls."""
     exposed = []
-    app = create_app(tmp_path, backend_factory=lambda _: synthetic_backend(exposed, include_binding=True))
+
+    class SourceReviewProvider(AcquisitionProvider):
+        def retrieve(self, request: RetrievalRequest) -> RetrievedArtifact:
+            content = b"Station A reported 12 C in the cited public report."
+            return RetrievedArtifact(
+                request_id=request.request_id,
+                uri=request.uri,
+                mode=AcquisitionMode.LIVE,
+                provider="codex-web",
+                media_type="text/markdown",
+                content=content,
+                content_hash=hashlib.sha256(content).hexdigest(),
+            )
+
+        def search(self, request: SearchRequest) -> SearchResponse:
+            return SearchResponse(
+                request_id=request.request_id,
+                query=request.query,
+                mode=AcquisitionMode.LIVE,
+                provider="codex-web",
+                candidates=(),
+            )
+
+    def source_review_provider(
+        _root: Path, budget: AcquisitionBudget, _domains: tuple[str, ...]
+    ) -> AcquisitionProvider:
+        return SourceReviewProvider(cache_root=tmp_path / "source-review-cache", budget=budget)
+
+    app = create_app(
+        tmp_path,
+        backend_factory=lambda _: synthetic_backend(exposed, include_binding=True),
+        source_review_provider_factory=source_review_provider,
+    )
     app.state.request_shutdown = lambda: setattr(server, "should_exit", True)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -742,6 +785,87 @@ def test_browser_reviews_historical_material_before_allowing_model_assessment(br
     assert send("GET", url)[0] == 404
 
 
+def test_browser_prepares_and_explicitly_authorizes_live_historical_source_review(
+    browser_api,
+) -> None:
+    send, _ = browser_api
+    _, intake = send("POST", "/api/intake-projects", data={
+        "name": "Cited station archive",
+        "request_id": str(uuid4()),
+        "intent": {
+            "project_id": "pending",
+            "workflow_id": "reports",
+            "objective": "Collect cited measurements.",
+        },
+    })
+    project_id = intake["intent"]["project_id"]
+    endpoint = f"/api/projects/{project_id}/intakes/{intake['session_id']}"
+    for name, role, content in [
+        ("input.json", "historical_input", b'{"region":"north"}'),
+        (
+            "output.csv",
+            "historical_output",
+            b"station,temperature,source_url\nStation A,12,https://station.example/report\n",
+        ),
+    ]:
+        status, attached = send(
+            "POST",
+            endpoint + "/attach",
+            data={
+                "name": name,
+                "source_path": "north/" + name,
+                "roles": [role],
+                "pair": "north",
+                "transfer_allowed": True,
+            },
+            files=[(name, content)],
+        )
+        assert status == 200, attached
+
+    status, materials = send("GET", endpoint + "/materials")
+    assert status == 200, materials
+    assert materials["source_review"] == {
+        "cited_source_count": 1,
+        "claim_count": 1,
+        "reviewed_source_count": 0,
+        "unavailable_source_count": 0,
+        "quote_located_count": 0,
+        "provider": "codex-web",
+        "fidelity": "model_mediated_provisional",
+        "human_review_required": True,
+        "live_review_enabled": False,
+    }
+
+    status, denied = send("POST", endpoint + "/source-review", data={
+        "authorized": False,
+        "max_requests": 4,
+        "max_results": 8,
+        "max_bytes": 100_000,
+    })
+    assert status == 400 and "authorized" in denied["error"].lower()
+
+    status, job = send("POST", endpoint + "/source-review", data={
+        "authorized": True,
+        "max_requests": 4,
+        "max_results": 8,
+        "max_bytes": 100_000,
+    })
+    assert status == 202, job
+    finished = _finished(send, f"/api/projects/{project_id}/jobs/{job['id']}?workflow=reports")
+    summary = finished["result"]["source_review"]
+    assert summary["reviewed_source_count"] == 1
+    assert summary["fidelity"] == "model_mediated_provisional"
+    assert summary["human_review_required"] is True
+
+
+def test_browser_source_review_controls_are_explicit_and_show_fidelity(browser_api) -> None:
+    send, _ = browser_api
+    _, app = send("GET", "/assets/app.js")
+    assert b"Review cited sources live" in app
+    assert b"model-mediated provisional" in app
+    assert b"Live review is off until you authorize it" in app
+
+
 @pytest.mark.parametrize("objective", ["", "Collect cited field measurements."])
 @pytest.mark.parametrize("design_review", [False, True])
 def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: str, design_review: bool) -> None:
@@ -829,7 +953,11 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
 def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method: str) -> None:
     from hikari.initialization.elicitation import Elicitation, IntakeInput
     from hikari.initialization.elicitation_models import IntakeResource
-    from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, repair_unplanned_calculation
+    from hikari.initialization.guided import (
+        approve_workflow_candidate,
+        build_guided_workflow,
+        repair_unplanned_calculation,
+    )
     from hikari.initialization.service import ProjectInitializationService
     from hikari.initialization.workflow_feasibility import review_candidate_workflow
     from hikari.persistence.database import Database

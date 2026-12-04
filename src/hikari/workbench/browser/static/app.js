@@ -1836,6 +1836,56 @@ function exampleCoveragePanel(current, busy) {
   return scope;
 }
 
+function historicalSourceReviewPanel(current, busy) {
+  const status = current.learning_materials?.source_review;
+  if (!status?.cited_source_count) return null;
+  const summary = element("div", "", {className: "source-review-summary"});
+  for (const [label, value] of [
+    ["Cited sources", status.cited_source_count],
+    ["Claim links", status.claim_count],
+    ["Reviewed", status.reviewed_source_count],
+    ["Unavailable", status.unavailable_source_count],
+    ["Quotes located", status.quote_located_count],
+  ]) {
+    const item = element("div");
+    item.append(element("strong", String(value)), element("span", label));
+    summary.append(item);
+  }
+  const section = panel("Historical source review", summary,
+    element("p", "Live review is off until you authorize it. Codex web retrieval is model-mediated provisional evidence and always requires human review.", {className: "muted"}));
+  section.classList.add("source-review-panel");
+  if (status.live_review_enabled) {
+    section.append(element("p", "A current provisional review is available. Historical citations remain unchanged.", {role: "status"}));
+  }
+  if (busy) return section;
+
+  const form = element("form", "", {className: "form compact-form"});
+  const requests = field("Maximum acquisition requests", {type: "number", min: 1, max: 200, value: 50});
+  const results = field("Maximum returned results", {type: "number", min: 1, max: 500, value: 100});
+  const bytes = field("Maximum downloaded bytes", {type: "number", min: 1000, max: 250000000, value: 25000000});
+  const domains = field("Allowed public domains (optional)", {placeholder: "publisher.example, catalog.example"});
+  const moved = check("Search once for a moved source when an exact cited URL cannot be retrieved.");
+  moved.input.required = false;
+  moved.input.checked = true;
+  const authorize = check("I authorize Codex web to review these cited public sources within the displayed budgets.");
+  form.append(requests.wrapper, results.wrapper, bytes.wrapper, domains.wrapper, moved.wrapper, authorize.wrapper,
+    element("button", "Review cited sources live", {type: "submit"}));
+  submit(form, async () => {
+    const job = await api(intakeUrl(current, "source-review"), {
+      authorized: authorize.input.checked,
+      max_requests: Number(requests.input.value),
+      max_results: Number(results.input.value),
+      max_bytes: Number(bytes.input.value),
+      allowed_domains: domains.input.value.split(",").map((value) => value.trim()).filter(Boolean),
+      search_for_moved_sources: moved.input.checked,
+    });
+    showJob(job);
+    watch(current.id, job);
+  });
+  section.append(disclosure("Live review settings", form));
+  return section;
+}
+
 function designedColumns(design) {
   return [design.entity_id_column,
     ...design.fields.flatMap(({name, include_source}) => include_source ? [name, name + "_source"] : [name])].filter(Boolean);
@@ -3819,6 +3869,8 @@ function guidedWorkspaceViews(current, busy, workspace, draft, runLink, projectU
   materials.append(stages.materials);
   if (current.intake.assessment) materials.append(workingUnderstandingPanel(current));
   materials.append(stages.coverage);
+  const sourceReview = historicalSourceReviewPanel(current, busy);
+  if (sourceReview) materials.append(sourceReview);
   if (projectUploads) materials.append(projectUploads);
   const plan = element("div", "", {className: "stack"});
   plan.append(stages.plan);
