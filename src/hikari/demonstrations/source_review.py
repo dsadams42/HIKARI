@@ -19,7 +19,7 @@ from hikari.acquisition.models import RetrievalRequest, RetrievedArtifact, Searc
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.demonstrations.models import DatasetPartition
 from hikari.demonstrations.sources import (
-    HistoricalClaimLink,
+    HistoricalCandidateClaim,
     HistoricalClaimReviewStatus,
     HistoricalSource,
     HistoricalSourcePacket,
@@ -88,38 +88,6 @@ def _normalized(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
-def _quote_reviews(
-    claims: tuple[HistoricalClaimLink, ...],
-    content: bytes,
-    *,
-    provisional: bool,
-) -> tuple[ClaimQuoteReview, ...]:
-    text = _normalized(content.decode("utf-8", errors="replace"))
-    results: list[ClaimQuoteReview] = []
-    for claim in claims:
-        located = (
-            _normalized(claim.supporting_quote) in text
-            if claim.supporting_quote
-            else None
-        )
-        if provisional:
-            status = HistoricalClaimReviewStatus.HUMAN_REVIEW_REQUIRED
-        elif located is True:
-            status = HistoricalClaimReviewStatus.VERIFIED_IN_SNAPSHOT
-        elif located is False:
-            status = HistoricalClaimReviewStatus.NOT_LOCATED
-        else:
-            status = HistoricalClaimReviewStatus.UNREVIEWED
-        results.append(
-            ClaimQuoteReview(
-                claim_id=claim.claim_id,
-                quote_located=located,
-                review_status=status,
-            )
-        )
-    return tuple(results)
-
-
 def _artifact_type(media_type: str) -> ArtifactType:
     if media_type in {"text/html", "text/markdown"}:
         return ArtifactType.WEBPAGE
@@ -129,7 +97,7 @@ def _artifact_type(media_type: str) -> ArtifactType:
 
 
 def _search_query(
-    source: HistoricalSource, claims: tuple[HistoricalClaimLink, ...]
+    source: HistoricalSource, claims: tuple[HistoricalCandidateClaim, ...]
 ) -> tuple[str, tuple[str, ...]]:
     parsed = urlparse(source.cited_uri)
     domain = parsed.hostname or ""
@@ -187,11 +155,20 @@ class HistoricalSourceReviewer:
         sources_by_uri: dict[str, list[HistoricalSource]] = {}
         for source in packet.sources:
             sources_by_uri.setdefault(source.cited_uri, []).append(source)
-        claims_by_source: dict[str, tuple[HistoricalClaimLink, ...]] = {
-            source.source_id: tuple(
-                claim for claim in packet.claims if claim.source_id == source.source_id
+        claims_by_id = {claim.claim_id: claim for claim in packet.claims}
+        claim_ids_by_source: dict[str, list[str]] = {
+            source.source_id: [] for source in packet.sources
+        }
+        for scope in packet.citation_scopes:
+            for source_id in scope.source_ids:
+                claim_ids_by_source.setdefault(source_id, []).extend(scope.claim_ids)
+        claims_by_source: dict[str, tuple[HistoricalCandidateClaim, ...]] = {
+            source_id: tuple(
+                claims_by_id[claim_id]
+                for claim_id in dict.fromkeys(claim_ids)
+                if claim_id in claims_by_id
             )
-            for source in packet.sources
+            for source_id, claim_ids in claim_ids_by_source.items()
         }
 
         rechecks: list[HistoricalSourceRecheck] = []
@@ -215,13 +192,6 @@ class HistoricalSourceReviewer:
                             status=SourceRecheckStatus.RETRIEVAL_FAILED,
                             fidelity=SourceFidelity.MODEL_MEDIATED_PROVISIONAL,
                             reviewed_at=reviewed_at,
-                            quote_reviews=tuple(
-                                ClaimQuoteReview(
-                                    claim_id=claim.claim_id,
-                                    review_status=HistoricalClaimReviewStatus.RETRIEVAL_FAILED,
-                                )
-                                for claim in claims_by_source[source.source_id]
-                            ),
                             error_category=type(exc).__name__,
                         )
                     )
@@ -251,7 +221,7 @@ class HistoricalSourceReviewer:
     def _successful_rechecks(
         self,
         sources: list[HistoricalSource],
-        claims_by_source: dict[str, tuple[HistoricalClaimLink, ...]],
+        claims_by_source: dict[str, tuple[HistoricalCandidateClaim, ...]],
         retrieved: RetrievedArtifact,
         reviewed_at: datetime,
     ) -> tuple[HistoricalSourceRecheck, ...]:
@@ -291,11 +261,6 @@ class HistoricalSourceReviewer:
                 content_artifact_id=artifact.artifact_id,
                 content_hash=retrieved.content_hash,
                 media_type=retrieved.media_type,
-                quote_reviews=_quote_reviews(
-                    claims_by_source[source.source_id],
-                    retrieved.content,
-                    provisional=provisional,
-                ),
             )
             for source in sources
         )
@@ -303,7 +268,7 @@ class HistoricalSourceReviewer:
     def _find_replacements(
         self,
         sources: list[HistoricalSource],
-        claims_by_source: dict[str, tuple[HistoricalClaimLink, ...]],
+        claims_by_source: dict[str, tuple[HistoricalCandidateClaim, ...]],
         reviewed_at: datetime,
     ) -> tuple[ReplacementSourceCandidate, ...]:
         del reviewed_at

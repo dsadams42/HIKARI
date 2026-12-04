@@ -22,7 +22,8 @@ from hikari.acquisition.models import (
 from hikari.demonstrations.models import DatasetPartition
 from hikari.demonstrations.source_review import HistoricalSourceReviewer
 from hikari.demonstrations.sources import (
-    HistoricalClaimLink,
+    HistoricalCandidateClaim,
+    HistoricalCitationScope,
     HistoricalSource,
     HistoricalSourcePacket,
 )
@@ -93,14 +94,21 @@ def _packet(*, duplicate_uri: bool = False) -> HistoricalSourcePacket:
         )
     ]
     claims = [
-        HistoricalClaimLink(
+        HistoricalCandidateClaim(
             claim_id="claim-one",
-            source_id="source-one",
             observation_id="facility-one",
+            row_index=0,
             field_name="employee_count",
             reported_value="42",
             unit="employees",
-            supporting_quote="employs 42 people",
+        )
+    ]
+    scopes = [
+        HistoricalCitationScope(
+            scope_id="scope-one",
+            observation_id="facility-one",
+            claim_ids=("claim-one",),
+            source_ids=("source-one",),
         )
     ]
     if duplicate_uri:
@@ -114,17 +122,28 @@ def _packet(*, duplicate_uri: bool = False) -> HistoricalSourcePacket:
             )
         )
         claims.append(
-            HistoricalClaimLink(
+            HistoricalCandidateClaim(
                 claim_id="claim-two",
-                source_id="source-two",
                 observation_id="facility-two",
+                row_index=1,
                 field_name="reported_area",
                 reported_value="1000",
                 unit="m2",
-                supporting_quote="at this site",
             )
         )
-    return HistoricalSourcePacket(sources=tuple(sources), claims=tuple(claims))
+        scopes.append(
+            HistoricalCitationScope(
+                scope_id="scope-two",
+                observation_id="facility-two",
+                claim_ids=("claim-two",),
+                source_ids=("source-two",),
+            )
+        )
+    return HistoricalSourcePacket(
+        sources=tuple(sources),
+        claims=tuple(claims),
+        citation_scopes=tuple(scopes),
+    )
 
 
 def _reviewer(
@@ -147,7 +166,9 @@ def test_live_review_propagates_provider_authorization_denial(tmp_path: Path) ->
         _reviewer(tmp_path, provider).review(_packet())
 
 
-def test_retrieves_each_unique_uri_once_and_locates_claim_quotes(tmp_path: Path) -> None:
+def test_retrieves_each_unique_uri_once_without_asserting_claim_support(
+    tmp_path: Path,
+) -> None:
     provider = FixtureProvider(tmp_path)
 
     review = _reviewer(tmp_path, provider).review(_packet(duplicate_uri=True))
@@ -156,7 +177,7 @@ def test_retrieves_each_unique_uri_once_and_locates_claim_quotes(tmp_path: Path)
     assert len(review.rechecks) == 2
     assert {item.source_id for item in review.rechecks} == {"source-one", "source-two"}
     assert all(item.content_artifact_id for item in review.rechecks)
-    assert {item.quote_reviews[0].quote_located for item in review.rechecks} == {True}
+    assert all(item.quote_reviews == () for item in review.rechecks)
 
 
 def test_shared_review_cache_deduplicates_uri_across_demonstrations(tmp_path: Path) -> None:

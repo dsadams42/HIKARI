@@ -8,7 +8,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict
 
@@ -24,6 +24,9 @@ from hikari.demonstrations.sources import (
     require_public_http_uri,
 )
 from hikari.evidence.store import ArtifactStore
+
+if TYPE_CHECKING:
+    from hikari.demonstrations.source_review import HistoricalSourceReview
 
 
 class SourcePreparationModel(BaseModel):
@@ -208,7 +211,9 @@ def _prepare_folder(folder: Path) -> tuple[HistoricalSourcePacket, int, int]:
     )
 
 
-def _write_packet(folder: Path, packet: HistoricalSourcePacket) -> tuple[Path, Path]:
+def write_source_packet(
+    folder: Path, packet: HistoricalSourcePacket
+) -> tuple[Path, Path]:
     evidence = folder / "evidence"
     manifest_path = evidence / "source-manifest.json"
     index_path = evidence / "source-evidence-index.json"
@@ -257,7 +262,7 @@ def prepare_source_packets(root: Path) -> SourcePreparationReport:
     warnings: list[str] = []
     for folder in folders:
         packet, sourced, indexed = _prepare_folder(folder)
-        manifest_path, index_path = _write_packet(folder, packet)
+        manifest_path, index_path = write_source_packet(folder, packet)
         paths.extend((str(manifest_path), str(index_path)))
         total_rows += sourced
         indexed_rows += indexed
@@ -303,13 +308,7 @@ def _hydrate_packet(
     store: ArtifactStore,
 ) -> HistoricalSourcePacket:
     rechecks = {item.source_id: item for item in review.rechecks}
-    quote_reviews = {
-        item.claim_id: item
-        for recheck in review.rechecks
-        for item in recheck.quote_reviews
-    }
     sources: list[HistoricalSource] = []
-    content_by_source: dict[str, bytes] = {}
     for source in packet.sources:
         recheck = rechecks.get(source.source_id)
         if recheck is None or recheck.content_artifact_id is None:
@@ -322,7 +321,6 @@ def _hydrate_packet(
         destination = folder / "evidence" / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(content)
-        content_by_source[source.source_id] = content
         sources.append(
             source.model_copy(
                 update={
@@ -337,22 +335,7 @@ def _hydrate_packet(
                 }
             )
         )
-    claims = []
-    for claim in packet.claims:
-        result = quote_reviews.get(claim.claim_id)
-        claims.append(
-            claim.model_copy(
-                update={
-                    "quote_located": result.quote_located if result else claim.quote_located,
-                    "review_status": result.review_status if result else claim.review_status,
-                    "excerpt": (
-                        _excerpt(content_by_source.get(claim.source_id, b""), claim.supporting_quote)
-                        or claim.excerpt
-                    ),
-                }
-            )
-        )
-    return packet.model_copy(update={"sources": tuple(sources), "claims": tuple(claims)})
+    return packet.model_copy(update={"sources": tuple(sources)})
 
 
 def review_prepared_sources(
@@ -362,6 +345,8 @@ def review_prepared_sources(
     *,
     allow_search: bool = True,
 ) -> SourceReviewRunReport:
+    from hikari.demonstrations.source_review import HistoricalSourceReviewer
+
     root = root.resolve(strict=True)
     store = ArtifactStore(workspace.resolve() / "historical-source-review" / "artifacts")
     review_paths: list[str] = []
@@ -382,7 +367,7 @@ def review_prepared_sources(
             retrieval_cache=retrieval_cache,
         ).review(packet, allow_search=allow_search)
         hydrated = _hydrate_packet(folder, packet, result, store)
-        _write_packet(folder, hydrated)
+        write_source_packet(folder, hydrated)
         path = folder / "evidence" / "source-review.json"
         _write_json(path, result.model_dump(mode="json"))
         review_paths.append(str(path))
@@ -403,4 +388,5 @@ __all__ = [
     "SourceReviewRunReport",
     "prepare_source_packets",
     "review_prepared_sources",
+    "write_source_packet",
 ]
