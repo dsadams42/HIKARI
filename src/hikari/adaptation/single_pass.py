@@ -12,6 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeLedger, KnowledgeOrigin
+from hikari.adaptation.source_context import build_source_context
 from hikari.adaptation.induced_rules import (
     ExecutableRuleProposal, ProposedTaskCondition, RULE_PROPOSAL_GUIDANCE,
     InductionSources, ValidationConstraintProposal, materialize_induced_methods,
@@ -392,6 +393,9 @@ def _context(collection: DemonstrationCollection, output_design: OutputDesign | 
             },
             "representative_output_records": safe_table["representative_records"],
             "optional_evidence_artifact_ids": list(item.evidence_artifact_ids),
+            "historical_source_evidence": (
+                build_source_context(item) if item.source_packet is not None else None
+            ),
         })
     context = collection.supplementary_context
     return {
