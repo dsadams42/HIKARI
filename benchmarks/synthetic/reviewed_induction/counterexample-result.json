@@ -1,0 +1,144 @@
+{
+  "reasoning": "injected_synthetic",
+  "runtime": "production_compiler_replay_collection_persistence_validation",
+  "verified_workflow_routes_using_replay": [
+    "replay",
+    "live"
+  ],
+  "development_inputs": {
+    "partition": "development",
+    "cases": 3,
+    "suite_sha256": "8dbd47d1c4c21df7fd06ec6cfc4c5859658873773539f43d995e46e94083ae68",
+    "corpus_sha256": "0cb397ac22f8fd3afa8f14c22f008261d6b477ce8461db69b9a7b6ae484cc7eb"
+  },
+  "status": "ready_for_scientist",
+  "attempts": [
+    {
+      "number": 1,
+      "collection_policy": null,
+      "evaluation": {
+        "cases": [
+          {
+            "case": 1,
+            "passed": false,
+            "rounds": 1,
+            "provider_requests": 2,
+            "reasoning_calls": 2,
+            "failures": [
+              {
+                "code": "not_supported_by_validation",
+                "attribute": "temperature"
+              }
+            ]
+          },
+          {
+            "case": 2,
+            "passed": false,
+            "rounds": 1,
+            "provider_requests": 2,
+            "reasoning_calls": 2,
+            "failures": [
+              {
+                "code": "unreached_evidence",
+                "attribute": "conductance"
+              },
+              {
+                "code": "stop_mismatch"
+              }
+            ]
+          },
+          {
+            "case": 3,
+            "passed": true,
+            "rounds": 1,
+            "provider_requests": 2,
+            "reasoning_calls": 2,
+            "failures": []
+          }
+        ],
+        "passed_cases": 1,
+        "supports_clearance": false,
+        "regressions": []
+      },
+      "case_stops": [
+        "single_pass",
+        "single_pass",
+        "single_pass"
+      ]
+    },
+    {
+      "number": 2,
+      "collection_policy": {
+        "max_rounds": 3,
+        "max_requests": 8
+      },
+      "evaluation": {
+        "cases": [
+          {
+            "case": 1,
+            "passed": true,
+            "rounds": 2,
+            "provider_requests": 5,
+            "reasoning_calls": 4,
+            "failures": []
+          },
+          {
+            "case": 2,
+            "passed": true,
+            "rounds": 2,
+            "provider_requests": 5,
+            "reasoning_calls": 4,
+            "failures": []
+          },
+          {
+            "case": 3,
+            "passed": true,
+            "rounds": 3,
+            "provider_requests": 5,
+            "reasoning_calls": 2,
+            "failures": []
+          }
+        ],
+        "passed_cases": 3,
+        "supports_clearance": true,
+        "regressions": []
+      },
+      "case_stops": [
+        "row_quota_reached",
+        "row_quota_reached",
+        "maximum_rounds_reached"
+      ]
+    }
+  ],
+  "revised_conductance_rounds": [
+    {
+      "queries": [
+        "station official report"
+      ],
+      "sources": [
+        "https://station.example/temperature"
+      ]
+    },
+    {
+      "queries": [
+        "Station Cedar conductance official report",
+        "Station Cedar conductance"
+      ],
+      "sources": [
+        "https://station.example/conductance"
+      ]
+    }
+  ],
+  "revised_conductance_observation": {
+    "observation_id": "observation-1f16ac56ca0f5583724ee358f22b71e65e0ecafba75b94ff98435331abf5ed44",
+    "value": 65,
+    "unit": "uS/cm",
+    "citations": [
+      {
+        "source_uri": "https://station.example/conductance",
+        "fragment_id": "fragment-57f394fa4b5e271c09a4"
+      }
+    ],
+    "validation": "supported_draft"
+  }
+}

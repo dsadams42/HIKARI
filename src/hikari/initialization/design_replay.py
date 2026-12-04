@@ -10,7 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from hikari.acquisition.base import AcquisitionError
-from hikari.acquisition.models import AcquisitionBudget
+from hikari.acquisition.models import AcquisitionBudget, SearchCandidate, SearchTerminologySuggestion
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.services import ResearchApplication
 from hikari.backends.base import ReasoningBackend
@@ -25,6 +25,11 @@ from hikari.discovery.service import DiscoveryObjective
 from hikari.projects.models import ProjectPackage
 from hikari.workflow.models import WorkflowState
 
+ReplayStopReason = Literal["row_quota_reached", "pilot_target_reached", "row_quota_search_exhausted",
+                           "maximum_rounds_reached", "execution_budget_exhausted", "single_pass"]
+MAX_DESIGN_REPLAY_BYTES = 1_048_576
+MAX_DESIGN_REPLAY_REASONING_CALLS = 6
+
 
 class DesignReplayCase(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -32,23 +37,53 @@ class DesignReplayCase(BaseModel):
     parameters: dict[str, JsonValue] = Field(default_factory=dict, max_length=24)
     terminology: tuple[str, ...] = Field(min_length=1, max_length=12)
     row_target: int = Field(default=1, ge=1, le=20, strict=True)
-    expected_stop_reason: Literal["row_quota_reached", "pilot_target_reached", "row_quota_search_exhausted", "maximum_rounds_reached",
-                                  "execution_budget_exhausted", "single_pass"] | None = None
+    expected_stop_reason: ReplayStopReason | None = None
 
 
-def snapshot_replay(source: Path, output: Path) -> Path:
-    with source.open("rb") as stream:
-        content = stream.read(1_048_577)
-    if len(content) > 1_048_576 or not isinstance(json.loads(content), dict):
+def replay_clears(state: str, stop: str, accepted_stops: tuple[ReplayStopReason, ...]) -> bool:
+    completed = state in {"completed", "requires_human_input", "no_new_information"}
+    budget_stop = state == "budget_exhausted" and stop in {"execution_budget_exhausted", "maximum_rounds_reached"}
+    return (not accepted_stops or stop in accepted_stops) and (completed or (budget_stop and stop in accepted_stops))
+
+
+def validate_replay(content: bytes) -> None:
+    if len(content) > MAX_DESIGN_REPLAY_BYTES or not isinstance(payload := json.loads(content), dict):
         raise ValueError("A design replay requires a development corpus with a JSON object under 1 MiB.")
+    for table in ("searches", "documents", "errors", "terminology_suggestions"):
+        if not isinstance(payload.get(table, {}), dict):
+            raise ValueError(f"The replay {table} table must be a JSON object.")
+    if any(not isinstance(row, dict) for row in payload.get("documents", {}).values()):
+        raise ValueError("Replay documents must be JSON objects.")
+    for table, model in (("searches", SearchCandidate), ("terminology_suggestions", SearchTerminologySuggestion)):
+        for rows in payload.get(table, {}).values():
+            if not isinstance(rows, list):
+                raise ValueError(f"Each replay {table} entry must be a JSON array.")
+            for row in rows:
+                model.model_validate(row)
+
+
+def snapshot_replay(source: Path | bytes, output: Path) -> Path:
+    if isinstance(source, Path):
+        with source.open("rb") as stream:
+            content = stream.read(MAX_DESIGN_REPLAY_BYTES + 1)
+    else:
+        content = source
+    validate_replay(content)
     target = output / "design-replay-corpus.json"
-    target.write_bytes(content)
+    target.write_bytes(content.removeprefix(b"\xef\xbb\xbf"))
     return target
 
 
 def rehearse_design(
     package: ProjectPackage, case: DesignReplayCase, corpus: Path, *, output: Path, backend: ReasoningBackend,
 ) -> dict[str, Any]:
+    report, _ = execute_design_replay(package, case, corpus, output=output, backend=backend)
+    return report
+
+
+def execute_design_replay(
+    package: ProjectPackage, case: DesignReplayCase, corpus: Path, *, output: Path, backend: ReasoningBackend,
+) -> tuple[dict[str, Any], ResearchApplication]:
     """Use isolated replay, persistence and real handlers without accepting any result."""
     policy = package.collection_policy
     max_requests = policy.max_requests if policy else 8
@@ -80,7 +115,7 @@ def rehearse_design(
                 collection_id="design-rehearsal", approval=ExecutionApproval.EXPERIMENTAL, row_quota=case.row_target,
                 reviewed_pilot=pilot,
                 budget=CollectionBudget(max_rounds=policy.max_rounds, max_follow_up_objectives=3,
-                    max_reasoning_calls=6, max_tool_calls=0, max_acquisition_requests=max_requests,
+                    max_reasoning_calls=MAX_DESIGN_REPLAY_REASONING_CALLS, max_tool_calls=0, max_acquisition_requests=max_requests,
                     max_acquisition_results=20, max_acquisition_bytes=1_048_576))
             quota = run.row_quota_progress
             report.update(state=run.state.value, stop_reason=run.stop_reason, complete_rows=quota.complete_rows if quota else 0,
@@ -88,7 +123,7 @@ def rehearse_design(
                           rounds=[{"queries": item.queries, "sources": item.acquired_source_uris} for item in run.rounds])
         else:
             run = app.execute_discovery(package, task, provider=provider, objective=objective, run_id="design-rehearsal",
-                approval=ExecutionApproval.EXPERIMENTAL, budget=ExecutionBudget(max_reasoning_calls=6))
+                approval=ExecutionApproval.EXPERIMENTAL, budget=ExecutionBudget(max_reasoning_calls=MAX_DESIGN_REPLAY_REASONING_CALLS))
             state = run.execution.workflow.state
             stop = ("single_pass" if state in {WorkflowState.COMPLETED, WorkflowState.REQUIRES_HUMAN_INPUT}
                     else "execution_budget_exhausted" if state is WorkflowState.BUDGET_EXHAUSTED else state.value)
@@ -98,11 +133,9 @@ def rehearse_design(
     except (AcquisitionError, ValueError) as exc:
         report.update(state="blocked", stop_reason="replay_unavailable", diagnostic=str(exc)[:500])
     observations = app.observations()
-    matches = case.expected_stop_reason is None or report["stop_reason"] == case.expected_stop_reason
-    valid_states = {"completed", "requires_human_input", "no_new_information"}
-    if case.expected_stop_reason in {"execution_budget_exhausted", "maximum_rounds_reached"}:
-        valid_states.add("budget_exhausted")
+    stops = (case.expected_stop_reason,) if case.expected_stop_reason else ()
+    matches = not stops or report["stop_reason"] in stops
     return {**report, "provider_requests": provider.budget.requests, "expected_stop_reason": case.expected_stop_reason,
-            "matches_expectation": matches, "supports_clearance": matches and report["state"] in valid_states,
+            "matches_expectation": matches, "supports_clearance": replay_clears(report["state"], report["stop_reason"], stops),
             "draft_observations": [{"attribute": item.attribute_id, "entity": item.entity_id,
-                                    "evidence_fragments": item.evidence_fragment_ids} for item in observations[:30]]}
+                                    "evidence_fragments": item.evidence_fragment_ids} for item in observations[:30]]}, app

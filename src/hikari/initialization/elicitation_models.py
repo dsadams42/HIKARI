@@ -348,8 +348,20 @@ class WorkflowProposalEdit(IntakeModel):
     proposal: ProposedWorkflow
 
 
+class WorkflowConnection(IntakeModel):
+    from_step_id: Id
+    to_step_id: Id
+    repeat: bool = False
+
+
+class CompleteRowsEdit(IntakeModel):
+    kind: Literal["complete_rows"]
+    enabled: bool = True
+
+
 WorkflowEdit = (
     EvidenceRouteEdit | ResourceRoleEdit | ExampleScopeEdit | IntentTextEdit | OutputDesignEdit | WorkflowProposalEdit
+    | CompleteRowsEdit
 )
 
 
@@ -364,6 +376,7 @@ class WorkflowFeedbackTurn(IntakeModel):
     turn_id: Id
     stage: WorkflowStage
     step_id: Id | None = None
+    edge: WorkflowConnection | None = None
     question_id: Id | None = None
     answered_issue_id: Id | None = None
     confirmed_response: ScientistResponse | None = None

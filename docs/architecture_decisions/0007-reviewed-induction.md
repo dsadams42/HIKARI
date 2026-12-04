@@ -13,10 +13,12 @@ flowchart TD
     D --> C[HIKARI compiles the candidate]
     C --> Q[Fresh critique of compiled behavior]
     C --> E[Optional isolated development replay]
-    E --> Q
+    E --> T[Deterministic development score]
+    F[Local development references] --> T
+    T -->|Failure categories| Q
     Q -->|Actionable finding and budget remains| D
     Q -->|Scientific decision, missing capability, or stop| G[Persist unresolved findings]
-    Q -->|Design checks cleared| S[Scientist reviews candidate and pilot checks]
+    Q -->|Design checks and any supplied development cases pass| S[Scientist reviews candidate and pilot checks]
     S --> A[Explicit package approval]
 ```
 
@@ -28,4 +30,6 @@ The designer uses existing formulation and single-pass adaptation services. Each
 
 An optional typed complete-row policy delegates task-level targeting, gap follow-up, and stopping to the existing collection controller. Scientists can explicitly require this in the brief. Task launch supplies the row quota, and the policy caps rounds and acquisition requests. The normal discovery entry point guards against executing the reviewed policy as a one-shot run. The fixed-evidence experimental path remains separate. The resolver reuses source-attested identities only within the collection and only when the package supplies no external entity registry. Required fields from incompatible geographic or temporal scopes cannot complete a row. Draft evidence remains subject to scientific review, and the induction journal is excluded from runtime extraction prompts.
 
-The reviewed build covers guided demonstration-driven, objective-driven, and hybrid observation workflows. The lower-level single-pass interfaces and the typed artifact-workflow composer remain available for their existing uses. This change includes no general workflow-code generator and no claim of independent scientific evaluation.
+Counterexample-guided induction optionally runs the same frozen development suite against each executable draft. Each case receives a separate working directory, replay provider, task, and reasoning budget. The deterministic grader checks exact values, units, evidence locations, draft validation, abstention after the designated evidence reaches extraction, and optional stop conditions. The critic diagnoses each failed case in a fresh request using only evaluator codes and compiled workflow details. The designer receives that diagnosis and revises the registered capabilities or typed policy. Every revised candidate runs the complete suite, with regressions recorded against cases that passed earlier. Failed cases prevent design clearance even when the critique otherwise passes. Draft snapshots are diagnostic envelopes. The final candidate still requires explicit approval.
+
+The reviewed build covers guided demonstration-driven, objective-driven, and hybrid observation workflows. The lower-level single-pass interfaces and the typed artifact-workflow composer remain available for their existing uses. Development suite performance measures fit to those cases. Independent scientific evaluation requires separately prepared references and adjudication.

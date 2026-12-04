@@ -17,6 +17,7 @@ from hikari.backends.base import ReasoningBackend
 from hikari.core.contracts import ExecutionBudget, ReasoningRequest, ReasoningResult, ReasoningStatus
 from hikari.discovery.regional import RegionalDiscoveryPolicy
 from hikari.initialization.brief import _redact, task_brief_context
+from hikari.initialization.counterexamples import DevelopmentSuite, evaluate_development_suite, record_development_inputs
 from hikari.initialization.design_replay import DesignReplayCase, rehearse_design, snapshot_replay
 from hikari.initialization.domain_research import (
     MAX_DOMAIN_BYTES, MAX_DOMAIN_REQUESTS, MAX_DOMAIN_RESULTS, DomainEvidenceClaim, PublicResearchScope,
@@ -79,6 +80,16 @@ class CheckResult(ReviewModel):
 
 class Critique(ReviewModel):
     checks: tuple[CheckResult, ...] = Field(min_length=1, max_length=24)
+
+
+class CounterexampleDiagnosis(ReviewModel):
+    case: int
+    cause: Text
+    revision: Text
+
+
+class DevelopmentCritique(Critique):
+    counterexamples: tuple[CounterexampleDiagnosis, ...] = Field(max_length=3)
 
 
 _RESEARCH_QUERIES = {
@@ -202,6 +213,8 @@ class DesignerBackend(ReasoningBackend):
                 "unless explicitly declared as scientific output fields. "
                 "Use null for local or single-pass workflows. Keep all confirmed scientific requirements and scope. "
                 "When feedback asks for an executable correction, put it in the typed result. "
+                "When development evaluation reports failures, use the codes to diagnose and repair the supported "
+                "workflow using the brief and compiled behavior. Do not hardcode fixture results or remove requirements. "
                 "In research_policies, required_attributes and entity_evidence_alternatives are exact existing "
                 "output attribute IDs, never document types, identifier descriptions or prose. Prefer null "
                 "research_policies when the ordinary required-field coverage is sufficient. Entity-specific "
@@ -270,6 +283,7 @@ def run_design_review(
     build: Callable[[ReasoningBackend, int], InitializationOutcome], progress: Callable[[str], None],
     research_provider: AcquisitionProvider | None, current_scope: Callable[[], None],
     design_replay: tuple[DesignReplayCase, Path] | None = None,
+    development_suite: tuple[DevelopmentSuite, Path | bytes] | None = None,
     research_scope: PublicResearchScope | None = None,
     research_refresh_of: str | None = None,
 ) -> InitializationOutcome:
@@ -302,7 +316,13 @@ def run_design_review(
     route = brief.feasibility.proposal.evidence_mode
     if design_replay is not None and route != "replay":
         raise ValueError("Design rehearsal requires a verified replay evidence route.")
-    replay_corpus = snapshot_replay(design_replay[1], output) if design_replay is not None else None
+    if development_suite is not None and (route not in {"replay", "live"} or design_replay is not None):
+        raise ValueError("Use the development suite by itself with a verified discovery workflow.")
+    replay = development_suite or design_replay
+    replay_corpus = snapshot_replay(replay[1], output) if replay is not None else None
+    if development_suite is not None and replay_corpus is not None:
+        record_development_inputs(development_suite[0], replay_corpus, output)
+        trace["development_case_count"] = len(development_suite[0].cases)
     catalog = planning_context(for_reasoning=True, evidence_mode=route)
     available = set(catalog["selectable_step_ids"]) | set(catalog["system_step_ids"])
     progress("Researching scientific methods and defining acceptance checks")
@@ -383,6 +403,7 @@ def run_design_review(
     previous = previous_compiled = None
     outcome = None
     previous_basis = None
+    previously_passing_cases: set[int] = set()
     stop = "revision_limit"
     for number in range(options.max_revisions + 1):
         progress("Building the candidate" if number == 0 else f"Revising the candidate · revision {number}")
@@ -426,7 +447,9 @@ def run_design_review(
         assert compiled is not None
         can_rehearse = not compiled["blockers"] and not research_blockers and "configuration_blocker" not in attempt
         compiled.setdefault("collection_policy", None)
-        (output / f"candidate-attempt-{number + 1}.json").write_text(package.model_dump_json(indent=2), encoding="utf-8")
+        (output / f"candidate-attempt-{number + 1}.json").write_text(json.dumps({
+            "kind": "unreviewed_design_attempt", "candidate": package.model_dump(mode="json"),
+        }, indent=2, ensure_ascii=False), encoding="utf-8")
         if methods.collection_requirement == "complete_rows" and package.collection_policy is None:
             compiled["blockers"].append("The methods sheets require complete-row follow-up, but no typed collection policy compiled.")
         if attempt.get("configuration_blocker"):
@@ -449,14 +472,28 @@ def run_design_review(
                 package, design_replay[0], replay_corpus, output=output / f"rehearsal-{number + 1}", backend=backend,
             ))
         rehearsal = attempt.get("rehearsal")
+        evaluation = None
+        if development_suite is not None and replay_corpus is not None and can_rehearse:
+            progress("Scoring the compiled draft against the frozen development suite")
+            evaluation = evaluate_development_suite(package, development_suite[0], replay_corpus,
+                output=output / f"development-{number + 1}", backend=backend)
+            passing_cases = {item["case"] for item in evaluation["cases"] if item["passed"]}
+            evaluation["regressions"] = sorted(previously_passing_cases - passing_cases)
+            previously_passing_cases.update(passing_cases)
+            attempt["development_evaluation"] = evaluation
         progress("Critiquing the compiled workflow against the methods checks")
         save()
         refs = validation_references(compiled)
-        if "rehearsal" in attempt:
+        if rehearsal is not None or evaluation is not None:
             refs.add("fixture:replay")
         refs.update(f"research:{identifier}" for identifier in source_ids)
-        critique_schema = Critique.model_json_schema()
+        failed_cases = [item["case"] for item in evaluation["cases"] if not item["passed"]] if evaluation else []
+        critique_model = DevelopmentCritique if failed_cases else Critique
+        critique_schema = critique_model.model_json_schema()
         critique_schema["properties"]["checks"].update(minItems=len(check_ids), maxItems=len(check_ids))
+        if failed_cases:
+            critique_schema["properties"]["counterexamples"].update(minItems=len(failed_cases), maxItems=len(failed_cases))
+            critique_schema["$defs"]["CounterexampleDiagnosis"]["properties"]["case"].update(enum=failed_cases)
         findings = critique_schema["$defs"]["CheckResult"]["properties"]
         findings["check_id"] = {"type": "string", "enum": sorted(check_ids)}
         findings["references"]["items"] = {"type": "string", "enum": sorted(refs)}
@@ -468,7 +505,10 @@ def run_design_review(
                      "pilot_check if the machinery is in place and the next step is to run the test. Use revision "
                      "when a configuration or required operation is missing. A compile preview is static evidence. "
                      "If supplied, the development rehearsal is executed evidence for that case only. A field or provenance "
-                     "failure in the rehearsal can justify a revision. Reserve scientist_decision for an unresolved "
+                     "failure in the rehearsal can justify a revision. If a scored development case failed, use its "
+                     "failure categories and the compiled workflow to report the likely cause and a supported revision "
+                     "for each failed case. If the cause is uncertain or no supported revision is evident, say so. A critique cannot "
+                     "override a failed or skipped development score. Reserve scientist_decision for an unresolved "
                      "scientific decision needed before a safe pilot. An ordinary downstream review gate is not "
                      "a scientist_decision about the design. Use capability_gap only for unavailable required behavior. "
                      "When regional discovery is material, verify the compiled task binding and search profile against the "
@@ -476,12 +516,15 @@ def run_design_review(
                      {"brief": context, "methods": trace["methods"], "compiled": attempt["compiled"],
                       "domain_research": trace.get("domain_research"),
                       "development_rehearsal": attempt.get("rehearsal"),
+                      "development_evaluation": evaluation,
                       "available_references": sorted(refs)}, critique_schema)
         attempt["review_call"] = _receipt(result)
         try:
-            critique = Critique.model_validate(result.structured_output if result.status is ReasoningStatus.SUCCEEDED else None)
+            critique = critique_model.model_validate(result.structured_output if result.status is ReasoningStatus.SUCCEEDED else None)
             if (sorted(item.check_id for item in critique.checks) != sorted(check_ids)
-                    or any(not set(item.references) <= refs for item in critique.checks)):
+                    or any(not set(item.references) <= refs for item in critique.checks)
+                    or (isinstance(critique, DevelopmentCritique)
+                        and sorted(item.case for item in critique.counterexamples) != failed_cases)):
                 raise ValueError("Critique did not cover its declared checks and evidence references.")
         except (ValidationError, ValueError):
             stop = "invalid_critique"
@@ -495,14 +538,15 @@ def run_design_review(
             elif item.disposition == "pilot_check" and stage == "design":
                 item = item.model_copy(update={"disposition": "revision"})
             checked.append(item)
-        attempt["review"] = _redact(Critique(checks=tuple(checked)).model_dump(mode="json"))
+        attempt["review"] = _redact(critique.model_copy(update={"checks": tuple(checked)}).model_dump(mode="json"))
         previous = {**attempt["review"], "compiler_findings": attempt["compiled"]["blockers"],
-                    "development_rehearsal": attempt.get("rehearsal")}
+                    "development_rehearsal": attempt.get("rehearsal"), "development_evaluation": evaluation}
         previous_compiled = attempt["compiled"]
         save()
         dispositions = {item.disposition for item in checked}
         if (dispositions <= {"satisfied", "pilot_check"} and not compiled["blockers"]
-                and (rehearsal is None or rehearsal["supports_clearance"])):
+                and (rehearsal is None or rehearsal["supports_clearance"])
+                and (development_suite is None or (evaluation is not None and evaluation["supports_clearance"]))):
             stop = "checks_satisfied"
             break
         if research_blockers:

@@ -35,6 +35,7 @@ from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
 
 if TYPE_CHECKING:
+    from hikari.initialization.counterexamples import DevelopmentSuite
     from hikari.acquisition.base import AcquisitionProvider
     from hikari.initialization.design_replay import DesignReplayCase
     from hikari.initialization.domain_research import PublicResearchScope
@@ -84,6 +85,7 @@ def build_guided_workflow(
     research_scope: PublicResearchScope | None = None,
     refresh_parent: InitializationOutcome | None = None,
     design_replay: tuple[DesignReplayCase, Path] | None = None,
+    development_suite: tuple[DevelopmentSuite, Path | bytes] | None = None,
     progress: Callable[[str], None] = lambda _: None,
 ) -> tuple[InitializationOutcome, ScientificTaskBrief]:
     if not authorized:
@@ -98,6 +100,12 @@ def build_guided_workflow(
     validate_task_brief(brief, brief.intent.project_id)
     if brief.intent.require_complete_rows and design_review_options is None:
         raise ValueError("The scientist requires complete-row discovery. Use a reviewed workflow build.")
+    if development_suite is not None and (design_review_options is None or refresh_parent is not None):
+        raise ValueError("A development suite requires a new reviewed induction build.")
+    if (development_suite is not None and brief.feasibility is not None
+            and brief.feasibility.proposal.evidence_mode == "live"
+            and any(item.requires_bounded_pilot for item in brief.unresolved)):
+        raise ValueError("Choose the replay evidence route to fit a workflow with provisional pilot assumptions.")
     if session.project_conventions != engine.conventions(session.intent.project_id):
         raise ValueError("Adopt the latest shared project conventions and reassess before building.")
     if refresh_parent is not None:
@@ -189,7 +197,7 @@ def build_guided_workflow(
                                                           else DesignReviewOptions.model_validate(design_review_options)),
             output=output, build=build, progress=progress, research_provider=research_provider,
             current_scope=lambda: engine.assert_current_transfer_scope(session),
-            design_replay=design_replay, research_scope=research_scope,
+            design_replay=design_replay, development_suite=development_suite, research_scope=research_scope,
             research_refresh_of=package_digest(refresh_parent.package) if refresh_parent else None,
         )
     else:

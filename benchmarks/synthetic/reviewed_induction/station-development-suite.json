@@ -1,0 +1,18 @@
+{
+  "partition": "development",
+  "cases": [
+    {
+      "task": {"terminology": ["station"]},
+      "expectations": [{"entity_label": "Station Cedar", "attribute_id": "temperature", "outcome": "supported", "value": 12, "unit": "C", "citations": [{"source_uri": "https://station.example/temperature", "quote": "temperature 12 C"}]}]
+    },
+    {
+      "task": {"terminology": ["station"], "expected_stop_reason": "row_quota_reached"},
+      "expectations": [{"entity_label": "Station Cedar", "attribute_id": "conductance", "outcome": "supported", "value": 65, "unit": "uS/cm", "citations": [{"source_uri": "https://station.example/conductance", "quote": "conductance 65 uS/cm"}]}]
+    },
+    {
+      "task": {"terminology": ["pine"]},
+      "accepted_stop_reasons": ["single_pass", "row_quota_search_exhausted", "maximum_rounds_reached"],
+      "expectations": [{"entity_label": "Station Pine", "attribute_id": "conductance", "outcome": "abstain", "citations": [{"source_uri": "https://station.example/pine", "quote": "Conductance was not measured"}]}]
+    }
+  ]
+}

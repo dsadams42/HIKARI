@@ -6,7 +6,9 @@ This runbook operates the experimental research system on one workstation. It do
 
 ## Reviewed workflow build
 
-In Chat, review the objective, materials, and required output fields. **Prepare pilot proposal** runs the researcher, designer, and critic. Open **Public domain and regional research** to supply a public topic, publisher domains, and the output field IDs to check. When location affects discovery, add a country or region, its language code, and optionally known local search terms and the location task parameter. Select the separate public research authorization before submitting. Under **Workflow → Plan and approval → Compiled workflow and requirements**, inspect the methods, regional searches, supporting excerpts, and executable policies. A reviewed complete-row workflow asks for a row target and limits the allowed rounds and requests.
+In **Describe**, review the objective, materials, and required output fields. **Prepare pilot proposal** runs the researcher, designer, and critic. Open **Public domain and regional research** to supply a public topic, publisher domains, and the output field IDs to check. When location affects discovery, add a country or region, its language code, and optionally known local search terms and the location task parameter. Select the separate public research authorization before submitting. Under **Review and approve → Compiled workflow and requirements**, inspect the methods, regional searches, supporting excerpts, and executable policies. A reviewed complete-row workflow asks for a row target and limits the allowed rounds and requests.
+
+In **Review and approve**, select a node or arrow on the proposed Mermaid graph to open its comment box. The box appears beside the diagram on wider screens and below it on narrow screens. Press **Escape** to close it and return to the selected item. **Comment on the workflow** can request a missing operation. **Steps and connections** offers the same selections as a text list. Send the comment, inspect HIKARI’s reply and any revised plan, then explicitly apply the proposal. Build and approve a new workflow version before using the change in recurring runs. A request for complete-row follow-up can enable the bounded collection requirement. Set the numeric target at run launch.
 
 If repeated follow-up for complete rows is a scientific requirement, select it in **Intake settings**. HIKARI then requires a discovery route and a typed collection policy even if the reviewer misses the requirement.
 
@@ -17,6 +19,16 @@ uv run hikari intake --workspace runs/intake build SESSION_ID --project-name "Sc
 ```
 
 Use `--methods-replay PATH` for frozen methods research or `--authorize-methods-web` for bounded public methods search. Use both `--design-case CASE.json` and `--design-corpus CORPUS.json` to rehearse drafts on an authorized development corpus. The case supplies terminology, bound task parameters, and an optional expected stopping reason. `--max-design-revisions` accepts 0 through 5 and defaults to 5 revisions after the initial draft. `--single-pass` selects the legacy comparison treatment.
+
+For counterexample-guided induction, open **Check drafts against development cases** when preparing a discovery workflow. Select the labeled cases and a separate replay evidence file. Choose a replay evidence route for a workflow with unresolved provisional pilot assumptions. The fitting runs use replay even when the recurring workflow is intended to use live search. Use a separate set of cases for independent evaluation.
+
+```powershell
+uv run hikari intake --workspace runs/intake build SESSION_ID --project-name "Scientific collection" --output runs/fitted-candidate --authorize-external-transfer --development-suite CASES.json --development-replay CORPUS.json
+```
+
+Use `partition: "development"` and one to three cases. Each case supplies task parameters, search terminology, a row target of at most three, and optional acceptable stops. Each expected entity and field has either an exact value, unit if applicable, and one or more source URI and quote pairs, or an abstention tied to evidence the draft must inspect. Keep reference labels in the cases file and place original sources in the replay corpus. Authorized excerpts and task inputs may reach Codex. The critic and designer receive failure categories and a diagnosis, while expected answers stay in the local scorer. See the [synthetic cases](../benchmarks/synthetic/reviewed_induction/station-development-suite.json).
+
+Open **Compiled workflow and requirements** to see each draft's development results. CLI builds write the equivalent summary to `induction-review.json`, input fingerprints to `development-inputs.json`, and observed values, citations, and acquisition details to `development-N/case-M/evaluation.json`. Intermediate `candidate-attempt-N.json` files are diagnostic snapshots. Use `project-package.json` for the normal scientist approval process. A draft must pass all supplied cases before it can clear the development gate. Re-select the files when retrying a checked draft in the workbench.
 
 Use `--research-scope SCOPE.json` with either research provider option to add a task-specific public scope. It accepts `topic`, `target_fields`, `publisher_domains`, and optional `localities` with `place`, `language`, and `search_terms`. For a reusable geographic workflow, set `task_parameter` to the bound input path such as `country`. An unresearched place is a preflight failure. To add a place within the approved scientific scope, use the same intake session, supply the new scope, and add `--refresh-research-from` with the approved CLI build directory containing the package and ledger. Write to a fresh output directory. The refresh uses the prior scientific method, and the existing approval remains selected until the new candidate is approved. Regional refresh is currently a CLI operation.
 
@@ -258,8 +270,8 @@ materials within the workbench for each operation.
    suggests pairs for canonical `input.json`/`output.csv` files and unambiguous
    matching filenames. **Clear all files** empties the upload selection.
    Attach up to 480 files, each up to 8 MiB.
-2. **Start conversation** saves a local draft and opens **Chat**. **Review file
-   selection** opens **Learning materials** with the suggested example pairs and
+2. **Start conversation** saves a local draft and opens **Describe**. **Review file
+   selection** opens **Review materials** with the suggested example pairs and
    context files. Use
    **Change selection** to inspect the filenames and choose which pairs or context
    files to include. **Assess these materials** in chat authorizes sending their
@@ -276,8 +288,8 @@ materials within the workbench for each operation.
    asks them one at a time. Look under the current question’s answer options
    for any supporting attachment request. Ask HIKARI to revise
    the objective and select **Use this objective** when the wording is right.
-   **Learning materials** shows example coverage. **Output fields** holds column
-   mappings. **Workflow** shows the evidence route, readiness, and approval.
+   **Review materials** shows example coverage. **Confirm output fields** holds column
+   mappings. **Review and approve** shows the evidence route, readiness, and approval.
    Use the conversation to request changes.
    Once the evidence route is set, **Prepare pilot proposal** uses the proposed
    or confirmed fields to check feasibility and build the draft in Chat.
@@ -296,7 +308,7 @@ materials within the workbench for each operation.
    inspect each round. Chat reports the stopping reason and remaining gaps.
    **Save workflow for reuse** requires reviewed, accepted evidence and the
    approved coverage policy. A scientist may explicitly save a numerical shortfall.
-   **Workflow → Runs** keeps the run history and exports.
+   Open the ribbon’s **Workflows** to run an approved version, follow its highlighted execution graph, and open **Run history and results** for review and export.
 
 Use **Load project** to open projects that have a saved workflow draft or approved
 workflow. The library opens the most recently saved workflow for each project.

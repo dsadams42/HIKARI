@@ -1,10 +1,12 @@
 {
   "searches": {
     "station official report": [{"uri": "https://station.example/temperature", "title": "Station water temperature official report"}],
-    "Station Cedar conductance official report": [{"uri": "https://station.example/conductance", "title": "Station Cedar conductance"}]
+    "Station Cedar conductance official report": [{"uri": "https://station.example/conductance", "title": "Station Cedar conductance"}],
+    "pine official report": [{"uri": "https://station.example/pine", "title": "Pine station official report"}]
   },
   "documents": {
     "https://station.example/temperature": {"media_type": "text/plain", "content": "Station Cedar reported temperature 12 C."},
-    "https://station.example/conductance": {"media_type": "text/plain", "content": "Station Cedar reported conductance 65 uS/cm."}
+    "https://station.example/conductance": {"media_type": "text/plain", "content": "Station Cedar reported conductance 65 uS/cm."},
+    "https://station.example/pine": {"media_type": "text/plain", "content": "Station Pine reported temperature 12 C. Conductance was not measured."}
   }
 }

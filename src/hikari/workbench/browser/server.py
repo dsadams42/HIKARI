@@ -32,10 +32,13 @@ from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.initialization.artifact_formulation import ArtifactFormulationRequest
+from hikari.initialization.counterexamples import MAX_DEVELOPMENT_SUITE_BYTES, parse_development_suite
+from hikari.initialization.design_replay import MAX_DESIGN_REPLAY_BYTES, validate_replay
 from hikari.initialization.elicitation_cli import session_view
 from hikari.initialization.domain_research import PublicResearchScope
 from hikari.initialization.elicitation_models import (
-    MAX_INTAKE_RESOURCES, Deliverable, Id, IntakeInput, IntakeResource, ProjectConventions, Role, ScientistResponse, WorkflowStage,
+    MAX_INTAKE_RESOURCES, Deliverable, Id, IntakeInput, IntakeResource, ProjectConventions, Role, ScientistResponse,
+    WorkflowConnection, WorkflowStage,
 )
 from hikari.initialization.exploration import explore_intake
 from hikari.initialization.guided import require_current_intake_for_approval
@@ -155,6 +158,8 @@ class IntakeReasoningRequest(WireModel):
     design_review: bool = True
     authorize_methods_web: bool = False
     research_scope: PublicResearchScope | None = None
+    development_suite_json: str | None = Field(default=None, min_length=1, max_length=MAX_DEVELOPMENT_SUITE_BYTES)
+    development_replay_json: str | None = Field(default=None, min_length=1, max_length=MAX_DESIGN_REPLAY_BYTES)
 
 
 class IntakeRevisionRequest(WireModel):
@@ -186,6 +191,7 @@ class IntakeFeedbackRequest(WireModel):
     stage: WorkflowStage
     message: str = Field(min_length=1, max_length=2500)
     step_id: Id | None = None
+    edge: WorkflowConnection | None = None
     question_id: Id | None = None
 
 
@@ -284,6 +290,9 @@ class LoopbackGuard(BaseHTTPMiddleware):
             elif re.fullmatch(r"/api/projects/[^/]+/intakes/[^/]+/(?:attach|explore|replace)", path):
                 # One bounded file plus the multipart metadata and envelope.
                 limit += MAX_FILE_BYTES
+            elif re.fullmatch(r"/api/projects/[^/]+/intakes/[^/]+/(?:prepare|build)", path):
+                # JSON escapes can expand the two files. Their decoded sizes are checked separately.
+                limit += 3 * (MAX_DEVELOPMENT_SUITE_BYTES + MAX_DESIGN_REPLAY_BYTES)
             length = request.headers.get("content-length", "")
             if not length.isdecimal() or len(length) > 9 or int(length) > limit:
                 return JSONResponse({"error": "The request is missing a size or exceeds the upload limit."}, status_code=413)
@@ -456,6 +465,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             "app.js": (STATIC / "app.js", "text/javascript"),
             "artifact-workbench.mjs": (STATIC / "artifact-workbench.mjs", "text/javascript"),
             "workflow-diagram.mjs": (STATIC / "workflow-diagram.mjs", "text/javascript"),
+            "mermaid.tiny.js": (STATIC / "vendor" / "mermaid.tiny.js", "text/javascript"),
             "upload-files.mjs": (STATIC / "upload-files.mjs", "text/javascript"),
             "intake-conversation.mjs": (STATIC / "intake-conversation.mjs", "text/javascript"),
             "emblem.svg": (BUNDLED_EMBLEM if BUNDLED_EMBLEM.is_file()
@@ -506,6 +516,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
         current = next((item for item in sessions if item.intent.workflow_id == workflow_id), None)
         return JSONResponse({
             **scoped(request, project_id).details(project_id),
+            "archived": workspace.project_archived(project_id),
             "root_workflow_saved": workspace.has_saved_workflow(project_id),
             "jobs": job_store(request).for_project(job_scope(request, project_id)),
             "intakes": [{"session_id": item.session_id, "workflow_id": item.intent.workflow_id,
@@ -662,7 +673,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             def discuss(progress: Any) -> dict[str, Any]:
                 progress("Reviewing your workflow feedback")
                 updated = WorkflowAssistant(workspace.intake(project_id, live=True)).discuss(
-                    session_id, **feedback.model_dump(),
+                    session_id, **feedback.model_dump(exclude={"edge"}), edge=feedback.edge,
                 )
                 return {"revision": updated.revision}
 
@@ -670,6 +681,15 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             return JSONResponse(jobs.submit(scope, job_id, "intake-workflow-feedback", discuss), status_code=202)
         if action in {"advance", "feasibility", "build", "prepare"}:
             payload = IntakeReasoningRequest.model_validate(await request.json())
+            development = None
+            if payload.development_suite_json is not None or payload.development_replay_json is not None:
+                if (action not in {"build", "prepare"} or not payload.design_review
+                        or not payload.development_suite_json or not payload.development_replay_json
+                        or session.planned_evidence_route not in {"replay", "live"}):
+                    raise ValueError("Select both development files when preparing a reviewed discovery workflow.")
+                corpus = payload.development_replay_json.encode("utf-8")
+                validate_replay(corpus)
+                development = (parse_development_suite(payload.development_suite_json.encode("utf-8")), corpus)
             if payload.authorize_methods_web and (not payload.design_review or action not in {"build", "prepare"}):
                 raise ValueError("Authorize public methods search as part of a reviewed workflow build.")
             if payload.research_scope is not None and not payload.authorize_methods_web:
@@ -743,6 +763,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                     acknowledge_pilot_assumptions=payload.acknowledge_pilot_assumptions, progress=progress,
                     expected_revision=updated.revision, design_review=payload.design_review,
                     research_web=payload.authorize_methods_web, research_scope=payload.research_scope,
+                    development_suite=development,
                 )
 
             return JSONResponse(jobs.submit(scope, job_id, f"intake-{action}", process), status_code=202)
@@ -1036,7 +1057,7 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
 
         job = job_store(request).submit(
             job_scope(request, project_id), f"resume-{uuid4().hex}", "resume",
-            continue_run, metadata={"workflow_run_id": run_id},
+            continue_run, metadata={"workflow_run_id": run_id, "package_digest": package_digest(package)},
         )
         return JSONResponse(job, status_code=202)
 

@@ -149,6 +149,7 @@ def synthetic_backend(exposed, *, include_binding=False):
                         "decision_text": "Use Celsius for calibration."}
             if message == "Add scientific validation to the proposal.":
                 proposal = context["current_plan"]["proposal"]
+                assert context["selected_edge"] == {"from_step_id": "parse", "to_step_id": "read"}
                 return {"message": "I’ve added a proposed validation step.", "edit": {
                     "kind": "workflow_proposal",
                     "proposal": {**proposal, "steps": [*proposal["steps"], {
@@ -156,6 +157,9 @@ def synthetic_backend(exposed, *, include_binding=False):
                         "purpose": "Verify the measurement against its citation.", "depends_on": ["read"],
                     }]},
                 }}
+            if message == "Keep searching until the complete-row target is reached.":
+                assert context["selected_step"] == "discover"
+                return {"message": "Repeat discovery within the approved budgets.", "edit": {"kind": "complete_rows"}}
             if message == "Revise my objective to compare station temperatures across seasons.":
                 return {"message": "We can focus the draft on comparisons across seasons.", "edit": {
                     "kind": "intent_text", "field": "objective",
@@ -362,7 +366,11 @@ def _finished(send, url: str, *, expected_state: str = "finished") -> dict:
 
 def test_browser_serves_workbench_modules(browser_api) -> None:
     send, _ = browser_api
-    assert b'type="module"' in send("GET", "/")[1]
+    homepage = send("GET", "/")[1]
+    assert b'type="module"' in homepage
+    assert b'src="/assets/mermaid.tiny.js"' in homepage
+    status, bundle = send("GET", "/assets/mermaid.tiny.js")
+    assert status == 200 and b'globalThis["mermaid"]' in bundle
     _, app = send("GET", "/assets/app.js")
     for name, export in (("workflow-diagram.mjs", b"function workflowDiagram"),
                          ("upload-files.mjs", b"function droppedFiles"),
@@ -593,7 +601,9 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     assert status == 200 and archived["archived"]
     assert send("GET", library) == (200, [])
     assert send("GET", library + "&include_archived=1")[1][0]["archived"]
-    assert send("GET", prefix + workflow)[1]["candidate_digest"] == state["candidate_digest"]
+    archived_view = send("GET", prefix + workflow)[1]
+    assert archived_view["archived"] and archived_view["candidate_digest"] == state["candidate_digest"]
+    assert all(item["project_id"] != project_id for item in send("GET", "/api/workflows")[1])
     status, restored = send("POST", prefix + "/archive", data={"archived": False})
     assert status == 200 and not restored["archived"]
     assert send("GET", library)[1] == [saved]
@@ -1467,12 +1477,20 @@ def test_prepare_preserves_a_blocked_report_until_the_scientist_requests_a_chang
     assert draft["candidate_workflow_review"]["status"] == "ready_for_review"
     before = draft["intake"]["feasibility"]
     status, job = post("workflow-feedback", authorized=True, stage="plan",
+                       edge={"from_step_id": "read", "to_step_id": "parse"}, message="Try a reversed dependency.")
+    assert status == 202
+    rejected = _finished(send, f"{project}/jobs/{job['id']}{query}", expected_state="failed")
+    assert "Select a dependency" in rejected["error"]
+    assert state()["intake"]["feedback_turns"] == []
+    status, job = post("workflow-feedback", authorized=True, stage="plan",
+                       edge={"from_step_id": "parse", "to_step_id": "read"},
                        message="Add scientific validation to the proposal.")
     assert status == 202, job
     _finished(send, f"{project}/jobs/{job['id']}{query}")
     discussed = state()["intake"]
     assert discussed["feasibility"] == before
     turn = discussed["feedback_turns"][-1]
+    assert turn["edge"] == {"from_step_id": "parse", "to_step_id": "read", "repeat": False}
     assert turn["plan_review"]["verdict"] == "pilot_ready"
     status, updated = post("apply-feedback", turn_id=turn["turn_id"])
     assert status == 200, updated
@@ -1480,6 +1498,17 @@ def test_prepare_preserves_a_blocked_report_until_the_scientist_requests_a_chang
     assert updated["feasibility"]["basis_sha256"] != before["basis_sha256"]
     assert state()["candidate_digest"] == draft["candidate_digest"]
     assert state()["active"] is None
+    status, job = post("workflow-feedback", authorized=True, stage="plan", step_id="discover",
+                       message="Keep searching until the complete-row target is reached.")
+    assert status == 202, job
+    _finished(send, f"{project}/jobs/{job['id']}{query}")
+    intake = state()["intake"]
+    assert not intake["intent"]["require_complete_rows"]
+    assert intake["feedback_turns"][-1]["step_id"] == "discover"
+    status, updated = post("apply-feedback", turn_id=intake["feedback_turns"][-1]["turn_id"])
+    assert status == 200 and updated["intent"]["require_complete_rows"]
+    assert updated["feasibility"]["verdict"] == "pilot_ready"
+    assert state()["candidate_digest"] == draft["candidate_digest"] and state()["active"] is None
 
 
 def test_intake_conversation_reads_material_and_records_explicit_decisions(browser_api):

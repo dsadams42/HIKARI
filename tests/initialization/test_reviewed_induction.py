@@ -22,8 +22,9 @@ def station_extraction(request):
     fragment = request.context['evidence_fragments'][0]
     field, value, unit = (('conductance', '65', 'uS/cm') if 'conductance' in fragment['content']
                           else ('temperature', '12', 'C'))
+    station = 'Pine' if 'Station Pine' in fragment['content'] else 'Cedar'
     return {'observations': [{
-        'observation_id': f'cedar-{field}', 'entity_id': 'station-cedar', 'entity_label': 'Station Cedar',
+        'observation_id': f'{station.lower()}-{field}', 'entity_id': f'station-{station.lower()}', 'entity_label': f'Station {station}',
         'entity_type': 'station', 'attribute_id': field, 'value_json': value, 'unit': unit,
         'missing_reason': '', 'conflict_group': '', 'geographic_context_json': '',
         'evidence_fragment_ids': [fragment['fragment_id']],
@@ -32,16 +33,19 @@ def station_extraction(request):
 
 def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, design_backend=None,
                   methods_provider=None, design_replay=None, objective_text=None, premature_clearance=False,
-                  confirm_fields=False, review_options=None, unresolved_across_revisions=False):
+                  confirm_fields=False, review_options=None, unresolved_across_revisions=False,
+                  development_suite=None, observe_request=lambda request: None,
+                  extraction=station_extraction, methods_require_collection=True, evidence_route='replay'):
     calls = []
 
     def respond(request):
+        observe_request(request)
         identifier = request.request_id
         if '-feasibility-' in identifier:
             return plan(
                 step('discover', 'information_discovery'), step('fetch', 'information_acquisition', 'discover'),
                 step('parse', 'document_parsing', 'fetch'), step('read', 'evidence_extraction', 'parse'),
-                evidence_mode='replay',
+                evidence_mode=evidence_route,
             )
         if identifier.startswith('methods-'):
             calls.append('research')
@@ -49,7 +53,8 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
             assert 'candidate' not in request.context and not request.available_tools
             return {'summary': 'Use bounded collection keyed by station and required field.',
                 'domain_summary': 'Use instrument readings from dated station reports.', 'geographic_search': 'not_material',
-                'collection_requirement': 'single_pass_or_unspecified' if unchanged else 'complete_rows', 'modules': [{
+                'collection_requirement': 'complete_rows' if methods_require_collection and not unchanged else 'single_pass_or_unspecified',
+                'modules': [{
                 'module_id': 'complete-records', 'purpose': 'Complete cited station rows.',
                 'capabilities': ['coverage_assessment', 'information_discovery'],
                 'inputs': ['Station report', 'Required fields'], 'outputs': ['Complete rows'],
@@ -66,17 +71,29 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
             if design_replay:
                 assert request.context['development_rehearsal']['stop_reason'] == ('row_quota_reached' if policy else 'single_pass')
                 assert 'fixture:replay' in request.context['available_references']
-            return {'checks': [{'check_id': 'invented' if invalid else 'follow-up',
+            review = {'checks': [{'check_id': 'invented' if invalid else 'follow-up',
                 'disposition': 'satisfied' if (policy or premature_clearance) and not unresolved_across_revisions else 'revision',
                 'reason': 'Complete-row collection is configured.' if policy else 'The draft can stop after one search.',
                 'references': ['fixture:replay'] if design_replay else ['policy:collection'] if policy else ['graph:compiled'],
             }]}
+            scored = request.context.get('development_evaluation')
+            failed = [case for case in scored['cases'] if not case['passed']] if scored else []
+            if failed:
+                review['counterexamples'] = [{
+                    'case': case['case'], 'cause': 'The draft stops before completing the required row.',
+                    'revision': 'Configure bounded complete-row follow-up.',
+                } for case in failed]
+            return review
         if identifier.startswith('formulation-'):
             calls.append('design')
             methods = request.context['reviewed_induction']
             assert methods['methods']['modules'][0]['module_id'] == 'complete-records'
             if methods['previous_review']:
-                assert methods['previous_review']['checks'][0]['disposition'] == 'revision'
+                assert (methods['previous_review']['checks'][0]['disposition'] == 'revision'
+                        or development_suite)
+            needs_follow_up = bool(methods['previous_review']) and (not development_suite or any(
+                check['code'] == 'unreached_evidence'
+                for case in methods['previous_review']['development_evaluation']['cases'] for check in case['failures']))
             return {
                 'formulation': {
                     'project_summary': 'Collect water-quality measurements.',
@@ -95,10 +112,10 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                                                   'tradeoffs': ['Lower row coverage.']}],
                     'required_capabilities': ['evidence_extraction', 'entity_resolution'],
                 },
-                'collection_policy': {'max_rounds': 3, 'max_requests': 8} if methods['previous_review'] and not unchanged else None,
+                'collection_policy': {'max_rounds': 3, 'max_requests': 8} if needs_follow_up and not unchanged else None,
             }
         if identifier.startswith(('extract-', 'semantic-validation-')):
-            return station_extraction(request)
+            return extraction(request)
         return assessment()
 
     backend = MockReasoningBackend(respond)
@@ -114,7 +131,7 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                 {'name': field, 'data_type': 'number', 'include_source': True, 'required': True}
                 for field in ('temperature', 'conductance')],
         }), revision=session.revision)
-    session = engine.set_evidence_route(session.session_id, 'replay', revision=session.revision)
+    session = engine.set_evidence_route(session.session_id, evidence_route, revision=session.revision)
     session = engine.assess_feasibility(session.session_id, authorized=True)
     output = tmp_path / 'candidate'
     outcome, _ = build_guided_workflow(
@@ -123,6 +140,7 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
         design_review_options=review_options if review_options is not None else {'max_revisions': int(revise)},
         research_provider=methods_provider,
         design_replay=design_replay,
+        **({'development_suite': development_suite} if development_suite else {}),
     )
     return outcome.package, calls, json.loads((output / 'induction-review.json').read_text(encoding='utf-8'))
 
@@ -184,10 +202,11 @@ def test_method_requirement_blocks_a_positive_review_without_a_compiled_policy(t
 
 def test_provisional_design_can_rehearse_with_bounded_replay_pilot_controls(tmp_path):
     from hikari.initialization.design_replay import DesignReplayCase, rehearse_design
-    from hikari.projects.loader import load_project_package
+    from hikari.projects.models import ProjectPackage
 
     reviewed_case(tmp_path)
-    package = load_project_package(tmp_path / 'candidate' / 'candidate-attempt-2.json')
+    diagnostic = json.loads((tmp_path / 'candidate' / 'candidate-attempt-2.json').read_text(encoding='utf-8'))
+    package = ProjectPackage.model_validate(diagnostic['candidate'])
     package = package.model_copy(update={'extensions': {**package.extensions, 'scientific_intent': {
         **package.extensions['scientific_intent'], 'pilot_only': True,
     }}})

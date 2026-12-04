@@ -621,6 +621,15 @@ function inductionDesignReview(evidence) {
     const notes = [...(attempt.compiled?.blockers || []), ...(attempt.review?.checks || [])
       .map((item) => `${labelize(item.disposition)} · ${item.reason}`)];
     if (attempt.rehearsal) notes.unshift(`Development replay · ${labelize(attempt.rehearsal.stop_reason)} · ${attempt.rehearsal.rounds?.length || 0} rounds`);
+    if (attempt.development_evaluation) {
+      const fit = attempt.development_evaluation;
+      notes.unshift(`Development checks · ${fit.passed_cases} of ${fit.cases.length} cases passed`,
+        ...fit.cases.filter((test) => !test.passed).map((test) => `Case ${test.case}${
+          fit.regressions.includes(test.case) ? " regressed" : " failed"} · ${test.failures.map((failure) =>
+          [failure.attribute, labelize(failure.code)].filter(Boolean).join(" · ")).join(", ")}`));
+      notes.push(...(attempt.review?.counterexamples || []).map((item) =>
+        `Case ${item.case} · ${item.cause} Proposed revision · ${item.revision}`));
+    }
     if (notes.length) section.append(disclosure(`Draft ${attempt.number} findings`, list(notes)));
   }
   if (evidence.scientist_confirmations?.length) section.append(disclosure("Scientific confirmations after design review",
@@ -783,7 +792,7 @@ function workflowPanel(current, busy) {
   const inChat = pilotReview(current) && (!approved || pilotApproved);
   if (inChat && !busy) {
     const chat = element("button", "Open pilot in Chat", {className: "secondary", type: "button"});
-    chat.onclick = () => byId("chat-tab")?.click();
+    chat.onclick = () => byId("setup-chat")?.click();
     work.append(chat);
   }
   if (review) work.append(compiledReview(review, {expanded: !inChat}));
@@ -877,7 +886,7 @@ function workflowPicker(current) {
     });
     await openProject(current.id);
   });
-  return panel("Workflows", links, disclosure("Describe another workflow", form),
+  return panel("Project setup records", links, disclosure("Describe another workflow", form),
     disclosure("Shared project rules · v" + rules.version, shared));
 }
 
@@ -1086,6 +1095,8 @@ function inspectedStep(item, findings) {
     ...(findings.length ? [list(findings.map((finding) => finding.message))] : []));
 }
 
+const graphCommentTargets = new Map();
+
 function plannedWorkflowPanel(current, busy, workspace) {
   const state = current.intake;
   const section = panel("Workflow plan");
@@ -1098,15 +1109,122 @@ function plannedWorkflowPanel(current, busy, workspace) {
     if (state.needs_evidence_route && !workspace.currentDraft) section.append(element("p",
       "Plan web search to continue with this workflow in the workbench."));
     else section.append(element("p", report.proposal.summary));
-    const inspector = element("div", "", {className: "plan-step-inspector"});
-    inspector.setAttribute("aria-live", "polite");
-    const diagram = workflowDiagram(report, {onSelect: (stepId) => {
-      const step = report.steps.find((item) => item.step.step_id === stepId);
-      inspector.replaceChildren(inspectedStep(step, report.findings.filter((finding) => finding.step_id === stepId)));
-      workspace.step = isCurrent ? stepId : null;
-      workspace.updateChatContext?.();
-    }});
-    if (diagram) section.append(diagram, inspector);
+    const layout = element("div", "", {className: "graph-review-layout"});
+    const canvas = element("div", "", {className: "graph-review-canvas"});
+    const inspector = element("aside", "", {className: "plan-step-inspector"});
+    inspector.setAttribute("aria-label", "Workflow comment");
+    const key = workspaceKey(current);
+    const titleFor = (id) => readableState(report.steps.find((item) => item.step.step_id === id)?.step.capability_id || id);
+    const inspect = (target, trigger = null) => {
+      graphCommentTargets.set(key, target);
+      const title = target.edge ? `${titleFor(target.edge.from_step_id)} → ${titleFor(target.edge.to_step_id)}` :
+        target.step_id ? titleFor(target.step_id) : "Comment on the workflow";
+      const header = element("div", "", {className: "graph-comment-heading"});
+      const close = element("button", "Close", {type: "button", className: "secondary"});
+      close.setAttribute("aria-label", "Close comment panel");
+      close.onclick = () => {
+        const selectedControl = canvas.querySelector('.mermaid-workflow [aria-pressed="true"]') ||
+          canvas.querySelector('[aria-pressed="true"]');
+        canvas.querySelectorAll('[aria-pressed="true"]').forEach((control) => control.setAttribute("aria-pressed", "false"));
+        graphCommentTargets.set(key, null);
+        inspector.replaceChildren();
+        (trigger || selectedControl || wholeGraph)?.focus();
+      };
+      inspector.onkeydown = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close.click();
+        }
+      };
+      header.append(element("h3", title), close);
+      const children = [header];
+      let editor = null;
+      const latest = state.feedback_turns.findLast((turn) => turn.stage === "plan" &&
+        turn.step_id === (target.step_id || null) &&
+        (turn.edge?.from_step_id || null) === (target.edge?.from_step_id || null) &&
+        (turn.edge?.to_step_id || null) === (target.edge?.to_step_id || null) &&
+        Boolean(turn.edge?.repeat) === Boolean(target.edge?.repeat));
+      if (latest) {
+        children.push(element("p", latest.message), element("p", latest.reply.message, {className: "graph-reply"}));
+        if (latest.plan_review && !latest.applied) {
+          const findings = latest.plan_review.findings.filter(({blocking}) => blocking);
+          if (findings.length) children.push(list(findings.map(({message}) => message)));
+          children.push(disclosure("Inspect the revised graph", workflowDiagram(latest.plan_review)));
+        }
+        if (latest.applied) children.push(element("p", "Applied to the plan. Build and review the next draft.", {className: "muted"}));
+        const edit = latest.reply.edit;
+        const canApply = edit && (edit.kind !== "evidence_route" || edit.route === "live");
+        if (edit && !canApply && !latest.applied) {
+          children.push(element("p", "Recurring workbench runs use web discovery."));
+        }
+        if (isCurrent && !busy && !state.pending_call && canApply && !latest.applied && latest.review_revision === state.revision) {
+          const apply = element("form", "", {className: "button-row"});
+          apply.append(element("button", "Apply proposed change"));
+          submit(apply, async () => {
+            await api(intakeUrl(current, "apply-feedback"), {revision: state.revision, turn_id: latest.turn_id});
+            await openProject(current.id);
+          });
+          children.push(apply);
+        }
+      }
+      if (isCurrent && !busy && !state.pending_call) {
+        const form = element("form", "", {className: "form"});
+        const comment = field("What should change?", {tag: "textarea", rows: 3, required: true, maxLength: 2500,
+          placeholder: target.edge ? "Describe what should happen between these steps" :
+            target.step_id ? "Describe how this step should work" : "Describe a missing operation or a change to the workflow"});
+        form.append(comment.wrapper, element("small", "Sending shares your comment and authorized project context with Codex."),
+          element("button", "Send comment"));
+        submit(form, async () => {
+          const job = await api(intakeUrl(current, "workflow-feedback"), {
+            ...target, authorized: true, revision: state.revision, stage: "plan", message: comment.input.value,
+          });
+          if (activeStates.has(job.state)) {
+            watch(current.id, job);
+            form.replaceChildren(element("p", "Reviewing your workflow comment…", {role: "status"}));
+            showJob(job);
+          } else await openProject(current.id);
+        });
+        editor = comment.input;
+        children.splice(1, 0, form);
+      }
+      if (target.step_id) {
+        const step = report.steps.find((item) => item.step.step_id === target.step_id);
+        if (step) children.push(disclosure("Step details",
+          inspectedStep(step, report.findings.filter((finding) => finding.step_id === target.step_id))));
+      }
+      inspector.replaceChildren(...children);
+      if (trigger) {
+        const focusTarget = editor || close;
+        focusTarget.focus({preventScroll: true});
+        const {top, bottom} = focusTarget.getBoundingClientRect();
+        const chromeBottom = document.querySelector(".site-chrome").getBoundingClientRect().bottom;
+        if (top < chromeBottom || bottom > innerHeight) focusTarget.scrollIntoView({block: "center", inline: "nearest"});
+      }
+    };
+    const lastComment = state.feedback_turns.findLast((turn) => turn.stage === "plan");
+    const selected = graphCommentTargets.has(key) ? graphCommentTargets.get(key) : (lastComment && (
+      lastComment.edge ? {edge: lastComment.edge} : lastComment.step_id ? {step_id: lastComment.step_id} : {}
+    ));
+    const diagram = workflowDiagram({...report, repeat: state.intent.require_complete_rows}, {
+      selection: selected,
+      onSelect: (stepId, trigger) => inspect({step_id: stepId}, trigger),
+      onEdgeSelect: ({from, to, repeat}, trigger) =>
+        inspect({edge: {from_step_id: from, to_step_id: to, repeat: Boolean(repeat)}}, trigger),
+    });
+    const wholeGraph = isCurrent ? element("button", "Comment on the workflow", {type: "button", className: "secondary"}) : null;
+    if (diagram) {
+      canvas.append(diagram);
+      if (wholeGraph) {
+        wholeGraph.onclick = () => {
+          canvas.querySelectorAll('[aria-pressed="true"]').forEach((control) => control.setAttribute("aria-pressed", "false"));
+          inspect({}, wholeGraph);
+        };
+        canvas.append(wholeGraph);
+      }
+      layout.append(canvas, inspector);
+      section.append(layout);
+      if (selected) inspect(selected);
+    }
   } else if (state.planned_evidence_route === "live") {
     const path = ["Search for sources", "Retrieve sources", "Parse evidence"];
     const capabilities = ["information_discovery", "information_acquisition", "document_parsing"];
@@ -1929,10 +2047,13 @@ function feedbackEditor(current, busy, workspace, thread, section, chat, onFileR
     example_scope: (edit) => edit.fields === null ? "Use suggested scope fields" :
       edit.fields.length ? edit.fields.map(labelize).join(" and ") : "Clear the scope fields",
     intent_text: (edit) => labelize(edit.field) + " · " + edit.value,
+    complete_rows: (edit) => edit.enabled ? "Repeat discovery until the complete-row target or a collection limit is reached." :
+      "Remove the complete-row requirement.",
   };
   for (const turn of state.feedback_turns || []) {
     thread.append(intakeMessage("You",
-      ...(turn.step_id ? [element("p", labelize(turn.step_id), {className: "muted"})] : []),
+      ...(turn.edge ? [element("p", `${labelize(turn.edge.from_step_id)} → ${labelize(turn.edge.to_step_id)}`,
+        {className: "muted"})] : turn.step_id ? [element("p", labelize(turn.step_id), {className: "muted"})] : []),
       element("p", turn.message)));
     const answer = intakeMessage("HIKARI");
     const saved = turn.confirmed_response;
@@ -2525,8 +2646,10 @@ function intakePanel(current, busy, workspace) {
       if (action !== "recover") form.append(element("p", scope, {className: "muted"}));
       if (action === "prepare" && hasAssumptions) { assume.input.required = true; form.append(assume.wrapper); }
       let prepareResearch = () => ({});
+      let prepareDevelopment = async () => ({});
       if (action === "prepare") {
         const methodsWeb = check("Authorize searching public sources for workflow methods and the scope below");
+        methodsWeb.input.required = false;
         const topic = field("Public research topic", {placeholder: "stadium capacity", maxLength: 120});
         const domains = field("Public publisher domains", {placeholder: "publisher.example, catalog.example"});
         const fields = field("Output fields to check", {placeholder: "capacity, opening_date"});
@@ -2555,6 +2678,24 @@ function intakePanel(current, busy, workspace) {
               search_terms: csv(vocabulary.input.value)}] : [], task_parameter: binding.input.value.trim() || null,
           }};
         };
+        if (["replay", "live"].includes(state.planned_evidence_route)) {
+          const suite = field("Labeled development cases", {type: "file", accept: ".json,application/json"});
+          const corpus = field("Replay evidence", {type: "file", accept: ".json,application/json"});
+          form.append(disclosure("Check drafts against development cases",
+            element("p", "Select both files to test up to three cases before review. Expected answers stay local. "
+              + "Case inputs and authorized evidence excerpts can be sent to Codex.", {className: "muted"}),
+            suite.wrapper, corpus.wrapper));
+          prepareDevelopment = async () => {
+            const [labels] = suite.input.files;
+            const [evidence] = corpus.input.files;
+            if (!labels && !evidence) return {};
+            if (!labels || !evidence) throw new Error("Select the development cases and replay evidence together.");
+            if (labels.size > 65_536 || evidence.size > 1_048_576) {
+              throw new Error("Use at most 64 KiB of development cases and 1 MiB of replay evidence.");
+            }
+            return {development_suite_json: await labels.text(), development_replay_json: await evidence.text()};
+          };
+        }
       }
       const buttons = element("div", "", {className: "button-row"});
       buttons.append(element("button", {recover: "Recover interrupted intake",
@@ -2574,6 +2715,7 @@ function intakePanel(current, busy, workspace) {
           authorized: true, revision: state.revision, acknowledge_pilot_assumptions: assume.input.checked,
           use_suggested_fields: action === "prepare" && state.needs_output_design,
           ...prepareResearch(),
+          ...await prepareDevelopment(),
           ...(reviewRequest ? {review_request: reviewRequest} : {}),
         });
         if (reviewRequest) newFileReviewRequests.delete(reviewKey);
@@ -3188,10 +3330,15 @@ async function displayRun(current, runId, busy, target, {inPilotDialog = false} 
       const rationale = field("Review completion rationale", {tag: "textarea", required: true});
       form.append(actor.wrapper, rationale.wrapper, element("button", "Complete scientific review", {type: "submit"}));
       submit(form, async () => {
+        const runner = route() === "workflows" ? activeRunner : null;
         await api(runUrl(current.id, runId) + "/complete-review", {
           actor: actor.input.value, rationale: rationale.input.value,
         });
+        if (!target.isConnected) return;
         await displayRun(current, runId, busy, target);
+        if (runner && activeRunner === runner && runner.activity?.run?.run_id === runId) {
+          await pollWorkflowActivity(runner);
+        }
       });
       const completion = disclosure("Complete scientific review", form);
       completion.classList.add("run-message");
@@ -3206,11 +3353,17 @@ async function displayRun(current, runId, busy, target, {inPilotDialog = false} 
     if (response.geocoding_required) form.append(geocoding.wrapper, contact.wrapper);
     form.append(element("button", "Resume saved workflow", {className: "secondary"}));
     submit(form, async () => {
-      await api(runUrl(current.id, runId) + "/resume", {
+      const runner = route() === "workflows" ? activeRunner : null;
+      const job = await api(runUrl(current.id, runId) + "/resume", {
         authorized: permission.input.checked, geocoding_authorized: geocoding.input.checked,
         geocoding_contact: contact.input.value,
       });
-      await openProject(current.id);
+      if (runner && activeRunner === runner) {
+        runner.job = job;
+        runner.activity = null;
+        renderWorkflowActivity(runner);
+        await pollWorkflowActivity(runner);
+      } else if (!runner && target.isConnected) await openProject(current.id);
     });
     const continuation = disclosure("Continue this run", form);
     continuation.classList.add("run-message");
@@ -3409,14 +3562,17 @@ function renderWorkflowActivity(runner) {
   const {activity, job, preview} = runner;
   const run = activity?.run;
   const busy = activeStates.has(job?.state);
-  const mode = job?.metadata?.mode || "codex-web";
+  const mode = job?.metadata?.mode || preview.evidence_mode || "codex-web";
   runner.controls.disabled = busy;
   const round = activity?.round_number ? `Round ${activity.round_number} of ${activity.round_limit}` : "";
   const progress = job?.result?.row_quota_progress;
   const running = run?.operations.find((operation) => operation.state === "running");
+  const resultState = job?.result?.state;
+  const settledState = resultState === "requires_human_input" ? run?.state || resultState : resultState;
   const status = runner.connectionError ? "Connection interrupted. Retrying progress…" :
     busy ? running ? readableState(running.capability_id) : job.stage
-    : job ? readableState(job.result?.state || job.state) : "Ready to configure";
+    : run?.state === "requires_human_input" ? "Needs review"
+    : job ? readableState(settledState || job.state) : "Ready to configure";
   const reason = job?.result?.stop_reason;
   const summary = [round, progress ? `${progress.complete_rows} of ${progress.target} complete rows` : ""]
     .filter(Boolean).join(" · ");
@@ -3435,7 +3591,7 @@ function renderWorkflowActivity(runner) {
     runner.status.replaceChildren(...(busy ? [busyEmblem()] : []), message);
   }
   const report = runDiagramReport({operations: run?.operations || preview.operations, mode, jobState: job?.state,
-    persisted: Boolean(run), preparing: activity?.preparing});
+    persisted: Boolean(run), preparing: activity?.preparing, repeat: Boolean(preview.collection_policy || activity?.round_limit > 1)});
   const graphKey = JSON.stringify(report);
   if (runner.graphKey !== graphKey) {
     runner.graphKey = graphKey;
@@ -3445,9 +3601,12 @@ function renderWorkflowActivity(runner) {
   if (job && !busy) {
     runner.results.textContent = run?.state === "requires_human_input" ? "Review observations" : "Open run history";
     runner.results.onclick = () => {
-      sessionStorage.setItem(workspaceKey(runner.project, runner.workflowId), "runs");
       sessionStorage.setItem(runSelectionKey(runner.project, runner.workflowId),
         run?.run_id || job.result?.workflow_run_ids?.at(-1) || job.id);
+      runner.history.open = true;
+      refreshRunnerHistory(runner);
+      runner.history.querySelector("summary").focus();
+      runner.history.scrollIntoView({block: "start"});
     };
   }
 }
@@ -3471,8 +3630,27 @@ async function pollWorkflowActivity(runner) {
     if (activeRunner === runner && runner.job.id !== jobId) pollWorkflowActivity(runner);
   }
   renderWorkflowActivity(runner);
+  if (!activeStates.has(runner.job.state) && runner.history.open && runner.historyJob !== runner.job.id) {
+    runner.historyJob = runner.job.id;
+    refreshRunnerHistory(runner);
+  }
   if (runner.connectionError || activeStates.has(runner.job.state)) {
     runner.timer = setTimeout(() => pollWorkflowActivity(runner), 1500);
+  }
+}
+
+async function refreshRunnerHistory(runner) {
+  const token = {};
+  runner.historyRequest = token;
+  const target = runner.historyContent;
+  if (!target.childNodes.length) target.append(element("p", "Loading run history…", {role: "status"}));
+  try {
+    const current = await api(projectUrl(runner.project.id), undefined, runner.workflowId);
+    if (activeRunner === runner && runner.historyRequest === token) {
+      target.replaceChildren(historyPanel(current, activeStates.has(runner.job?.state)));
+    }
+  } catch (error) {
+    if (activeRunner === runner && runner.historyRequest === token) target.replaceChildren(element("p", error.message));
   }
 }
 
@@ -3514,6 +3692,11 @@ async function openWorkflowRunner() {
       return;
     }
     const paths = new Map(entries.map((item) => [runnerHash(item.project_id, item.workflow_id), item]));
+    if (address.startsWith("#workflows/") && !paths.has(address)) {
+      target.replaceChildren(panel("Workflow unavailable", element("p", "This workflow is unavailable in the runner."),
+        element("a", "Choose an approved workflow", {href: "#workflows"})));
+      return;
+    }
     const chosen = paths.has(location.hash) ? location.hash : paths.has(sessionStorage.getItem("hikari-approved-workflow"))
       ? sessionStorage.getItem("hikari-approved-workflow") : paths.keys().next().value;
     if (chosen !== location.hash) history.replaceState(null, "", chosen);
@@ -3542,12 +3725,22 @@ async function openWorkflowRunner() {
     settings.append(controls);
     const graph = element("div");
     const status = element("div", "", {className: "runner-status", role: "status"});
-    const results = element("a", "Open run history", {href: projectLink, className: "button secondary", hidden: true});
+    const results = element("button", "Open run history", {type: "button", className: "secondary", hidden: true});
+    const historyContent = element("div");
+    const history = disclosure("Run history and results", historyContent);
+    history.classList.add("runner-history");
     const diagram = element("section", "", {className: "panel runner-progress"});
     diagram.append(status, graph, results);
-    const job = current.jobs.find((item) => item.kind === "run" && item.metadata?.package_digest === preview.package_digest);
-    const runner = {workflowId, project: current, preview, job, controls, graph, status, results};
+    const packageRuns = current.jobs.filter((item) => item.kind === "run" &&
+      item.metadata?.package_digest === preview.package_digest);
+    const runIds = new Set(packageRuns.flatMap((item) => [item.id, ...(item.result?.workflow_run_ids || [])]));
+    const job = current.jobs.find((item) => packageRuns.includes(item) || (item.kind === "resume" &&
+      (item.metadata?.package_digest === preview.package_digest || runIds.has(item.metadata?.workflow_run_id))));
+    const runner = {workflowId, project: current, preview, job, controls, graph, status, results, history, historyContent};
     activeRunner = runner;
+    history.addEventListener("toggle", () => {
+      if (history.open && !historyContent.childNodes.length) refreshRunnerHistory(runner);
+    });
     const search = webRunApproval(current);
     if (packageScopeChanged(current, current.active_package)) {
       controls.append(element("p", "File permissions changed. Review and approve the workflow again in its project."));
@@ -3569,7 +3762,7 @@ async function openWorkflowRunner() {
       }));
     }
     if (preview.errors.length) diagram.prepend(disclosure("Preview details", list(preview.errors)));
-    body.replaceChildren(settings, diagram);
+    body.replaceChildren(settings, diagram, history);
     renderWorkflowActivity(runner);
     if (runner.job) pollWorkflowActivity(runner);
   } catch (error) {
@@ -3577,38 +3770,25 @@ async function openWorkflowRunner() {
   }
 }
 
-function projectTabs(label, entries, onSelect) {
-  const strip = element("div", "", {className: "project-views"});
-  strip.setAttribute("role", "tablist");
-  strip.setAttribute("aria-label", label);
-  const tabs = entries.map(([id, name, pane]) => {
-    const button = element("button", name, {id: `${id}-tab`, type: "button", className: "secondary"});
+function projectSetup(entries, onSelect) {
+  const strip = element("nav", "", {className: "setup-navigation"});
+  strip.setAttribute("aria-label", "Project setup");
+  const steps = entries.map(([id, name, pane]) => {
+    const button = element("button", name, {id: `setup-${id}`, type: "button", className: "secondary"});
     pane.id = `${id}-view`;
-    pane.setAttribute("role", "tabpanel");
+    pane.setAttribute("role", "region");
     pane.setAttribute("aria-labelledby", button.id);
-    button.setAttribute("role", "tab");
     button.setAttribute("aria-controls", pane.id);
     button.onclick = () => onSelect(id);
     strip.append(button);
     return {id, button, pane};
   });
-  strip.addEventListener("keydown", (event) => {
-    const current = tabs.findIndex(({button}) => event.target === button);
-    if (current === -1) return;
-    const last = tabs.length - 1;
-    const target = {ArrowLeft: current === 0 ? last : current - 1,
-      ArrowRight: current === last ? 0 : current + 1, Home: 0, End: last}[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    tabs[target].button.focus();
-    onSelect(tabs[target].id);
-  });
   return {strip, activate(selected) {
-    for (const {id, button, pane} of tabs) {
+    for (const {id, button, pane} of steps) {
       const active = id === selected;
       pane.hidden = !active;
-      button.tabIndex = active ? 0 : -1;
-      button.setAttribute("aria-selected", String(active));
+      if (active) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
     }
   }};
 }
@@ -3630,7 +3810,7 @@ function guidedWorkspaceViews(current, busy, workspace, draft, runLink, projectU
   if (runLink) stages.approval.append(runLink);
   if (intake.actionStage !== "materials" && intake.nextStep.querySelector("form")) {
     const next = element("button", "Prepare pilot in Chat", {type: "button", className: "secondary"});
-    next.onclick = () => byId("chat-tab").click();
+    next.onclick = () => byId("setup-chat").click();
     const actions = element("div", "", {className: "button-row"});
     actions.append(next);
     stages.plan.querySelector("h2").after(actions);
@@ -3675,7 +3855,7 @@ async function openProject(id) {
   const last = data.jobs[0];
   const busy = last && activeStates.has(last.state);
   watch(data.id, busy ? last : null);
-  const runLink = data.active_package && !packageScopeChanged(data, data.active_package)
+  const runLink = !data.archived && data.active_package && !packageScopeChanged(data, data.active_package)
     ? element("a", "Run approved workflow", {className: "button", href: runnerHash(data.id, selectedWorkflow)}) : null;
   const draft = data.candidate && workflowPanel(data, busy);
   const names = data.uploads.map((item) => item.name + " · " +
@@ -3693,13 +3873,14 @@ async function openProject(id) {
       }
     }
   }
-  const history = historyPanel(data, busy);
   const artifacts = artifactWorkbench({
     base: projectUrl(id) + "/artifacts", api: (url, value) => api(url, value, selectedWorkflow),
     scopeUrl: (url) => scopeUrl(url, selectedWorkflow), element, field, select, check, panel, disclosure, list, code, submit,
   });
-  const runAndArtifactViews = [["runs", "Runs", history], ["artifacts", "Artifacts", artifacts.view]];
-  const workflow = element("div", "", {className: "stack"});
+  const advanced = disclosure("Artifact workflows", artifacts.view);
+  advanced.addEventListener("toggle", () => { if (advanced.open) artifacts.load(); });
+  const projectHistory = (data.archived || !data.active_package) && data.jobs.some((job) => ["run", "resume"].includes(job.kind))
+    ? disclosure(data.archived ? "Run history and results" : "Pilot run history", historyPanel(data, busy)) : null;
   const projectBody = byId("project-body");
   const savedView = sessionStorage.getItem(workspaceKey(data));
   let activeView;
@@ -3708,19 +3889,12 @@ async function openProject(id) {
     const progress = workflowStages(data);
     const workspace = {stage: progress.next, step: null, currentDraft: progress.currentDraft};
     const {chat, materials, outputs, plan, stages} = guidedWorkspaceViews(data, busy, workspace, draft, runLink, projectUploads);
-    const workflowTabs = projectTabs("Workflow views", [["plan", "Plan and approval", plan], ...runAndArtifactViews],
-      (view) => selectView(view));
-    workflow.append(workflowTabs.strip, plan, history, artifacts.view);
-    const tabs = projectTabs("Project workspace", [
-      ["chat", "Chat", chat], ["materials", "Learning materials", materials],
-      ["outputs", "Output fields", outputs], ["workflow", "Workflow", workflow],
-    ], (view) => selectView(view === "workflow" ? "plan" : view));
-    tabs.strip.classList.add("project-views-main");
-    const workflowViews = new Set(["plan", "runs", "artifacts"]);
+    const setup = projectSetup([
+      ["chat", "Describe", chat], ["materials", "Review materials", materials],
+      ["outputs", "Confirm output fields", outputs], ["plan", "Review and approve", plan],
+    ], (view) => selectView(view));
     const selectView = (view) => {
-      const inWorkflow = workflowViews.has(view);
-      tabs.activate(inWorkflow ? "workflow" : view);
-      workflowTabs.activate(inWorkflow ? view : "plan");
+      setup.activate(view);
       byId("project-objective").hidden = view === "chat";
       if (["materials", "outputs", "plan"].includes(view)) {
         workspace.stage = view;
@@ -3738,9 +3912,12 @@ async function openProject(id) {
         heading.focus();
       }
     };
-    projectBody.replaceChildren(tabs.strip, chat, materials, outputs, workflow);
-    const valid = ["materials", "outputs", ...workflowViews].includes(savedView);
-    selectView(valid ? savedView : "chat");
+    if (projectHistory) plan.append(projectHistory);
+    plan.append(advanced);
+    projectBody.replaceChildren(setup.strip, chat, materials, outputs, plan);
+    selectView(["materials", "outputs", "plan"].includes(savedView) ? savedView :
+      ["workflow", "runs", "artifacts"].includes(savedView) ? "plan" : "chat");
+    if (savedView === "artifacts") advanced.open = true;
   } else {
     const primary = element("div", "", {className: "stack"});
     const secondary = element("div", "", {className: "stack"});
@@ -3748,22 +3925,16 @@ async function openProject(id) {
     if (draft || busy || !data.intakes.length) primary.append(draft || workflowPanel(data, busy));
     secondary.append(workflowPicker(data));
     if (projectUploads) secondary.append(projectUploads);
-    workflow.className = "columns";
+    const workflow = element("div", "", {className: "columns"});
     workflow.append(primary, secondary);
-    const tabs = projectTabs("Project views", [["workflow", "Workflow", workflow], ...runAndArtifactViews], (view) => {
-      tabs.activate(view);
-      recordView(view);
-    });
-    projectBody.replaceChildren(tabs.strip, workflow, history, artifacts.view);
-    const selected = ["runs", "artifacts"].includes(savedView) ? savedView : "workflow";
-    tabs.activate(selected);
+    projectBody.replaceChildren(workflow, ...(projectHistory ? [projectHistory] : []), advanced);
+    if (savedView === "artifacts") advanced.open = true;
     byId("project-objective").hidden = false;
-    recordView(selected);
-    reviewNewDraft = newDraft && selected === "workflow";
+    recordView("plan");
+    reviewNewDraft = newDraft;
   }
   function recordView(view) {
     sessionStorage.setItem(workspaceKey(data), view);
-    if (view === "artifacts") artifacts.load();
     if (activeView) {
       showJob(displayedJob);
       if (view === "chat") revealIntakeTurn();

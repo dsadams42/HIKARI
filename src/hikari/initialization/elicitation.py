@@ -1028,7 +1028,9 @@ class Elicitation:
     def discussion_context(session: IntakeSession, resource_ids: set[str]) -> list[dict[str, Any]]:
         turns = [turn for turn in session.feedback_turns
                  if turn.transfer_scope_revision == session.transfer_scope_revision and set(turn.resource_refs) <= resource_ids]
-        return [{"scientist": turn.message, "assistant": turn.reply.message, "applied": turn.applied} for turn in turns[-6:]]
+        return [{"scientist": turn.message, "assistant": turn.reply.message, "applied": turn.applied,
+                 **({"step_id": turn.step_id} if turn.step_id else {}),
+                 **({"edge": turn.edge.model_dump()} if turn.edge else {})} for turn in turns[-6:]]
 
     def advance(
         self, session_id: str, *, authorized: bool, expected_revision: int | None = None, review_request: str = "",

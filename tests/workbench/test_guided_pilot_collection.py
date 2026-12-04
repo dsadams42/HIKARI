@@ -121,7 +121,8 @@ def test_reviewed_pilot_counts_evidence_across_bounded_replay_rounds(
             assert send("GET", project + "/runs/" + run_id + query)[1]["state"] == "completed"
 
 
-def test_workbench_revised_design_controls_the_pilot_counting_and_limits(browser_api, monkeypatch):
+@pytest.mark.parametrize("fit_drafts", [False, True])
+def test_workbench_revised_design_controls_the_pilot_counting_and_limits(browser_api, monkeypatch, fit_drafts):
     from hikari.backends.mock import MockReasoningBackend
 
     standard_backend = browser.synthetic_backend
@@ -143,9 +144,14 @@ def test_workbench_revised_design_controls_the_pilot_counting_and_limits(browser
                 }]}
             if request.request_id.startswith("critique-"):
                 has_policy = request.context["compiled"].get("collection_policy") is not None
-                return {"checks": [{"check_id": "quota", "disposition": "satisfied" if has_policy else "revision",
+                critique = {"checks": [{"check_id": "quota", "disposition": "satisfied" if has_policy else "revision",
                     "reason": "The controller counts complete rows." if has_policy else "Complete-row quota missing.",
                     "references": ["policy:collection" if has_policy else "graph:compiled"]}]}
+                if "counterexamples" in request.output_schema["properties"]:
+                    assert "https://stations.example/a" not in request.model_dump_json()
+                    critique["counterexamples"] = [{"case": 1, "cause": "The draft has no row collection policy.",
+                        "revision": "Use bounded complete-row collection."}]
+                return critique
             if request.request_id.startswith("formulation-") and "reviewed_induction" in request.context:
                 primary = request.output_schema["properties"]["formulation"]
                 original = request.model_copy(update={"output_schema": {**primary, "$defs": request.output_schema["$defs"]}})
@@ -183,16 +189,32 @@ def test_workbench_revised_design_controls_the_pilot_counting_and_limits(browser
 
     action("advance", authorized=True)
     action("plan-route", route="replay")
-    action("prepare", authorized=True, use_suggested_fields=True)
+    uri = "https://stations.example/a"
+    replay_json = json.dumps({"searches": {"station official report": [{"uri": uri, "title": "Station temperature"}]},
+        "documents": {uri: {"media_type": "text/plain", "content": "Station A reported 12 C."}}})
+    development = {}
+    if fit_drafts:
+        suite = {"partition": "development", "cases": [{"task": {"terminology": ["station"], "parameters": {"region": "east"},
+            "expected_stop_reason": "row_quota_reached"},
+            "expectations": [{"entity_label": "Station A", "attribute_id": "temperature", "value": 12,
+                              "outcome": "supported", "unit": "C", "citations": [{"source_uri": uri, "quote": "12 C"}]}]}]}
+        revision = send("GET", project + query)[1]["intake"]["revision"]
+        status, response = send("POST", intake_path + "/prepare" + query, reviewed_default=True,
+            data={"revision": revision, "authorized": True, "development_suite_json": json.dumps(suite)})
+        assert status == 400 and "both" in response["error"]
+        development = {"development_suite_json": json.dumps(suite), "development_replay_json": replay_json}
+    action("prepare", authorized=True, use_suggested_fields=True, **development)
     current = send("GET", project + query)[1]
     review = current["candidate_workflow_review"]
     assert review["status"] == "ready_for_review"
     assert review["induction_design_review"]["attempts"][0]["review"]["checks"][0]["disposition"] == "revision"
     assert review["collection_policy"] == {"max_rounds": 3, "max_requests": 8}
     assert review["execution_policies"]["coverage_objective"]["required_attributes"] == ["temperature"]
-    uri = "https://stations.example/a"
-    fixtures = [("replay.json", json.dumps({"searches": {"station official report": [{"uri": uri, "title": "Station temperature"}]},
-        "documents": {uri: {"media_type": "text/plain", "content": "Station A reported 12 C."}}}).encode())]
+    if fit_drafts:
+        first, final = review["induction_design_review"]["attempts"]
+        assert not first["development_evaluation"]["supports_clearance"]
+        assert final["development_evaluation"]["passed_cases"] == 1
+    fixtures = [("replay.json", replay_json.encode())]
     payload = {"request_id": str(uuid4()), "digest": current["candidate_digest"],
         "objective": current["candidate"]["package"]["objective"], "parameters": {"region": "east"},
         "authorized": True, "proposal_review_digest": review["digest"], "mode": "replay", "terminology": ["station"],

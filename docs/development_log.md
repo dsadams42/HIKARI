@@ -1,5 +1,17 @@
 # HIKARI Development Log
 
+## 2026-12-04 — Counterexample-guided induction
+
+- Guided web-collection drafts can run an optional frozen development suite before scientist review. The local scorer checks scientific values, units, citations, abstention, and stopping. A fresh critic diagnoses failed cases and the designer receives only the failure summary and critique. Every executable revision reruns the suite.
+- The fictional water-quality scenario exposed incomplete collection and a reading awaiting entity review. Bounded complete-row follow-up recovered the missing conductance and preserved abstention where the tested bulletin supplied no measurement. The [synthetic evidence](../benchmarks/synthetic/reviewed_induction/README.md) describes the injected reasoning and executed runtime.
+- Added tests for regressions, reference isolation, wrong values and citations, false positives, skipped evidence, malformed replay, and intermediate drafts submitted to the approval loader.
+
+## 2026-12-04 — Workflow setup and graph review
+
+- Replaced nested project tabs with a single setup path. The ribbon’s Workflows view now includes progress, run history, and scientific review for approved workflows.
+- Added locally rendered Mermaid graphs. Proposal comments can target steps, connections, or the whole graph. HIKARI preserves the comment and stages a change for explicit application before a new build and approval.
+- Verified keyboard selection and a synthetic edge comment in the browser. A replay run showed the active extraction node, a bounded collection loop, and the transition to observation review.
+
 ## 2026-12-03 — Reviewed scientific induction
 
 - Added task-specific methods and domain research before drafting. Regional discovery compares frozen generic and local-language query arms under equal budgets. Cited support for exact requested fields survives deduplication and is shown to the critic and scientist.

@@ -45,6 +45,12 @@ export function diagramModel(report) {
     return {id, title, purpose, kind: operationKind(capability, execution, report.proposal.evidence_mode),
       status, dependencies, unresolved, state: step.state};
   });
+  if (report.repeat) {
+    const coverage = report.steps.find(({step}) => step.capability_id === "coverage_assessment");
+    const discovery = report.steps.find(({step}) => step.capability_id === "information_discovery" ||
+      step.step_id === "prepare-run-evidence");
+    if (coverage && discovery) edges.push({from: coverage.step.step_id, to: discovery.step.step_id, repeat: true});
+  }
   return {nodes, edges};
 }
 
@@ -61,106 +67,173 @@ function svg(tag, attributes) {
   return node;
 }
 
-// Draw dependency arrows in a fixed gutter so labels wrap independently of the graph.
-function drawEdges(gutter, cards, edges) {
-  const bounds = gutter.getBoundingClientRect();
-  if (!bounds.height || !bounds.width) return;
-  const rows = new Map([...cards].map(([id, card], index) => [id, {index, bounds: card.getBoundingClientRect()}]));
-  const segments = edges.map(({from, to}) => ({from: rows.get(from), to: rows.get(to)}))
-    .sort((left, right) => left.from.index - right.from.index || left.to.index - right.to.index);
-  const occupied = [];
-  for (const segment of segments) {
-    const free = occupied.findIndex((end) => end < segment.from.index);
-    segment.lane = free < 0 ? occupied.length : free;
-    occupied[segment.lane] = segment.to.index;
-  }
-  const endX = bounds.width - 1;
-  const paths = segments.map(({from, to, lane}) => {
-    const x = endX - 9 - lane * (endX - 12) / Math.max(occupied.length, 1);
-    const startY = from.bounds.top - bounds.top + from.bounds.height * .33;
-    const endY = to.bounds.top - bounds.top + to.bounds.height * .67;
-    return svg("path", {d: `M ${endX} ${startY} H ${x} V ${endY} H ${endX} m -5 -4 l 5 4 -5 4`});
-  });
-  gutter.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
-  gutter.replaceChildren(...paths);
-}
-
-if (typeof customElements !== "undefined") {
-  customElements.define("hikari-workflow-flow", class extends HTMLElement {
-    connectedCallback() {
-      this.layout = new ResizeObserver(this.draw);
-      this.layout.observe(this);
-      for (const card of this.querySelectorAll("li")) this.layout.observe(card);
-    }
-
-    disconnectedCallback() {
-      this.layout.disconnect();
-    }
-  });
-}
-
 const runStateLabels = {
   pending: "Pending", running: "In progress", completed: "Done", skipped: "Skipped",
   requires_human_input: "Waiting for review", blocked: "Blocked", terminal_failure: "Failed",
   retryable_failure: "Retry pending", budget_exhausted: "Budget exhausted", cancelled: "Cancelled", interrupted: "Interrupted",
 };
+const terminalActivity = {interrupted: "interrupted", failed: "terminal_failure", cancelled: "cancelled"};
 
-export function workflowDiagram(report, {compiled = false, onSelect = null, runtime = false} = {}) {
-  const {nodes, edges} = diagramModel(report);
+function statusText(node) {
+  const states = node.state ? [runStateLabels[node.state] || label(node.state)] : [];
+  if (node.state === "completed") states[0] = "✓ Done";
+  return [...states, ...node.status].join(" · ");
+}
+
+export function mermaidFlowchart({nodes, edges}, vertical = false) {
+  const ids = new Map();
+  const source = [`flowchart ${vertical ? "TD" : "LR"}`];
+  const escape = (value) => value.replace(/[^\p{L}\p{N} ✓· -]/gu, (character) => `#${character.codePointAt(0)};`);
+  nodes.forEach((node, index) => {
+    const id = "n" + index;
+    ids.set(node.id, id);
+    const status = statusText(node);
+    const title = escape(status ? `${node.title} · ${status}` : node.title);
+    source.push(`${id}["${title}"]`);
+  });
+  edges.forEach(({from, to, repeat}, index) => {
+    const arrow = repeat ? "-.->|Missing fields and budget remains|" : "-->";
+    source.push(`${ids.get(from)} e${index}@${arrow} ${ids.get(to)}`);
+  });
+  return source.join("\n");
+}
+
+let graphSequence = 0;
+let mermaidReady = false;
+
+function activate(control, name, callback) {
+  control.setAttribute("role", "button");
+  control.setAttribute("tabindex", "0");
+  control.setAttribute("aria-label", name);
+  control.setAttribute("aria-pressed", "false");
+  control.addEventListener("click", callback);
+  control.addEventListener("keydown", (event) => {
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      callback();
+    }
+  });
+}
+
+export function workflowDiagram(report, {compiled = false, onSelect = null, onEdgeSelect = null,
+  runtime = false, selection = null} = {}) {
+  const model = diagramModel(report);
+  const {nodes, edges} = model;
   if (!nodes.length) return null;
   const figure = html("figure", "workflow-diagram");
   const caption = html("figcaption");
   caption.append(html("strong", "", runtime ? "Workflow progress" : compiled ? "Compiled operation graph" : "Proposed workflow diagram"));
   if (!runtime) caption.append(html("span", "muted", compiled
     ? "Arrows show actual dependencies emitted by the compiler."
-    : "Arrows show which proposed steps depend on earlier ones."));
-  const flow = html("hikari-workflow-flow", edges.length ? "workflow-flow has-edges" : "workflow-flow");
-  const gutter = svg("svg", {class: "workflow-arrows", "aria-hidden": "true"});
-  const list = html("ol", "workflow-nodes");
-  const cards = new Map();
-  const titles = new Map(nodes.map(({id, title}) => [id, title]));
-  for (const node of nodes) {
-    const card = html("li", `workflow-node ${node.kind}`);
-    if (node.state) card.dataset.state = node.state;
-    if (node.state === "running" || node.state === "requires_human_input") card.setAttribute("aria-current", "step");
-    const badges = html("div", "workflow-node-badges");
-    badges.append(html("span", "workflow-kind", operationTypes[node.kind]));
-    if (node.state) badges.append(html("span", "workflow-run-state", runStateLabels[node.state] || label(node.state)));
-    for (const status of node.status) badges.append(html("span", "workflow-status", status));
-    const title = html(onSelect ? "button" : "strong", "workflow-node-title", node.title);
-    if (onSelect) {
-      title.type = "button";
-      title.setAttribute("aria-pressed", "false");
-      title.onclick = () => {
-        for (const other of cards.values()) other.querySelector("button")?.setAttribute("aria-pressed", "false");
-        title.setAttribute("aria-pressed", "true");
-        onSelect(node.id);
-      };
-    }
-    card.append(title, badges);
-    if (!onSelect && node.purpose) card.append(html("p", "", node.purpose));
-    if (!onSelect && !runtime && node.kind === "validation") {
-      card.append(html("small", "muted", "If enabled, AI review uses a fresh request with the draft, evidence, and validation policy. It may use the same model as extraction."));
-    }
-    if (node.dependencies.length) {
-      card.append(html("small", "muted", `Depends on ${node.dependencies.map((id) => titles.get(id)).join(", ")}`));
-    }
-    if (node.unresolved.length) {
-      card.append(html("small", "workflow-unresolved", `Unresolved dependency: ${node.unresolved.join(", ")}`));
-    }
-    list.append(card);
-    cards.set(node.id, card);
+    : onSelect && onEdgeSelect ? "Select a node or arrow to comment." : "Arrows show which proposed steps depend on earlier ones."));
+  if (report.repeat && !edges.some((edge) => edge.repeat)) {
+    caption.append(html("span", "muted", "Collection policy: repeat discovery until the complete-row target or a collection limit is reached."));
   }
-  flow.draw = () => drawEdges(gutter, cards, edges);
-  if (edges.length) flow.append(gutter);
-  flow.append(list);
-  figure.append(caption, flow);
+  const chart = html("div", "mermaid-workflow");
+  const legend = html("ul", "graph-legend");
+  for (const kind of new Set(nodes.map((node) => node.kind))) {
+    const item = html("li", "", operationTypes[kind]);
+    item.dataset.kind = kind;
+    legend.append(item);
+  }
+  const details = html("details", "graph-details");
+  details.append(html("summary", "", "Steps and connections"));
+  const list = html("ul", "graph-text-list");
+  const titles = new Map(nodes.map(({id, title}) => [id, title]));
+  const selectedEdge = edges.findIndex(({from, to, repeat}) => from === selection?.edge?.from_step_id &&
+    to === selection?.edge?.to_step_id && Boolean(repeat) === Boolean(selection?.edge?.repeat));
+  const selectedKey = selection?.step_id ? "step-" + selection.step_id : "edge-" + selectedEdge;
+  const choose = (key, handler, value, control) => {
+    for (const control of figure.querySelectorAll("[data-selection]")) {
+      control.setAttribute("aria-pressed", String(control.dataset.selection === key));
+    }
+    handler(value, control);
+  };
+  const textControl = (key, name, handler, value) => {
+    if (!handler) return html("span", "", name);
+    const button = html("button", "graph-text-button secondary", name);
+    button.type = "button";
+    button.dataset.selection = key;
+    button.setAttribute("aria-pressed", String(key === selectedKey));
+    button.onclick = () => choose(key, handler, value, button);
+    return button;
+  };
+  for (const node of nodes) {
+    const item = html("li");
+    item.append(textControl("step-" + node.id, node.title, onSelect, node.id));
+    const annotations = [operationTypes[node.kind], statusText(node), node.purpose,
+      node.unresolved.length ? `Unresolved dependency: ${node.unresolved.join(", ")}` : ""].filter(Boolean);
+    item.append(html("span", "muted", " · " + annotations.join(" · ")));
+    list.append(item);
+  }
+  const edgeName = ({from, to, repeat}) => `${titles.get(from)} → ${titles.get(to)}${repeat ? " · collection follow-up" : ""}`;
+  edges.forEach((edge, index) => {
+    const item = html("li");
+    item.append(textControl("edge-" + index, edgeName(edge), onEdgeSelect, edge));
+    list.append(item);
+  });
+  details.append(list);
+  figure.append(caption, legend, chart, details);
+  requestAnimationFrame(async () => {
+    const mermaid = globalThis.mermaid;
+    try {
+      if (!figure.isConnected) return;
+      if (!mermaid) throw new Error("The local diagram renderer is unavailable.");
+      if (!mermaidReady) {
+        mermaid.initialize({startOnLoad: false, securityLevel: "strict", htmlLabels: false, suppressErrorRendering: true,
+          flowchart: {useMaxWidth: false, curve: "monotoneX", nodeSpacing: 26, rankSpacing: 42}});
+        mermaidReady = true;
+      }
+      const graphId = "hikari-graph-" + (++graphSequence);
+      const markup = await mermaid.render(graphId,
+        mermaidFlowchart(model, runtime || matchMedia("(max-width: 700px)").matches));
+      if (!figure.isConnected) return;
+      const rendered = new DOMParser().parseFromString(markup.svg, "image/svg+xml").documentElement;
+      if (rendered.localName !== "svg") throw new Error("Invalid workflow diagram.");
+      for (const style of rendered.querySelectorAll("style")) style.remove();
+      rendered.setAttribute("role", "group");
+      rendered.setAttribute("aria-label", "Workflow dependency graph");
+      nodes.forEach((node, index) => {
+        const group = rendered.querySelector(`.node[id^="${graphId}-flowchart-n${index}-"]`);
+        if (!group) return;
+        group.dataset.kind = node.kind;
+        group.dataset.state = node.state || "proposed";
+        if (node.state === "running" || node.state === "requires_human_input") {
+          group.setAttribute("aria-current", "step");
+        }
+        if (onSelect) {
+          const key = "step-" + node.id;
+          group.dataset.selection = key;
+          activate(group, node.title, () => choose(key, onSelect, node.id, group));
+          group.setAttribute("aria-pressed", String(key === selectedKey));
+        }
+      });
+      chart.replaceChildren(rendered);
+      edges.forEach((edge, index) => {
+        if (!onEdgeSelect) return;
+        const path = rendered.querySelector(`path[id="e${index}"], path[data-id="e${index}"]`);
+        if (!path) return;
+        const control = svg("g", {class: "graph-edge-control"});
+        const key = "edge-" + index;
+        control.dataset.selection = key;
+        const point = path.getPointAtLength(path.getTotalLength() / 2);
+        control.append(svg("path", {class: "graph-connection", d: path.getAttribute("d")}),
+          svg("circle", {class: "graph-edge-target", cx: point.x, cy: point.y, r: 6}));
+        path.after(control);
+        activate(control, "Connection from " + edgeName(edge), () => choose(key, onEdgeSelect, edge, control));
+        control.setAttribute("aria-pressed", String(key === selectedKey));
+      });
+    } catch {
+      details.open = true;
+      chart.append(html("p", "muted", "Diagram unavailable. Use the steps and connections below."));
+    }
+  });
   return figure;
 }
 
 export function compiledWorkflowDiagram(review) {
   return workflowDiagram({
-    findings: [],
+    findings: [], repeat: Boolean(review.collection_policy),
     proposal: {evidence_mode: review.evidence_mode},
     steps: review.operations.map((item) => ({
       execution: item.kind === "human_gate" ? "review" : "compiled",
@@ -170,9 +243,10 @@ export function compiledWorkflowDiagram(review) {
   }, {compiled: true});
 }
 
-export function runDiagramReport({operations = [], mode = "local", jobState, preparing = false, persisted = false}) {
+export function runDiagramReport({operations = [], mode = "local", jobState, preparing = false, persisted = false, repeat = false}) {
   const prep = "prepare-run-evidence";
-  const phaseState = persisted ? "completed" : preparing && jobState === "running" ? "running" : "pending";
+  const phaseState = persisted ? "completed" : preparing ? terminalActivity[jobState] ||
+    (jobState === "running" ? "running" : "pending") : "pending";
   const steps = [{execution: "application", step: {
     step_id: prep,
     capability_id: mode === "local" ? "document_parsing" : "information_acquisition",
@@ -183,8 +257,8 @@ export function runDiagramReport({operations = [], mode = "local", jobState, pre
     steps.push({execution: step.kind === "human_gate" ? "review" : "compiled", step: {
       step_id: step.operation_id, capability_id: step.capability_id,
       depends_on: step.depends_on?.length ? step.depends_on : [prep],
-      state: step.state === "running" && jobState === "interrupted" ? "interrupted" : step.state || "pending",
+      state: (step.state === "running" ? terminalActivity[jobState] : null) || step.state || "pending",
     }});
   }
-  return {findings: [], proposal: {evidence_mode: mode === "codex-web" ? "live" : mode}, steps};
+  return {findings: [], repeat, proposal: {evidence_mode: mode === "codex-web" ? "live" : mode}, steps};
 }

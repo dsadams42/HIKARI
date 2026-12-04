@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {diagramModel, runDiagramReport} from "../../src/hikari/workbench/browser/static/workflow-diagram.mjs";
+import {diagramModel, mermaidFlowchart, runDiagramReport} from "../../src/hikari/workbench/browser/static/workflow-diagram.mjs";
 
 function verified(step_id, capability_id, depends_on = [], execution = "compiled") {
   return {step: {step_id, capability_id, depends_on, purpose: "Proposed work"}, execution};
@@ -61,4 +61,14 @@ test("shows acquisition activity while the scientific run is still being prepare
   const [phase] = diagramModel(report).nodes;
   assert.equal(phase.title, "Search and retrieve evidence");
   assert.equal(phase.state, "running");
+});
+
+test("emits Mermaid dependencies and bounded repeat separately from DAG edges", () => {
+  const report = runDiagramReport({mode: "replay", jobState: "running", repeat: true, persisted: true, operations: [
+    {operation_id: "read", capability_id: "evidence_extraction", depends_on: [], state: "running"},
+    {operation_id: "cover", capability_id: "coverage_assessment", depends_on: ["read"], state: "pending"},
+  ]});
+  const graph = mermaidFlowchart(diagramModel(report));
+  assert.match(graph, /n1 e1@--> n2/);
+  assert.match(graph, /n2 e2@-\.->\|Missing fields and budget remains\| n0/);
 });

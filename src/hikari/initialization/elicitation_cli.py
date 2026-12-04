@@ -18,6 +18,7 @@ from hikari.initialization.elicitation_models import (
 from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, require_current_intake_for_approval
 from hikari.initialization.design_review import MAX_DESIGN_REVISIONS, DesignReviewOptions, methods_research_budget, methods_web_provider
 from hikari.initialization.design_replay import DesignReplayCase
+from hikari.initialization.counterexamples import load_development_suite
 from hikari.initialization.domain_research import PublicResearchScope
 from hikari.initialization.exploration import explore_intake
 from hikari.initialization.service import InitializationOutcome
@@ -65,6 +66,8 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
             methods.add_argument("--single-pass", action="store_true", help="Reproduce the legacy induction treatment.")
             command.add_argument("--design-case", type=Path, help="Optional bounded, development-only replay task.")
             command.add_argument("--design-corpus", type=Path, help="Replay corpus authorized for this design rehearsal.")
+            command.add_argument("--development-suite", type=Path, help="Local labeled development cases for scoring drafts.")
+            command.add_argument("--development-replay", type=Path, help="Authorized evidence corpus for the development suite.")
             command.add_argument("--research-scope", type=Path, help="Public topic, requested fields, domains and optional locales.")
             command.add_argument("--refresh-research-from", type=Path, metavar="APPROVED_BUILD_DIRECTORY",
                                  help="Version regional research from an approved workflow without rebuilding its methodology.")
@@ -170,6 +173,10 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
             raise ValueError("Explicitly authorize the reasoning provider before building.")
         if bool(args.design_case) != bool(args.design_corpus) or (args.single_pass and args.design_case):
             raise ValueError("Design rehearsal requires both --design-case and --design-corpus and the reviewed induction path.")
+        if bool(args.development_suite) != bool(args.development_replay) or (args.development_suite and (
+                args.single_pass or args.design_case or args.refresh_research_from)):
+            raise ValueError("Use --development-suite and --development-replay together on a new reviewed build.")
+        development = (load_development_suite(args.development_suite), args.development_replay) if args.development_suite else None
         replay = (DesignReplayCase.model_validate_json(args.design_case.read_text(encoding="utf-8-sig")), args.design_corpus
                   ) if args.design_case else None
         cache = args.output.parent / (args.output.name + "-methods-cache")
@@ -202,7 +209,7 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
             engine, args.session_id, project_name=args.project_name, authorized=args.authorize_external_transfer,
             acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions, output=args.output, backend=backend,
             design_review_options=None if args.single_pass else DesignReviewOptions(max_revisions=args.max_design_revisions),
-            research_provider=provider, design_replay=replay, research_scope=scope, refresh_parent=refresh,
+            research_provider=provider, design_replay=replay, development_suite=development, research_scope=scope, refresh_parent=refresh,
         )
         if refresh is not None:
             registry.register(outcome.package, parent_digest=outcome.parent_package_digest)

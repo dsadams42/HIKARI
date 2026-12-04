@@ -35,6 +35,7 @@ from hikari.discovery.service import DiscoveryObjective
 from hikari.evidence.models import Observation
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
 from hikari.initialization.artifact_formulation import ArtifactFormulationRequest, build_artifact_candidate, propose_artifact_workflow
+from hikari.initialization.counterexamples import DevelopmentSuite
 from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.elicitation_models import IntakeInput, IntakeSession
 from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, repair_unplanned_calculation
@@ -229,7 +230,9 @@ class Workspace:
             approval=(ExecutionApproval.EXPERIMENTAL if active.state is PackageState.APPROVED_PILOT else ExecutionApproval.APPROVED),
             externally_satisfied_capabilities=PRE_WORKFLOW_CAPABILITY_ORDER,
         )
-        return {"package_digest": active.package_digest,
+        proposal = package.extensions.get("scientific_intent", {}).get("pre_induction_proposal") or {}
+        return {"package_digest": active.package_digest, "collection_policy": package.collection_policy is not None,
+                "evidence_mode": proposal.get("evidence_mode"),
                 "operations": _operation_graph(compilation.workflow) if compilation.workflow is not None else [],
                 "errors": compilation.report.errors}
 
@@ -272,6 +275,9 @@ class Workspace:
                                 "operations": _operation_graph(workflow.workflow, workflow)}
         return {"job": job, "run": snapshot, "round_number": round_number, "round_limit": round_limit,
                 "preparing": job["stage"] in {PREPARING_LOCAL, ACQUIRING_EVIDENCE}}
+
+    def project_archived(self, project_id: str) -> bool:
+        return bool(_read_json(self.project(project_id) / "browser-project.json").get("archived"))
 
     def set_project_archived(self, project_id: str, *, archived: bool) -> dict[str, Any]:
         root = self.project(project_id)
@@ -324,6 +330,7 @@ class Workspace:
         progress: Callable[[str], None], expected_revision: int | None = None,
         design_review: bool = True, research_web: bool = False,
         research_scope: PublicResearchScope | None = None,
+        development_suite: tuple[DevelopmentSuite, bytes] | None = None,
     ) -> dict[str, Any]:
         engine = self.intake(project_id)
         session = engine.load(session_id)
@@ -343,8 +350,10 @@ class Workspace:
             changed_scope = research_scope is not None and previous_scope != research_scope.model_dump(mode="json")
             if (report is not None and report.verdict == "pilot_ready"
                     and self._registry(root).describe(digest).state is PackageState.CANDIDATE):
-                if (_guided_candidate_needs_retry(previous.package) or changed_scope
+                if (_guided_candidate_needs_retry(previous.package) or changed_scope or development_suite is not None
                         or (design_review and REVIEW_KEY not in previous.package.extensions)):
+                    if previous.package.extensions.get(REVIEW_KEY, {}).get("development_case_count") and development_suite is None:
+                        raise ValueError("Select the development suite and replay again to revise this checked draft.")
                     rebuild_of = previous.package
                 repaired = repair_unplanned_calculation(previous, report)
                 if rebuild_of is None and repaired is not previous:
@@ -352,6 +361,8 @@ class Workspace:
                     engine.assert_current_transfer_scope(session)
                     return {"digest": child._save_candidate(root, repaired), "version": repaired.package.package_version}
             if rebuild_of is None:
+                if development_suite is not None:
+                    raise ValueError("Prepare a new workflow revision before fitting an already approved workflow.")
                 if changed_scope:
                     raise ValueError("Create a versioned research refresh for the approved workflow before changing its regional scope.")
                 return {"digest": digest, "version": previous.package.package_version}
@@ -364,7 +375,7 @@ class Workspace:
             design_review_options=DesignReviewOptions() if design_review else None,
             research_provider=methods_web_provider(root / "methods-research" / identifier(job_id), research_scope)
             if research_web else None,
-            research_scope=research_scope, progress=progress,
+            research_scope=research_scope, development_suite=development_suite, progress=progress,
         )
         if rebuild_of is not None and outcome.package.model_copy(update={
             "package_version": rebuild_of.package_version,

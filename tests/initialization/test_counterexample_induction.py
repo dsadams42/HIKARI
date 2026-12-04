@@ -1,0 +1,120 @@
+import json
+
+import pytest
+from pydantic import ValidationError
+
+from hikari.initialization.counterexamples import DevelopmentSuite
+from hikari.initialization.design_replay import validate_replay
+from hikari.initialization.workflow_feasibility import require_candidate_workflow_review, review_candidate_workflow
+from hikari.projects.loader import load_project_package
+from test_reviewed_induction import FIXTURES, reviewed_case, station_extraction
+
+
+def suite():
+    return DevelopmentSuite.model_validate_json((FIXTURES / 'station-development-suite.json').read_text(encoding='utf-8'))
+
+
+@pytest.mark.parametrize('evidence_route', ['replay', 'live'])
+def test_development_gate_revises_and_reruns_the_whole_suite(tmp_path, evidence_route):
+    seen = []
+    package, _, trace = reviewed_case(tmp_path, premature_clearance=True,
+        development_suite=(suite(), FIXTURES / 'station-replay.json'), observe_request=seen.append,
+        methods_require_collection=False, evidence_route=evidence_route)
+
+    assert trace['status'] == 'ready_for_scientist'
+    assert review_candidate_workflow(package)['evidence_mode'] == evidence_route
+    before, after = [item['development_evaluation'] for item in trace['attempts']]
+    assert trace['attempts'][0]['review']['checks'][0]['disposition'] == 'satisfied'
+    assert [item['case'] for item in trace['attempts'][0]['review']['counterexamples']] == [1, 2]
+    assert [case['passed'] for case in before['cases']] == [False, False, True]
+    assert [item['code'] for item in before['cases'][1]['failures']] == ['unreached_evidence', 'stop_mismatch']
+    assert after['passed_cases'] == 3 and after['supports_clearance']
+    assert [case['rounds'] for case in after['cases'][:2]] == [2, 2]
+    candidate = tmp_path / 'candidate'
+    detail = json.loads((candidate / 'development-2' / 'case-2' / 'evaluation.json').read_text(encoding='utf-8'))
+    assert detail['checks'][0]['observations'][0]['value'] == 65
+    assert detail['checks'][0]['observations'][0]['citations'][0]['source_uri'] == 'https://station.example/conductance'
+    outgoing = '\n'.join(request.model_dump_json() for request in seen
+                         if request.request_id.startswith(('formulation-', 'methods-', 'critique-')))
+    assert 'unreached_evidence' in outgoing
+    assert 'https://station.example/conductance' not in outgoing
+    assert 'temperature 12 C' not in outgoing
+    assert '"value":65' not in outgoing
+    assert 'stop_mismatch' in outgoing
+    assert require_candidate_workflow_review(package, review_candidate_workflow(package)['digest'])
+
+
+def test_wrong_value_and_a_false_positive_block_clearance(tmp_path):
+    def wrong_extraction(request):
+        proposal = station_extraction(request)
+        if 'observations' in proposal:
+            row = proposal['observations'][0]
+            row['value_json'] = '999'
+            if row['entity_label'] == 'Station Pine':
+                proposal['observations'].append({**row, 'observation_id': 'pine-unreported',
+                    'attribute_id': 'conductance', 'unit': 'uS/cm'})
+        return proposal
+
+    package, _, trace = reviewed_case(tmp_path, revise=False, premature_clearance=True, methods_require_collection=False,
+        development_suite=(suite(), FIXTURES / 'station-replay.json'), extraction=wrong_extraction)
+    assert trace['status'] == 'blocked'
+    assert not trace['attempts'][0]['compiled']['blockers']
+    cases = trace['attempts'][0]['development_evaluation']['cases']
+    assert cases[0]['failures'] == [{'attribute': 'temperature', 'code': 'value_or_unit_mismatch'}]
+    assert cases[2]['failures'] == [{'attribute': 'conductance', 'code': 'expected_abstention'}]
+    with pytest.raises(ValueError):
+        require_candidate_workflow_review(package, review_candidate_workflow(package)['digest'])
+    with pytest.raises(ValidationError):
+        load_project_package(tmp_path / 'candidate' / 'candidate-attempt-1.json')
+
+
+def test_absent_evidence_does_not_pass_an_abstention_check(tmp_path):
+    cases = suite()
+    _, _, trace = reviewed_case(tmp_path, premature_clearance=True, development_suite=(
+        cases.model_copy(update={'cases': (*cases.cases[:2], cases.cases[2].model_copy(update={
+            'task': cases.cases[2].task.model_copy(update={'terminology': ('unreachable',)}),
+        }))}), FIXTURES / 'station-replay.json'), methods_require_collection=False)
+    evaluation = trace['attempts'][1]['development_evaluation']
+    assert evaluation['passed_cases'] == 2 and trace['status'] == 'blocked'
+    assert evaluation['cases'][2]['failures'] == [{'attribute': 'conductance', 'code': 'unreached_evidence'}]
+    assert evaluation['cases'][2]['reasoning_calls'] == 0
+
+
+def test_expected_citation_is_checked_locally_and_private_labels_are_not_forwarded(tmp_path):
+    cases = suite().model_dump(mode='json')
+    cases['cases'] = cases['cases'][:1]
+    checks = cases['cases'][0]['expectations']
+    checks[0]['citations'][0]['quote'] = 'private-reference-only-quote'
+    checks.append({**checks[0], 'attribute_id': 'private-reference-only-field', 'value': 906714})
+    seen = []
+    _, _, trace = reviewed_case(tmp_path, revise=False, premature_clearance=True, methods_require_collection=False,
+        development_suite=(DevelopmentSuite.model_validate_json(json.dumps(cases)), FIXTURES / 'station-replay.json'),
+        observe_request=seen.append)
+    assert trace['status'] == 'blocked'
+    assert trace['attempts'][0]['development_evaluation']['cases'][0]['failures'] == [
+        {'attribute': 'temperature', 'code': 'citation_mismatch'}, {'code': 'missing_workflow_field'}]
+    for request in seen:
+        assert 'private-reference-only' not in request.model_dump_json()
+        assert '906714' not in request.model_dump_json()
+
+
+def test_development_suite_rejects_other_partitions():
+    with pytest.raises(ValidationError):
+        DevelopmentSuite.model_validate({**suite().model_dump(), 'partition': 'holdout'})
+
+
+def test_development_replay_rejects_invalid_tables_before_running():
+    with pytest.raises(ValueError, match='searches table'):
+        validate_replay(b'{"searches":[]}')
+
+
+def test_new_failure_on_a_previously_passing_case_is_recorded_as_regression(tmp_path):
+    cases = suite()
+    _, _, trace = reviewed_case(tmp_path, premature_clearance=True, development_suite=(
+        cases.model_copy(update={'cases': (*cases.cases[:2], cases.cases[2].model_copy(update={
+            'accepted_stop_reasons': ('single_pass',),
+        }))}), FIXTURES / 'station-replay.json'), methods_require_collection=False)
+    evaluation = trace['attempts'][1]['development_evaluation']
+    assert trace['status'] == 'blocked'
+    assert evaluation['regressions'] == [3]
+    assert evaluation['cases'][2]['failures'] == [{'code': 'stop_mismatch'}]

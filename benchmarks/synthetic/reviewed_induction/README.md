@@ -26,3 +26,19 @@ Reproduce the integration cases on Windows PowerShell from the repository root w
 ```
 
 Pytest writes `candidate/induction-review.json` for the induction test and `synthetic-result.json` for the approved run. The optional methods-replay test uses a separate public-methods fixture. Neither replay demonstrates live search quality or independent scientific judgment.
+
+## Counterexample-guided induction
+
+The [labeled three-case suite](station-development-suite.json) exercises the first Cedar reading, a Cedar field available only after a targeted follow-up, and Pine, where the bulletin explicitly says conductance was never measured. Each evaluation uses independent runtime storage and the same [frozen replay evidence](station-replay.json).
+
+| Case | Initial draft | Revised draft |
+| --- | --- | --- |
+| Cedar temperature | Correct value and citation. Entity resolution still required human review. | Supported draft reading of `12 C` with its original citation. |
+| Cedar conductance and row quota | Single-pass discovery missed the second bulletin and ended without the required stop. | The controller searched for `Station Cedar conductance official report`, recovered `65 uS/cm`, and stopped at one complete row after two rounds. |
+| Pine conductance | Inspected the bulletin and produced no conductance value. | Preserved abstention and the incomplete row after the declared three-round limit. |
+
+The candidate improved from **1 of 3** to **3 of 3** cases. The initial evaluation used six replay provider requests and six reasoning calls across the cases. The revision used 15 requests and 10 reasoning calls. The reasoning responses were injected. The compiler, replay acquisition, bounded collection, persistence, validation, and development scoring ran through HIKARI. The [machine-readable result](counterexample-result.json) includes the actual query path and fragment ID. The final candidate became ready for scientist review.
+
+```powershell
+.venv/Scripts/python.exe -m pytest -q tests/initialization/test_counterexample_induction.py tests/workbench/test_guided_pilot_collection.py --basetemp tmp/counterexample-check
+```

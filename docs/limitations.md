@@ -2,6 +2,15 @@
 
 ## Implemented but intentionally narrow
 
+- Counterexample-guided induction scores up to three declared development cases per
+  draft using authorized replay evidence. The scorer covers exact scalar values,
+  units, citation text in a persisted fragment, draft validation, abstention
+  after the designated evidence reaches extraction, and optional stopping
+  conditions. It does not grade unlisted entity and attribute pairs, calibrated
+  uncertainty, or arbitrary artifact deliverables. The synthetic verification
+  uses injected reasoning. A matched development suite does not establish
+  independent scientific quality or live search performance.
+
 - Example coverage uses complete eligible pairs and up to two shared categorical
   input fields. Suggested axes use field names and observed diversity and can be
   revised in intake. Counts describe the submitted material. They do not estimate
