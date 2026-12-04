@@ -79,6 +79,7 @@ class IntakeInput(IntakeModel):
     desired_deliverables: tuple[Deliverable, ...] = Field(default=(), max_length=7)
     mode: OnboardingMode = OnboardingMode.OBJECTIVE_DRIVEN
     allow_live_evidence: bool = False
+    require_complete_rows: bool = False
     evidence_route: EvidenceRoute | None = None
     output_design: OutputDesign | None = None
     example_scope_fields: tuple[ScopeField, ...] | None = Field(default=None, max_length=2)

@@ -405,6 +405,7 @@ class Elicitation:
     def revise(
         self, session_id: str, *, objective: str, downstream_use: str, context: str,
         allow_live_evidence: bool | None = None, desired_deliverables: tuple[Deliverable, ...] | None = None,
+        require_complete_rows: bool | None = None,
         max_resources: int | None = None, max_reasoning_calls: int | None = None,
         max_feasibility_calls: int | None = None,
     ) -> IntakeSession:
@@ -421,6 +422,7 @@ class Elicitation:
         intent = IntakeInput.model_validate({
             **session.intent.model_dump(), "objective": objective, "downstream_use": downstream_use, "context": context,
             "allow_live_evidence": session.intent.allow_live_evidence if allow_live_evidence is None else allow_live_evidence,
+            "require_complete_rows": session.intent.require_complete_rows if require_complete_rows is None else require_complete_rows,
             "desired_deliverables": session.intent.desired_deliverables if desired_deliverables is None else desired_deliverables,
             "limits": limits,
         })

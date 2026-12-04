@@ -1,0 +1,6 @@
+{
+  "parameters": {},
+  "terminology": ["station"],
+  "row_target": 1,
+  "expected_stop_reason": "row_quota_reached"
+}

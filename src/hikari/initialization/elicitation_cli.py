@@ -10,15 +10,20 @@ from hikari.backends.base import ReasoningBackend
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
+from hikari.adaptation.ledger import KnowledgeLedger
 from hikari.initialization.elicitation import Elicitation, MAX_ARTIFACT_BYTES
 from hikari.initialization.elicitation_models import (
     IntakeInput, IntakeResource, IntakeSession, ProjectConventions, ScientistResponse,
 )
 from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, require_current_intake_for_approval
+from hikari.initialization.design_review import MAX_DESIGN_REVISIONS, DesignReviewOptions, methods_research_budget, methods_web_provider
+from hikari.initialization.design_replay import DesignReplayCase
+from hikari.initialization.domain_research import PublicResearchScope
 from hikari.initialization.exploration import explore_intake
+from hikari.initialization.service import InitializationOutcome
 from hikari.persistence.database import Database
-from hikari.projects.lifecycle import PackageLifecycleRegistry
-from hikari.projects.loader import load_project_package
+from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
+from hikari.projects.loader import load_project_package, package_digest
 from hikari.workbench.shared import codex_backend
 
 
@@ -52,6 +57,17 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
         if name == "build":
             command.add_argument("--project-name", required=True)
             command.add_argument("--output", required=True, type=Path)
+            command.add_argument("--max-design-revisions", type=int, choices=range(MAX_DESIGN_REVISIONS + 1),
+                                 default=MAX_DESIGN_REVISIONS)
+            methods = command.add_mutually_exclusive_group()
+            methods.add_argument("--methods-replay", type=Path)
+            methods.add_argument("--authorize-methods-web", action="store_true")
+            methods.add_argument("--single-pass", action="store_true", help="Reproduce the legacy induction treatment.")
+            command.add_argument("--design-case", type=Path, help="Optional bounded, development-only replay task.")
+            command.add_argument("--design-corpus", type=Path, help="Replay corpus authorized for this design rehearsal.")
+            command.add_argument("--research-scope", type=Path, help="Public topic, requested fields, domains and optional locales.")
+            command.add_argument("--refresh-research-from", type=Path, metavar="APPROVED_BUILD_DIRECTORY",
+                                 help="Version regional research from an approved workflow without rebuilding its methodology.")
         if name == "explore":
             command.add_argument("--query", required=True)
             source = command.add_mutually_exclusive_group(required=True)
@@ -143,6 +159,7 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
         session = engine.revise(args.session_id, objective=metadata.objective,
                                 downstream_use=metadata.downstream_use, context=metadata.context,
                                 allow_live_evidence=metadata.allow_live_evidence,
+                                require_complete_rows=metadata.require_complete_rows,
                                 desired_deliverables=metadata.desired_deliverables)
     elif command == "brief":
         return engine.brief(
@@ -151,13 +168,48 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
     elif command == "build":
         if backend is None or not args.authorize_external_transfer:
             raise ValueError("Explicitly authorize the reasoning provider before building.")
+        if bool(args.design_case) != bool(args.design_corpus) or (args.single_pass and args.design_case):
+            raise ValueError("Design rehearsal requires both --design-case and --design-corpus and the reviewed induction path.")
+        replay = (DesignReplayCase.model_validate_json(args.design_case.read_text(encoding="utf-8-sig")), args.design_corpus
+                  ) if args.design_case else None
+        cache = args.output.parent / (args.output.name + "-methods-cache")
+        scope = PublicResearchScope.model_validate_json(args.research_scope.read_text(encoding="utf-8-sig")) if args.research_scope else None
+        if scope is not None and not (args.authorize_methods_web or args.methods_replay):
+            raise ValueError("Supply a frozen methods replay or explicitly authorize public web research for this scope.")
+        refresh = None
+        if args.refresh_research_from:
+            if scope is None or replay is not None or args.single_pass:
+                raise ValueError("A research refresh needs a public scope and a research provider.")
+            source_directory = args.refresh_research_from
+            prior = load_project_package(source_directory / "project-package.json")
+            registry = PackageLifecycleRegistry(Database(args.workspace.resolve() / "lifecycle.sqlite3"))
+            digest = package_digest(prior)
+            try:
+                descriptor = registry.describe(digest)
+            except KeyError as exc:
+                raise ValueError("Approve the source workflow in this workspace before refreshing its research.") from exc
+            if descriptor.state not in {PackageState.APPROVED_SUPERVISED, PackageState.APPROVED_PILOT}:
+                raise ValueError("Approve the source workflow in this workspace before refreshing its research.")
+            refresh = InitializationOutcome(mode=engine.load(args.session_id).intent.mode, package=registry.load(digest),
+                ledger=KnowledgeLedger.model_validate_json((source_directory / "knowledge-ledger.json").read_text(encoding="utf-8-sig")))
+        provider = None
+        if args.authorize_methods_web:
+            provider = methods_web_provider(cache, scope)
+        elif args.methods_replay is not None:
+            provider = ReplayAcquisitionProvider(args.methods_replay, cache_root=cache,
+                budget=methods_research_budget(scope))
         outcome, _ = build_guided_workflow(
             engine, args.session_id, project_name=args.project_name, authorized=args.authorize_external_transfer,
             acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions, output=args.output, backend=backend,
+            design_review_options=None if args.single_pass else DesignReviewOptions(max_revisions=args.max_design_revisions),
+            research_provider=provider, design_replay=replay, research_scope=scope, refresh_parent=refresh,
         )
+        if refresh is not None:
+            registry.register(outcome.package, parent_digest=outcome.parent_package_digest)
         return {
             "package": str(args.output / "project-package.json"), "version": outcome.package.package_version,
             "workflow_review": str(args.output / "candidate-workflow-review.json"),
+            **({"induction_review": str(args.output / "induction-review.json")} if not args.single_pass else {}),
         }
     elif command == "history":
         return engine.history(args.session_id)

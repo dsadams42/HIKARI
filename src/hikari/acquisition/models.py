@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, field_validator
 
 
 class AcquisitionModel(BaseModel):
@@ -32,12 +32,13 @@ class SearchRequest(AcquisitionModel):
     source_types: tuple[str, ...] = ("web",)
     parameters: dict[str, Any] = Field(default_factory=dict)
     terminology_seeds: tuple[str, ...] = Field(default=(), max_length=12)
+    publisher_domains: tuple[Annotated[str, StringConstraints(max_length=253,
+        pattern=r"^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$")], ...] = Field(default=(), max_length=16)
 
     def cache_parameters(self) -> dict[str, Any]:
         """Retain the cache identity of an ordinary search."""
-        return self.model_dump(
-            mode="json", exclude=None if self.terminology_seeds else {"terminology_seeds"},
-        )
+        optional = {"terminology_seeds", "publisher_domains"}
+        return self.model_dump(mode="json", exclude={field for field in optional if not getattr(self, field)})
 
     @field_validator("terminology_seeds")
     @classmethod

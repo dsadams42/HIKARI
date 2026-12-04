@@ -122,7 +122,7 @@ def reconcile_unplanned_calculations(package: ProjectPackage, proposal: Proposed
     })
 
 
-def review_candidate_workflow(package: ProjectPackage) -> dict[str, Any] | None:
+def review_candidate_workflow(package: ProjectPackage, *, for_induction: bool = False) -> dict[str, Any] | None:
     """Reassess the induced package using a compile-only preview, with no scientific execution."""
     intent = package.extensions.get("scientific_intent", {})
     proposal_data = intent.get("pre_induction_proposal")
@@ -178,6 +178,8 @@ def review_candidate_workflow(package: ProjectPackage) -> dict[str, Any] | None:
         edge for edge in actual_links if set(edge) <= planned_capabilities
     } - planned_links)
     errors = list(compilation.report.errors)
+    if intent.get("require_complete_rows") and package.collection_policy is None:
+        errors.append("The scientist requires complete-row discovery. No typed collection policy compiled.")
     errors.extend(f"{gap.capability_id}: {gap.reason}" for gap in compilation.report.capability_gaps)
     errors.extend(f"{gap.requirement} {gap.reason}" for gap in package.capability_gaps)
     if (planned_capabilities | compiled_capabilities) & _CALCULATION_STEPS and not package.declarative_rules:
@@ -237,8 +239,39 @@ def review_candidate_workflow(package: ProjectPackage) -> dict[str, Any] | None:
             or (validation_policy and (validation_policy.quote_requirements or validation_policy.applicability_requirements))
             or package.language_policy is not None
             or package.search_probe_policy is not None or package.location_resolution_policy is not None
+            or package.regional_discovery_policy is not None
         ),
     }
+    if package.collection_policy is not None:
+        payload["collection_policy"] = package.collection_policy.model_dump(mode="json")
+        payload["collection_execution"] = {
+            "controller": "complete_row_collection",
+            "task_controls": ["complete_row_target", "max_rounds", "max_acquisition_requests"],
+            "counting": "Distinct entities with evidence for all required columns.",
+            "follow_up": "Search for missing required attributes on known entities, or broaden discovery to meet the row quota.",
+            "stop_conditions": ["row quota reached", "search exhausted", "budget exhausted", "unresolved entity identity"],
+        }
+        payload["requires_acknowledgement"] = True
+    if for_induction or "induction_design_review" in package.extensions:
+        payload["execution_policies"] = {
+            key: getattr(package, key).model_dump(mode="json") for key in (
+                "coverage_objective", "search_probe_policy", "language_policy", "location_resolution_policy",
+                "regional_discovery_policy",
+            ) if getattr(package, key) is not None
+        }
+        payload["output_schema"] = package.output_schema
+    if (design_review := package.extensions.get("induction_design_review")) is not None:
+        from hikari.initialization.design_review import review_binding
+
+        payload["requires_acknowledgement"] = True
+        payload["induction_design_review"] = design_review
+        if not isinstance(design_review, dict) or design_review.get("reviewed_package_digest") != review_binding(package):
+            payload["blockers"].append("The induction review is stale. Review the revised package before approval.")
+        elif design_review.get("status") != "ready_for_scientist":
+            payload["blockers"].append("The induction review still has unresolved findings.")
+            payload["blockers"].extend(design_review.get("research_blockers", ()))
+        if payload["blockers"]:
+            payload["status"] = "blocked"
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     return {**payload, "digest": hashlib.sha256(encoded).hexdigest()}
 
@@ -366,6 +399,8 @@ def feasibility_basis(session: IntakeSession) -> str:
     for optional in ("example_scope_fields", "evidence_route", "output_design"):
         if state["intent"].get(optional) is None:
             state["intent"].pop(optional, None)
+    if not state["intent"].get("require_complete_rows"):
+        state["intent"].pop("require_complete_rows", None)
     if state["assessment"] is not None:
         for optional in ("evidence_route_proposal", "output_design_proposal", "material_readback"):
             if state["assessment"].get(optional) is None:
@@ -390,6 +425,9 @@ def verify_workflow_plan(
 
     def finding(kind: FindingKind, message: str, *, blocking: bool = True, step_id: str | None = None) -> None:
         findings.append(FeasibilityFinding(kind=kind, message=message, blocking=blocking, step_id=step_id))
+
+    if session.intent.require_complete_rows and proposal.evidence_mode == "local":
+        finding("missing_input", "Complete-row follow-up requires a discovery route. Choose replay or web search.")
 
     route = session.planned_evidence_route
     if route is not None and route != proposal.evidence_mode:

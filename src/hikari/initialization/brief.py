@@ -201,6 +201,7 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
         "acceptance_checks": [_redact_text(item) for item in brief.assessment.acceptance_checks],
         "completion_criteria": [_redact_text(item) for item in brief.assessment.completion_criteria],
         "evidence_modes": list(brief.evidence_access_defaults),
+        **({"require_complete_rows": True} if brief.intent.require_complete_rows else {}),
         "pilot_only": any(item.requires_bounded_pilot for item in brief.unresolved),
         "blocking_before_pilot": [
             item.issue_id for item in brief.unresolved

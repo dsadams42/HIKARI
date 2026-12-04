@@ -76,7 +76,7 @@ def test_codex_web_builds_bounded_search_command_and_parses_metadata(
             timeout_seconds=60,
             external_transfer_authorized=True,
             backend_version="codex-cli-test",
-            allowed_domains=("usgs.gov",),
+            allowed_domains=("usgs.gov", "nist.gov"),
         ),
         cache_root=tmp_path / "cache",
         budget=AcquisitionBudget(max_requests=1, max_results=2, max_bytes=10_000),
@@ -88,6 +88,7 @@ def test_codex_web_builds_bounded_search_command_and_parses_metadata(
             request_id="codex-search-001",
             query="site:usgs.gov public geospatial dataset",
             limit=2,
+            publisher_domains=("usgs.gov",),
         )
     )
 
@@ -104,7 +105,10 @@ def test_codex_web_builds_bounded_search_command_and_parses_metadata(
     assert observed["schema"]["additionalProperties"] is False  # type: ignore[index]
     assert response.provider == "codex-web"
     assert response.candidates[0].uri.startswith("https://www.usgs.gov/")
+    assert '"allowed_domains": ["usgs.gov"]' in observed["prompt"]
+    assert '"nist.gov"' not in observed["prompt"]
     event = provider.cache.events()[0]
+    assert event.request_parameters["publisher_domains"] == ["usgs.gov"]
     assert event.provider_metadata["usage"]["input_tokens"] == 20
     assert event.provider_metadata["web_search_events"][0]["query"].startswith(
         "site:usgs.gov"

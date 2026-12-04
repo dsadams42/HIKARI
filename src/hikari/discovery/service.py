@@ -63,6 +63,7 @@ class DiscoveryObjective(DiscoveryModel):
     temporal_constraints: tuple[str, ...] = ()
     preferred_source_categories: tuple[str, ...] = ()
     preferred_domains: tuple[str, ...] = ()
+    regional_terms: tuple[str, ...] = ()
     required_attributes: tuple[str, ...] = ()
     derivation_needs: tuple[DerivationComponentNeed, ...] = ()
     spatial_target: SpatialDiscoveryTarget | None = None
@@ -181,6 +182,14 @@ class ScientificDiscoveryService:
             if probe_policy is None
             else self._probe_queries(objective, probe_policy, prior_probes)
         )
+        regional_query = ""
+        if objective.regional_terms:
+            target = objective.entity_target
+            identity = (target.label, *objective.terminology) if target is not None else ()
+            regional_query = " ".join(dict.fromkeys((*identity, *objective.regional_terms,
+                *self._geography(objective), *objective.temporal_constraints)))
+            if len(regional_query) <= 500:
+                queries = tuple(dict.fromkeys((regional_query, *queries)))
         if avoid_repeat:
             attempted = {normalized_text(item.query) for item in prior_probes}
             queries = tuple(query for query in queries if normalized_text(query) not in attempted)
@@ -209,7 +218,7 @@ class ScientificDiscoveryService:
         unique: dict[str, RankedSource] = {}
         duplicates: set[str] = set()
         seen_uris = set(prior_acquired_uris) if probe_policy is not None or avoid_repeat else set()
-        queued = [(query, ()) for query in queries]
+        queued = [(query, objective.regional_terms if query == regional_query else ()) for query in queries]
         known_queries = {normalized_text(query) for query in queries}
         known_queries.update(normalized_text(item.query) for item in prior_probes)
         for index in range(1, max_queries + 1):

@@ -1,0 +1,286 @@
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from hikari.backends.mock import MockReasoningBackend
+from hikari.initialization.design_review import DesignReviewOptions
+from hikari.initialization.elicitation import Elicitation, IntakeInput
+from hikari.initialization.guided import build_guided_workflow
+from hikari.initialization.workflow_feasibility import require_candidate_workflow_review, review_candidate_workflow
+from test_workflow_feasibility import assessment, plan, step
+
+FIXTURES = Path(__file__).resolve().parents[2] / 'benchmarks' / 'synthetic' / 'reviewed_induction'
+
+
+def station_extraction(request):
+    if request.request_id.startswith('semantic-validation-'):
+        return {'supported': True, 'outcome': 'supported', 'reasons': ['Fixture contains the scoped value.'],
+                'qualifiers_preserved': True, 'misleading': False}
+    assert 'induction_design_review' not in request.project_knowledge['extensions']
+    fragment = request.context['evidence_fragments'][0]
+    field, value, unit = (('conductance', '65', 'uS/cm') if 'conductance' in fragment['content']
+                          else ('temperature', '12', 'C'))
+    return {'observations': [{
+        'observation_id': f'cedar-{field}', 'entity_id': 'station-cedar', 'entity_label': 'Station Cedar',
+        'entity_type': 'station', 'attribute_id': field, 'value_json': value, 'unit': unit,
+        'missing_reason': '', 'conflict_group': '', 'geographic_context_json': '',
+        'evidence_fragment_ids': [fragment['fragment_id']],
+    }]}
+
+
+def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, design_backend=None,
+                  methods_provider=None, design_replay=None, objective_text=None, premature_clearance=False,
+                  confirm_fields=False, review_options=None, unresolved_across_revisions=False):
+    calls = []
+
+    def respond(request):
+        identifier = request.request_id
+        if '-feasibility-' in identifier:
+            return plan(
+                step('discover', 'information_discovery'), step('fetch', 'information_acquisition', 'discover'),
+                step('parse', 'document_parsing', 'fetch'), step('read', 'evidence_extraction', 'parse'),
+                evidence_mode='replay',
+            )
+        if identifier.startswith('methods-'):
+            calls.append('research')
+            assert 'feasibility' not in request.context['brief']
+            assert 'candidate' not in request.context and not request.available_tools
+            return {'summary': 'Use bounded collection keyed by station and required field.',
+                'domain_summary': 'Use instrument readings from dated station reports.', 'geographic_search': 'not_material',
+                'collection_requirement': 'single_pass_or_unspecified' if unchanged else 'complete_rows', 'modules': [{
+                'module_id': 'complete-records', 'purpose': 'Complete cited station rows.',
+                'capabilities': ['coverage_assessment', 'information_discovery'],
+                'inputs': ['Station report', 'Required fields'], 'outputs': ['Complete rows'],
+                'failure_behavior': 'Report a shortfall after bounded searches.',
+                'source_ids': [item['source_id'] for item in request.context['methods_sources']['sources']],
+                'checks': [{'check_id': 'follow-up', 'scenario': 'First source omits conductance.',
+                            'expected': 'Search for the missing field on the discovered station.'}],
+            }]}
+        if identifier.startswith('critique-'):
+            calls.append('review')
+            assert not request.available_tools and request.prior_reasoning_state is None
+            assert any(step['capability_id'] == 'evidence_extraction' for step in request.context['compiled']['operations'])
+            policy = request.context['compiled'].get('collection_policy')
+            if design_replay:
+                assert request.context['development_rehearsal']['stop_reason'] == ('row_quota_reached' if policy else 'single_pass')
+                assert 'fixture:replay' in request.context['available_references']
+            return {'checks': [{'check_id': 'invented' if invalid else 'follow-up',
+                'disposition': 'satisfied' if (policy or premature_clearance) and not unresolved_across_revisions else 'revision',
+                'reason': 'Complete-row collection is configured.' if policy else 'The draft can stop after one search.',
+                'references': ['fixture:replay'] if design_replay else ['policy:collection'] if policy else ['graph:compiled'],
+            }]}
+        if identifier.startswith('formulation-'):
+            calls.append('design')
+            methods = request.context['reviewed_induction']
+            assert methods['methods']['modules'][0]['module_id'] == 'complete-records'
+            if methods['previous_review']:
+                assert methods['previous_review']['checks'][0]['disposition'] == 'revision'
+            return {
+                'formulation': {
+                    'project_summary': 'Collect water-quality measurements.',
+                    'scientific_objectives': ['Collect cited readings.'],
+                    'target_entities': [{'entity_type': 'station',
+                        'description': f'Monitoring station. Draft {calls.count("design")}.'
+                        if unresolved_across_revisions else 'Monitoring station.'}],
+                    'attributes': [{'attribute_id': item, 'description': item, 'json_type': 'number', 'required': True}
+                                   for item in ('temperature', 'conductance')],
+                    'evidence_requirements': ['Cite each reported measurement.'],
+                    'source_categories': ['Station field reports'], 'search_terminology': ['station'],
+                    'validation_requirements': ['Check measurement scope against the source.'],
+                    'methodology_alternatives': [{'alternative_id': 'direct', 'description': 'Use cited readings.',
+                                                  'tradeoffs': ['Limited by reported evidence.']},
+                                                 {'alternative_id': 'abstain', 'description': 'Report missing values.',
+                                                  'tradeoffs': ['Lower row coverage.']}],
+                    'required_capabilities': ['evidence_extraction', 'entity_resolution'],
+                },
+                'collection_policy': {'max_rounds': 3, 'max_requests': 8} if methods['previous_review'] and not unchanged else None,
+            }
+        if identifier.startswith(('extract-', 'semantic-validation-')):
+            return station_extraction(request)
+        return assessment()
+
+    backend = MockReasoningBackend(respond)
+    engine = Elicitation(tmp_path / 'intake', backend)
+    session = engine.start(IntakeInput(project_id='stations', workflow_id='readings',
+        objective=objective_text or 'Collect complete temperature and conductance rows from station reports.'))
+    session = engine.advance(session.session_id, authorized=True)
+    if confirm_fields:
+        from hikari.projects.output_design import OutputDesign
+
+        session = engine.confirm_output_design(session.session_id, OutputDesign.model_validate({
+            'entity_id_column': 'station_id', 'fields': [
+                {'name': field, 'data_type': 'number', 'include_source': True, 'required': True}
+                for field in ('temperature', 'conductance')],
+        }), revision=session.revision)
+    session = engine.set_evidence_route(session.session_id, 'replay', revision=session.revision)
+    session = engine.assess_feasibility(session.session_id, authorized=True)
+    output = tmp_path / 'candidate'
+    outcome, _ = build_guided_workflow(
+        engine, session.session_id, project_name='Synthetic stations', authorized=True,
+        acknowledge_pilot_assumptions=False, output=output, backend=design_backend or backend,
+        design_review_options=review_options if review_options is not None else {'max_revisions': int(revise)},
+        research_provider=methods_provider,
+        design_replay=design_replay,
+    )
+    return outcome.package, calls, json.loads((output / 'induction-review.json').read_text(encoding='utf-8'))
+
+
+def test_review_defaults_to_five_revisions_and_stops_after_six_drafts(tmp_path):
+    with pytest.raises(ValidationError):
+        DesignReviewOptions(max_revisions=6)
+    _, calls, trace = reviewed_case(tmp_path, review_options=DesignReviewOptions(), unresolved_across_revisions=True)
+    assert trace['max_revisions'] == 5
+    assert len(trace['attempts']) == calls.count('design') == calls.count('review') == 6
+    assert trace['status'] == 'blocked' and trace['stop_reason'] == 'revision_limit'
+
+
+def test_research_precedes_design_and_review_revises_the_compiled_candidate(tmp_path):
+    package, calls, trace = reviewed_case(tmp_path)
+    assert calls == ['research', 'design', 'review', 'design', 'review']
+    assert trace['status'] == 'ready_for_scientist'
+    assert [item['compiled']['collection_policy'] is not None for item in trace['attempts']] == [False, True]
+    review = review_candidate_workflow(package)
+    assert require_candidate_workflow_review(package, review['digest'])
+    changed = package.model_copy(update={'objective': 'An unrelated objective.'})
+    with pytest.raises(ValueError, match='stale'):
+        require_candidate_workflow_review(changed, review_candidate_workflow(changed)['digest'])
+
+
+def test_replayed_methods_research_captures_retrieval_and_keeps_queries_public(tmp_path):
+    from hikari.acquisition.models import AcquisitionBudget
+    from hikari.acquisition.replay import ReplayAcquisitionProvider
+
+    provider = ReplayAcquisitionProvider(FIXTURES / 'methods-replay.json', cache_root=tmp_path / 'methods-cache',
+                                         budget=AcquisitionBudget(max_requests=4, max_results=6, max_bytes=65536))
+    _, _, trace = reviewed_case(tmp_path, methods_provider=provider)
+    sources = trace['research']['sources']
+    assert sources[0]['status'] == 'retrieved' and len(sources[0]['content_sha256']) == 64
+    assert trace['methods']['modules'][0]['source_ids'] == [sources[0]['source_id']]
+    assert all('station' not in row['query'] for row in trace['research']['searches'])
+    assert provider.budget.requests == 3
+
+
+def test_induction_rehearses_each_draft_and_exposes_real_results_to_critique(tmp_path):
+    from hikari.initialization.design_replay import DesignReplayCase
+
+    _, _, trace = reviewed_case(tmp_path, design_replay=(DesignReplayCase(
+        terminology=('station',), expected_stop_reason='row_quota_reached'), FIXTURES / 'station-replay.json'))
+    assert trace['status'] == 'ready_for_scientist'
+    before, after = [item['rehearsal'] for item in trace['attempts']]
+    assert before['stop_reason'] == 'single_pass' and not before['matches_expectation']
+    assert [value['attribute'] for value in before['draft_observations']] == ['temperature']
+    assert after['stop_reason'] == 'row_quota_reached' and after['matches_expectation']
+    assert after['complete_rows'] == 1 and len(after['rounds']) == 2
+
+
+def test_method_requirement_blocks_a_positive_review_without_a_compiled_policy(tmp_path):
+    package, _, trace = reviewed_case(tmp_path, revise=False, premature_clearance=True)
+    assert trace['attempts'][0]['review']['checks'][0]['disposition'] == 'satisfied'
+    assert 'no typed collection policy compiled' in trace['attempts'][0]['compiled']['blockers'][0]
+    assert review_candidate_workflow(package)['status'] == 'blocked'
+
+
+def test_provisional_design_can_rehearse_with_bounded_replay_pilot_controls(tmp_path):
+    from hikari.initialization.design_replay import DesignReplayCase, rehearse_design
+    from hikari.projects.loader import load_project_package
+
+    reviewed_case(tmp_path)
+    package = load_project_package(tmp_path / 'candidate' / 'candidate-attempt-2.json')
+    package = package.model_copy(update={'extensions': {**package.extensions, 'scientific_intent': {
+        **package.extensions['scientific_intent'], 'pilot_only': True,
+    }}})
+    report = rehearse_design(package, DesignReplayCase(terminology=('station',), expected_stop_reason='pilot_target_reached'),
+        FIXTURES / 'station-replay.json', output=tmp_path / 'provisional', backend=MockReasoningBackend(station_extraction))
+    assert report['matches_expectation'] and report['complete_rows'] == 1 and len(report['rounds']) == 2
+
+
+def test_replay_preflight_missing_task_variable_spends_no_acquisition(tmp_path):
+    from hikari.initialization.design_replay import DesignReplayCase, rehearse_design
+    from hikari.projects.models import TaskVariable
+
+    package, _, _ = reviewed_case(tmp_path)
+    package = package.model_copy(update={'task_variables': (TaskVariable(variable_id='period', input_path='period',
+        description='The study period.', data_type='string', required=True),)})
+    report = rehearse_design(package, DesignReplayCase(terminology=('station',)), FIXTURES / 'station-replay.json',
+        output=tmp_path / 'missing-parameter', backend=MockReasoningBackend(station_extraction))
+    assert report['provider_requests'] == 0 and not report['supports_clearance']
+    assert 'Missing required task variable: period' in report['diagnostic']
+
+
+@pytest.mark.parametrize(('options', 'stop'), [({'revise': False}, 'revision_limit'),
+                                               ({'invalid': True}, 'invalid_critique'),
+                                               ({'unchanged': True}, 'unchanged_candidate')])
+def test_exhausted_or_invalid_review_blocks_scientific_approval(tmp_path, options, stop):
+    package, _, trace = reviewed_case(tmp_path, **options)
+    assert trace['stop_reason'] == stop
+    with pytest.raises(ValueError, match='review'):
+        require_candidate_workflow_review(package, review_candidate_workflow(package)['digest'])
+
+
+def test_approved_induction_uses_targeted_replay_and_enforces_complete_row_policy(tmp_path):
+    from hikari.acquisition.models import AcquisitionBudget
+    from hikari.acquisition.replay import ReplayAcquisitionProvider
+    from hikari.application.services import ResearchApplication
+    from hikari.collection.models import CollectionBudget
+    from hikari.collection.service import CollectionCoordinator
+    from hikari.compiler.models import ExecutionApproval, ScientificTask
+    from hikari.discovery.service import DiscoveryObjective
+    from hikari.initialization.guided import approve_workflow_candidate
+    from hikari.persistence.database import Database
+    from hikari.projects.lifecycle import PackageLifecycleRegistry
+
+    package, _, trace = reviewed_case(tmp_path)
+    registry = PackageLifecycleRegistry(Database(tmp_path / 'lifecycle.sqlite3'))
+    review = review_candidate_workflow(package)
+    approve_workflow_candidate(registry, package, actor='synthetic-scientist',
+        rationale='Confirm both required fields and collection limits.', workflow_review_digest=review['digest'])
+    first = 'https://station.example/temperature'
+    second = 'https://station.example/conductance'
+    corpus = FIXTURES / 'station-replay.json'
+
+    app = ResearchApplication(tmp_path / 'execution', extraction_backend=MockReasoningBackend(station_extraction),
+                              lifecycle_registry=registry)
+    provider = ReplayAcquisitionProvider(corpus, cache_root=tmp_path / 'replay-cache',
+                                         budget=AcquisitionBudget(max_requests=8, max_results=20, max_bytes=32000))
+    task = ScientificTask(task_id='cedar-survey', objective=package.objective, parameters={})
+    objective = DiscoveryObjective(scientific_need=task.objective, terminology=('station',))
+    with pytest.raises(ValueError, match='complete-row collection'):
+        app.execute_discovery(package, task, provider=provider, objective=objective,
+                              run_id='one-shot', approval=ExecutionApproval.APPROVED)
+    coordinator = CollectionCoordinator(app)
+    with pytest.raises(ValueError, match='reviewed complete-row collection round and request limits'):
+        coordinator.start(package, task, provider=provider, objective=objective, collection_id='too-many-rounds',
+            approval=ExecutionApproval.APPROVED, budget=CollectionBudget(max_rounds=4, max_follow_up_objectives=3,
+              max_reasoning_calls=6, max_tool_calls=0, max_acquisition_requests=8), row_quota=1)
+    result = coordinator.start(package, task, provider=provider, objective=objective, collection_id='cedar-survey',
+        approval=ExecutionApproval.APPROVED, budget=CollectionBudget(max_rounds=3, max_follow_up_objectives=3, max_reasoning_calls=6,
+          max_tool_calls=0, max_acquisition_requests=8), row_quota=1)
+    assert result.stop_reason == 'row_quota_reached'
+    assert result.row_quota_progress.complete_rows == 1
+    assert len(result.rounds) == 2
+    assert result.rounds[1].queries[0] == 'Station Cedar conductance official report'
+    assert [item.acquired_source_uris for item in result.rounds] == [(first,), (second,)]
+    assert all(item.artifact_ids for item in result.rounds)
+    observations = []
+    for item in result.rounds:
+        for observation_id in item.observation_ids:
+            lineage = app.repository.reconstruct_lineage(observation_id)
+            assert lineage.evidence_fragment_ids and lineage.artifact_ids
+            assert app.review.status(observation_id).value == 'draft'
+            app.review.accept(observation_id, reviewer_id='synthetic-scientist', rationale='Checked the source report.')
+            observation = app.repository.get_observation(observation_id)
+            observations.append({'attribute': observation.attribute_id, 'value': observation.value, 'unit': observation.unit,
+                'observation_id': observation_id, 'evidence_fragment_ids': lineage.evidence_fragment_ids,
+                'artifact_ids': lineage.artifact_ids, 'review_status': app.review.status(observation_id).value})
+    (tmp_path / 'synthetic-result.json').write_text(json.dumps({
+        'reasoning_backend': trace['research_call']['backend'], 'stop_reason': result.stop_reason,
+        'complete_rows': result.row_quota_progress.complete_rows, 'acquisition_requests': result.acquisition_requests,
+        'rounds': [{'queries': item.queries, 'sources': item.acquired_source_uris,
+                    'follow_up_gaps': [gap.model_dump(mode='json') for gap in item.coverage_report.gaps]}
+                   for item in result.rounds],
+        'induction': {'status': trace['status'], 'policy_after_revision': review['collection_policy'],
+                      'draft_checks': [item['review']['checks'] for item in trace['attempts']]},
+        'observations': observations,
+    }, indent=2), encoding='utf-8')

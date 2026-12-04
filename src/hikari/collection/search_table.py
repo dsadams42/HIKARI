@@ -178,6 +178,10 @@ def build_search_table(
     objective: CoverageObjective, columns: tuple[str, ...], records: tuple[CoverageRecord, ...],
     observations: dict[str, Observation], *, attempted: frozenset[tuple[str, str]] = frozenset(),
 ) -> SearchTable:
+    records = tuple(record for record in records if (
+        (not objective.required_geographic_units or record.geographic_unit in objective.required_geographic_units)
+        and (not objective.required_temporal_periods or record.temporal_period in objective.required_temporal_periods)
+    ))
     by_pair: dict[tuple[str, str], list[CoverageRecord]] = defaultdict(list)
     identities: dict[str, EntityDiscoveryTarget] = {}
     for record in records:
@@ -230,6 +234,12 @@ def build_search_table(
             )
         alternative = min(alternatives, key=lambda fields: sum(cells[field].status != "supported" for field in fields))
         required = set(objective.required_attributes) | set(alternative)
+        supported_fields = [field for field in required if cells[field].status == "supported"]
+        scopes = {(item.geographic_unit, item.temporal_period) for field in supported_fields
+                  for item in by_pair[(entity_id, field)] if item.observation_id in cells[field].supporting_observation_ids}
+        if len(scopes) > 1:
+            for field in supported_fields:
+                cells[field] = cells[field].model_copy(update={"status": "conflicting", "value": None, "unit": None})
         identity = identities.get(entity_id)
         rows.append(SearchRow(
             entity_id=entity_id, label=identity.label if identity else entity_id, identity=identity,

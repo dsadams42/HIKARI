@@ -1,5 +1,14 @@
 # HIKARI Development Log
 
+## 2026-12-03 — Reviewed scientific induction
+
+- Added task-specific methods and domain research before drafting. Regional discovery compares frozen generic and local-language query arms under equal budgets. Cited support for exact requested fields survives deduplication and is shown to the critic and scientist.
+- Compiled reviewed regional search profiles into initial discovery and named-entity follow-up. A CLI research-only refresh retains the parent method and requires approval of the new package. The [synthetic comparison](../benchmarks/synthetic/task_specific_research/README.md) records two executed regional bindings and an abstention on an unresearched country.
+- Added independent methods research, module acceptance sheets, critique of compiled candidates, and bounded revisions to guided workflow building. Added optional fixed public methods search and isolated developmental replay per candidate.
+- Made complete-row discovery an executable policy that controls the existing collection coordinator. The scientist reviews the compiled workflow, revision findings, and pending checks before approval.
+- Added a synthetic Station Cedar case that preserves the initial insufficient draft, targeted follow-up in the revised replay, and a subsequent scientific review action. See the [synthetic evidence](../benchmarks/synthetic/reviewed_induction/README.md).
+- Raised the guided build limit to five revisions after the initial draft. A synthetic regression verifies that a consistently unresolved critique stops at six drafts and leaves the candidate blocked.
+
 ## 2026-12-03 — Guided pilot approval and bounded follow-up
 
 - Made the guided capability selection catalog explicit and kept analyst review in the compiler's built-in controls. Retained unavailable scientific requirements as blocking findings.

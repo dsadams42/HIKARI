@@ -1,0 +1,644 @@
+{
+  "status": "ready_for_scientist",
+  "attempts": [
+    {
+      "number": 1,
+      "designer_calls": [
+        {
+          "backend": "mock",
+          "backend_version": "deterministic-v1",
+          "status": "succeeded",
+          "usage": {
+            "input_tokens": null,
+            "cached_input_tokens": null,
+            "output_tokens": null,
+            "reasoning_calls": 1
+          },
+          "errors": []
+        }
+      ],
+      "compiled": {
+        "package_digest": "646feec6aa0298de91a6028ab5fc4f345a64b04d67401c9d5f9a17456bf6489d",
+        "preliminary_feasibility_digest": "7bcfce474e42f76df36d932f73a6091bbc157449e922d6f596b70a18873b8c7b",
+        "status": "blocked",
+        "evidence_mode": "replay",
+        "required_evidence": "Bounded replay corpus",
+        "task_inputs": [],
+        "placeholder_input_paths": [],
+        "output_fields": [
+          "conductance",
+          "temperature"
+        ],
+        "deliverables": [
+          "observations"
+        ],
+        "operations": [
+          {
+            "operation_id": "task-binding",
+            "capability_id": "task_binding",
+            "depends_on": [],
+            "kind": "system",
+            "purpose": "Validate the task parameters.",
+            "inputs": [
+              "task_parameters"
+            ],
+            "outputs": [
+              "bound_task_parameters"
+            ]
+          },
+          {
+            "operation_id": "evidence-extraction",
+            "capability_id": "evidence_extraction",
+            "depends_on": [
+              "task-binding"
+            ],
+            "kind": "capability",
+            "purpose": "Produce structured candidate observations from supplied evidence.",
+            "inputs": [
+              "evidence_bundle"
+            ],
+            "outputs": [
+              "observations"
+            ]
+          },
+          {
+            "operation_id": "entity-resolution",
+            "capability_id": "entity_resolution",
+            "depends_on": [
+              "evidence-extraction"
+            ],
+            "kind": "capability",
+            "purpose": "Resolve entity identity without unsupported conflation.",
+            "inputs": [
+              "observations"
+            ],
+            "outputs": [
+              "observations"
+            ]
+          },
+          {
+            "operation_id": "scientific-validation",
+            "capability_id": "scientific_validation",
+            "depends_on": [
+              "entity-resolution"
+            ],
+            "kind": "capability",
+            "purpose": "Assess semantic evidence support and project scientific policy.",
+            "inputs": [
+              "observations"
+            ],
+            "outputs": [
+              "observations"
+            ]
+          },
+          {
+            "operation_id": "coverage-assessment",
+            "capability_id": "coverage_assessment",
+            "depends_on": [
+              "scientific-validation"
+            ],
+            "kind": "capability",
+            "purpose": "Identify collection gaps against project objectives.",
+            "inputs": [
+              "observations"
+            ],
+            "outputs": [
+              "coverage_assessment"
+            ]
+          },
+          {
+            "operation_id": "human-review",
+            "capability_id": "human_review",
+            "depends_on": [
+              "coverage-assessment"
+            ],
+            "kind": "human_gate",
+            "purpose": "Review the scientific observations.",
+            "inputs": [
+              "observations"
+            ],
+            "outputs": [
+              "reviewed_reference_run"
+            ]
+          }
+        ],
+        "application_steps": [
+          {
+            "capability_id": "information_discovery",
+            "inputs": [],
+            "outputs": [
+              "source_candidates"
+            ]
+          },
+          {
+            "capability_id": "information_acquisition",
+            "inputs": [
+              "source_candidates"
+            ],
+            "outputs": [
+              "source_documents"
+            ]
+          },
+          {
+            "capability_id": "document_parsing",
+            "inputs": [
+              "source_documents"
+            ],
+            "outputs": [
+              "evidence_bundle"
+            ]
+          }
+        ],
+        "rules": [],
+        "validation_policy": {
+          "policy_id": "provisional-supervised-validation",
+          "version": "0.1.0",
+          "require_evidence": true,
+          "minimum_evidence_fragments": 1,
+          "minimum_independent_sources": 0,
+          "semantic_validation_required": true,
+          "constraints": [],
+          "quote_requirements": [],
+          "applicability_requirements": []
+        },
+        "reasoning_context": [
+          "Collect complete temperature and conductance rows from station reports.",
+          "temperature",
+          "conductance",
+          "Use cited readings.",
+          "Report missing values.",
+          "Cite each reported measurement.",
+          "Check measurement scope against the source.",
+          "Preserve evidence."
+        ],
+        "operator_handoffs": [],
+        "added_capabilities": [
+          "entity_resolution",
+          "scientific_validation",
+          "coverage_assessment"
+        ],
+        "missing_proposed_capabilities": [],
+        "changed_dependency_edges": [],
+        "added_dependency_edges": [],
+        "blockers": [
+          "The methods sheets require complete-row follow-up, but no typed collection policy compiled."
+        ],
+        "warnings": [],
+        "requires_acknowledgement": true,
+        "execution_policies": {
+          "coverage_objective": {
+            "required_entities": [],
+            "required_attributes": [
+              "temperature",
+              "conductance"
+            ],
+            "minimum_evidence_fragments": 1,
+            "minimum_source_families_per_attribute": 1,
+            "required_geographic_units": [],
+            "required_temporal_periods": [],
+            "derivation_components": {},
+            "minimum_supported_observations": 2,
+            "spatial_policy": null,
+            "entity_evidence_alternatives": []
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "temperature": {
+              "type": "number"
+            },
+            "conductance": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "temperature",
+            "conductance"
+          ],
+          "additionalProperties": false
+        },
+        "digest": "3c0cb4e7b2600317a26fa7421f5a29e07e6ad7a183e4dafa98bad3acdfefa3b2",
+        "collection_policy": null
+      },
+      "rehearsal": {
+        "corpus_sha256": "8a1ad5eec534e3364185ce1ed8b69a0b78b12dabdc46474e06f5fa0b3785ce9d",
+        "target": 1,
+        "state": "requires_human_input",
+        "stop_reason": "single_pass",
+        "complete_rows": null,
+        "reasoning_calls": 2,
+        "rounds": [
+          {
+            "queries": [
+              "station official report"
+            ],
+            "sources": [
+              "https://station.example/temperature"
+            ]
+          }
+        ],
+        "provider_requests": 2,
+        "expected_stop_reason": "row_quota_reached",
+        "matches_expectation": false,
+        "supports_clearance": false,
+        "draft_observations": [
+          {
+            "attribute": "temperature",
+            "entity": "station-cedar",
+            "evidence_fragments": [
+              "fragment-6aaea3fc9ba0cd1488e6"
+            ]
+          }
+        ]
+      },
+      "review_call": {
+        "backend": "mock",
+        "backend_version": "deterministic-v1",
+        "status": "succeeded",
+        "usage": {
+          "input_tokens": null,
+          "cached_input_tokens": null,
+          "output_tokens": null,
+          "reasoning_calls": 1
+        },
+        "errors": []
+      },
+      "review": {
+        "checks": [
+          {
+            "check_id": "follow-up",
+            "disposition": "revision",
+            "reason": "The draft can stop after one search.",
+            "references": [
+              "fixture:replay"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "number": 2,
+      "designer_calls": [
+        {
+          "backend": "mock",
+          "backend_version": "deterministic-v1",
+          "status": "succeeded",
+          "usage": {
+            "input_tokens": null,
+            "cached_input_tokens": null,
+            "output_tokens": null,
+            "reasoning_calls": 1
+          },
+          "errors": []
+        }
+      ],
+      "compiled": {
+        "package_digest": "ff3dc4bd4f9c85fa30823f297de69531d288a0f84dbc4046d6d3946657ad8284",
+        "preliminary_feasibility_digest": "7bcfce474e42f76df36d932f73a6091bbc157449e922d6f596b70a18873b8c7b",
+        "status": "ready_for_review",
+        "evidence_mode": "replay",
+        "required_evidence": "Bounded replay corpus",
+        "task_inputs": [],
+        "placeholder_input_paths": [],
+        "output_fields": [
+          "conductance",
+          "temperature"
+        ],
+        "deliverables": [
+          "observations"
+        ],
+        "operations": [
+          {
+            "operation_id": "task-binding",
+            "capability_id": "task_binding",
+            "depends_on": [],
+            "kind": "system",
+            "purpose": "Validate the task parameters.",
+            "inputs": [
+              "task_parameters"
+            ],
+            "outputs": [
+              "bound_task_parameters"
+            ]
+          },
+          {
+            "operation_id": "evidence-extraction",
+            "capability_id": "evidence_extraction",
+            "depends_on": [
+              "task-binding"
+            ],
+            "kind": "capability",
+            "purpose": "Produce structured candidate observations from supplied evidence.",
+            "inputs": [
+              "evidence_bundle"
+            ],
+            "outputs": [
+              "observations"
+            ]
+          },
+          {
+            "operation_id": "entity-resolution",
+            "capability_id": "entity_resolution",
+            "depends_on": [
+              "evidence-extraction"
+            ],
+            "kind": "capability",
+            "purpose": "Resolve entity identity without unsupported conflation.",
+            "inputs": [
+              "observations"
+            ],
+            "outputs": [
+              "observations"
+            ]
+          },
+          {
+            "operation_id": "scientific-validation",
+            "capability_id": "scientific_validation",
+            "depends_on": [
+              "entity-resolution"
+            ],
+            "kind": "capability",
+            "purpose": "Assess semantic evidence support and project scientific policy.",
+            "inputs": [
+              "observations"
+            ],
+            "outputs": [
+              "observations"
+            ]
+          },
+          {
+            "operation_id": "coverage-assessment",
+            "capability_id": "coverage_assessment",
+            "depends_on": [
+              "scientific-validation"
+            ],
+            "kind": "capability",
+            "purpose": "Identify collection gaps against project objectives.",
+            "inputs": [
+              "observations"
+            ],
+            "outputs": [
+              "coverage_assessment"
+            ]
+          },
+          {
+            "operation_id": "human-review",
+            "capability_id": "human_review",
+            "depends_on": [
+              "coverage-assessment"
+            ],
+            "kind": "human_gate",
+            "purpose": "Review the scientific observations.",
+            "inputs": [
+              "observations"
+            ],
+            "outputs": [
+              "reviewed_reference_run"
+            ]
+          }
+        ],
+        "application_steps": [
+          {
+            "capability_id": "information_discovery",
+            "inputs": [],
+            "outputs": [
+              "source_candidates"
+            ]
+          },
+          {
+            "capability_id": "information_acquisition",
+            "inputs": [
+              "source_candidates"
+            ],
+            "outputs": [
+              "source_documents"
+            ]
+          },
+          {
+            "capability_id": "document_parsing",
+            "inputs": [
+              "source_documents"
+            ],
+            "outputs": [
+              "evidence_bundle"
+            ]
+          }
+        ],
+        "rules": [],
+        "validation_policy": {
+          "policy_id": "provisional-supervised-validation",
+          "version": "0.1.0",
+          "require_evidence": true,
+          "minimum_evidence_fragments": 1,
+          "minimum_independent_sources": 0,
+          "semantic_validation_required": true,
+          "constraints": [],
+          "quote_requirements": [],
+          "applicability_requirements": []
+        },
+        "reasoning_context": [
+          "Collect complete temperature and conductance rows from station reports.",
+          "temperature",
+          "conductance",
+          "Use cited readings.",
+          "Report missing values.",
+          "Cite each reported measurement.",
+          "Check measurement scope against the source.",
+          "Preserve evidence."
+        ],
+        "operator_handoffs": [],
+        "added_capabilities": [
+          "entity_resolution",
+          "scientific_validation",
+          "coverage_assessment"
+        ],
+        "missing_proposed_capabilities": [],
+        "changed_dependency_edges": [],
+        "added_dependency_edges": [],
+        "blockers": [],
+        "warnings": [],
+        "requires_acknowledgement": true,
+        "collection_policy": {
+          "max_rounds": 3,
+          "max_requests": 8
+        },
+        "collection_execution": {
+          "controller": "complete_row_collection",
+          "task_controls": [
+            "complete_row_target",
+            "max_rounds",
+            "max_acquisition_requests"
+          ],
+          "counting": "Distinct entities with evidence for all required columns.",
+          "follow_up": "Search for missing required attributes on known entities, or broaden discovery to meet the row quota.",
+          "stop_conditions": [
+            "row quota reached",
+            "search exhausted",
+            "budget exhausted",
+            "unresolved entity identity"
+          ]
+        },
+        "execution_policies": {
+          "coverage_objective": {
+            "required_entities": [],
+            "required_attributes": [
+              "temperature",
+              "conductance"
+            ],
+            "minimum_evidence_fragments": 1,
+            "minimum_source_families_per_attribute": 1,
+            "required_geographic_units": [],
+            "required_temporal_periods": [],
+            "derivation_components": {},
+            "minimum_supported_observations": 2,
+            "spatial_policy": null,
+            "entity_evidence_alternatives": []
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "temperature": {
+              "type": "number"
+            },
+            "conductance": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "temperature",
+            "conductance"
+          ],
+          "additionalProperties": false
+        },
+        "digest": "310d6b8864f4f4d66e04ef5e9fee17b625ccaaee4a78320f30d12b0575a0e98f"
+      },
+      "rehearsal": {
+        "corpus_sha256": "8a1ad5eec534e3364185ce1ed8b69a0b78b12dabdc46474e06f5fa0b3785ce9d",
+        "target": 1,
+        "state": "completed",
+        "stop_reason": "row_quota_reached",
+        "complete_rows": 1,
+        "reasoning_calls": 4,
+        "rounds": [
+          {
+            "queries": [
+              "station official report"
+            ],
+            "sources": [
+              "https://station.example/temperature"
+            ]
+          },
+          {
+            "queries": [
+              "Station Cedar conductance official report",
+              "Station Cedar conductance"
+            ],
+            "sources": [
+              "https://station.example/conductance"
+            ]
+          }
+        ],
+        "provider_requests": 5,
+        "expected_stop_reason": "row_quota_reached",
+        "matches_expectation": true,
+        "supports_clearance": true,
+        "draft_observations": [
+          {
+            "attribute": "temperature",
+            "entity": "table-entity-92bf4ad8fac4856f2263a370b9e9a900",
+            "evidence_fragments": [
+              "fragment-6e2fb2f5e7eb634341d8"
+            ]
+          },
+          {
+            "attribute": "conductance",
+            "entity": "table-entity-92bf4ad8fac4856f2263a370b9e9a900",
+            "evidence_fragments": [
+              "fragment-9a6696bc5c0e7ea2262a"
+            ]
+          }
+        ]
+      },
+      "review_call": {
+        "backend": "mock",
+        "backend_version": "deterministic-v1",
+        "status": "succeeded",
+        "usage": {
+          "input_tokens": null,
+          "cached_input_tokens": null,
+          "output_tokens": null,
+          "reasoning_calls": 1
+        },
+        "errors": []
+      },
+      "review": {
+        "checks": [
+          {
+            "check_id": "follow-up",
+            "disposition": "satisfied",
+            "reason": "Complete-row collection is configured.",
+            "references": [
+              "fixture:replay"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "max_revisions": 1,
+  "brief_revision": 6,
+  "research": {
+    "mode": "brief_and_registry",
+    "searches": [],
+    "sources": []
+  },
+  "research_call": {
+    "backend": "mock",
+    "backend_version": "deterministic-v1",
+    "status": "succeeded",
+    "usage": {
+      "input_tokens": null,
+      "cached_input_tokens": null,
+      "output_tokens": null,
+      "reasoning_calls": 1
+    },
+    "errors": []
+  },
+  "methods": {
+    "summary": "Use bounded collection keyed by station and required field.",
+    "modules": [
+      {
+        "module_id": "complete-records",
+        "purpose": "Complete cited station rows.",
+        "capabilities": [
+          "coverage_assessment",
+          "information_discovery"
+        ],
+        "inputs": [
+          "Station report",
+          "Required fields"
+        ],
+        "outputs": [
+          "Complete rows"
+        ],
+        "failure_behavior": "Report a shortfall after bounded searches.",
+        "source_ids": [],
+        "checks": [
+          {
+            "check_id": "follow-up",
+            "scenario": "First source omits conductance.",
+            "expected": "Search for the missing field on the discovered station.",
+            "stage": "design"
+          }
+        ]
+      }
+    ],
+    "collection_requirement": "complete_rows"
+  },
+  "stop_reason": "checks_satisfied",
+  "reviewed_package_digest": "ff3dc4bd4f9c85fa30823f297de69531d288a0f84dbc4046d6d3946657ad8284"
+}

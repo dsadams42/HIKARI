@@ -13,12 +13,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from hikari.core.contracts import AgentDefinition, IDENTIFIER_PATTERN
 from hikari.core.capabilities import KNOWN_CAPABILITIES
 from hikari.coverage.models import CoverageObjective
+from hikari.discovery.regional import RegionalDiscoveryPolicy
 from hikari.discovery.service import SearchProbePolicy
 from hikari.geocoding.assessment import LocationScope
 from hikari.resolution.models import EntityCandidate, Polygon
 from hikari.transformations.models import DeclarativeRule
 from hikari.validation.models import ScientificValidationPolicy
 from hikari.multilingual.models import LanguageTag
+
+INDUCTION_REVIEW_KEY = "induction_design_review"
 
 
 class ProjectModel(BaseModel):
@@ -184,6 +187,13 @@ class LocationResolutionPolicy(ProjectModel):
     max_lookups: int = Field(default=1, ge=1, le=10)
 
 
+class CompleteRowCollectionPolicy(ProjectModel):
+    """Reviewed discovery limits for runs that fill required fields per entity."""
+
+    max_rounds: int = Field(ge=2, le=4, strict=True)
+    max_requests: int = Field(ge=4, le=10, strict=True)
+
+
 class ProjectPackage(ProjectModel):
     """Externalized scientific knowledge consumed by the generalized runtime."""
 
@@ -214,6 +224,8 @@ class ProjectPackage(ProjectModel):
     language_policy: LanguagePolicy | None = None
     location_resolution_policy: LocationResolutionPolicy | None = None
     search_probe_policy: SearchProbePolicy | None = None
+    regional_discovery_policy: RegionalDiscoveryPolicy | None = None
+    collection_policy: CompleteRowCollectionPolicy | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
 
     @property
@@ -245,6 +257,11 @@ class ProjectPackage(ProjectModel):
                     + ", ".join(sorted(missing_language_capabilities))
                 )
         declared = set(self.required_capabilities)
+        if self.collection_policy is not None and (
+            not {"information_discovery", "information_acquisition", "coverage_assessment"} <= declared
+            or self.coverage_objective is None or not self.coverage_objective.required_attributes
+        ):
+            raise ValueError("Complete-row collection requires discovery, acquisition and required coverage fields.")
         if self.location_resolution_policy is not None and not {
             "geocoding", "evidence_extraction", "scientific_validation"
         } <= declared:
@@ -256,6 +273,17 @@ class ProjectPackage(ProjectModel):
             "information_discovery", "information_acquisition"
         } <= declared:
             raise ValueError("search probe policy requires discovery and acquisition")
+        if self.regional_discovery_policy is not None:
+            if not {"information_discovery", "information_acquisition"} <= declared:
+                raise ValueError("Regional discovery research requires discovery and acquisition.")
+            binding = self.regional_discovery_policy.task_parameter
+            if binding and not any(item.input_path == binding and item.required
+                                   and item.data_type.casefold() in {"str", "string"} for item in self.task_variables):
+                raise ValueError(f"Regional discovery requires {binding} as a required string task parameter.")
+            if self.coverage_objective and self.coverage_objective.required_geographic_units:
+                allowed_places = {item.casefold() for item in self.coverage_objective.required_geographic_units}
+                if any(item.place.casefold() not in allowed_places for item in self.regional_discovery_policy.profiles):
+                    raise ValueError("A regional search profile falls outside the approved scientific coverage scope.")
         if (
             self.validation_policy is not None
             and self.validation_policy.quote_requirements

@@ -119,3 +119,88 @@ def test_reviewed_pilot_counts_evidence_across_bounded_replay_rounds(
         assert status == 200 and promoted["saved"], promoted
         for run_id in result["workflow_run_ids"]:
             assert send("GET", project + "/runs/" + run_id + query)[1]["state"] == "completed"
+
+
+def test_workbench_revised_design_controls_the_pilot_counting_and_limits(browser_api, monkeypatch):
+    from hikari.backends.mock import MockReasoningBackend
+
+    standard_backend = browser.synthetic_backend
+
+    def reviewed_backend(exposed, **options):
+        standard = standard_backend(exposed, **options)
+
+        def respond(request):
+            if request.request_id.startswith("semantic-validation-"):
+                return {"supported": True, "outcome": "supported", "reasons": ["The synthetic report gives the value."],
+                        "qualifiers_preserved": True, "misleading": False}
+            if request.request_id.startswith("methods-"):
+                return {"summary": "Collect complete cited station rows.", "domain_summary": "Attach dated readings to stations.",
+                    "geographic_search": "not_material", "modules": [{
+                    "module_id": "station-coverage", "purpose": "Count complete rows by station.",
+                    "capabilities": ["coverage_assessment"], "inputs": ["Required fields"], "outputs": ["Rows"],
+                    "failure_behavior": "Report a shortfall.", "source_ids": [], "checks": [
+                        {"check_id": "quota", "scenario": "Sparse station reports", "expected": "Use a complete-row quota."}],
+                }]}
+            if request.request_id.startswith("critique-"):
+                has_policy = request.context["compiled"].get("collection_policy") is not None
+                return {"checks": [{"check_id": "quota", "disposition": "satisfied" if has_policy else "revision",
+                    "reason": "The controller counts complete rows." if has_policy else "Complete-row quota missing.",
+                    "references": ["policy:collection" if has_policy else "graph:compiled"]}]}
+            if request.request_id.startswith("formulation-") and "reviewed_induction" in request.context:
+                primary = request.output_schema["properties"]["formulation"]
+                original = request.model_copy(update={"output_schema": {**primary, "$defs": request.output_schema["$defs"]}})
+                return {"formulation": standard.reason(original).structured_output,
+                    "collection_policy": {"max_rounds": 3, "max_requests": 8}
+                    if request.context["reviewed_induction"]["previous_review"] else None}
+            output = standard.reason(request).structured_output
+            if "-feasibility-" in request.request_id:
+                output["evidence_mode"] = "replay"
+                output["steps"][:0] = [
+                    {"step_id": "discover", "capability_id": "information_discovery", "purpose": "Search.", "depends_on": []},
+                    {"step_id": "fetch", "capability_id": "information_acquisition", "purpose": "Retrieve.", "depends_on": ["discover"]},
+                ]
+                next(item for item in output["steps"] if item["step_id"] == "parse")["depends_on"] = ["fetch"]
+            return output
+
+        return MockReasoningBackend(respond)
+
+    monkeypatch.setattr(browser, "synthetic_backend", reviewed_backend)
+    send, _ = browser_api
+    status, intake = send("POST", "/api/intake-projects", data={"name": "Reviewed Replay Stations", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "measurements", "objective": "Collect cited station readings."}})
+    assert status == 201, intake
+    project = "/api/projects/" + intake["intent"]["project_id"]
+    intake_path = project + "/intakes/" + intake["session_id"]
+    query = "?workflow=measurements"
+
+    def action(name, **fields):
+        current = send("GET", project + query)[1]
+        status, result = send("POST", intake_path + "/" + name + query,
+            data={"revision": current["intake"]["revision"], **fields}, reviewed_default=True)
+        assert status in {200, 202}, result
+        if status == 202:
+            _finished(send, project + "/jobs/" + result["id"] + query)
+
+    action("advance", authorized=True)
+    action("plan-route", route="replay")
+    action("prepare", authorized=True, use_suggested_fields=True)
+    current = send("GET", project + query)[1]
+    review = current["candidate_workflow_review"]
+    assert review["status"] == "ready_for_review"
+    assert review["induction_design_review"]["attempts"][0]["review"]["checks"][0]["disposition"] == "revision"
+    assert review["collection_policy"] == {"max_rounds": 3, "max_requests": 8}
+    assert review["execution_policies"]["coverage_objective"]["required_attributes"] == ["temperature"]
+    uri = "https://stations.example/a"
+    fixtures = [("replay.json", json.dumps({"searches": {"station official report": [{"uri": uri, "title": "Station temperature"}]},
+        "documents": {uri: {"media_type": "text/plain", "content": "Station A reported 12 C."}}}).encode())]
+    payload = {"request_id": str(uuid4()), "digest": current["candidate_digest"],
+        "objective": current["candidate"]["package"]["objective"], "parameters": {"region": "east"},
+        "authorized": True, "proposal_review_digest": review["digest"], "mode": "replay", "terminology": ["station"],
+        "rounds": 3, "pilot_target_rows": 1, "pilot_counting_unit": "complete_rows", "pilot_acquisition_requests": 8}
+    for invalid in ({"rounds": 1}, {"pilot_counting_unit": "cited_observations"}, {"pilot_acquisition_requests": 9}, {"row_quota": 2}):
+        assert send("POST", project + "/runs" + query, data={**payload, **invalid}, files=fixtures)[0] == 400
+    assert send("GET", project + query)[1]["active"] is None
+    status, launched = send("POST", project + "/runs" + query, data=payload, files=fixtures)
+    assert status == 202, launched
+    result = _finished(send, project + "/jobs/" + launched["id"] + query)["result"]
+    assert result["stop_reason"] == "pilot_target_reached" and result["row_quota_progress"]["complete_rows"] == 1

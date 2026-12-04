@@ -33,6 +33,7 @@ from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.initialization.artifact_formulation import ArtifactFormulationRequest
 from hikari.initialization.elicitation_cli import session_view
+from hikari.initialization.domain_research import PublicResearchScope
 from hikari.initialization.elicitation_models import (
     MAX_INTAKE_RESOURCES, Deliverable, Id, IntakeInput, IntakeResource, ProjectConventions, Role, ScientistResponse, WorkflowStage,
 )
@@ -151,6 +152,9 @@ class IntakeReasoningRequest(WireModel):
     use_suggested_fields: bool = False
     review_request: str = Field(default="", max_length=2500)
     plan_revision: str = Field(default="", max_length=2500)
+    design_review: bool = True
+    authorize_methods_web: bool = False
+    research_scope: PublicResearchScope | None = None
 
 
 class IntakeRevisionRequest(WireModel):
@@ -158,6 +162,7 @@ class IntakeRevisionRequest(WireModel):
     downstream_use: str = Field(max_length=2500)
     context: str = Field(max_length=7000)
     allow_live_evidence: bool | None = None
+    require_complete_rows: bool | None = None
     desired_deliverables: tuple[Deliverable, ...] | None = Field(default=None, max_length=7)
     max_resources: int | None = None
     max_reasoning_calls: int | None = None
@@ -654,7 +659,6 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             if feedback.revision != session.revision:
                 raise ValueError("Review the latest workflow before sending feedback.")
             check_idle()
-
             def discuss(progress: Any) -> dict[str, Any]:
                 progress("Reviewing your workflow feedback")
                 updated = WorkflowAssistant(workspace.intake(project_id, live=True)).discuss(
@@ -666,6 +670,10 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
             return JSONResponse(jobs.submit(scope, job_id, "intake-workflow-feedback", discuss), status_code=202)
         if action in {"advance", "feasibility", "build", "prepare"}:
             payload = IntakeReasoningRequest.model_validate(await request.json())
+            if payload.authorize_methods_web and (not payload.design_review or action not in {"build", "prepare"}):
+                raise ValueError("Authorize public methods search as part of a reviewed workflow build.")
+            if payload.research_scope is not None and not payload.authorize_methods_web:
+                raise ValueError("Authorize searching the explicitly public research scope.")
             if payload.revision != session.revision:
                 raise ValueError("Review the latest intake revision before proceeding.")
             materials = await run_in_threadpool(
@@ -733,7 +741,8 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                 return workspace.build_intake(
                     project_id, session_id, job_id,
                     acknowledge_pilot_assumptions=payload.acknowledge_pilot_assumptions, progress=progress,
-                    expected_revision=updated.revision,
+                    expected_revision=updated.revision, design_review=payload.design_review,
+                    research_web=payload.authorize_methods_web, research_scope=payload.research_scope,
                 )
 
             return JSONResponse(jobs.submit(scope, job_id, f"intake-{action}", process), status_code=202)
@@ -949,7 +958,9 @@ def create_app(root: Path, *, backend_factory: BackendFactory | None = None) -> 
                 raise ValueError("A repeated pilot requires a reviewed coverage objective and result target.")
             pilot_plan = ReviewedPilotPlan(workflow_review_digest=review_digest, evidence_route=metadata.mode,
                                            counting_unit=metadata.pilot_counting_unit, target=metadata.pilot_target_rows)
-        if metadata.row_quota is not None and not metadata.table_as_search:
+        target.validate_collection_launch(package, mode=metadata.mode, rounds=metadata.rounds, row_quota=metadata.row_quota,
+                                          pilot_plan=pilot_plan, pilot_requests=pilot_requests)
+        if metadata.row_quota is not None and not metadata.table_as_search and package.collection_policy is None:
             raise ValueError("A complete-row quota requires Table-as-Search.")
         if metadata.table_as_search and (
             review_digest or metadata.mode == "local" or metadata.rounds < 2

@@ -20,11 +20,17 @@ The current single-file JSON/YAML package contains:
 - project invariants, typed task variables, and conditional requirements;
 - knowledge-ledger references and explicit generalized-capability gaps.
 - optional typed declarative rules using a closed transformation and derivation operator vocabulary.
+- optional `collection_policy` with `max_rounds` from 2 to 4 and `max_requests` from 4 to 10 for complete-row discovery. The policy requires existing discovery, acquisition, and required coverage fields. A run supplies its distinct-entity row quota. The collection controller owns repeated searches and stopping.
+- optional `regional_discovery_policy` with up to eight distinct reviewed place profiles. Each records its language, search terms, and preferred publisher domains. Multiple places require binding to a declared required string task parameter. Discovery and acquisition must be available, and explicit scientific coverage limits still apply. A run with an unresearched place is rejected before spending acquisition requests.
 - an optional typed language policy defining working/output languages, expected sources,
   approved routes, translation scope and budgets, glossary, protected terms, ambiguity review,
   unsupported-language behavior, and epistemic status.
 
 Supported rule states additionally include `experimentally_supported` and `contradicted`. Demonstration-supported, tentative, and conflicting rules must retain at least one supporting demonstration identifier. The richer scientific knowledge ledger separately records origin, contradictory examples, alternative interpretations, confirmation requirements, revision history, and associated package versions.
+
+The guided induction review is stored in `extensions.induction_design_review`. It records methods modules, stage-specific acceptance checks, attempt receipts, the compiled review of each version, and the final reviewed-package digest. Blocked and stale reviews prevent guided approval. A ready review still requires explicit scientific approval. Existing packages without the extension retain their original approval contract and digest.
+
+The journal also preserves the authorized research scope, returned source fingerprints, cited excerpts, comparative limits and outcomes, and a parent digest for research-only refreshes. A refresh may add or update a regional profile for the same scientific brief and task binding. The draft retains the prior scientific method and enters the ordinary approval lifecycle. A preferred publisher guides ranking and does not broaden the runtime provider's permissions.
 
 The single-pass adapter produces a strict intermediate proposal. Trusted HIKARI code, rather than the reasoning model, derives and validates the executable package. Known but unimplemented requirements can remain declared while agent execution is limited to implemented capabilities; both conditions are visible in the adaptation report. Unknown requirements become capability gaps and cannot be smuggled into the controlled capability vocabulary.
 

@@ -5,7 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from hikari.adaptation.induced_rules import InductionSources
 from hikari.adaptation.single_pass import SinglePassAdapter
@@ -16,6 +17,7 @@ from hikari.core.contracts import ReasoningRequest, ReasoningResult
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.demonstrations.models import DemonstrationCollection
 from hikari.initialization.brief import validate_task_brief
+from hikari.initialization.design_review import DesignReviewOptions, REVIEW_KEY, run_design_review
 from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.elicitation_models import (
     Dimension, Interpretation, ScientificIssue, ScientificTaskBrief,
@@ -33,6 +35,9 @@ from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
 
 if TYPE_CHECKING:
+    from hikari.acquisition.base import AcquisitionProvider
+    from hikari.initialization.design_replay import DesignReplayCase
+    from hikari.initialization.domain_research import PublicResearchScope
     from hikari.initialization.elicitation_models import IntakeSession
 
 
@@ -74,6 +79,12 @@ def build_guided_workflow(
     backend: ReasoningBackend,
     expected_revision: int | None = None,
     rebuild_of: ProjectPackage | None = None,
+    design_review_options: DesignReviewOptions | dict[str, Any] | None = DesignReviewOptions(),
+    research_provider: AcquisitionProvider | None = None,
+    research_scope: PublicResearchScope | None = None,
+    refresh_parent: InitializationOutcome | None = None,
+    design_replay: tuple[DesignReplayCase, Path] | None = None,
+    progress: Callable[[str], None] = lambda _: None,
 ) -> tuple[InitializationOutcome, ScientificTaskBrief]:
     if not authorized:
         raise ValueError("Explicitly authorize transferring the selected intake material before building a workflow.")
@@ -85,8 +96,18 @@ def build_guided_workflow(
     if brief.revision != session.revision:
         raise ValueError("The approved intake revision changed. Review its files before building a workflow.")
     validate_task_brief(brief, brief.intent.project_id)
+    if brief.intent.require_complete_rows and design_review_options is None:
+        raise ValueError("The scientist requires complete-row discovery. Use a reviewed workflow build.")
     if session.project_conventions != engine.conventions(session.intent.project_id):
         raise ValueError("Adopt the latest shared project conventions and reassess before building.")
+    if refresh_parent is not None:
+        prior = refresh_parent.package
+        intent = prior.extensions.get("scientific_intent", {})
+        if not (research_scope and research_scope.localities and research_provider and design_review_options is not None
+                and prior.regional_discovery_policy is not None
+                and prior.project_id == brief.intent.project_id
+                and intent.get("brief_sha256") == hashlib.sha256(brief.model_dump_json().encode()).hexdigest()):
+            raise ValueError("Refresh research from the same reviewed scientific brief, an existing regional policy, and a new public research scope.")
     supporting = engine.supporting_materials(session, include_historical=False)
     output.mkdir(parents=True, exist_ok=False)
     # Record the exact reviewed brief even if preparation or reasoning subsequently fails.
@@ -127,13 +148,54 @@ def build_guided_workflow(
     )
     capabilities = default_capability_registry()
     reviewed_backend = _ReviewedScopeBackend(engine, session, backend)
-    outcome = ProjectInitializationService(
-        formulation_service=ProjectFormulationService(reviewed_backend, capabilities),
-        demonstration_adapter=SinglePassAdapter(reviewed_backend, capabilities),
-    ).initialize(
-        request, collection=collection, supporting_materials=supporting, scientific_task_brief=brief,
-        induction_sources=induction_sources,
-    )
+    lineage = hashlib.sha256(brief.intent.workflow_id.encode()).hexdigest()[:12]
+    version = (f"{rebuild_of.package_version}-retry" if rebuild_of is not None
+               else f"0.1.{brief.revision}-workflow-{lineage}")
+    if refresh_parent is not None:
+        refresh_id = hashlib.sha256(str(output.resolve()).encode()).hexdigest()[:12]
+        version = f"{refresh_parent.package.package_version}-research-{refresh_id}"
+
+    def build(designer: ReasoningBackend, revision: int) -> InitializationOutcome:
+        if refresh_parent is not None:
+            prior = refresh_parent.package
+            outcome = refresh_parent.model_copy(update={
+                "parent_package_digest": package_digest(prior),
+                "package": prior.model_copy(update={"extensions": {
+                    key: value for key, value in prior.extensions.items() if key != REVIEW_KEY
+                }}),
+            })
+        else:
+            outcome = ProjectInitializationService(
+                formulation_service=ProjectFormulationService(designer, capabilities),
+                demonstration_adapter=SinglePassAdapter(designer, capabilities),
+            ).initialize(
+                request, collection=collection, supporting_materials=supporting, scientific_task_brief=brief,
+                induction_sources=induction_sources,
+            )
+        candidate_version = f"{version}-review-{revision}" if revision else version
+        return outcome.model_copy(update={
+            "package": outcome.package.model_copy(update={"package_version": candidate_version}),
+            "ledger": outcome.ledger.model_copy(update={
+                "assertions": tuple(item.model_copy(update={"project_package_versions": (
+                    (*item.project_package_versions, candidate_version) if refresh_parent else (candidate_version,)
+                )})
+                                    for item in outcome.ledger.assertions),
+            }),
+        })
+
+    if design_review_options is not None:
+        outcome = run_design_review(
+            brief=brief, backend=reviewed_backend, options=(DesignReviewOptions(max_revisions=0) if refresh_parent
+                                                          else DesignReviewOptions.model_validate(design_review_options)),
+            output=output, build=build, progress=progress, research_provider=research_provider,
+            current_scope=lambda: engine.assert_current_transfer_scope(session),
+            design_replay=design_replay, research_scope=research_scope,
+            research_refresh_of=package_digest(refresh_parent.package) if refresh_parent else None,
+        )
+    else:
+        if research_provider is not None or design_replay is not None or research_scope is not None:
+            raise ValueError("Methods search and design rehearsal require reviewed induction.")
+        outcome = build(reviewed_backend, 0)
     if outcome.formulation_report:
         blockers = set(outcome.package.extensions.get("blocking_unresolved_issue_ids", ()))
         issues = tuple(
@@ -153,17 +215,6 @@ def build_guided_workflow(
         )
         if issues:
             engine.add_candidate_issues(session_id, issues, expected_revision=brief.revision)
-    # Workflow version identifiers keep siblings from competing for one project version.
-    lineage = hashlib.sha256(brief.intent.workflow_id.encode()).hexdigest()[:12]
-    version = (f"{rebuild_of.package_version}-retry" if rebuild_of is not None
-               else f"0.1.{brief.revision}-workflow-{lineage}")
-    outcome = outcome.model_copy(update={
-        "package": outcome.package.model_copy(update={"package_version": version}),
-        "ledger": outcome.ledger.model_copy(update={
-            "assertions": tuple(item.model_copy(update={"project_package_versions": (version,)})
-                                for item in outcome.ledger.assertions),
-        }),
-    })
     engine.assert_current_transfer_scope(session)
     (output / "project-package.json").write_text(outcome.package.model_dump_json(indent=2), encoding="utf-8")
     (output / "knowledge-ledger.json").write_text(outcome.ledger.model_dump_json(indent=2), encoding="utf-8")
@@ -189,6 +240,8 @@ def repair_unplanned_calculation(
 ) -> InitializationOutcome:
     """Version the local correction against the same verified scientific brief."""
     original = outcome.package
+    if REVIEW_KEY in original.extensions:
+        return outcome
     intent = original.extensions.get("scientific_intent", {})
     if (intent.get("feasibility_basis_sha256") != report.basis_sha256
             or intent.get("pre_induction_proposal") != report.proposal.model_dump(mode="json")):

@@ -37,7 +37,7 @@ def package_digest(package: ProjectPackage) -> str:
 def package_document(package: ProjectPackage) -> dict[str, Any]:
     """Serialize optional new policy only when present, preserving legacy digests."""
     document = package.model_dump(mode="json")
-    for field in ("location_resolution_policy", "search_probe_policy"):
+    for field in ("location_resolution_policy", "search_probe_policy", "collection_policy", "regional_discovery_policy"):
         if document[field] is None:
             del document[field]
     if not document["induced_scientific_rules"]:

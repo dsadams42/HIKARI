@@ -2,6 +2,17 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Reviewed scientific induction
+
+- [x] Route all three guided observation onboarding modes through optional independent methods research, compilation and bounded critique. Enable reviewed builds in the browser UI and CLI while retaining a legacy comparison path.
+- [x] Carry approved complete-row search policy through the existing collection controller and refuse out-of-policy launches.
+- [x] Rehearse successive candidates with the same synthetic replay corpus. Preserve targeted follow-up, stopping, provenance, and scientist-approval evidence.
+- [x] Research task methods and domain evidence before drafting. Compare generic and localized public discovery under equal limits, bind approved research to recurring task parameters, and reapprove versioned regional refreshes.
+- [ ] Verify the scoped research and regional comparison against authorized live sources and independently adjudicated scientific tasks.
+- [ ] Compare reviewed induction with single-pass induction on independently prepared scientific cases, including artifact-oriented workflows when the typed artifact composer is linked to guided intake.
+
+See the [architecture decision](docs/architecture_decisions/0007-reviewed-induction.md) and [synthetic evidence](benchmarks/synthetic/reviewed_induction/README.md).
+
 ## Generalized scientific capability expansion
 
 The [implementation report](docs/capability_expansion.md) and [capability inventory](docs/capability_inventory.json) track this expansion separately from the OASIS observation-collection baseline at `d501ae09a416eceb10a1a3348b433d6b2e61f86d`.

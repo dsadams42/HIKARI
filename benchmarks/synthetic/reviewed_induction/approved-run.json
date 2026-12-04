@@ -1,0 +1,124 @@
+{
+  "reasoning_backend": "mock",
+  "stop_reason": "row_quota_reached",
+  "complete_rows": 1,
+  "acquisition_requests": 5,
+  "rounds": [
+    {
+      "queries": [
+        "station official report"
+      ],
+      "sources": [
+        "https://station.example/temperature"
+      ],
+      "follow_up_gaps": [
+        {
+          "gap_id": "table-cb8dcdefb14671b3798e2d7b",
+          "kind": "missing_entity_evidence",
+          "priority": 90,
+          "entity_id": "table-entity-19a412aff7b858cf5a679234b132e04b",
+          "attribute_id": "conductance",
+          "missing_attribute_ids": [],
+          "derived_attribute_id": null,
+          "target": "table-entity-19a412aff7b858cf5a679234b132e04b:conductance",
+          "description": "Station Cedar: conductance (unsearched).",
+          "follow_up_objective": "Find supporting evidence for conductance on Station Cedar.",
+          "spatial_target": null
+        },
+        {
+          "gap_id": "gap-insufficient-supported-observations-cbda40c40822",
+          "kind": "insufficient_supported_observations",
+          "priority": 80,
+          "entity_id": null,
+          "attribute_id": null,
+          "missing_attribute_ids": [],
+          "derived_attribute_id": null,
+          "target": "2",
+          "description": "Only 1 supported observations are available; 2 required.",
+          "follow_up_objective": "Collect additional supported observations relevant to the objective.",
+          "spatial_target": null
+        },
+        {
+          "gap_id": "table-row-quota",
+          "kind": "insufficient_complete_rows",
+          "priority": 60,
+          "entity_id": null,
+          "attribute_id": null,
+          "missing_attribute_ids": [],
+          "derived_attribute_id": null,
+          "target": "1",
+          "description": "0 of 1 required rows are complete.",
+          "follow_up_objective": "Discover more eligible entities to complete the remaining rows.",
+          "spatial_target": null
+        }
+      ]
+    },
+    {
+      "queries": [
+        "Station Cedar conductance official report",
+        "Station Cedar conductance"
+      ],
+      "sources": [
+        "https://station.example/conductance"
+      ],
+      "follow_up_gaps": []
+    }
+  ],
+  "induction": {
+    "status": "ready_for_scientist",
+    "policy_after_revision": {
+      "max_rounds": 3,
+      "max_requests": 8
+    },
+    "draft_checks": [
+      [
+        {
+          "check_id": "follow-up",
+          "disposition": "revision",
+          "reason": "The draft can stop after one search.",
+          "references": [
+            "graph:compiled"
+          ]
+        }
+      ],
+      [
+        {
+          "check_id": "follow-up",
+          "disposition": "satisfied",
+          "reason": "Complete-row collection is configured.",
+          "references": [
+            "policy:collection"
+          ]
+        }
+      ]
+    ]
+  },
+  "observations": [
+    {
+      "attribute": "temperature",
+      "value": 12,
+      "unit": "C",
+      "observation_id": "observation-216a14dea825bee97a0658f5e9c1343bea86898aff9c3633c8f2109fd8e839f4",
+      "evidence_fragment_ids": [
+        "fragment-4a2619e6d0b2649d489f"
+      ],
+      "artifact_ids": [
+        "artifact-11babcd0-09bf-4dfb-8e0a-8196954667ba"
+      ],
+      "review_status": "accepted"
+    },
+    {
+      "attribute": "conductance",
+      "value": 65,
+      "unit": "uS/cm",
+      "observation_id": "observation-9b33b32c8176f5c6a7fda12be09267cf6c79e7f03be6e41895617ab3bc1f873b",
+      "evidence_fragment_ids": [
+        "fragment-eda4822222a4846c341b"
+      ],
+      "artifact_ids": [
+        "artifact-bd75d641-c685-4e7f-a8c9-46a02fe31f6b"
+      ],
+      "review_status": "accepted"
+    }
+  ]
+}

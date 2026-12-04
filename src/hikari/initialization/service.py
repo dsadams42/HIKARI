@@ -148,6 +148,20 @@ class ProjectInitializationService:
             ),
             "validation_policy": policy,
         })
+        if confirm and "induction_design_review" in package.extensions:
+            from hikari.initialization.design_review import REVIEW_KEY, review_binding
+
+            review = package.extensions[REVIEW_KEY]
+            if (isinstance(review, dict) and review.get("status") == "ready_for_scientist"
+                    and review.get("reviewed_package_digest") == review_binding(package)):
+                authority = {"rule_id": rule_id, "actor": actor.strip(), "rationale": rationale.strip(),
+                             "parent_package_digest": parent}
+                revised = revised.model_copy(update={"extensions": {**revised.extensions, REVIEW_KEY: {
+                    **review,
+                    "model_reviewed_package_digest": review.get("model_reviewed_package_digest", review_binding(package)),
+                    "reviewed_package_digest": review_binding(revised),
+                    "scientist_confirmations": [*review.get("scientist_confirmations", ()), authority],
+                }}})
         return outcome.model_copy(update={
             "package": revised, "parent_package_digest": parent,
             "ledger": outcome.ledger.model_copy(update={"assertions": assertions}),

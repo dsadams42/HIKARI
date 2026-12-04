@@ -4,6 +4,28 @@
 
 This runbook operates the experimental research system on one workstation. It does not provide enterprise identity, remote multi-user access, unattended scientific acceptance, or production deployment. Bind the workbench to localhost. Use only synthetic or explicitly approved material. Codex and live acquisition transfers require separate, visible authorization.
 
+## Reviewed workflow build
+
+In Chat, review the objective, materials, and required output fields. **Prepare pilot proposal** runs the researcher, designer, and critic. Open **Public domain and regional research** to supply a public topic, publisher domains, and the output field IDs to check. When location affects discovery, add a country or region, its language code, and optionally known local search terms and the location task parameter. Select the separate public research authorization before submitting. Under **Workflow → Plan and approval → Compiled workflow and requirements**, inspect the methods, regional searches, supporting excerpts, and executable policies. A reviewed complete-row workflow asks for a row target and limits the allowed rounds and requests.
+
+If repeated follow-up for complete rows is a scientific requirement, select it in **Intake settings**. HIKARI then requires a discovery route and a typed collection policy even if the reviewer misses the requirement.
+
+For an existing intake session with current feasibility, the equivalent CLI build is as follows.
+
+```powershell
+uv run hikari intake --workspace runs/intake build SESSION_ID --project-name "Scientific collection" --output runs/candidate --authorize-external-transfer
+```
+
+Use `--methods-replay PATH` for frozen methods research or `--authorize-methods-web` for bounded public methods search. Use both `--design-case CASE.json` and `--design-corpus CORPUS.json` to rehearse drafts on an authorized development corpus. The case supplies terminology, bound task parameters, and an optional expected stopping reason. `--max-design-revisions` accepts 0 through 5 and defaults to 5 revisions after the initial draft. `--single-pass` selects the legacy comparison treatment.
+
+Use `--research-scope SCOPE.json` with either research provider option to add a task-specific public scope. It accepts `topic`, `target_fields`, `publisher_domains`, and optional `localities` with `place`, `language`, and `search_terms`. For a reusable geographic workflow, set `task_parameter` to the bound input path such as `country`. An unresearched place is a preflight failure. To add a place within the approved scientific scope, use the same intake session, supply the new scope, and add `--refresh-research-from` with the approved CLI build directory containing the package and ledger. Write to a fresh output directory. The refresh uses the prior scientific method, and the existing approval remains selected until the new candidate is approved. Regional refresh is currently a CLI operation.
+
+Review `induction-review.json` and `candidate-workflow-review.json`. For CLI approval, supply the latter's `digest` and record the scientist's name and rationale.
+
+```powershell
+uv run hikari intake --workspace runs/intake approve --package runs/candidate/project-package.json --actor "Scientist" --rationale "Reviewed the method and compiled policy" --workflow-review-digest REVIEW_DIGEST --pilot
+```
+
 ## Inventory audit and coverage-driven research
 
 Use a normal supervised project run when starting from source documents and creating new

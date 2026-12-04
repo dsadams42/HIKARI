@@ -48,7 +48,7 @@ def _workspace(tmp_path: Path, amend, *, objective="Collect station readings.", 
 def _build(workspace, session, job="build"):
     result = workspace.build_intake(
         "stations", session.session_id, job, acknowledge_pilot_assumptions=False,
-        progress=lambda _: None, expected_revision=session.revision,
+        progress=lambda _: None, expected_revision=session.revision, design_review=False,
     )
     child = workspace.scoped("stations", session.intent.workflow_id)
     return result, child._current(child.project("stations")), child

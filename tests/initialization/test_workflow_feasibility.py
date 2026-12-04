@@ -83,6 +83,17 @@ def test_live_route_respects_scope_and_never_creates_authorization(tmp_path):
     assert any(item.kind == "authorization" and not item.blocking for item in checked.findings)
 
 
+def test_scientist_declared_complete_rows_requires_a_discovery_route(tmp_path):
+    engine = Elicitation(tmp_path, MockReasoningBackend(assessment()))
+    session = collected(engine)
+    session = session.model_copy(update={"intent": session.intent.model_copy(update={"require_complete_rows": True})})
+    result = verify_workflow_plan(session, ProposedWorkflow.model_validate(plan(
+        step("parse", "document_parsing"), step("read", "evidence_extraction", "parse"),
+    )))
+    assert result.verdict == "blocked"
+    assert any("requires a discovery route" in item.message and item.blocking for item in result.findings)
+
+
 @pytest.mark.parametrize(("severity", "stage"), [("pilot_compatible", "before_pilot"), ("blocking", "before_recurring")])
 def test_provisional_pilot_requires_local_or_replay_evidence(tmp_path, severity, stage):
     understanding = assessment()

@@ -1,0 +1,722 @@
+{
+  "static_review": {
+    "status": "ready_for_scientist",
+    "stop_reason": "checks_satisfied",
+    "research_call": {
+      "backend": "codex-cli",
+      "backend_version": "codex-cli 0.147.0",
+      "status": "succeeded",
+      "usage": {
+        "input_tokens": 25587,
+        "cached_input_tokens": 0,
+        "output_tokens": 1666,
+        "reasoning_calls": 1
+      },
+      "errors": []
+    },
+    "methods_summary": "A bounded replay workflow plans complete-row collection, discovers and acquires bulletin evidence, extracts directly reported values, resolves exact station identities, follows up missing fields, assesses coverage and stopping conditions, and routes provenance-preserving results for scientific review. Failure behavior is explicit for missing fields, ambiguous identity, unsupported extraction, quota shortfall, and unauthorized or unverified retrieval.",
+    "collection_requirement": "complete_rows",
+    "attempts": [
+      {
+        "number": 1,
+        "designer_calls": [
+          {
+            "backend": "codex-cli",
+            "backend_version": "codex-cli 0.147.0",
+            "status": "succeeded",
+            "usage": {
+              "input_tokens": 30507,
+              "cached_input_tokens": 10752,
+              "output_tokens": 2165,
+              "reasoning_calls": 1
+            },
+            "errors": []
+          }
+        ],
+        "review_call": {
+          "backend": "codex-cli",
+          "backend_version": "codex-cli 0.147.0",
+          "status": "succeeded",
+          "usage": {
+            "input_tokens": 14456,
+            "cached_input_tokens": 0,
+            "output_tokens": 1208,
+            "reasoning_calls": 1
+          },
+          "errors": []
+        },
+        "collection_policy": {
+          "max_rounds": 3,
+          "max_requests": 6
+        },
+        "review": {
+          "checks": [
+            {
+              "check_id": "plan-001",
+              "disposition": "satisfied",
+              "reason": "Compiled collection execution explicitly requires one complete row per distinct entity, exact station labels, temperature, conductance, citations for both fields, bounded follow-up, and stopping at quota, exhaustion, or resource limits.",
+              "references": [
+                "graph:compiled",
+                "brief:scientific_requirements",
+                "operation:task-planning"
+              ]
+            },
+            {
+              "check_id": "plan-002",
+              "disposition": "satisfied",
+              "reason": "The compiled output fields contain only station_label, temperature, conductance, and their citations; the objective explicitly prohibits calculations, conversions, custom query templates, and additional fields.",
+              "references": [
+                "graph:compiled",
+                "brief:scientific_requirements"
+              ]
+            },
+            {
+              "check_id": "search-001",
+              "disposition": "pilot_check",
+              "reason": "Replay discovery and acquisition operations are compiled with source-candidate, source-document, and provenance outputs; the pilot must execute and verify recorded attempts and statuses.",
+              "references": [
+                "graph:compiled",
+                "application:information_discovery",
+                "application:information_acquisition",
+                "operation:task-planning"
+              ]
+            },
+            {
+              "check_id": "search-002",
+              "disposition": "pilot_check",
+              "reason": "The collection controller specifies follow-up searches for missing required attributes on known entities within max_requests and max_rounds; execution is still required to verify targeting behavior.",
+              "references": [
+                "graph:compiled",
+                "application:information_discovery",
+                "application:information_acquisition",
+                "policy:collection"
+              ]
+            },
+            {
+              "check_id": "search-003",
+              "disposition": "pilot_check",
+              "reason": "The compiled replay mode disallows live evidence and distinguishes source candidates, acquired documents, and provenance, but execution is needed to verify labeling and abstention behavior.",
+              "references": [
+                "graph:compiled",
+                "application:information_discovery",
+                "application:information_acquisition",
+                "policy:collection"
+              ]
+            },
+            {
+              "check_id": "extract-001",
+              "disposition": "pilot_check",
+              "reason": "Document parsing and evidence extraction are compiled to produce station labels, directly reported measurements with units, and field-level citations; the bulletin extraction test must be run.",
+              "references": [
+                "graph:compiled",
+                "application:document_parsing",
+                "operation:evidence-extraction",
+                "policy:validation"
+              ]
+            },
+            {
+              "check_id": "extract-002",
+              "disposition": "pilot_check",
+              "reason": "The extraction failure behavior requires partial observations with explicit missing fields and prohibits invented or calculated values; execution is needed to verify this case.",
+              "references": [
+                "graph:compiled",
+                "application:document_parsing",
+                "operation:evidence-extraction",
+                "policy:validation"
+              ]
+            },
+            {
+              "check_id": "extract-003",
+              "disposition": "pilot_check",
+              "reason": "The objective and validation policy require preserving directly reported values and target units without conversion, and the extraction operation is present; execution must verify exact preservation.",
+              "references": [
+                "graph:compiled",
+                "application:document_parsing",
+                "operation:evidence-extraction",
+                "policy:validation"
+              ]
+            },
+            {
+              "check_id": "entity-001",
+              "disposition": "pilot_check",
+              "reason": "Entity resolution explicitly uses exact station labels and permits synthesis of different required fields from reports sharing that label; the pilot must verify cross-report assembly.",
+              "references": [
+                "graph:compiled",
+                "operation:entity-resolution",
+                "operation:evidence-extraction"
+              ]
+            },
+            {
+              "check_id": "entity-002",
+              "disposition": "pilot_check",
+              "reason": "The compiled entity-resolution failure behavior prohibits conflating distinct exact labels; execution is required to verify that similar reports remain separate.",
+              "references": [
+                "graph:compiled",
+                "operation:entity-resolution",
+                "policy:validation"
+              ]
+            },
+            {
+              "check_id": "entity-003",
+              "disposition": "pilot_check",
+              "reason": "Complete-row counting requires evidence for all required columns, while partial observations remain traceable; execution must verify promotion and withholding behavior.",
+              "references": [
+                "graph:compiled",
+                "operation:entity-resolution",
+                "operation:coverage-assessment",
+                "policy:validation"
+              ]
+            },
+            {
+              "check_id": "coverage-001",
+              "disposition": "pilot_check",
+              "reason": "Coverage assessment is compiled to count complete rows and identify missing stations or fields; the pilot must execute the assessment against collected records.",
+              "references": [
+                "graph:compiled",
+                "operation:coverage-assessment"
+              ]
+            },
+            {
+              "check_id": "coverage-002",
+              "disposition": "pilot_check",
+              "reason": "Compiled stop conditions include quota reached, search exhausted, budget exhausted, and unresolved identity, with explicit shortfall reporting; execution is needed to verify enforcement.",
+              "references": [
+                "graph:compiled",
+                "operation:coverage-assessment",
+                "policy:collection"
+              ]
+            },
+            {
+              "check_id": "coverage-003",
+              "disposition": "satisfied",
+              "reason": "Completeness is typed around the required station label, temperature, conductance, and citations, so optional or extra scientific fields cannot affect the compiled complete-row criterion.",
+              "references": [
+                "graph:compiled",
+                "operation:coverage-assessment",
+                "policy:validation"
+              ]
+            },
+            {
+              "check_id": "review-001",
+              "disposition": "satisfied",
+              "reason": "The compiled workflow preserves source documents, evidence bundles, field-level citations, exact values and units, identity decisions, search provenance, and unresolved gaps for review.",
+              "references": [
+                "graph:compiled",
+                "operation:human-review",
+                "operation:evidence-extraction"
+              ]
+            },
+            {
+              "check_id": "review-002",
+              "disposition": "satisfied",
+              "reason": "Scientific validation and human review are separate compiled operations; validation produces observations for review and the human gate produces the reviewed reference run, without granting automated scientific approval.",
+              "references": [
+                "graph:compiled",
+                "operation:scientific-validation",
+                "operation:human-review",
+                "policy:validation"
+              ]
+            },
+            {
+              "check_id": "review-003",
+              "disposition": "pilot_check",
+              "reason": "The compiled validation policy requires evidence, semantic support, citations, and exact identity, and the review operation withholds unsupported rows; execution must verify defective candidates are withheld.",
+              "references": [
+                "graph:compiled",
+                "operation:scientific-validation",
+                "operation:human-review",
+                "policy:validation"
+              ]
+            }
+          ]
+        },
+        "rehearsal_stop": null,
+        "rehearsal_diagnostic": null
+      }
+    ]
+  },
+  "revised_candidate": {
+    "status": "blocked",
+    "stop_reason": "revision_limit",
+    "research_call": {
+      "backend": "codex-cli",
+      "backend_version": "codex-cli 0.147.0",
+      "status": "succeeded",
+      "usage": {
+        "input_tokens": 25682,
+        "cached_input_tokens": 0,
+        "output_tokens": 1356,
+        "reasoning_calls": 1
+      },
+      "errors": []
+    },
+    "methods_summary": "The proposed graph covers bounded discovery and acquisition, provenance-preserving parsing and extraction, distinct-station resolution, complete-row coverage, missing-field follow-up, and controller stopping conditions. Failure behavior is explicit for unavailable evidence, parsing ambiguity, incomplete measurements, and unresolved station identity. Scientific authority remains subject to review; no calculations, conversions, custom predicates, or unlisted policy restrictions are proposed.",
+    "collection_requirement": "complete_rows",
+    "attempts": [
+      {
+        "number": 1,
+        "designer_calls": [
+          {
+            "backend": "codex-cli",
+            "backend_version": "codex-cli 0.147.0",
+            "status": "succeeded",
+            "usage": {
+              "input_tokens": 30339,
+              "cached_input_tokens": 0,
+              "output_tokens": 1546,
+              "reasoning_calls": 1
+            },
+            "errors": []
+          }
+        ],
+        "review_call": {
+          "backend": "codex-cli",
+          "backend_version": "codex-cli 0.147.0",
+          "status": "succeeded",
+          "usage": {
+            "input_tokens": 14018,
+            "cached_input_tokens": 0,
+            "output_tokens": 1858,
+            "reasoning_calls": 1
+          },
+          "errors": []
+        },
+        "collection_policy": null,
+        "review": {
+          "checks": [
+            {
+              "check_id": "plan-001",
+              "disposition": "revision",
+              "reason": "The compiled graph has task planning but no typed collection policy establishing distinct-station handling, required-field completeness, quota, round, request, search-exhaustion, and runtime stopping controls.",
+              "references": [
+                "brief:scientific_requirements",
+                "graph:compiled",
+                "operation:task-planning"
+              ]
+            },
+            {
+              "check_id": "plan-002",
+              "disposition": "revision",
+              "reason": "The compiled candidate states that follow-up is required, but no typed collection policy or executable follow-up operation targets the missing temperature or conductance field.",
+              "references": [
+                "brief:scientific_requirements",
+                "graph:compiled",
+                "operation:task-planning"
+              ]
+            },
+            {
+              "check_id": "disc-001",
+              "disposition": "pilot_check",
+              "reason": "Information discovery is compiled and the reasoning context requires default probes with retained attempts, but this case has not been executed.",
+              "references": [
+                "graph:compiled",
+                "operation:coverage-assessment",
+                "application:information_discovery"
+              ]
+            },
+            {
+              "check_id": "disc-002",
+              "disposition": "revision",
+              "reason": "The candidate describes leads and unavailable content as gaps, but the compiled graph lacks a typed discovery/acquisition policy that executable behavior can use to enforce this distinction.",
+              "references": [
+                "graph:compiled",
+                "application:information_discovery",
+                "application:information_acquisition"
+              ]
+            },
+            {
+              "check_id": "disc-003",
+              "disposition": "revision",
+              "reason": "No collection policy is compiled, so quota, search-exhaustion, round, request, and runtime stopping behavior is not established as executable configuration.",
+              "references": [
+                "brief:scientific_requirements",
+                "graph:compiled",
+                "operation:task-planning"
+              ]
+            },
+            {
+              "check_id": "acq-001",
+              "disposition": "pilot_check",
+              "reason": "Information acquisition is compiled with replay evidence access and provenance requirements; the development rehearsal was blocked before acquisition could be demonstrated.",
+              "references": [
+                "graph:compiled",
+                "application:information_acquisition",
+                "fixture:replay"
+              ]
+            },
+            {
+              "check_id": "acq-002",
+              "disposition": "pilot_check",
+              "reason": "The acquisition path is compiled and specifies preservation of unavailable or partial content as failures, but no executed failure case is available; the rehearsal reported replay_unavailable.",
+              "references": [
+                "graph:compiled",
+                "application:information_acquisition",
+                "fixture:replay"
+              ]
+            },
+            {
+              "check_id": "parse-001",
+              "disposition": "pilot_check",
+              "reason": "Document parsing is compiled to produce provenance-preserving evidence fragments, but no bulletin was successfully acquired and parsed in the supplied rehearsal.",
+              "references": [
+                "graph:compiled",
+                "application:document_parsing",
+                "fixture:replay"
+              ]
+            },
+            {
+              "check_id": "parse-002",
+              "disposition": "pilot_check",
+              "reason": "The parsing operation is present and the candidate specifies reviewable failures for malformed content, but no malformed or unsupported bulletin case has been executed.",
+              "references": [
+                "graph:compiled",
+                "application:document_parsing",
+                "operation:human-review"
+              ]
+            },
+            {
+              "check_id": "extract-001",
+              "disposition": "pilot_check",
+              "reason": "Evidence extraction is compiled with temperature and conductance as output fields, evidence requirements, unit preservation, and exact-label requirements; execution evidence is absent.",
+              "references": [
+                "graph:compiled",
+                "operation:evidence-extraction",
+                "brief:scientific_requirements"
+              ]
+            },
+            {
+              "check_id": "extract-002",
+              "disposition": "pilot_check",
+              "reason": "The compiled reasoning context requires incomplete rows to remain incomplete and excluded from complete-row counts, and the extraction operation is present; the case remains unexecuted.",
+              "references": [
+                "graph:compiled",
+                "operation:evidence-extraction",
+                "operation:coverage-assessment"
+              ]
+            },
+            {
+              "check_id": "extract-003",
+              "disposition": "revision",
+              "reason": "Although extraction outputs are limited to temperature and conductance, no typed extraction policy or explicit executable rule prevents unrelated contextual numbers from being promoted to measured fields.",
+              "references": [
+                "graph:compiled",
+                "operation:evidence-extraction",
+                "brief:scientific_requirements"
+              ]
+            },
+            {
+              "check_id": "entity-001",
+              "disposition": "pilot_check",
+              "reason": "Entity resolution is compiled and the candidate requires evidence-supported grouping while retaining exact labels, but no replay execution demonstrates the behavior.",
+              "references": [
+                "graph:compiled",
+                "operation:entity-resolution",
+                "operation:scientific-validation"
+              ]
+            },
+            {
+              "check_id": "entity-002",
+              "disposition": "pilot_check",
+              "reason": "Entity resolution is compiled with conservative identity handling and rejection of unsupported conflation, but no ambiguous-label case has been executed.",
+              "references": [
+                "graph:compiled",
+                "operation:entity-resolution",
+                "operation:human-review"
+              ]
+            }
+          ]
+        },
+        "rehearsal_stop": "replay_unavailable",
+        "rehearsal_diagnostic": "project package is not executable: Missing required task variable: survey_period"
+      },
+      {
+        "number": 2,
+        "designer_calls": [
+          {
+            "backend": "codex-cli",
+            "backend_version": "codex-cli 0.147.0",
+            "status": "succeeded",
+            "usage": {
+              "input_tokens": 32852,
+              "cached_input_tokens": 0,
+              "output_tokens": 1353,
+              "reasoning_calls": 1
+            },
+            "errors": []
+          }
+        ],
+        "review_call": {
+          "backend": "codex-cli",
+          "backend_version": "codex-cli 0.147.0",
+          "status": "succeeded",
+          "usage": {
+            "input_tokens": 14117,
+            "cached_input_tokens": 0,
+            "output_tokens": 1116,
+            "reasoning_calls": 1
+          },
+          "errors": []
+        },
+        "collection_policy": {
+          "max_rounds": 3,
+          "max_requests": 8
+        },
+        "review": {
+          "checks": [
+            {
+              "check_id": "plan-001",
+              "disposition": "satisfied",
+              "reason": "The compiled collection controller defines distinct complete station rows, requires temperature and conductance, preserves labels through the task context, and includes row-quota, round, request, search-exhaustion, and runtime stopping controls.",
+              "references": [
+                "brief:scientific_requirements",
+                "graph:compiled",
+                "operation:task-planning"
+              ]
+            },
+            {
+              "check_id": "plan-002",
+              "disposition": "satisfied",
+              "reason": "The compiled controller explicitly requires follow-up for missing required attributes on known entities.",
+              "references": [
+                "graph:compiled",
+                "operation:task-planning"
+              ]
+            },
+            {
+              "check_id": "disc-001",
+              "disposition": "pilot_check",
+              "reason": "Discovery is compiled with source-candidate outputs and bounded replay evidence, but the default probes and retained query/reformulation records require pilot execution.",
+              "references": [
+                "fixture:replay",
+                "graph:compiled",
+                "application:information_discovery"
+              ]
+            },
+            {
+              "check_id": "disc-002",
+              "disposition": "satisfied",
+              "reason": "The compiled discovery and acquisition sequence separates source candidates from acquired source documents and downstream evidence; no unverified lead is configured as an observation.",
+              "references": [
+                "graph:compiled",
+                "application:information_discovery",
+                "application:information_acquisition"
+              ]
+            },
+            {
+              "check_id": "disc-003",
+              "disposition": "pilot_check",
+              "reason": "The compiled collection execution defines stopping at row quota, search exhaustion, budget exhaustion, or unresolved identity, with configured round and request limits.",
+              "references": [
+                "graph:compiled",
+                "operation:coverage-assessment"
+              ]
+            },
+            {
+              "check_id": "acq-001",
+              "disposition": "pilot_check",
+              "reason": "Acquisition is compiled to pass source documents into parsing under replay evidence, but source identity and standard provenance require pilot execution to verify.",
+              "references": [
+                "fixture:replay",
+                "graph:compiled",
+                "application:information_acquisition"
+              ]
+            },
+            {
+              "check_id": "acq-002",
+              "disposition": "pilot_check",
+              "reason": "The acquisition operation is present and bounded replay is configured, but handling of unavailable or partial content requires pilot execution; the development rehearsal failed before producing observations.",
+              "references": [
+                "fixture:replay",
+                "graph:compiled",
+                "application:information_acquisition"
+              ]
+            },
+            {
+              "check_id": "parse-001",
+              "disposition": "pilot_check",
+              "reason": "Document parsing is compiled to produce evidence fragments from acquired source documents, but preservation of labels, values, units, and locations requires pilot execution.",
+              "references": [
+                "graph:compiled",
+                "application:document_parsing"
+              ]
+            },
+            {
+              "check_id": "parse-002",
+              "disposition": "pilot_check",
+              "reason": "Parsing is an explicit compiled operation with reviewable failure policy, but malformed-content behavior requires pilot execution.",
+              "references": [
+                "graph:compiled",
+                "application:document_parsing",
+                "operation:human-review"
+              ]
+            },
+            {
+              "check_id": "extract-001",
+              "disposition": "pilot_check",
+              "reason": "Extraction is configured for temperature and conductance, exact station labels, original units, and source provenance, but the failed development rehearsal produced no observations to verify behavior.",
+              "references": [
+                "brief:scientific_requirements",
+                "graph:compiled",
+                "operation:evidence-extraction"
+              ]
+            },
+            {
+              "check_id": "extract-002",
+              "disposition": "pilot_check",
+              "reason": "The compiled collection controller counts only entities with evidence for all required columns and explicitly follows up for missing fields; incomplete rows cannot count toward the target.",
+              "references": [
+                "graph:compiled",
+                "operation:evidence-extraction",
+                "operation:coverage-assessment"
+              ]
+            },
+            {
+              "check_id": "extract-003",
+              "disposition": "satisfied",
+              "reason": "The objective and compiled reasoning context restrict measured fields to temperature and conductance and prohibit promotion of contextual or unrelated numeric text.",
+              "references": [
+                "brief:scientific_requirements",
+                "graph:compiled",
+                "operation:evidence-extraction"
+              ]
+            },
+            {
+              "check_id": "entity-001",
+              "disposition": "pilot_check",
+              "reason": "Entity resolution is explicitly compiled and requires evidence-supported identity grouping while retaining exact labels, but same-label grouping requires pilot execution.",
+              "references": [
+                "graph:compiled",
+                "operation:entity-resolution"
+              ]
+            },
+            {
+              "check_id": "entity-002",
+              "disposition": "pilot_check",
+              "reason": "The compiled entity-resolution policy explicitly prohibits unsupported conflation and requires ambiguous identities to remain unresolved or separate.",
+              "references": [
+                "graph:compiled",
+                "operation:entity-resolution"
+              ]
+            }
+          ]
+        },
+        "rehearsal_stop": "workflow_failure",
+        "rehearsal_diagnostic": null
+      }
+    ]
+  },
+  "successful_execution_replay": {
+    "corpus_sha256": "8a1ad5eec534e3364185ce1ed8b69a0b78b12dabdc46474e06f5fa0b3785ce9d",
+    "target": 1,
+    "state": "completed",
+    "stop_reason": "row_quota_reached",
+    "complete_rows": 1,
+    "reasoning_calls": 4,
+    "rounds": [
+      {
+        "queries": [
+          "station official report"
+        ],
+        "sources": [
+          "https://station.example/temperature"
+        ]
+      },
+      {
+        "queries": [
+          "Station Cedar conductance official report",
+          "Station Cedar conductance"
+        ],
+        "sources": [
+          "https://station.example/conductance"
+        ]
+      }
+    ],
+    "provider_requests": 5,
+    "expected_stop_reason": "row_quota_reached",
+    "matches_expectation": true,
+    "supports_clearance": true,
+    "draft_observations": [
+      {
+        "attribute": "temperature",
+        "entity": "table-entity-92bf4ad8fac4856f2263a370b9e9a900",
+        "evidence_fragments": [
+          "fragment-c606f4341d3b71b26ac5"
+        ]
+      },
+      {
+        "attribute": "conductance",
+        "entity": "table-entity-92bf4ad8fac4856f2263a370b9e9a900",
+        "evidence_fragments": [
+          "fragment-619d5c75864773e70a91"
+        ]
+      },
+      {
+        "attribute": "conductance",
+        "entity": "table-entity-92bf4ad8fac4856f2263a370b9e9a900",
+        "evidence_fragments": [
+          "fragment-c606f4341d3b71b26ac5"
+        ]
+      }
+    ],
+    "persisted_values": [
+      {
+        "attribute_id": "temperature",
+        "value": 12,
+        "unit": "C",
+        "missing_reason": null,
+        "evidence_fragment_ids": [
+          "fragment-c606f4341d3b71b26ac5"
+        ]
+      },
+      {
+        "attribute_id": "conductance",
+        "value": null,
+        "unit": null,
+        "missing_reason": "No conductance measurement is stated in the supplied evidence.",
+        "evidence_fragment_ids": [
+          "fragment-c606f4341d3b71b26ac5"
+        ]
+      },
+      {
+        "attribute_id": "conductance",
+        "value": 65,
+        "unit": "uS/cm",
+        "missing_reason": null,
+        "evidence_fragment_ids": [
+          "fragment-619d5c75864773e70a91"
+        ]
+      }
+    ],
+    "scientist_review_decisions": 0,
+    "workflow_review_gates": [
+      "requires_human_input",
+      "requires_human_input"
+    ],
+    "case_parameters": {
+      "survey_period": "synthetic survey"
+    },
+    "package_digest": "6762db1b677e89e92be09322b5afd87e18c8741a026b64d9d40ab0d2c7cd9df6"
+  },
+  "scope": "Synthetic station bulletins. Codex CLI performed reasoning. Methods documents and execution evidence came from replay. The successful bound-task replay was run separately from induction and retained draft outputs.",
+  "prior_runtime_diagnostics": [
+    {
+      "trial": "bound-task-replay",
+      "stop_reason": "maximum_rounds_reached",
+      "complete_rows": 0,
+      "terminal_failures": [],
+      "source_supported_drafts_held_for_entity_review": 2
+    },
+    {
+      "trial": "resolved-task-replay",
+      "stop_reason": "workflow_failure",
+      "complete_rows": 0,
+      "terminal_failures": [
+        {
+          "operation": "evidence-extraction",
+          "error": "bounded evidence extraction returned a missing or duplicate observation identifier"
+        }
+      ],
+      "source_supported_drafts_held_for_entity_review": 0
+    }
+  ]
+}

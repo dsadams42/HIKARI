@@ -37,6 +37,23 @@ def test_only_compatible_observations_satisfy_per_entity_corroboration():
     assert not incompatible.advanced(single, requirement)
 
 
+def test_complete_row_never_combines_out_of_scope_periods():
+    columns = ("temperature", "conductance")
+    records = tuple(CoverageRecord(observation_id=attribute, entity_id="site", attribute_id=attribute,
+        temporal_period=period, evidence_fragment_ids=(f"fragment-{attribute}",), source_family_ids=("source",))
+        for attribute, period in zip(columns, ("2024", "2025"), strict=True))
+    observations = {record.observation_id: Observation(observation_id=record.observation_id,
+        entity_id="site", attribute_id=record.attribute_id, value=12, temporal_context={"period": record.temporal_period})
+        for record in records}
+    exact = CoverageObjective(required_attributes=columns, required_temporal_periods=("2025",))
+    table = build_search_table(exact, columns, records, observations)
+    assert table.complete_rows == 0
+    assert [(gap.entity_id, gap.attribute_id) for gap in table.gaps()] == [("site", "temperature")]
+    unconstrained = build_search_table(CoverageObjective(required_attributes=columns), columns, records, observations)
+    assert unconstrained.complete_rows == 0
+    assert all(cell.status == "conflicting" for cell in unconstrained.rows[0].cells)
+
+
 def test_identity_requires_literal_attestation_and_rejects_a_contradictory_location():
     target = EntityDiscoveryTarget(entity_id="site", label="North Park", identity_context={"city": "Marshport"})
     parameters = {

@@ -1,0 +1,148 @@
+{
+  "research": {
+    "mode": "replay",
+    "sources": [
+      {
+        "source_id": "domain-1",
+        "uri": "https://venues.example/attendance",
+        "title": "Stadium attendance report",
+        "search_excerpt": "Spectators at a match",
+        "status": "retrieved",
+        "publisher": "venues.example",
+        "content_sha256": "43bb86a88d9aa30b944968251a4ca52330f2da030b54b6cfa4045bdba1b13995",
+        "representation": "returned_source",
+        "excerpt": "Station-Arena match attendance 15000."
+      },
+      {
+        "source_id": "domain-2",
+        "uri": "https://venues.example/official",
+        "title": "Station-Arena Stadion Zuschauerkapazität",
+        "search_excerpt": "",
+        "status": "retrieved",
+        "publisher": "venues.example",
+        "content_sha256": "c3e4e83c0348af5ffcaf16eb8ee4fe7b5ac61a1fca825c724177a02ba0510e85",
+        "representation": "returned_source",
+        "excerpt": "Station-Arena Zuschauerkapazität 18000."
+      },
+      {
+        "source_id": "domain-3",
+        "uri": "https://venues.example/duplicate",
+        "title": "Station-Arena venue specifications copy",
+        "search_excerpt": "",
+        "status": "retrieved",
+        "publisher": "venues.example",
+        "content_sha256": "c3e4e83c0348af5ffcaf16eb8ee4fe7b5ac61a1fca825c724177a02ba0510e85",
+        "representation": "returned_source",
+        "excerpt": "Station-Arena Zuschauerkapazität 18000."
+      }
+    ],
+    "comparisons": [
+      {
+        "place": "Germany",
+        "language": "de",
+        "local_terms": [
+          "Stadion Zuschauerkapazität"
+        ],
+        "vocabulary_scout": null,
+        "generic": {
+          "query": "stadium capacity Germany",
+          "request_limit": 3,
+          "result_limit": 2,
+          "byte_limit": 65536,
+          "source_ids": [
+            "domain-1"
+          ],
+          "status": "searched",
+          "provider": "replay",
+          "requests": 2,
+          "supporting_sources": 0,
+          "supported_fields": [],
+          "supporting_source_ids": []
+        },
+        "localized": {
+          "query": "Stadion Zuschauerkapazität Germany",
+          "request_limit": 3,
+          "result_limit": 2,
+          "byte_limit": 65536,
+          "source_ids": [
+            "domain-2",
+            "domain-3"
+          ],
+          "status": "searched",
+          "provider": "replay",
+          "requests": 3,
+          "supporting_sources": 1,
+          "supported_fields": [
+            "capacity"
+          ],
+          "supporting_source_ids": [
+            "domain-2"
+          ]
+        },
+        "selected_arm": "localized"
+      }
+    ],
+    "domain_search": null,
+    "status": "verified_replay",
+    "scope": {
+      "topic": "stadium capacity",
+      "target_fields": [
+        "capacity"
+      ],
+      "publisher_domains": [
+        "venues.example"
+      ],
+      "localities": [
+        {
+          "place": "Germany",
+          "language": "de",
+          "search_terms": [
+            "Stadion Zuschauerkapazität"
+          ]
+        }
+      ],
+      "task_parameter": "country"
+    },
+    "rejected_claims": 0,
+    "field_support": [
+      {
+        "source_id": "domain-2",
+        "field": "capacity",
+        "quote": "Station-Arena Zuschauerkapazität 18000.",
+        "reason": "The quote reports venue capacity."
+      }
+    ]
+  },
+  "reviewed_binding": {
+    "task_parameter": "country",
+    "profiles": [
+      {
+        "place": "Germany",
+        "language": "de",
+        "search_terms": [
+          "Stadion Zuschauerkapazität"
+        ],
+        "preferred_domains": [
+          "venues.example"
+        ]
+      }
+    ]
+  },
+  "runtime_first_query": "Stadion Zuschauerkapazität Germany",
+  "runtime_value": 18000,
+  "runtime_evidence_fragments": [
+    "fragment-2b7381855fa9c2307b88"
+  ],
+  "unknown_country_provider_requests": 0,
+  "refresh": {
+    "preserved_methodology": true,
+    "parent_digest": "ee37165d6b65ed7eb4f43ef3de4c42621cfe81e0671e49bba80794f6bafb148a",
+    "approved_child_digest": "4f7e53b5fd9dc785d8764b0f5519eee07f92b8c2e425e8a8e35f616634a89290",
+    "first_query": "Estadio aforo Spain",
+    "value": 21000,
+    "evidence_fragments": [
+      "fragment-4ce56efdffde03ca1635"
+    ],
+    "named_entity_query": "Estadio Central capacity Estadio aforo Spain"
+  }
+}

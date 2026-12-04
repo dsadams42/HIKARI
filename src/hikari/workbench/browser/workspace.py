@@ -38,6 +38,8 @@ from hikari.initialization.artifact_formulation import ArtifactFormulationReques
 from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.elicitation_models import IntakeInput, IntakeSession
 from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, repair_unplanned_calculation
+from hikari.initialization.design_review import DesignReviewOptions, REVIEW_KEY, methods_web_provider
+from hikari.initialization.domain_research import PublicResearchScope
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import ClarificationResponse, OnboardingMode, ProjectInitializationRequest
 from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
@@ -92,6 +94,8 @@ def _read_json(path: Path) -> Any:
 
 
 def _guided_candidate_needs_retry(package: ProjectPackage) -> bool:
+    if report := package.extensions.get(REVIEW_KEY):
+        return report["status"] == "blocked" or bool(review_candidate_workflow(package)["blockers"])
     return bool(package.extensions.get("scientific_intent", {}).get("pre_induction_proposal")) and any(
         gap.capability_id in {"task_binding", "bind_task_variables", "human_review"}
         or (gap.capability_id == "unsupported-scientific-rule"
@@ -318,6 +322,8 @@ class Workspace:
     def build_intake(
         self, project_id: str, session_id: str, job_id: str, *, acknowledge_pilot_assumptions: bool,
         progress: Callable[[str], None], expected_revision: int | None = None,
+        design_review: bool = True, research_web: bool = False,
+        research_scope: PublicResearchScope | None = None,
     ) -> dict[str, Any]:
         engine = self.intake(project_id)
         session = engine.load(session_id)
@@ -327,13 +333,18 @@ class Workspace:
         root = child.project(project_id)
         previous = self._current(root)
         previous_intake = previous.package.extensions.get("scientific_intent", {}) if previous else {}
+        if previous and REVIEW_KEY in previous.package.extensions:
+            design_review = True
         rebuild_of = None
         if previous is not None and previous_intake.get("revision") == session.revision:
             digest = package_digest(previous.package)
             report = engine.current_feasibility(session)
+            previous_scope = previous.package.extensions.get(REVIEW_KEY, {}).get("domain_research", {}).get("scope")
+            changed_scope = research_scope is not None and previous_scope != research_scope.model_dump(mode="json")
             if (report is not None and report.verdict == "pilot_ready"
                     and self._registry(root).describe(digest).state is PackageState.CANDIDATE):
-                if _guided_candidate_needs_retry(previous.package):
+                if (_guided_candidate_needs_retry(previous.package) or changed_scope
+                        or (design_review and REVIEW_KEY not in previous.package.extensions)):
                     rebuild_of = previous.package
                 repaired = repair_unplanned_calculation(previous, report)
                 if rebuild_of is None and repaired is not previous:
@@ -341,13 +352,19 @@ class Workspace:
                     engine.assert_current_transfer_scope(session)
                     return {"digest": child._save_candidate(root, repaired), "version": repaired.package.package_version}
             if rebuild_of is None:
+                if changed_scope:
+                    raise ValueError("Create a versioned research refresh for the approved workflow before changing its regional scope.")
                 return {"digest": digest, "version": previous.package.package_version}
         progress("Formulating a candidate from the reviewed brief")
+        build_path = root / "browser-builds" / identifier(job_id)
         outcome, _ = build_guided_workflow(
             engine, session_id, project_name=_read_json(root / "browser-project.json")["name"],
             authorized=True, acknowledge_pilot_assumptions=acknowledge_pilot_assumptions,
-            output=root / "browser-builds" / identifier(job_id), backend=self.backend_factory(root),
-            expected_revision=expected_revision, rebuild_of=rebuild_of,
+            output=build_path, backend=self.backend_factory(root), expected_revision=expected_revision, rebuild_of=rebuild_of,
+            design_review_options=DesignReviewOptions() if design_review else None,
+            research_provider=methods_web_provider(root / "methods-research" / identifier(job_id), research_scope)
+            if research_web else None,
+            research_scope=research_scope, progress=progress,
         )
         if rebuild_of is not None and outcome.package.model_copy(update={
             "package_version": rebuild_of.package_version,
@@ -733,6 +750,24 @@ class Workspace:
             geocoding_provider=geocoder,
         )
 
+    @staticmethod
+    def validate_collection_launch(
+        package: ProjectPackage, *, mode: str, rounds: int, row_quota: int | None,
+        pilot_plan: ReviewedPilotPlan | None, pilot_requests: int | None,
+    ) -> None:
+        policy = package.collection_policy
+        if policy is None:
+            return
+        if mode == "local" or not 2 <= rounds <= policy.max_rounds:
+            raise ValueError("Use discovery and the approved round limits for this complete-row workflow.")
+        if pilot_plan is not None:
+            if pilot_plan.counting_unit != "complete_rows" or pilot_requests is None or pilot_requests > policy.max_requests:
+                raise ValueError("Use the approved complete-row pilot counting unit and request limit.")
+            if row_quota is not None and row_quota != pilot_plan.target:
+                raise ValueError("Use one complete-row target for the reviewed pilot.")
+        elif row_quota is None:
+            raise ValueError("Enter the number of complete rows to collect.")
+
     def run(
         self, project_id: str, run_id: str, *, task: ScientificTask, digest: str,
         mode: str, uploads: tuple[Upload, ...], terminology: tuple[str, ...],
@@ -756,7 +791,9 @@ class Workspace:
         if intent_config and mode not in intent_config.get("evidence_modes", ["local", "replay"]):
             raise ValueError("This scientific workflow does not permit the requested evidence mode.")
         pilot_only = active.state is PackageState.APPROVED_PILOT or intent_config.get("pilot_only", False)
-        if row_quota is not None and not table_as_search:
+        self.validate_collection_launch(package, mode=mode, rounds=rounds, row_quota=row_quota,
+                                        pilot_plan=pilot_plan, pilot_requests=pilot_requests)
+        if row_quota is not None and not table_as_search and package.collection_policy is None:
             raise ValueError("A complete-row quota requires Table-as-Search.")
         if table_as_search and (pilot_only or mode == "local" or rounds < 2 or package.coverage_objective is None):
             raise ValueError("Table-as-Search needs an approved recurring collection with at least two rounds.")
@@ -789,7 +826,8 @@ class Workspace:
             return {"state": result.workflow.state.value, "workflow_run_ids": [run_id]}
 
         progress(ACQUIRING_EVIDENCE)
-        budget = AcquisitionBudget(max_requests=pilot_requests or 10, max_results=20, max_bytes=2_000_000)
+        budget = AcquisitionBudget(max_requests=pilot_requests or (package.collection_policy.max_requests
+                                   if package.collection_policy else 10), max_results=20, max_bytes=2_000_000)
         cache = root / "execution" / "acquisition-cache" / run_id
         if mode == "replay":
             corpus = root / "browser-builds" / f"{run_id}-replay.json"

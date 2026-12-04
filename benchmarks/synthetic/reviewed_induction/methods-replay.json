@@ -1,0 +1,12 @@
+{
+  "searches": {
+    "iterative web search query reformulation evidence acquisition information retrieval evaluation primary research": [
+      {"uri": "https://methods.example/collection", "title": "Synthetic methods fixture", "snippet": "Target missing fields for a known entity."}
+    ]
+  },
+  "documents": {
+    "https://methods.example/collection": {
+      "media_type": "text/plain", "content": "Synthetic methodology fixture. A row requires support for every required field. Follow up on the same entity and stop at quota, exhaustion or the budget. Optional fields do not affect completion."
+    }
+  }
+}

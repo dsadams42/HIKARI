@@ -304,11 +304,14 @@ def browser_api(tmp_path: Path):
             time.sleep(0.02)
         assert server.started
 
-        def send(method, path, *, data=None, files=None, origin=None):
+        def send(method, path, *, data=None, files=None, origin=None, reviewed_default=False):
             headers = {"X-Hikari-Request": "1"}
             if origin is not None:
                 headers["Origin"] = origin
             body = None
+            if (data is not None and "/intakes/" in path and path.split("?")[0].endswith(("/prepare", "/build"))
+                    and not reviewed_default and "design_review" not in data):
+                data = {**data, "design_review": False}
             if files is not None:
                 boundary = uuid4().hex
                 separator = f"--{boundary}\r\n".encode()
@@ -730,7 +733,8 @@ def test_browser_reviews_historical_material_before_allowing_model_assessment(br
 
 
 @pytest.mark.parametrize("objective", ["", "Collect cited field measurements."])
-def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: str) -> None:
+@pytest.mark.parametrize("design_review", [False, True])
+def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: str, design_review: bool) -> None:
     from hikari.initialization.elicitation import Elicitation, IntakeInput
     from hikari.initialization.elicitation_models import IntakeResource
     from hikari.initialization.guided import build_guided_workflow
@@ -741,6 +745,24 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     base_backend = synthetic_backend(observed)
 
     def respond(request):
+        if request.request_id.startswith("methods-"):
+            return {"summary": "Extract cited measurements from reports.", "domain_summary": "Use dated station readings.",
+                "geographic_search": "not_material", "modules": [{
+                "module_id": "reading-extraction", "purpose": "Extract evidence-backed readings.",
+                "capabilities": ["evidence_extraction"], "inputs": ["Source report"], "outputs": ["Readings"],
+                "failure_behavior": "Abstain without evidence.", "source_ids": [], "checks": [
+                    {"check_id": "extraction", "scenario": "A report contains a reading.",
+                     "expected": "Evidence extraction is supported in the compiled workflow."}],
+            }]}
+        if request.request_id.startswith("critique-"):
+            assert any(item["capability_id"] == "evidence_extraction" for item in request.context["compiled"]["operations"])
+            return {"checks": [{"check_id": "extraction", "disposition": "satisfied", "reason": "Extraction compiled.",
+                                "references": ["operation:evidence-extraction"]}]}
+        if "reviewed_induction" in request.context:
+            field = "formulation" if request.request_id.startswith("formulation-") else "adaptation"
+            original = {**request.output_schema["properties"][field], "$defs": request.output_schema["$defs"]}
+            return {field: base_backend.reason(request.model_copy(update={"output_schema": original})).structured_output,
+                    "collection_policy": None}
         output = base_backend.reason(request).structured_output
         if "-round-" in request.request_id:
             review = next(item for item in request.context["resource_inventory"] if item["name"] == "review.txt")
@@ -774,8 +796,11 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     outcome, brief = build_guided_workflow(
         engine, session.session_id, project_name="Fictional project", authorized=True,
         acknowledge_pilot_assumptions=False, output=tmp_path / "candidate", backend=backend,
+        design_review_options={} if design_review else None,
     )
     assert outcome.mode == mode and outcome.package.demonstration_ids
+    if design_review:
+        assert outcome.package.extensions["induction_design_review"]["status"] == "ready_for_scientist"
     assert set(outcome.package.output_schema["properties"]) == {"reading"}
     assert outcome.package.extensions["output_design"]["entity_id_column"] == "station_id"
     assert observed[0]["demonstrations"][0]["representative_output_records"][0]["values"] == {"reading": "12"}
@@ -789,12 +814,13 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     assert "station report" in observed[0]["supporting_materials"][0]["excerpts"]
 
 
-@pytest.mark.parametrize("method", ["rule", "operator_only", "deterministic_transformation", "evidence_synthesis",
+@pytest.mark.parametrize("method", ["rule", "reviewed_rule", "operator_only", "deterministic_transformation", "evidence_synthesis",
                                    "planned_synthesis"])
 def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method: str) -> None:
     from hikari.initialization.elicitation import Elicitation, IntakeInput
     from hikari.initialization.elicitation_models import IntakeResource
     from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, repair_unplanned_calculation
+    from hikari.initialization.service import ProjectInitializationService
     from hikari.initialization.workflow_feasibility import review_candidate_workflow
     from hikari.persistence.database import Database
     from hikari.projects.lifecycle import PackageLifecycleRegistry
@@ -803,14 +829,32 @@ def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method:
     original = synthetic_backend([])
 
     def respond(request):
-        output = original.reason(request).structured_output
+        if request.request_id.startswith("methods-"):
+            return {"summary": "Use a declared unit conversion.", "domain_summary": "Distinguish Celsius from Kelvin.",
+                "geographic_search": "not_material", "modules": [{
+                "module_id": "normalization", "purpose": "Convert the source reading to Kelvin.",
+                "capabilities": ["evidence_synthesis"], "inputs": ["Celsius"], "outputs": ["Kelvin"],
+                "failure_behavior": "Abstain if units are unavailable.", "source_ids": [], "checks": [
+                    {"check_id": "conversion", "scenario": "The source reports Celsius.",
+                     "expected": "The compiled conversion rule is active."}],
+            }]}
+        if request.request_id.startswith("critique-"):
+            assert request.context["compiled"]["rules"][0]["active_for_preview"]
+            return {"checks": [{"check_id": "conversion", "disposition": "satisfied",
+                                "reason": "The rule compiled.", "references": ["rule:normalize-temperature"]}]}
+        wrapped = "reviewed_induction" in request.context
+        base_request = request
+        if wrapped:
+            schema = request.output_schema
+            base_request = request.model_copy(update={"output_schema": {**schema["properties"]["formulation"], "$defs": schema["$defs"]}})
+        output = original.reason(base_request).structured_output
         if "-feasibility-" in request.request_id and method == "planned_synthesis":
             output["steps"].append({
                 "step_id": "derive", "capability_id": "evidence_synthesis",
                 "purpose": "Derive the requested result.", "depends_on": ["read"],
             })
         if request.request_id.startswith("formulation-"):
-            if method == "rule":
+            if method in {"rule", "reviewed_rule"}:
                 output["attributes"].append({
                     "attribute_id": "temperature_kelvin", "description": "Reported temperature normalized to K.",
                     "json_type": "number", "unit": "kelvin", "required": True,
@@ -829,7 +873,7 @@ def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method:
                 output["required_capabilities"].append(
                     "evidence_synthesis" if method == "planned_synthesis" else method
                 )
-        return output
+        return {"formulation": output, "collection_policy": None} if wrapped else output
 
     backend = MockReasoningBackend(respond)
     engine = Elicitation(tmp_path / "intake", backend)
@@ -845,6 +889,7 @@ def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method:
     outcome, brief = build_guided_workflow(
         engine, session.session_id, project_name="Fictional stations", authorized=True,
         acknowledge_pilot_assumptions=False, output=candidate_path, backend=backend,
+        design_review_options={} if method == "reviewed_rule" else None,
     )
     assert brief.feasibility.verdict == "pilot_ready"
     planned = {"document_parsing", "evidence_extraction"}
@@ -853,7 +898,7 @@ def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method:
     assert {step.step.capability_id for step in brief.feasibility.steps} == planned
     review = json.loads((candidate_path / "candidate-workflow-review.json").read_text(encoding="utf-8"))
     registry = PackageLifecycleRegistry(Database(tmp_path / "lifecycle.sqlite3"))
-    if method == "rule":
+    if method in {"rule", "reviewed_rule"}:
         assert "evidence_synthesis" in review["added_capabilities"]
         assert review["status"] == "ready_for_review"
         assert review["rules"][0]["rule_id"] == "normalize-temperature"
@@ -865,6 +910,17 @@ def test_post_induction_reassesses_new_scientific_method(tmp_path: Path, method:
             workflow_review_digest=review["digest"],
         )
         assert registry.active(outcome.package.project_id).package_digest == digest
+        if method == "reviewed_rule":
+            confirmed = ProjectInitializationService().confirm_induced_rule(
+                outcome, "normalize-temperature", actor="scientist", rationale="Approved the conversion.",
+            )
+            confirmed_review = review_candidate_workflow(confirmed.package)
+            assert confirmed_review["status"] == "ready_for_review"
+            prior = review["induction_design_review"]["reviewed_package_digest"]
+            assert confirmed_review["induction_design_review"]["model_reviewed_package_digest"] == prior
+            assert confirmed_review["digest"] != review["digest"]
+            approve_workflow_candidate(registry, confirmed.package, actor="scientist", rationale="Reviewed the final graph.",
+                                       workflow_review_digest=confirmed_review["digest"])
     elif method in {"deterministic_transformation", "evidence_synthesis"}:
         assert review["status"] == "ready_for_review"
         assert method not in outcome.package.required_capabilities

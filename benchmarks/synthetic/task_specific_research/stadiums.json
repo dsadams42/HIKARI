@@ -1,0 +1,25 @@
+{
+  "searches": {
+    "stadium capacity research methods validation provenance": [
+      {"uri": "https://methods.example/field-review", "title": "Synthetic methods note for field evidence"}
+    ],
+    "stadium capacity Germany": [
+      {"uri": "https://venues.example/attendance", "title": "Stadium attendance report", "snippet": "Spectators at a match"}
+    ],
+    "Stadion Zuschauerkapazität Germany": [
+      {"uri": "https://venues.example/official", "title": "Station-Arena Stadion Zuschauerkapazität"},
+      {"uri": "https://venues.example/duplicate", "title": "Station-Arena venue specifications copy"}
+    ],
+    "stadium capacity Spain": [],
+    "Estadio aforo Spain": [
+      {"uri": "https://venues.example/es", "title": "Estadio Central aforo"}
+    ]
+  },
+  "documents": {
+    "https://methods.example/field-review": {"media_type": "text/plain", "content": "Synthetic methods note. Preserve source citations and distinguish venue capacity from event attendance. Compare searches under matching limits."},
+    "https://venues.example/attendance": {"media_type": "text/plain", "content": "Station-Arena match attendance 15000."},
+    "https://venues.example/official": {"media_type": "text/plain", "content": "Station-Arena Zuschauerkapazität 18000."},
+    "https://venues.example/duplicate": {"media_type": "text/plain", "content": "Station-Arena Zuschauerkapazität 18000."},
+    "https://venues.example/es": {"media_type": "text/plain", "content": "Estadio Central aforo 21000."}
+  }
+}

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Any
 
 from hikari.acquisition.base import AcquisitionNotFound, AcquisitionProvider
@@ -44,9 +45,14 @@ class ReplayAcquisitionProvider(AcquisitionProvider):
             cache_hit = True
         else:
             rows = self.fixture.get("searches", {}).get(request.query, [])
-            candidates = tuple(
-                SearchCandidate.model_validate(row) for row in rows[: request.limit]
-            )
+            if request.publisher_domains:
+                scoped_rows = []
+                for row in rows:
+                    host = (urlsplit(row["uri"]).hostname or "").lower()
+                    if any(host == domain or host.endswith("." + domain) for domain in request.publisher_domains):
+                        scoped_rows.append(row)
+                rows = scoped_rows
+            candidates = tuple(SearchCandidate.model_validate(row) for row in rows[: request.limit])
             response = SearchResponse(
                 request_id=request.request_id,
                 query=request.query,

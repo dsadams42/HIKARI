@@ -551,6 +551,11 @@ function compiledReview(review, {expanded = true, showDiagram = true} = {}) {
     section.append(element("h3", "Approval is blocked"), list(review.blockers));
   }
   section.append(element("p", "Required evidence · " + review.required_evidence));
+  if (review.collection_policy) {
+    const {max_rounds: rounds, max_requests: requests} = review.collection_policy;
+    section.append(element("p", `Search follows missing required fields for each entity. The run stops at the complete-row target, when searches run out, or at the limit of ${rounds} rounds and ${requests} search and retrieval requests.`));
+  }
+  if (review.induction_design_review) section.append(inductionDesignReview(review.induction_design_review));
   if (review.placeholder_input_paths.length) {
     section.append(element("p", "Preview uses placeholder values for " + review.placeholder_input_paths.map(labelize).join(", ") + "."));
   }
@@ -577,6 +582,50 @@ function compiledReview(review, {expanded = true, showDiagram = true} = {}) {
   if (review.reasoning_context.length) section.append(disclosure("Scientific requirements recorded as prose",
     list(review.reasoning_context)));
   if (review.warnings.length) section.append(disclosure("Compiler warnings", list(review.warnings)));
+  return section;
+}
+
+function inductionDesignReview(evidence) {
+  const section = disclosure("Methods research and independent critique");
+  if (evidence.methods) section.append(element("p", evidence.methods.summary));
+  if (evidence.methods?.domain_summary) section.append(element("p", evidence.methods.domain_summary));
+  const sources = evidence.research?.sources || [];
+  if (sources.length) section.append(disclosure("Public methods sources",
+    list(sources.map((item) => `${item.title || item.uri} · ${labelize(item.status)} · ${item.uri}`))));
+  const domain = evidence.domain_research;
+  if (domain) {
+    const sources = new Map((domain.sources || []).map((source) => [source.source_id, source]));
+    const research = disclosure("Domain and regional research", element("p",
+      domain.status === "verified_replay" ? "Verified on frozen sources" : labelize(domain.status)));
+    for (const comparison of domain.comparisons || []) {
+      const arm = (name, row) => `${name} · ${row.query || "No grounded query"} · `
+        + `${row.supporting_sources ?? 0} distinct supporting sources · ${labelize(row.status)}`;
+      research.append(element("h4", comparison.place), list([
+        arm("Generic", comparison.generic), arm("Localized", comparison.localized),
+        comparison.selected_arm ? "Selected search · " + labelize(comparison.selected_arm) : "Search profile pending review",
+      ]));
+    }
+    if (domain.field_support?.length) research.append(disclosure("Supporting evidence", list(domain.field_support.map((claim) =>
+      `${claim.field} · ${claim.quote} · ${sources.get(claim.source_id)?.uri || claim.source_id}`))));
+    section.append(research);
+  }
+  if (evidence.research_blockers?.length) section.append(list(evidence.research_blockers));
+  for (const sheet of evidence.methods?.modules || []) {
+    section.append(disclosure(sheet.purpose, list([
+      "Inputs · " + (sheet.inputs.join(", ") || "None"), "Outputs · " + sheet.outputs.join(", "),
+      "Failure behavior · " + sheet.failure_behavior,
+      ...sheet.checks.map((item) => `${item.stage === "pilot" ? "Pilot check" : "Design check"} · ${item.scenario} Expected result · ${item.expected}`),
+    ])));
+  }
+  for (const attempt of evidence.attempts || []) {
+    const notes = [...(attempt.compiled?.blockers || []), ...(attempt.review?.checks || [])
+      .map((item) => `${labelize(item.disposition)} · ${item.reason}`)];
+    if (attempt.rehearsal) notes.unshift(`Development replay · ${labelize(attempt.rehearsal.stop_reason)} · ${attempt.rehearsal.rounds?.length || 0} rounds`);
+    if (notes.length) section.append(disclosure(`Draft ${attempt.number} findings`, list(notes)));
+  }
+  if (evidence.scientist_confirmations?.length) section.append(disclosure("Scientific confirmations after design review",
+    list(evidence.scientist_confirmations.map((item) => `${item.rule_id} · ${item.actor} · ${item.rationale}`))));
+  section.append(element("p", "Review outcome · " + labelize(evidence.stop_reason)));
   return section;
 }
 
@@ -2032,7 +2081,7 @@ function blockedPilotPreparation(current, chat, workspace) {
   submit(form, async () => {
     const planRevision = direction.input.value.trim();
     if (!planRevision) throw new Error("Describe the change you want to try.");
-    await api(intakeUrl(current, "prepare"), {authorized: true, revision: state.revision,
+    await api(intakeUrl(current, "prepare"), {authorized: true, revision: state.revision, design_review: true,
       plan_revision: planRevision, acknowledge_pilot_assumptions: Boolean(assume?.input.checked)});
     await openProject(current.id);
   });
@@ -2374,6 +2423,8 @@ function intakePanel(current, busy, workspace) {
     const exploratoryWeb = check("Enable live exploratory search during intake. Each search requires authorization.");
     exploratoryWeb.input.required = false;
     exploratoryWeb.input.checked = state.intent.allow_live_evidence;
+    const completeRows = check("Follow up on missing required fields until the complete-row target or a search limit is reached.");
+    completeRows.input.checked = Boolean(state.intent.require_complete_rows);
     const outputs = element("fieldset");
     outputs.append(element("legend", "Choose the intended deliverables (optional)"));
     const types = ["observations", "scientific_audit", "acquisition_brief", "harmonization_package",
@@ -2386,7 +2437,7 @@ function intakePanel(current, busy, workspace) {
     });
     const limits = disclosure("Limits", reasoningLimit.wrapper, feasibilityLimit.wrapper, fileLimit.wrapper);
     limits.id = "intake-limits";
-    edit.append(objective.wrapper, downstream.wrapper, context.wrapper, outputs, exploratoryWeb.wrapper, limits,
+    edit.append(objective.wrapper, downstream.wrapper, context.wrapper, outputs, completeRows.wrapper, exploratoryWeb.wrapper, limits,
       element("button", "Save corrected intent"));
     submit(edit, async () => {
       await api(intakeUrl(current, "revise"), {
@@ -2395,6 +2446,7 @@ function intakePanel(current, busy, workspace) {
         max_reasoning_calls: reasoningLimit.input.valueAsNumber,
         max_feasibility_calls: feasibilityLimit.input.valueAsNumber,
         allow_live_evidence: exploratoryWeb.input.checked,
+        require_complete_rows: completeRows.input.checked,
         desired_deliverables: types.filter((item) => item.selected.checked).map((item) => item.id),
       });
       await openProject(current.id);
@@ -2472,6 +2524,38 @@ function intakePanel(current, busy, workspace) {
       }
       if (action !== "recover") form.append(element("p", scope, {className: "muted"}));
       if (action === "prepare" && hasAssumptions) { assume.input.required = true; form.append(assume.wrapper); }
+      let prepareResearch = () => ({});
+      if (action === "prepare") {
+        const methodsWeb = check("Authorize searching public sources for workflow methods and the scope below");
+        const topic = field("Public research topic", {placeholder: "stadium capacity", maxLength: 120});
+        const domains = field("Public publisher domains", {placeholder: "publisher.example, catalog.example"});
+        const fields = field("Output fields to check", {placeholder: "capacity, opening_date"});
+        const place = field("Country or region (when search varies by location)", {placeholder: "Germany", maxLength: 120});
+        const language = field("Language code", {placeholder: "de", maxLength: 24});
+        const vocabulary = field("Local search terms (optional)", {placeholder: "Stadion Zuschauerkapazität"});
+        const binding = field("Location task parameter (optional)", {placeholder: "country"});
+        const csv = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
+        form.append(methodsWeb.wrapper, disclosure("Public domain and regional research",
+          topic.wrapper, domains.wrapper, fields.wrapper, place.wrapper, language.wrapper, vocabulary.wrapper, binding.wrapper));
+        prepareResearch = () => {
+          const options = {design_review: true, authorize_methods_web: methodsWeb.input.checked};
+          const parts = [topic, domains, fields, place, language, vocabulary, binding];
+          if (!parts.some((item) => item.input.value.trim())) return options;
+          if (!options.authorize_methods_web) throw new Error("Authorize searching the public scope before preparing the workflow.");
+          if (!topic.input.value.trim() || !csv(domains.input.value).length || !csv(fields.input.value).length) {
+            throw new Error("Enter a public topic, publisher domains, and the output fields to check.");
+          }
+          if ((place.input.value.trim() || language.input.value.trim() || vocabulary.input.value.trim() || binding.input.value.trim())
+              && (!place.input.value.trim() || !language.input.value.trim())) {
+            throw new Error("Enter both the country or region and its language code.");
+          }
+          return {...options, research_scope: {
+            topic: topic.input.value.trim(), publisher_domains: csv(domains.input.value), target_fields: csv(fields.input.value),
+            localities: place.input.value.trim() ? [{place: place.input.value.trim(), language: language.input.value.trim(),
+              search_terms: csv(vocabulary.input.value)}] : [], task_parameter: binding.input.value.trim() || null,
+          }};
+        };
+      }
       const buttons = element("div", "", {className: "button-row"});
       buttons.append(element("button", {recover: "Recover interrupted intake",
         advance: failedAssessment ? "Retry assessment" : state.assessment && pendingFiles.size ? "Continue file assessment" :
@@ -2489,6 +2573,7 @@ function intakePanel(current, busy, workspace) {
         await api(intakeUrl(current, action), action === "recover" ? {} : {
           authorized: true, revision: state.revision, acknowledge_pilot_assumptions: assume.input.checked,
           use_suggested_fields: action === "prepare" && state.needs_output_design,
+          ...prepareResearch(),
           ...(reviewRequest ? {review_request: reviewRequest} : {}),
         });
         if (reviewRequest) newFileReviewRequests.delete(reviewKey);
@@ -2627,19 +2712,24 @@ function runForm(current, proposal = null, {onLaunch, pilot = false} = {}) {
   const contact = field("Geocoding User-Agent", {placeholder: "HIKARI/0.1 contact=researcher@example.org", required: true});
   const replayPilot = pilot && proposal.evidence_mode === "replay";
   const boundedPilot = pilot && Boolean(pkg.coverage_objective);
-  const rounds = field("Maximum collection rounds", {type: "number", min: "1", step: "1",
-    max: proposal && !boundedPilot ? "1" : "4", value: proposal ? "1" : "2", required: boundedPilot});
+  const collectionPolicy = pkg.collection_policy;
+  const rounds = field("Maximum collection rounds", {type: "number", min: collectionPolicy ? "2" : "1", step: "1",
+    max: collectionPolicy ? String(collectionPolicy.max_rounds) : proposal && !boundedPilot ? "1" : "4",
+    value: collectionPolicy ? String(collectionPolicy.max_rounds) : proposal ? "1" : "2", required: boundedPilot});
   const pilotRequests = boundedPilot ? field("Maximum search and retrieval requests", {
-    type: "number", min: "2", max: "10", step: "1", value: "10", required: true,
+    type: "number", min: "2", max: String(collectionPolicy?.max_requests ?? 10), step: "1",
+    value: String(collectionPolicy?.max_requests ?? 10), required: true,
   }) : null;
   const countingUnit = boundedPilot ? select("What counts toward the target", [
     ["complete_rows", "Complete rows for distinct entities"],
-    ["cited_observations", "Distinct cited observations"],
+    ...(collectionPolicy ? [] : [["cited_observations", "Distinct cited observations"]]),
   ]) : null;
   const replayCorpus = replayPilot ? field("Authorized replay corpus", {type: "file", accept: ".json,application/json", required: true}) : null;
   const tableSearch = check("Follow up on missing required fields (Table-as-Search)");
-  tableSearch.input.required = false;
-  const rowQuota = field("Complete rows to collect (optional)", {type: "number", min: "1", step: "1",
+  tableSearch.input.checked = Boolean(collectionPolicy);
+  tableSearch.input.disabled = Boolean(collectionPolicy);
+  const rowQuota = field(collectionPolicy ? "Complete rows to collect" : "Complete rows to collect (optional)",
+    {type: "number", min: "1", step: "1", required: Boolean(collectionPolicy),
     help: "A row counts once all of its required fields have supporting evidence."});
   const coverage = pkg.coverage_objective;
   const tableAvailable = !proposal && Boolean(coverage?.required_attributes?.length || coverage?.entity_evidence_alternatives?.length);
@@ -2658,7 +2748,8 @@ function runForm(current, proposal = null, {onLaunch, pilot = false} = {}) {
   tableSearch.input.onchange = showQuota;
   showQuota();
   const searchPreview = element("p", "", {"aria-live": "polite"});
-  const pilotTarget = pilot ? field("Target verified results", {type: "number", min: "1", max: "100", step: "1", value: "3",
+  const pilotTarget = pilot ? field(collectionPolicy ? "Target complete rows" : "Target verified results",
+    {type: "number", min: "1", max: "100", step: "1", value: "3",
     required: true, help: "HIKARI collects cited candidates. You verify them during scientific review."}) : null;
   if (pilot) {
     const flow = runDiagramReport({operations: proposal.operations, mode: replayPilot ? "replay" : "codex-web"});
@@ -2675,7 +2766,9 @@ function runForm(current, proposal = null, {onLaunch, pilot = false} = {}) {
           : "HIKARI checks coverage after one round and reports any shortfall for review.";
       };
       form.append(countingUnit.wrapper, rounds.wrapper, pilotRequests.wrapper, loop,
-        element("p", "Counting observations allows separate measurements of the same entity when their scientific scope differs. Repeated reports count once. Each pilot also allows up to 20 acquisition results, 2 MB of retrieved evidence, and 12 reasoning calls.", {className: "muted"}));
+        element("p", (collectionPolicy ? "Complete rows count once per distinct entity. " :
+          "Counting observations allows separate measurements of the same entity when their scientific scope differs. Repeated reports count once. ") +
+          "Each pilot also allows up to 20 acquisition results, 2 MB of retrieved evidence, and 12 reasoning calls.", {className: "muted"}));
       rounds.input.addEventListener("input", showLoop);
       showLoop();
     }
@@ -3463,6 +3556,7 @@ async function openWorkflowRunner() {
         element("a", "Review the web search plan in the project", {href: projectLink}));
     } else {
       controls.append(runForm(current, search.proposal, {
+        pilot: Boolean(search.proposal && current.active_package.collection_policy),
         onLaunch: (newJob) => {
           if (activeRunner !== runner) return;
           clearTimeout(runner.timer);

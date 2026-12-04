@@ -34,6 +34,7 @@ from hikari.collection.working_state import WorkingObservationSet
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import ExecutionBudget
 from hikari.coverage.models import CoverageGap, CoverageGapKind, CoverageRecord, CoverageReport
+from hikari.coverage.pilot import PilotCountingUnit
 from hikari.coverage.service import CoverageService
 from hikari.coverage.spatial import SpatialCoveragePlanner
 from hikari.demonstrations.coverage import scope_errors
@@ -84,8 +85,20 @@ class CollectionCoordinator:
     ) -> CollectionRun:
         if errors := scope_errors(package.extensions, task.parameters):
             raise ValueError(" ".join(errors))
+        if package.regional_discovery_policy is not None:
+            objective = package.regional_discovery_policy.apply(task.parameters, objective)
         if package.coverage_objective is None:
             raise ValueError("repeated collection requires a project coverage objective")
+        if policy := package.collection_policy:
+            if not 2 <= budget.max_rounds <= policy.max_rounds or budget.max_acquisition_requests > policy.max_requests:
+                raise ValueError("Use the reviewed complete-row collection round and request limits.")
+            if reviewed_pilot is not None:
+                if reviewed_pilot.counting_unit is not PilotCountingUnit.ENTITY or row_quota not in (None, reviewed_pilot.target):
+                    raise ValueError("The reviewed pilot target must count complete rows.")
+                row_quota = reviewed_pilot.target
+            if row_quota is None:
+                raise ValueError("The complete-row collection policy requires a task-level row target.")
+            table_as_search = True
         if row_quota is not None and not table_as_search:
             raise ValueError("A complete-row quota requires Table-as-Search.")
         if table_as_search and not (package.coverage_objective.required_attributes
@@ -97,7 +110,8 @@ class CollectionCoordinator:
             raise ValueError("Reasoning-assisted collection requires an explicitly configured planning backend.")
         self._validate_location_provider(package)
         self._validate_spatial_objective(package, objective)
-        if reviewed_pilot and (table_as_search or strategy is not CollectionStrategy.DETERMINISTIC):
+        if reviewed_pilot and ((table_as_search and package.collection_policy is None)
+                               or strategy is not CollectionStrategy.DETERMINISTIC):
             raise ValueError("Use the reviewed pilot's counting and discovery controls.")
         self._require_evidence_route(package, approval, provider, budget, reviewed_pilot)
         content = package_document(package)
@@ -401,7 +415,12 @@ class CollectionCoordinator:
                     excluded_ids=set(working_state.revalidation_required_ids),
                 )
                 pilot_count = assessed.count
-                report = report.model_copy(update={"satisfied": assessed.satisfied, "gaps": assessed.gaps})
+                if current.table_as_search:
+                    gaps = {gap.gap_id: gap for gap in (*report.gaps, *assessed.gaps)}
+                    report = report.model_copy(update={"satisfied": report.satisfied and assessed.satisfied,
+                                                        "gaps": tuple(gaps.values())})
+                else:
+                    report = report.model_copy(update={"satisfied": assessed.satisfied, "gaps": assessed.gaps})
             table_progress = search_table is not None and search_table.advanced(prior_table, package.coverage_objective)
             collection_round = CollectionRound(
                 round_number=round_number,
@@ -825,12 +844,14 @@ class CollectionCoordinator:
                         observation.geographic_context,
                         "geographic_unit",
                         "region",
+                        "country",
                     ),
                     temporal_period=_context_value(
                         observation.temporal_context,
                         "temporal_period",
                         "period",
                         "date",
+                        "year",
                     ),
                     review_status=review_status,
                     supported=(
