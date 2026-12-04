@@ -1,6 +1,6 @@
 import {compiledWorkflowDiagram, runDiagramReport, workflowDiagram} from "./workflow-diagram.mjs";
 import {artifactWorkbench} from "./artifact-workbench.mjs";
-import {assessmentFileIds, initialAssessmentSelection, intakeConversation, newFileAssessmentChoices,
+import {assessmentFileIds, historicalSourceTurn, initialAssessmentSelection, intakeConversation, newFileAssessmentChoices,
   requestsFileReassessment, webRunApproval, workflowStages} from "./intake-conversation.mjs";
 import {contextFilesForAssessment, droppedFiles, hidesIntakeUpload, intakeFolderGroups, intakeRole, intakeUploadPath, ISOLATED_ROLES,
   MAX_INTAKE_FILES, recommendedForAssessment, selectedFiles, stageUploads, suggestedUploadSelection, suggestHistoricalPairs,
@@ -36,6 +36,7 @@ const notice = (message = "") => {
 };
 const panels = ["start", "load", "workflows", "about", "project"];
 const activeStates = new Set(["queued", "running"]);
+const isHistoricalSourceJob = (job) => job?.kind?.startsWith("historical-source-");
 const labelize = (key) => key.replace(/[_-]/g, " ");
 const fileCount = (count) => `${count} ${count === 1 ? "file" : "files"}`;
 const route = () => location.hash.slice(1).split("/")[0] || "start";
@@ -458,7 +459,7 @@ function showJob(job) {
   displayedJob = job;
   const globalStatus = byId("job-status");
   const chatStatus = byId("intake-job-status");
-  const inChat = (job?.kind?.startsWith("intake-") || job?.metadata?.pilot) &&
+  const inChat = (job?.kind?.startsWith("intake-") || isHistoricalSourceJob(job) || job?.metadata?.pilot) &&
     chatStatus && !chatStatus.parentElement.closest("[hidden]");
   const target = job ? (inChat ? chatStatus : globalStatus) : null;
   for (const status of [globalStatus, chatStatus].filter(Boolean)) {
@@ -1375,7 +1376,10 @@ function focusIntakeStep(current) {
 function revealIntakeTurn() {
   const thread = byId("intake-chat")?.querySelector(".intake-thread");
   if (!thread || thread.closest("[hidden]")) return;
-  const turn = byId("intake-new-file-review") || byId("intake-preparation-blocked") ||
+  const sourceProgress = isHistoricalSourceJob(displayedJob) && byId("intake-job-status");
+  const turn = byId("intake-new-file-review") || byId("intake-source-review-prompt") ||
+    (sourceProgress && !sourceProgress.hidden ? sourceProgress : null) ||
+    byId("intake-source-review-result") || byId("intake-preparation-blocked") ||
     byId("intake-latest-reply") || byId("intake-current-readback") || byId("intake-current-question") ||
     byId("intake-assessment-failure") || byId("intake-pilot") || byId("intake-next-action") || byId("intake-upload-reply") ||
     [...thread.children].reverse().find((item) => !item.hidden);
@@ -1877,6 +1881,66 @@ function exampleCoveragePanel(current, busy) {
   return scope;
 }
 
+const sourceReviewBudget = {max_requests: 50, max_results: 100, max_bytes: 25_000_000};
+
+async function startHistoricalSourceJob(current, action, settings) {
+  const job = await api(intakeUrl(current, action), {...settings, revision: current.intake.revision});
+  showJob(job);
+  watch(current.id, job);
+  await openProject(current.id);
+}
+
+function historicalSourceMessage(current, turn, skipKey) {
+  const {action, scope, status} = turn;
+  if (action === "skipped") {
+    return intakeMessage("HIKARI", element("p", "I’ll prepare from the uploaded examples without adding newly linked source evidence."));
+  }
+  if (action === "complete") {
+    const count = status.verified_link_count;
+    const summary = count ?
+      `I verified ${count} ${count === 1 ? "link" : "links"} between sampled historical claims and retrieved passages. I can use those excerpts when drafting.` :
+      "The review found no verified links between the sampled claims and retrieved passages. I can still draft from the uploaded examples.";
+    const message = intakeMessage("HIKARI", element("p", summary));
+    if (current.jobs?.[0]?.kind === "historical-source-linking") message.id = "intake-source-review-result";
+    return message;
+  }
+
+  const reviewing = action === "review";
+  const urls = status.cited_source_count === 1 ? "one public source URL" : `${status.cited_source_count} public source URLs`;
+  const reviewed = status.reviewed_source_count === 1 ? "one cited source" : `${status.reviewed_source_count} cited sources`;
+  const maxMB = sourceReviewBudget.max_bytes / 1_000_000;
+  const description = !reviewing ? `I retrieved material from ${reviewed}. May I send sampled historical claims and selected passages to the configured reasoning backend to check which passages support each claim?` :
+    status.live_review_enabled ? "I couldn’t retrieve material from the cited sources. Would you like me to try again?" :
+      `I found ${urls} in your historical examples. May I use Codex web to review them before I draft the workflow?`;
+  const form = element("form", "", {className: "form compact-form"});
+  if (reviewing) {
+    form.append(element("small", `Up to ${sourceReviewBudget.max_requests} requests, ${sourceReviewBudget.max_results} results, and ${maxMB} MB. If a URL fails, I can search for the moved source.`, {className: "muted"}));
+  }
+  const controls = element("div", "", {className: "button-row"});
+  const authorize = element("button", reviewing ? "Authorize source review" : "Authorize evidence linking", {type: "submit"});
+  const skip = element("button", reviewing ? "Continue without source review" : "Continue without linking",
+    {type: "button", className: "secondary"});
+  controls.append(authorize, skip);
+  form.append(controls);
+  submit(form, async () => {
+    skip.disabled = true;
+    try {
+      await startHistoricalSourceJob(current, reviewing ? "source-review" : "source-link",
+        reviewing ? {authorized: true, ...sourceReviewBudget} : {authorized: true});
+    } finally {
+      skip.disabled = false;
+    }
+  });
+  skip.onclick = async () => {
+    sessionStorage.setItem(skipKey, scope);
+    try { await openProject(current.id); }
+    catch (error) { notice(error.message); }
+  };
+  const message = intakeMessage("HIKARI", element("p", description), form);
+  message.id = "intake-source-review-prompt";
+  return message;
+}
+
 function historicalSourceReviewPanel(current, busy) {
   const status = current.learning_materials?.source_review;
   if (!status?.cited_source_count) return null;
@@ -1908,9 +1972,9 @@ function historicalSourceReviewPanel(current, busy) {
   if (busy) return section;
 
   const form = element("form", "", {className: "form compact-form"});
-  const requests = field("Maximum acquisition requests", {type: "number", min: 1, max: 200, value: 50});
-  const results = field("Maximum returned results", {type: "number", min: 1, max: 500, value: 100});
-  const bytes = field("Maximum downloaded bytes", {type: "number", min: 1000, max: 250000000, value: 25000000});
+  const requests = field("Maximum acquisition requests", {type: "number", min: 1, max: 200, value: sourceReviewBudget.max_requests});
+  const results = field("Maximum returned results", {type: "number", min: 1, max: 500, value: sourceReviewBudget.max_results});
+  const bytes = field("Maximum downloaded bytes", {type: "number", min: 1000, max: 250000000, value: sourceReviewBudget.max_bytes});
   const domains = field("Allowed public domains (optional)", {placeholder: "publisher.example, catalog.example"});
   const moved = check("Search once for a moved source when an exact cited URL cannot be retrieved.");
   moved.input.required = false;
@@ -1919,8 +1983,7 @@ function historicalSourceReviewPanel(current, busy) {
   form.append(requests.wrapper, results.wrapper, bytes.wrapper, domains.wrapper, moved.wrapper, authorize.wrapper,
     element("button", "Review cited sources live", {type: "submit"}));
   submit(form, async () => {
-    const job = await api(intakeUrl(current, "source-review"), {
-      revision: current.intake.revision,
+    await startHistoricalSourceJob(current, "source-review", {
       authorized: authorize.input.checked,
       max_requests: Number(requests.input.value),
       max_results: Number(results.input.value),
@@ -1928,8 +1991,6 @@ function historicalSourceReviewPanel(current, busy) {
       allowed_domains: domains.input.value.split(",").map((value) => value.trim()).filter(Boolean),
       search_for_moved_sources: moved.input.checked,
     });
-    showJob(job);
-    watch(current.id, job);
   });
   section.append(disclosure("Live review settings", form));
   if (status.live_review_enabled) {
@@ -1941,12 +2002,9 @@ function historicalSourceReviewPanel(current, busy) {
       element("button", "Link claims to reviewed evidence", {type: "submit"}),
     );
     submit(linkForm, async () => {
-      const job = await api(intakeUrl(current, "source-link"), {
-        revision: current.intake.revision,
+      await startHistoricalSourceJob(current, "source-link", {
         authorized: authorizeLinking.input.checked,
       });
-      showJob(job);
-      watch(current.id, job);
     });
     section.append(disclosure("Semantic evidence linking", linkForm));
   }
@@ -2352,6 +2410,13 @@ function intakePanel(current, busy, workspace) {
 
   const material = current.learning_materials;
   const materialsValid = material && !material.issues.some(({severity}) => severity === "error");
+  const sourceSkipKey = "hikari-source-review:" + reviewKey;
+  const sourceTurn = materialsValid && !newReview ? historicalSourceTurn(current, {
+    awaitingReadback: chat.awaitingReadback, busy,
+    currentDraft: workspace.currentDraft && !current.candidate_retryable,
+    skippedScope: sessionStorage.getItem(sourceSkipKey),
+  }) : null;
+  const sourcePrompt = ["review", "link"].includes(sourceTurn?.action);
   const recommended = materialsValid ? initialAssessmentSelection(state) : null;
   const suggestedAssessment = !busy && state.readiness !== "budget_exhausted" && recommended
     ? suggestedAssessmentControls(current, recommended) : null;
@@ -2435,7 +2500,7 @@ function intakePanel(current, busy, workspace) {
       byId("intake-new-file-review")?.querySelector("button")?.focus();
     }
   } : null;
-  feedbackEditor(current, busy, workspace, thread, section, newReview ? {...chat, next: null} : chat, requestNewReview);
+  feedbackEditor(current, busy, workspace, thread, section, newReview || sourcePrompt ? {...chat, next: null} : chat, requestNewReview);
   if (state.feasibility_stale) thread.append(intakeMessage("HIKARI",
     element("p", "The intake changed. Check the workflow again when the affected material is ready.")));
   const failedAssessment = state.history.at(-1)?.event === "reasoning_failed";
@@ -2457,6 +2522,7 @@ function intakePanel(current, busy, workspace) {
   status.id = "intake-job-status";
   status.setAttribute("role", "status");
   if (newReview) thread.append(newReview.request, newReview.message);
+  if (sourceTurn) thread.append(historicalSourceMessage(current, sourceTurn, sourceSkipKey));
   thread.append(status);
 
   const settings = element("div", "", {className: "stack"});
@@ -2485,7 +2551,7 @@ function intakePanel(current, busy, workspace) {
   const pilot = pilotProposalMessage(current, busy);
   if (pilot) thread.insertBefore(pilot, status);
 
-  if (!busy && !state.pending_call && !chat.awaitingReadback && !newReview) {
+  if (!busy && !state.pending_call && !chat.awaitingReadback && !newReview && !sourcePrompt) {
     const pendingCount = state.pending_resource_ids.length;
     const blocked = !workspace.currentDraft && !pendingCount ? blockedPilotPreparation(current, chat, workspace) : null;
     if (chat.next) {
@@ -2719,7 +2785,7 @@ function intakePanel(current, busy, workspace) {
     const canBuild = hasLearningSource && !chat.required.length && !state.needs_evidence_route &&
       state.feasibility?.verdict === "pilot_ready" && state.readiness === "ready_for_candidate";
     const asking = !pendingFiles.size && chat.fresh.length > 0;
-    const action = state.pending_call ? "recover" : !canAssess || draftCurrent || chat.awaitingReadback || newReview ? "" :
+    const action = state.pending_call ? "recover" : !canAssess || draftCurrent || chat.awaitingReadback || newReview || sourcePrompt ? "" :
       canBuild || canCheck ? "prepare" :
         !asking && state.input_changed && state.readiness !== "budget_exhausted" ? "advance" : "";
     actionStage = action === "prepare" && state.needs_output_design ? "outputs" :
@@ -2741,7 +2807,7 @@ function intakePanel(current, busy, workspace) {
       choose.onclick = showFileChoices;
       nextStep.append(choose);
     }
-    if (explanation && !action && !needsFileSelection && !chat.awaitingReadback && !newReview) nextStep.append(element("p", explanation));
+    if (explanation && !action && !needsFileSelection && !chat.awaitingReadback && !newReview && !sourcePrompt) nextStep.append(element("p", explanation));
     if (action && !suggestedAssessment) {
       const form = element("form", "", {className: "form"});
       const reassessing = action === "advance" && state.assessment && !pendingFiles.size && state.responses.length;

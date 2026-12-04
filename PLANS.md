@@ -9,6 +9,7 @@ This document tracks implementation status against the foundational [research br
 - [x] Rehearse successive candidates with the same synthetic replay corpus. Preserve targeted follow-up, stopping, provenance, and scientist-approval evidence.
 - [x] Score guided drafts against local development labels, revise from bounded counterexample feedback, rerun the full suite, and enforce the score before scientist review.
 - [x] Carry reviewed historical evidence into guided induction for the approved pairs and bind candidate provenance to that evidence.
+- [x] Prompt for historical retrieval and evidence-linking authorization in Chat before preparing a draft.
 - [ ] Run representative historical linking across the six prepared demonstrations. Measure runtime, model calls, verified field and observation coverage, readiness, interruption recovery, and the induced package.
 - [ ] Evaluate whether execution-guided revisions improve held-out scientific outputs relative to static critique, with comparable demonstrations and budgets.
 - [x] Research task methods and domain evidence before drafting. Compare generic and localized public discovery under equal limits, bind approved research to recurring task parameters, and reapprove versioned regional refreshes.

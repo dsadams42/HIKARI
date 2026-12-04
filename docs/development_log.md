@@ -1,5 +1,13 @@
 # HIKARI Development Log
 
+## 2026-12-04 — Historical source review in Chat
+
+- Show the number of cited URLs after the material readback. Offer separate
+  authorization for retrieving public sources and linking retrieved passages
+  to sampled historical claims before workflow preparation.
+- Keep the skip choice for the same authorized pairs in the current browser tab.
+  Report verified links in Chat and retain custom budgets in Learning materials.
+
 ## 2026-12-04 — Historical evidence in guided induction
 
 - Bound historical source review to the approved pairs and transfer scope so

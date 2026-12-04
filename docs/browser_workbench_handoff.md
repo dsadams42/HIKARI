@@ -39,8 +39,11 @@ assess selected files** makes the checked files eligible and starts assessment
 using the existing consent and revision checks.
 
 After assessment, chat describes what the files show and how the historical
-work may have been done, and asks for feedback. After your reply, it gives the
-number of required questions and asks them one at a time. An attachment request
+work may have been done, and asks for feedback. If the examples cite public
+URLs, Chat offers **Authorize source review** and then **Authorize evidence
+linking** once excerpts are available. The scientist can skip either step.
+Chat gives the number of required scientific questions and asks them one at
+a time. An attachment request
 appears with the question it helps answer. When Chat proposes a scientific answer
 or scope decision, edit the text if needed and select **Confirm answer** or
 **Confirm exclusion** to save it. Chat displays the exact saved decision.

@@ -102,6 +102,25 @@ export function intakeConversation(state, hasExamples = false) {
       !related_issue_ids.length) : null};
 }
 
+export function historicalSourceTurn(current, {
+  awaitingReadback = false, busy = false, currentDraft = false, skippedScope = null,
+} = {}) {
+  const {intake, learning_materials: materials} = current;
+  const status = materials?.source_review;
+  if (!status?.cited_source_count || !intake?.assessment || intake.input_changed ||
+      intake.pending_call || intake.pending_resource_ids?.length || awaitingReadback || busy || currentDraft) return null;
+
+  const pairs = materials.example_coverage.examples
+    .map(({input_resource_id, output_resource_id}) => [input_resource_id, output_resource_id]).sort();
+  const scope = JSON.stringify([intake.transfer_scope_revision, pairs]);
+  const lastJob = current.jobs?.[0];
+  const linkingStopped = lastJob?.kind === "historical-source-linking" &&
+    ["failed", "interrupted"].includes(lastJob.state);
+  const action = status.semantic_linking_enabled && !linkingStopped ? "complete" :
+    skippedScope === scope ? "skipped" : status.reviewed_source_count ? "link" : "review";
+  return {action, scope, status};
+}
+
 export const stageNames = {
   materials: "Materials",
   coverage: "Example coverage",

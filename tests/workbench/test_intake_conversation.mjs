@@ -241,3 +241,49 @@ test("returns to readiness when historical links change after drafting", async (
   assert.equal(state.next, "readiness");
   assert.equal(state.items.find(({id}) => id === "approval").status, "Earlier draft");
 });
+
+function sourceReviewIntake(status = {}) {
+  return {
+    intake: {assessment: {}, pending_resource_ids: [], transfer_scope_revision: 2},
+    learning_materials: {
+      example_coverage: {examples: [{input_resource_id: "input-1", output_resource_id: "output-1"}]},
+      source_review: {cited_source_count: 3, reviewed_source_count: 0, ...status},
+    },
+  };
+}
+
+test("prompts to review cited URLs after the material readback", async () => {
+  const {historicalSourceTurn} = await import("../../src/hikari/workbench/browser/static/intake-conversation.mjs");
+  const current = sourceReviewIntake();
+  assert.equal(historicalSourceTurn(current, {awaitingReadback: true}), null);
+  assert.equal(historicalSourceTurn(current, {busy: true}), null);
+  assert.equal(historicalSourceTurn(current, {currentDraft: true}), null);
+  assert.equal(historicalSourceTurn(sourceReviewIntake({cited_source_count: 0})), null);
+  assert.equal(historicalSourceTurn(current).action, "review");
+  current.intake.pending_resource_ids.push("output-2");
+  assert.equal(historicalSourceTurn(current), null);
+});
+
+test("asks to link retrieved evidence and acknowledges a completed attempt", async () => {
+  const {historicalSourceTurn} = await import("../../src/hikari/workbench/browser/static/intake-conversation.mjs");
+  assert.equal(historicalSourceTurn(sourceReviewIntake({live_review_enabled: true})).action, "review");
+  const current = sourceReviewIntake({live_review_enabled: true, reviewed_source_count: 2});
+  assert.equal(historicalSourceTurn(current).action, "link");
+  current.learning_materials.source_review.semantic_linking_enabled = true;
+  assert.equal(historicalSourceTurn(current).action, "complete");
+  current.jobs = [{kind: "historical-source-linking", state: "interrupted"}];
+  assert.equal(historicalSourceTurn(current).action, "link");
+});
+
+test("remembers a skip for the same historical pairs across ordinary intake revisions", async () => {
+  const {historicalSourceTurn} = await import("../../src/hikari/workbench/browser/static/intake-conversation.mjs");
+  const current = sourceReviewIntake();
+  const skippedScope = historicalSourceTurn(current).scope;
+  current.intake.revision = 9;
+  assert.equal(historicalSourceTurn(current, {skippedScope}).action, "skipped");
+  current.learning_materials.example_coverage.examples[0].output_resource_id = "output-2";
+  assert.equal(historicalSourceTurn(current, {skippedScope}).action, "review");
+  current.learning_materials.example_coverage.examples[0].output_resource_id = "output-1";
+  current.intake.transfer_scope_revision += 1;
+  assert.equal(historicalSourceTurn(current, {skippedScope}).action, "review");
+});

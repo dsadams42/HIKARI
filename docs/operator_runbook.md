@@ -833,9 +833,10 @@ uv run hikari review-demonstration-sources `
   --max-acquisition-bytes 25000000
 ```
 
-The browser exposes the same operation under **Historical source review** after complete
-historical pairs are selected. Live review is off by default. It requires its own
-authorization and shows the request, result, and byte budgets before launch. Codex-web
+After the material readback, Chat reports the number of public source URLs in the
+selected historical examples. **Authorize source review** lets Codex web retrieve
+them within the displayed request, result, and byte budgets. **Learning materials**
+also provides source counts and custom budgets under **Historical source review**. Codex-web
 content is model-mediated provisional evidence requiring human review. It is stored as a
 current recheck below `evidence/source_artifacts/`; it does not overwrite or impersonate
 the original historical source. An inaccessible URL remains visible as a review result.
@@ -872,10 +873,10 @@ that used that source. The Workbench reports:
 These states measure operational preparation for adaptation. They do not establish that
 the historical observation, induced project knowledge, or scientific method is correct.
 Those claims still require the later validation, evaluation, and scientist-review gates.
-The browser exposes retrieval and semantic linking as separate actions with separate
-authorization checkboxes. Link evidence before preparing a draft to include it in guided
-induction. If you link or refresh evidence after drafting, prepare the draft again before
-approval. HIKARI reuses a review across planning edits while the authorized example pairs
+After the sources are retrieved, Chat asks separately for **Authorize evidence linking**
+and reports how many links were verified. You can skip either step and continue preparing
+the workflow from the uploaded examples. If you link or refresh evidence after drafting,
+prepare the draft again before approval. HIKARI reuses a review across planning edits while the authorized example pairs
 and transfer scope still match. Existing archived snapshots remain available alongside any
 live rechecks. A changed live snapshot removes links to its earlier contents until the
 affected claims are reviewed again. For a separate portable corpus prepared by
