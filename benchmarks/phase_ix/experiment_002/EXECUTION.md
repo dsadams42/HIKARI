@@ -1,6 +1,6 @@
 # Experiment 002 balanced execution
 
-The balanced study ran against a frozen protocol. This directory contains operational and configuration aggregates. Independent source-based scientific review is pending. Original records, private learner exposure, evidence custody, and the blinded submission mapping remain in the investigator archive.
+The balanced study ran against a frozen protocol. This directory contains operational and configuration aggregates. The independent AI-assisted review is available, with investigator adjudication pending. [Evaluation](evaluation/README.md) Original records, private learner exposure, evidence custody, and the blinded submission mapping remain in the investigator archive.
 
 - Induction replicates: 15
 - Actual attempt receipts, including bounded repairs: 30

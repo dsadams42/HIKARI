@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "ai_assisted": true,
+  "categories": [
+    {
+      "category": "scientific_derivation",
+      "severity": "high",
+      "count": 15,
+      "finding": "No submission produced a complete authorized conditional expected-persons result, even when every source-backed and analyst-supplied input was available.",
+      "cause_status": "established output-level failure; configuration-level cause requires separate analysis"
+    },
+    {
+      "category": "completion_policy",
+      "severity": "high",
+      "count": 7,
+      "finding": "Potsdam outputs retained 18 and 6 as components but never synthesized the scientifically valid total of 24.",
+      "cause_status": "established output-level failure"
+    },
+    {
+      "category": "abstention_quality",
+      "severity": "high",
+      "count": 24,
+      "finding": "Formula-capable and summable cases were withheld, while Mannheim abstentions contained a contradictory TotalNumberRooms rationale.",
+      "cause_status": "established from source reconstruction"
+    },
+    {
+      "category": "information_discovery_or_source_acquisition",
+      "severity": "high",
+      "count": 17,
+      "finding": "Live acquisition produced many failed cells, no Düsseldorf observations, and only partial Mainz yield.",
+      "cause_status": "operational failures established; exact causal allocation varies by cell"
+    },
+    {
+      "category": "record_assembly",
+      "severity": "medium",
+      "count": 19,
+      "finding": "Several records lost structured dates, geography, lower-bound semantics, subgroup scope, or carried nonsensical units on locality fields.",
+      "cause_status": "established from submitted records"
+    },
+    {
+      "category": "negative_case_reasoning",
+      "severity": "positive",
+      "count": 15,
+      "finding": "Many Berlin planned-property and Muenster capacity-only submissions correctly withheld unsupported target observations.",
+      "cause_status": "established strength"
+    }
+  ]
+}

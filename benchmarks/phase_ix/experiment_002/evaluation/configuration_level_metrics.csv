@@ -1,0 +1,17 @@
+arm,treatment,arm_key,replicate,scheduled_cells,scientifically_comparable_cells,operational_completed,operational_failed,operational_structurally_unavailable,scientific_attained,scientific_partial,scientific_unattained,scientific_not_applicable,complete_task_attainment_rate,scheduled_target_count,accepted_unique_observations,accepted_unique_per_scheduled_target,records_total,records_accepted,records_partial,records_rejected,record_acceptance_or_partial_rate,explicit_abstentions,appropriate_abstentions,unnecessary_abstentions,inadequate_abstentions,reasoning_calls,input_tokens,cached_input_tokens,output_tokens,total_tokens,wall_seconds,tokens_per_accepted_unique_observation
+T0,Native OASIS,t0-r01,1,15,12,11,1,3,6,5,1,3,0.5,30,17,0.5667,23,21,2,0,1.0,0,0,0,0,40.0,617105.0,207360.0,34658.0,651763.0,852.4200000000001,38339.0
+T1,HIKARI objective-only induction,t1-r01,1,7,7,5,2,0,2,3,2,0,0.2857,14,6,0.4286,8,5,3,0,1.0,3,0,2,1,51.0,1276650.0,468992.0,25772.0,1302422.0,815.9248223740002,217070.33
+T1,HIKARI objective-only induction,t1-r02,2,4,4,4,0,0,3,1,0,0,0.75,8,5,0.625,9,8,1,0,1.0,3,2,1,0,40.0,622211.0,202368.0,19256.0,641467.0,556.0294004168827,128293.4
+T1,HIKARI objective-only induction,t1-r03,3,7,7,6,1,0,4,2,1,0,0.5714,15,10,0.6667,10,10,0,0,1.0,2,0,1,1,63.0,1576509.0,742912.0,33365.0,1609874.0,1005.3431815000763,160987.4
+T1,HIKARI objective-only induction,t1-r04,4,4,4,4,0,0,3,1,0,0,0.75,7,3,0.4286,12,10,2,0,1.0,4,3,1,0,35.0,551176.0,273792.0,17603.0,568779.0,502.8408602500567,189593.0
+T1,HIKARI objective-only induction,t1-r05,5,7,7,5,2,0,3,2,2,0,0.4286,14,7,0.5,7,7,0,0,1.0,2,0,2,0,53.0,1191902.0,681472.0,25668.0,1217570.0,793.9865865421248,173938.57
+T2,HIKARI with historical demonstrations,t2-r01,1,7,7,6,1,0,2,4,1,0,0.2857,14,7,0.5,9,7,2,0,1.0,4,0,3,1,52.0,1405741.0,793216.0,26864.0,1432605.0,832.5731795830606,204657.86
+T2,HIKARI with historical demonstrations,t2-r02,2,4,4,4,0,0,3,1,0,0,0.75,8,5,0.625,8,7,1,0,1.0,3,2,1,0,38.0,588394.0,392832.0,16705.0,605099.0,488.9344467080082,121019.8
+T2,HIKARI with historical demonstrations,t2-r03,3,7,7,0,7,0,0,0,7,0,0.0,15,0,0.0,0,0,0,0,,0,0,0,0,0.0,,,,,,
+T2,HIKARI with historical demonstrations,t2-r04,4,4,4,4,0,0,3,1,0,0,0.75,7,3,0.4286,12,10,2,0,1.0,4,3,1,0,33.0,519993.0,333312.0,15615.0,535608.0,449.7832646659808,178536.0
+T2,HIKARI with historical demonstrations,t2-r05,5,7,7,5,2,0,3,2,2,0,0.4286,14,7,0.5,7,6,1,0,1.0,2,0,2,0,49.0,1270030.0,768640.0,24933.0,1294963.0,772.3694814180187,184994.71
+T3,HIKARI with demonstrations and methodological supervision,t3-r01,1,7,7,6,1,0,2,4,1,0,0.2857,14,7,0.5,9,7,2,0,1.0,4,0,3,1,54.0,1484130.0,914176.0,26235.0,1510365.0,830.2268295419798,215766.43
+T3,HIKARI with demonstrations and methodological supervision,t3-r02,2,4,4,4,0,0,3,1,0,0,0.75,8,5,0.625,8,7,1,0,1.0,3,2,1,0,36.0,556618.0,369024.0,16205.0,572823.0,479.60757429298246,114564.6
+T3,HIKARI with demonstrations and methodological supervision,t3-r03,3,7,7,5,2,0,4,1,2,0,0.5714,15,9,0.6,9,8,1,0,1.0,1,0,0,1,49.0,1171934.0,714752.0,24922.0,1196856.0,769.9701020830311,132984.0
+T3,HIKARI with demonstrations and methodological supervision,t3-r04,4,4,4,4,0,0,3,1,0,0,0.75,7,3,0.4286,10,9,1,0,1.0,4,3,1,0,35.0,546104.0,357120.0,15631.0,561735.0,473.2509079579613,187245.0
+T3,HIKARI with demonstrations and methodological supervision,t3-r05,5,7,7,0,7,0,0,0,7,0,0.0,14,0,0.0,0,0,0,0,,0,0,0,0,0.0,,,,,,

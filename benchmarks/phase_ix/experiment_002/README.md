@@ -4,7 +4,7 @@ Experiment 002 tests whether historical scientific products and richer methodolo
 
 ## Protocol status
 
-The authorized balanced study has executed. All 15 HIKARI replicates used the one allowed repair, and 13 compiled. The 102-cell ledger is terminal, including technical failures and structurally unavailable endpoints. The independent scientific review is pending. [Execution results](EXECUTION.md)
+The authorized balanced study has executed. All 15 HIKARI replicates used the one allowed repair, and 13 compiled. The 102-cell ledger is terminal, including technical failures and structurally unavailable endpoints. The separate AI-assisted scientific review is complete. Investigator adjudication is pending. [Execution results](EXECUTION.md) · [Independent evaluation](evaluation/README.md)
 
 The [training preparation manifest](training-preparation.json) records the approved exposure. The [configuration summary](configuration-learning-summary.json) uses actual learner requests and realized configuration receipts.
 

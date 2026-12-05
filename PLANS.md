@@ -435,6 +435,7 @@ See the [Phase IX assessment](docs/phase_ix_scientific_assessment.md) and
 - [x] Correct objective-only formula intake and reproduce the evaluator date projection defect.
 - [x] Freeze the authorized balanced study and execute its fixed and live matrix.
 - [x] Report comparative configurations and seal the blinded scientific output package.
-- [ ] Independently assess the submitted scientific records and compare reviewed outcomes.
+- [x] Complete the independent AI-assisted scientific evaluation and publish its sealed results.
+- [ ] Adjudicate the selected scientific findings and the Potsdam instruction conflict. [Evaluation](benchmarks/phase_ix/experiment_002/evaluation/README.md)
 
 [Preparation and comparison limits](benchmarks/phase_ix/experiment_002/README.md)

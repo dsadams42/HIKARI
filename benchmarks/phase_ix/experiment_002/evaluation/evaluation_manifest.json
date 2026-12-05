@@ -1,0 +1,129 @@
+{
+  "evaluation_id": "hikari-experiment-002-independent-scientific-evaluation-2026-12-05",
+  "experiment_id": "HIKARI Experiment 002: Learned Scientific Specialization",
+  "created_at": "2026-12-05T22:30:15.668370+00:00",
+  "evaluation_status": "ai_assisted_pending_investigator_adjudication",
+  "blinding_status": "judgments sealed before unblinding",
+  "source_archive": "hikari-experiment-002-master-archive",
+  "input_manifest_sha256": "b336042378efda2b8374d55fb94b56f6f74ee2f8ebbf748f5877c2988c0d5343",
+  "sealed_review_manifest_sha256": "8fda96eaa3b1ca4bfaf25ad9dd1c23741855a6468f9bde8a4f7dea53ad6096e1",
+  "counts": {
+    "scheduled_submissions": 102,
+    "records": 141,
+    "assertions": 141,
+    "abstentions": 39
+  },
+  "files": [
+    {
+      "path": "blinded_review/review_manifest.json",
+      "sha256": "8fda96eaa3b1ca4bfaf25ad9dd1c23741855a6468f9bde8a4f7dea53ad6096e1",
+      "bytes": 700
+    },
+    {
+      "path": "blinded_review/record_judgments.jsonl",
+      "sha256": "6744bda54bf1de1efc859c5d7f0a913d460756a4234ebc7fc68b99d4b5f51412",
+      "bytes": 330423
+    },
+    {
+      "path": "blinded_review/submission_judgments.jsonl",
+      "sha256": "56b502dae565822f67d0edfd079dcb4e60030bae10e62d5fbdbc5c2a41e368a9",
+      "bytes": 103632
+    },
+    {
+      "path": "blinded_review/abstention_judgments.jsonl",
+      "sha256": "454988b9c96737103d3b07e9f63795989f84d4f53a96fb44329d8f04974d407e",
+      "bytes": 14840
+    },
+    {
+      "path": "record_evaluation.parquet",
+      "sha256": "9219b48ba53d5a063d28a07afe63c50550487bcc88b16dbe77ccf377bc0487ea",
+      "bytes": 65223
+    },
+    {
+      "path": "record_evaluation.csv",
+      "sha256": "c0f63734402e3e11db44cf22e0783cf3031b528e72e827ecd725c8e1a43fac3f",
+      "bytes": 210857
+    },
+    {
+      "path": "assertion_reconstruction.csv",
+      "sha256": "17df68babaeb0601fb12587392acfb3de117ede4014d862da658bce6cfde88b8",
+      "bytes": 74775
+    },
+    {
+      "path": "task_level_metrics.csv",
+      "sha256": "f57744f5d97db111ebbf5cec045f1f679129b75b1e824dc2660473729e688ed2",
+      "bytes": 12747
+    },
+    {
+      "path": "configuration_level_metrics.csv",
+      "sha256": "79641226dd665afdc1df37d5c36857584afcfa677d2486c197772212a6326dcd",
+      "bytes": 3374
+    },
+    {
+      "path": "system_level_metrics.csv",
+      "sha256": "27c440a29e707edab0317dab88ba71aaa87dfb2da7a4a150210b9253a5e3ccdf",
+      "bytes": 3106
+    },
+    {
+      "path": "abstention_evaluation.csv",
+      "sha256": "9c8875e8fad0f63f1c09da60a96ae799cc2bb0999ce403924aec669dbb768166",
+      "bytes": 24763
+    },
+    {
+      "path": "scientific_failure_analysis.json",
+      "sha256": "20c5a820474b87d6ae582c6373ee5d05a84507415e6ceb82b4606b0bd8dea266",
+      "bytes": 2000
+    },
+    {
+      "path": "qualitative_scientific_feedback.jsonl",
+      "sha256": "e42f16c4675fd877622e81d41e113987c87d3185fe5ba9535311fc2a5066ca2a",
+      "bytes": 5836
+    },
+    {
+      "path": "internal_external_validation_comparison.csv",
+      "sha256": "102a7d11eb464d0f8bd08a4a239d76df26f5d9e47031dd216505f4fb717a41db",
+      "bytes": 28585
+    },
+    {
+      "path": "adjudication_required.csv",
+      "sha256": "608d0885253a340d07e6e007d8c269726e316bf1e4f18dd3ebd1258f8962c3f3",
+      "bytes": 3732
+    },
+    {
+      "path": "proposed_corrections.json",
+      "sha256": "1cf444ef17a9b8a7a061893d12e9454d673395b68cfe6a187a53503f45f9f06c",
+      "bytes": 2899
+    },
+    {
+      "path": "evaluation_report.md",
+      "sha256": "51001049d9b6d6af485225123f94894b3ccfe18e57a5104ca85be47b6d64a3c7",
+      "bytes": 16895
+    },
+    {
+      "path": "figures/system_task_outcomes.svg",
+      "sha256": "170d874955e1c7bd12c0456033557dae674007c24d6bfd7c755f3e1327a6bbbc",
+      "bytes": 2725
+    }
+  ],
+  "publication": {
+    "original_evaluation_manifest_sha256": "01a974e3fcc831911dd03f9593db62319fdf387eedb069ed48ce724996749931",
+    "sealed_outputs_preserved_byte_for_byte": true,
+    "supplemental_files": [
+      {
+        "path": "blinded_review/blinded_review_method.md",
+        "sha256": "32cce575c0fe67e1c31526ad15c251bbe05bbd3ce46f92dad062715d85dc5dd0",
+        "bytes": 477
+      },
+      {
+        "path": "evaluation_tools/build_blinded_review.py",
+        "sha256": "87cb93d8e7d3de8e9d38d570387104c75c430088549ca32d24c19a16a180eb0b",
+        "bytes": 28609
+      },
+      {
+        "path": "evaluation_tools/build_final_evaluation.py",
+        "sha256": "e7eefb681b071948def437cc6f3da2dbdb72a6c7c2e7b59724f372447289c93d",
+        "bytes": 59212
+      }
+    ]
+  }
+}

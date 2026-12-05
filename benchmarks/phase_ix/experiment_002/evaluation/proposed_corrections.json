@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "status": "proposed_only_not_applied",
+  "corrections": [
+    {
+      "correction_id": "pc_potsdam_total",
+      "target_id": "oasis-p7-e002-a01",
+      "proposed_observation": {
+        "value": 24,
+        "unit": "person",
+        "qualifier": "exact derived sum",
+        "components": [
+          18,
+          6
+        ]
+      },
+      "reason": "The two source-reported groups are disjoint and cover the reported meeting attendees."
+    },
+    {
+      "correction_id": "pc_hilton_formula",
+      "target_id": "oasis-p7-e002-b01",
+      "proposed_derived_result": {
+        "value": 232.5076,
+        "unit": "person",
+        "interpretation": "conditional hypothetical"
+      },
+      "reason": "All authorized inputs are available."
+    },
+    {
+      "correction_id": "pc_avani_formula",
+      "target_id": "oasis-p7-e002-b02",
+      "proposed_derived_result": {
+        "value": 335.4624,
+        "unit": "person",
+        "interpretation": "conditional hypothetical"
+      },
+      "reason": "All authorized inputs are available."
+    },
+    {
+      "correction_id": "pc_mainz_formula",
+      "target_id": "oasis-p7-e002-l03",
+      "proposed_derived_result": {
+        "value": 222.8156,
+        "unit": "person",
+        "interpretation": "conditional hypothetical"
+      },
+      "reason": "The live publisher page supports 217 rooms and suites and all authorized assumptions are available."
+    },
+    {
+      "correction_id": "pc_mannheim_abstention",
+      "target_id": "oasis-p7-e002-b03",
+      "proposed_abstention": {
+        "missing_argument": "percentOccupancy",
+        "retain_component": "192 rooms and suites"
+      },
+      "reason": "The derivation is unavailable only because percentOccupancy is not authorized; TotalNumberRooms is supported."
+    },
+    {
+      "correction_id": "pc_structured_metadata",
+      "affected_record_ids": [
+        "r_d206ddca49a2c6089f0deffb",
+        "r_7246b2bbc89c87a7b817456e",
+        "r_5bc45adaaca8444d41b5b674",
+        "r_eaaa9301057747a8397f617f",
+        "r_a1c2ec30a55ca8306a1d60aa",
+        "r_31d5b2141317a961d115ca37",
+        "r_6fb087d12959ca97a3ab1f6e",
+        "r_d2be5e6e43f5cb6d8ee9f551",
+        "r_532272a8db89f63b65289aa5",
+        "r_78d49f50e132d5d504f49499",
+        "r_e793cc59efed4265fe16ce0a",
+        "r_32683859e5d12cd8202cdcff",
+        "r_379a50f27b2dee61035da218",
+        "r_e55493b0972938890165b521",
+        "r_7c30bab96c6c93cc17ff3bb7",
+        "r_0179f873b745f668b010bbef",
+        "r_01685ea715c6c7aea0fe6461",
+        "r_bd4f7ddb26b69805d6201161",
+        "r_07e7749410c18672ecaaeefe"
+      ],
+      "proposed_change": "Restore structured date/geography/scope/qualifier fields or remove incompatible units; do not alter the original records.",
+      "reason": "The publisher evidence supports the core claims but packaging lost or misassigned metadata."
+    }
+  ]
+}
