@@ -1,0 +1,66 @@
+{
+  "evaluation_id": "oasis-hikari-experiment-001-independent-evaluation-2026-12-05",
+  "generated_at": "2026-12-05T17:18:12.502790Z",
+  "source_archive": "oasis-experiment-001 (private source archive)",
+  "source_archive_checksum_manifest_sha256": "a69c7fdba24c9036817a10ff6d90d5c1fd6676762c73a92c6a5cf8a8b9935f7b",
+  "evaluator_input_manifest_sha256": "2b5cb4a9ffbde50eac6b50f56e589ceeadac7172c172dbd45702837c1ffd935e",
+  "blinded_review_manifest_sha256": "9b577b32b76c38a520dd604a6666ade9aa65b4fb5e3d72e0aa9c42cea54c0b81",
+  "blinding_policy": "Record, abstention, and submission judgments were finalized, schema-validated, and hash-sealed before the private arm mapping was opened.",
+  "primary_analysis": "Frozen blinded evaluator projection.",
+  "sensitivity_analysis": "Restores event_date from two original HIKARI captures after identifying projection loss; sealed judgments remain unchanged.",
+  "files": [
+    {
+      "path": "record_evaluation.parquet",
+      "sha256": "c824eac02d57b9b69ca35016a17b3b5ca1c7538ffc9e5ce941a156ae18c10357"
+    },
+    {
+      "path": "record_evaluation.csv",
+      "sha256": "dfb4e5892751a97cafaf1fdb920c1e75ee3e160ca74790f016bbdaf5a2cf5118"
+    },
+    {
+      "path": "task_level_metrics.csv",
+      "sha256": "81187c2a528f76e0f9b200b3b6de4e9478d82cef6230c6032fef6cef26d36448"
+    },
+    {
+      "path": "system_level_metrics.csv",
+      "sha256": "dc5c26d69da9c057db3d5f2dd8252c814fd4355413f42af45c12ea92955ba4e8"
+    },
+    {
+      "path": "scientific_failure_analysis.json",
+      "sha256": "2f5b4e52d0b25b3bb3509d5a1ea2ac475629525aa7e06c0d05364ed14ca9a82d"
+    },
+    {
+      "path": "adjudication_required.csv",
+      "sha256": "17e216a6b3a092a090ec7f7851d37068d98be94411a783ec8385fa120700e06d"
+    },
+    {
+      "path": "proposed_corrections.json",
+      "sha256": "68e125fb79d3b705cbdfe093b5105eff5b3dac3b7f44ac94b141f8f621577930"
+    },
+    {
+      "path": "evaluation_report.md",
+      "sha256": "bf3fbfa0fade0fe2d656a73b58f4d4f086b6dd9a8fae1e5474aac8a544c09dc7"
+    },
+    {
+      "path": "blinded_review/record-judgments.jsonl",
+      "sha256": "daa281e1f1c831cc07ee8757be184ffddab9dcbd7f19ae93e3a5da39608c4881"
+    },
+    {
+      "path": "blinded_review/abstention-judgments.jsonl",
+      "sha256": "cf182a6910f63d0b203c7b73207387b40071a543eb3c2c901793abd0e3020244"
+    },
+    {
+      "path": "blinded_review/submission-judgments.jsonl",
+      "sha256": "3d019945c4bbf576978692cba45d4fb5e2c271bb12bfe4ec0244844af8334677"
+    },
+    {
+      "path": "blinded_review/matching-threshold-notes.md",
+      "sha256": "88c7f02691ebaad906f7e04b63e3faa0b5187a30596cb79713e64c1acf0f91f5"
+    },
+    {
+      "path": "blinded_review/review-manifest.json",
+      "sha256": "9b577b32b76c38a520dd604a6666ade9aa65b4fb5e3d72e0aa9c42cea54c0b81"
+    }
+  ],
+  "original_evaluation_manifest_sha256": "9c7e3122a1b86cf3ac08ee7d060f22773c5e97199177394a36b5543174cf7934"
+}

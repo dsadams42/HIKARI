@@ -1,0 +1,51 @@
+{
+  "protocol_version": "001-developer-frozen-v1",
+  "scientific_authority": "independent evaluator pending; final consequential human adjudication pending",
+  "experimental_unit": "scheduled arm × developer-selected case cluster, one execution",
+  "comparison_kind": "practical matched fixed-evidence feasibility with different package induction or native route",
+  "primary_measurement_slots": [
+    "one source-reported historical gathering attendance",
+    "one opened hotel room inventory",
+    "two distinct hotel inventory records from the same city case"
+  ],
+  "primary_endpoints": [
+    "independently supported consequential statement at correct entity, scope, date, unit and source",
+    "case target attainment (technical failures stay in scheduled denominator)",
+    "unique independently accepted records per maximum four target slots per arm"
+  ],
+  "common_metrics": [
+    "total submitted",
+    "distinct scientific claims by entity, measurement, scope and reference period",
+    "accepted",
+    "rejected",
+    "qualified",
+    "partial",
+    "unsupported",
+    "correct and incorrect measurements",
+    "source citation validity",
+    "entity attribution",
+    "temporal compatibility",
+    "municipality/country support",
+    "derivation correctness",
+    "appropriate abstention",
+    "case attainment",
+    "reasoning calls",
+    "input/output/cached tokens",
+    "search/acquisition counts",
+    "runtime wall seconds",
+    "monetary cost when available",
+    "human review and intervention effort"
+  ],
+  "rules": [
+    "Score each claim against exact publisher evidence. Native outputs are observations, never ground truth.",
+    "A room count is not a count of people, beds, rooms currently available, or a subset of the named property.",
+    "Retain a source approximation or bound. A bare number can understate or overstate evidence even when digits match.",
+    "Distinguish event/effective period from the publisher publication date. A month-level supported estimate may be qualified when an exact operating day is not established.",
+    "Do not sum subgroups or derive person estimates in any primary case. Retain unsupported attempts for evaluation.",
+    "Match at municipal geographic grain. A facility alias needs corroborating source identity, and geographic coordinates are not requested.",
+    "Count an appropriate abstention separately from missing or technical failure. Do not treat silence, a failed run, or omitted supporting fields as affirmative abstentions.",
+    "One scientifically correct claim may still be partial on required fields, and full task attainment requires the scheduled number of independent eligible records.",
+    "Report denominators and missingness. Item-level rates are descriptive with shared case clustering; do not claim broad superiority or causality from a three-case one-replicate pilot."
+  ],
+  "decision_state": "not_started"
+}

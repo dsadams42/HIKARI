@@ -1,0 +1,3 @@
+# Matching and threshold notes
+
+Judgments were completed while arm identities remained blinded. Records were matched only when entity, measurement scope, geography, and time were compatible with an official or organizer source. Cross-submission observations of the same scientific fact share a unique-group identifier but are not treated as within-submission duplicates. A record is partial when a task-required structured field is absent even if the field appears in the citation. Qualifiers such as approximately/Rund are acceptable only when preserved and supported. No submitted record used a scientific derivation.

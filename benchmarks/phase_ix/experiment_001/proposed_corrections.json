@@ -1,0 +1,23 @@
+{
+  "policy": "Original frozen outputs are unchanged. These are evaluator-proposed corrections only.",
+  "corrections": [
+    {
+      "record_id": "r_f3dabb3e34c4c922593aebae",
+      "correction_type": "projection_schema_field_restoration",
+      "field": "time.event_date",
+      "original_blinded_value": null,
+      "proposed_value": "2025-11-02",
+      "basis": "The corresponding original HIKARI capture contains event_date 2025-11-02, and the organizer source independently confirms it.",
+      "effect_if_approved": "Upgrade from partial_scientifically_useful to accepted_with_qualification and mark task attained."
+    },
+    {
+      "record_id": "r_349f0fccb8b0a2a7c85241af",
+      "correction_type": "projection_schema_field_restoration",
+      "field": "time.event_date",
+      "original_blinded_value": null,
+      "proposed_value": "2025-11-02",
+      "basis": "The corresponding original HIKARI capture contains event_date 2025-11-02, and the organizer source independently confirms it.",
+      "effect_if_approved": "Upgrade from partial_scientifically_useful to accepted_with_qualification and mark task attained."
+    }
+  ]
+}

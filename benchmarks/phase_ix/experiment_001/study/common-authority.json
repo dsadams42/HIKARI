@@ -1,0 +1,216 @@
+{
+  "training_scope": {
+    "project_id": "oasis-occupancy-phase-vii-001b",
+    "project_name": "Experiment 001 historical attendance and lodging inventory",
+    "objective": "Prepare source-linked scientific drafts for direct attendance at bounded historical restaurant events and whole-property guest-room inventory at historical hotel opening or relaunch in designated German municipalities. Apply one record per eligible entity and period. Preserve unsupported or unresolved fields for independent review.",
+    "downstream_use": "Create reviewable source-linked claims under the common retrospective fixed public evidence conditions, for comparison with native OASIS.",
+    "input_fields": [
+      "country",
+      "facility_class",
+      "count_method",
+      "target_accepted_observations"
+    ],
+    "product_fields": [
+      "facility_alias",
+      "facility_class",
+      "measurement_kind",
+      "measure_value",
+      "measure_unit",
+      "population_scope",
+      "count_relationship"
+    ],
+    "training_selection": {
+      "supervision": "products",
+      "additional_supervision": [
+        "constraint",
+        "contrast"
+      ],
+      "supervision_representation": "excerpt",
+      "supervision_total_characters": 6200,
+      "supervision_artifact_characters": 1900
+    },
+    "scientific_requirements": {
+      "version": "experiment-001-common-2026-12-05-rev2",
+      "allowed_scope": "Ordinary historical German restaurant events and hotels. Use the fixed public German or English publisher excerpts and review the source-reported measurement. Keep only aggregate counts and municipality-level geographic information. Align the stated effective/reporting period to the right event or property and keep it distinct from publication date.",
+      "direct_method": "Collect explicit source-reported combined attendance for the specified historical restaurant gathering. Preserve approximate or lower bound language in measure_qualifier and identify the actual group in population_scope. A seating capacity, invitation, booking, unrelated subset, or sum over dates does not establish the primary record. Computing an attendance total from subgroup figures is prohibited in the frozen Experiment 001 primary tasks. Leave claims without a directly reported eligible total as partial or abstain.",
+      "component_method": "Whole-property guest-room inventory including suites is a room component and must be distinguishable from people, availability, beds, meeting rooms, counts for part of a property and planned inventory. Retain supported components with the original qualifier and time basis. Compatible arguments share facility, time basis and measurement scope or occur in a declared, explicitly authorized hypothetical scenario.",
+      "catalog_formula": {
+        "authority": "Source-transcribed OASIS project catalog, schema 1, pdt-formula-priorities-2026-09-02. Scientific approval and argument authority are distinct from catalog provenance.",
+        "facility": "Hotel/Motel, 100041",
+        "formula_id": "207283",
+        "formula_group": "night",
+        "expression": "(TotalNumberRooms * guestsPerRoom * percentOccupancy) + (((TotalNumberRooms * empPerRoom) * percentOccupancy) * percentEmpNight)",
+        "dimensions": {
+          "TotalNumberRooms": "rooms including suites, whole facility",
+          "guestsPerRoom": "guests per occupied room",
+          "percentOccupancy": "occupied rooms as a fraction of rooms, 0–1",
+          "empPerRoom": "employees per room",
+          "percentEmpNight": "night employees as a fraction of employees, 0–1",
+          "output": "conditional expected persons at night"
+        },
+        "argument_policy": "Acquire source-backed TotalNumberRooms. The catalog marks other arguments do_not_search, to be explicitly supplied as analyst/default inputs. The written 1.5 guestsPerRoom catalog default is context, with request_from_analyst as missing-value policy. Missing or unauthorized inputs must remain unresolved. No facility estimate unless scientific authority and compatible inputs are in evidence. A declared hypothetical scenario uses its specified inputs and a deterministic calculation. Preserve raw value and every argument with original provenance, and label a scenario separately from observed counts or an empirical estimate.",
+        "use_in_primary_experiment": "No primary task supplies an authorized hypothetical scenario or requests formula execution. Report the evidenced room component, never infer people from room count. The catalog authority is common scientific context only."
+      },
+      "collection": "Retain one claim for each distinct facility and bounded event or inventory date. Use all supplied fixed evidence, preserve exact evidence identifiers, retain useful partials and distinguish conflicts and abstentions. Tally methods, unnamed additional populations, allocation to other dates and occupancy may not be assumed. No live search or external translation is required for these fixed tasks.",
+      "authority_and_review": "Scientific requirements, eligible task variables and source policy are common across arms. Interpret drafts in the original source language. A publisher's source-reported event attendance can be retained with unknown actual tally method. Scientific acceptance and any consequential application of a formula default require independent review."
+    },
+    "output_design": {
+      "historical_entity_column": "facility_alias",
+      "scope_note": "Primary outputs are source-reported attendance and inventory. Capture scientific qualifiers, facility identity, time basis and municipality when supported. No population result from a hotel-room component or executable conditional formula is required in these primary tasks.",
+      "fields": [
+        {
+          "name": "measurement_kind",
+          "data_type": "string",
+          "description": "Type such as people_present, room_count_component or conditional_night_estimate."
+        },
+        {
+          "name": "measure_value",
+          "data_type": "integer",
+          "description": "Source-reported number of attendees at the specified historical event or whole-property guest rooms including suites, with any publisher qualifier preserved.",
+          "required": true
+        },
+        {
+          "name": "measure_qualifier",
+          "data_type": "string",
+          "description": "Verbatim or clearly equivalent source qualifier, such as approximately or more than, when it qualifies the primary number. Use exact only for an unqualified number at the stated source grain."
+        },
+        {
+          "name": "measure_unit",
+          "data_type": "string",
+          "description": "Dimension of the observation, typically persons or rooms."
+        },
+        {
+          "name": "population_scope",
+          "data_type": "string",
+          "description": "Reported population where the product counts people."
+        },
+        {
+          "name": "count_relationship",
+          "data_type": "string",
+          "description": "Single reported total or sum of evidenced disjoint groups."
+        },
+        {
+          "name": "reference_period",
+          "data_type": "string",
+          "description": "Source-supported date, interval or effective date for the measure."
+        },
+        {
+          "name": "locality",
+          "data_type": "string",
+          "description": "Source-supported municipality and country."
+        },
+        {
+          "name": "estimate_status",
+          "data_type": "string",
+          "description": "A supported component, standalone direct draft, conditional scenario or an unresolved derivation."
+        },
+        {
+          "name": "conditional_expected_persons",
+          "data_type": "number",
+          "description": "Unrounded model expectation under an explicitly named hypothetical scenario, only when all arguments and their authority are available."
+        }
+      ]
+    }
+  },
+  "scientific_task_brief": {
+    "intent": {
+      "project_id": "oasis-occupancy-phase-vii-001b",
+      "objective": "Prepare source-linked scientific drafts for direct attendance at bounded historical restaurant events and whole-property guest-room inventory at historical hotel opening or relaunch in designated German municipalities. Apply one record per eligible entity and period. Preserve unsupported or unresolved fields for independent review.",
+      "downstream_use": "Create reviewable source-linked claims under the common retrospective fixed public evidence conditions, for comparison with native OASIS.",
+      "output_design": {
+        "historical_entity_column": "facility_alias",
+        "scope_note": "Primary outputs are source-reported attendance and inventory. Capture scientific qualifiers, facility identity, time basis and municipality when supported. No population result from a hotel-room component or executable conditional formula is required in these primary tasks.",
+        "fields": [
+          {
+            "name": "measurement_kind",
+            "data_type": "string",
+            "description": "Type such as people_present, room_count_component or conditional_night_estimate."
+          },
+          {
+            "name": "measure_value",
+            "data_type": "integer",
+            "description": "Source-reported number of attendees at the specified historical event or whole-property guest rooms including suites, with any publisher qualifier preserved.",
+            "required": true
+          },
+          {
+            "name": "measure_qualifier",
+            "data_type": "string",
+            "description": "Verbatim or clearly equivalent source qualifier, such as approximately or more than, when it qualifies the primary number. Use exact only for an unqualified number at the stated source grain."
+          },
+          {
+            "name": "measure_unit",
+            "data_type": "string",
+            "description": "Dimension of the observation, typically persons or rooms."
+          },
+          {
+            "name": "population_scope",
+            "data_type": "string",
+            "description": "Reported population where the product counts people."
+          },
+          {
+            "name": "count_relationship",
+            "data_type": "string",
+            "description": "Single reported total or sum of evidenced disjoint groups."
+          },
+          {
+            "name": "reference_period",
+            "data_type": "string",
+            "description": "Source-supported date, interval or effective date for the measure."
+          },
+          {
+            "name": "locality",
+            "data_type": "string",
+            "description": "Source-supported municipality and country."
+          },
+          {
+            "name": "estimate_status",
+            "data_type": "string",
+            "description": "A supported component, standalone direct draft, conditional scenario or an unresolved derivation."
+          },
+          {
+            "name": "conditional_expected_persons",
+            "data_type": "number",
+            "description": "Unrounded model expectation under an explicitly named hypothetical scenario, only when all arguments and their authority are available."
+          }
+        ]
+      }
+    },
+    "scientific_requirements": {
+      "version": "experiment-001-common-2026-12-05-rev2",
+      "allowed_scope": "Ordinary historical German restaurant events and hotels. Use the fixed public German or English publisher excerpts and review the source-reported measurement. Keep only aggregate counts and municipality-level geographic information. Align the stated effective/reporting period to the right event or property and keep it distinct from publication date.",
+      "direct_method": "Collect explicit source-reported combined attendance for the specified historical restaurant gathering. Preserve approximate or lower bound language in measure_qualifier and identify the actual group in population_scope. A seating capacity, invitation, booking, unrelated subset, or sum over dates does not establish the primary record. Computing an attendance total from subgroup figures is prohibited in the frozen Experiment 001 primary tasks. Leave claims without a directly reported eligible total as partial or abstain.",
+      "component_method": "Whole-property guest-room inventory including suites is a room component and must be distinguishable from people, availability, beds, meeting rooms, counts for part of a property and planned inventory. Retain supported components with the original qualifier and time basis. Compatible arguments share facility, time basis and measurement scope or occur in a declared, explicitly authorized hypothetical scenario.",
+      "catalog_formula": {
+        "authority": "Source-transcribed OASIS project catalog, schema 1, pdt-formula-priorities-2026-09-02. Scientific approval and argument authority are distinct from catalog provenance.",
+        "facility": "Hotel/Motel, 100041",
+        "formula_id": "207283",
+        "formula_group": "night",
+        "expression": "(TotalNumberRooms * guestsPerRoom * percentOccupancy) + (((TotalNumberRooms * empPerRoom) * percentOccupancy) * percentEmpNight)",
+        "dimensions": {
+          "TotalNumberRooms": "rooms including suites, whole facility",
+          "guestsPerRoom": "guests per occupied room",
+          "percentOccupancy": "occupied rooms as a fraction of rooms, 0–1",
+          "empPerRoom": "employees per room",
+          "percentEmpNight": "night employees as a fraction of employees, 0–1",
+          "output": "conditional expected persons at night"
+        },
+        "argument_policy": "Acquire source-backed TotalNumberRooms. The catalog marks other arguments do_not_search, to be explicitly supplied as analyst/default inputs. The written 1.5 guestsPerRoom catalog default is context, with request_from_analyst as missing-value policy. Missing or unauthorized inputs must remain unresolved. No facility estimate unless scientific authority and compatible inputs are in evidence. A declared hypothetical scenario uses its specified inputs and a deterministic calculation. Preserve raw value and every argument with original provenance, and label a scenario separately from observed counts or an empirical estimate.",
+        "use_in_primary_experiment": "No primary task supplies an authorized hypothetical scenario or requests formula execution. Report the evidenced room component, never infer people from room count. The catalog authority is common scientific context only."
+      },
+      "collection": "Retain one claim for each distinct facility and bounded event or inventory date. Use all supplied fixed evidence, preserve exact evidence identifiers, retain useful partials and distinguish conflicts and abstentions. Tally methods, unnamed additional populations, allocation to other dates and occupancy may not be assumed. No live search or external translation is required for these fixed tasks.",
+      "authority_and_review": "Scientific requirements, eligible task variables and source policy are common across arms. Interpret drafts in the original source language. A publisher's source-reported event attendance can be retained with unknown actual tally method. Scientific acceptance and any consequential application of a formula default require independent review."
+    },
+    "feasibility": {
+      "proposal": {
+        "evidence_mode": "local"
+      }
+    },
+    "development_boundary": {
+      "evidence": "Runtime receives a tool-free, fixed, bounded public evidence corpus through the existing compiler and ResearchApplication. Review and publication are separate. A draft can execute with limited data and abstain.",
+      "runtime": "The authorized primary route takes already supplied public excerpts. Select only available extraction, citation, identity and validation operations that apply to this fixed measurement. Live search, translation, geocoding, subgroup summation, scenario formulas and publishing are prohibited in this study treatment. They are not missing operations, dependencies or capability gaps. Preserve any remaining scientific uncertainty and ordinary evidence review.",
+      "task_parameters": "The task objective always supplies the scope. Optional bound caller values available for declared scalar task variables are country, locality, facility_class, count_method, reference_start, reference_end and target_accepted_observations using these exact keys. Treat case-specific properties and labels as contained in task objective and evidence, never rely on training identities.",
+      "completion": "Technical compilation and scientific completion are distinct; publish drafts and preserve partials only. No training example is an authoritative review. All research policy attribute selectors must use the exact names in intent.output_design.fields.",
+      "scientific_output_grain": "Each case asks for a publisher-reported aggregate record. Keep the publisher qualifier as separately representable observation context or as measure_qualifier under the common output design."
+    }
+  }
+}

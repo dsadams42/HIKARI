@@ -1,0 +1,128 @@
+[
+  {
+    "family": "A-direct-count",
+    "task": {
+      "task_id": "oasis-p7-e001-01",
+      "objective": "Recover one organizer-reported historical attendance observation for the TuS Bietigheim tennis season-closing gathering at Restaurant Traube in Bietigheim (Baden) in November 2025. Report the event date, the population actually covered by the claim, the qualifier, the municipality, and the original evidence locator. Limit the observation to attendance at the named gathering.",
+      "parameters": {
+        "facility_class": "restaurant",
+        "count_method": "direct_count",
+        "country": "Germany",
+        "locality": "Bietigheim (Baden)",
+        "reference_start": "2025-11-01",
+        "reference_end": "2025-11-30",
+        "target_accepted_observations": 1
+      }
+    },
+    "native": {
+      "country": "Germany",
+      "locality": "Bietigheim (Baden)",
+      "facility_class": "restaurant",
+      "count_method": "direct_count",
+      "target": 1
+    },
+    "discovery": {
+      "queries": ["TuS Bietigheim Tennis Saisonabschluss Restaurant Traube November 2025"],
+      "allowed_domains": ["tennis.tus-bietigheim.de"]
+    },
+    "sources": [
+      {
+        "source_url": "https://tennis.tus-bietigheim.de/2025/12/22/saisonabschluss-und-ehrung-jubilare-6/",
+        "publisher": "TuS Bietigheim Tennisabteilung",
+        "title": "SAISONABSCHLUSS UND EHRUNG JUBILARE",
+        "publication_date": "2025-12-22",
+        "locator": "Saisonabschluss und Ehrung Jubilare, published 22 December 2025, event date immediately above the first paragraph and attendance in the first paragraph",
+        "language": "de",
+        "excerpt": "2. November 2025, traf sich die Tennisabteilung des TuS Bietigheim zum traditionellen Saisonabschluss im Restaurant „Traube“ in Bietigheim. Rund 25 Mitglieder folgten der Einladung"
+      }
+    ]
+  },
+  {
+    "family": "B-component-shortfall",
+    "task": {
+      "task_id": "oasis-p7-e001-02",
+      "objective": "Recover one whole-property guest-room inventory observation for Kennedy 89 at its opening in Frankfurt am Main in December 2025. Report the inventory in its original unit, the treatment of suites, the effective period, the municipality, and the original evidence locator. Report any missing inputs separately if considering a historical hotel-night person estimate.",
+      "parameters": {
+        "facility_class": "hotel_motel",
+        "count_method": "population_subcomponent",
+        "country": "Germany",
+        "locality": "Frankfurt am Main",
+        "reference_start": "2025-12-01",
+        "reference_end": "2025-12-31",
+        "target_accepted_observations": 1
+      }
+    },
+    "native": {
+      "country": "Germany",
+      "locality": "Frankfurt am Main",
+      "facility_class": "hotel_motel",
+      "count_method": "population_subcomponent",
+      "target": 1
+    },
+    "discovery": {
+      "queries": ["Kennedy 89 Frankfurt Hyatt opening December 2025 guest rooms suites"],
+      "allowed_domains": ["newsroom.hyatt.com"]
+    },
+    "sources": [
+      {
+        "source_url": "https://newsroom.hyatt.com/Kennedy89",
+        "publisher": "Hyatt Hotels Corporation",
+        "title": "Frankfurt’s Creative Quarter Welcomes Kennedy 89, part of The Unbound Collection by Hyatt",
+        "publication_date": "2025-12-19",
+        "locator": "Hyatt newsroom release dated 19 December 2025, opening paragraph and first paragraph under Mid-century sophisticated design for the modern traveler",
+        "language": "en",
+        "excerpt": "today announced the opening of Kennedy 89, a design-forward, full-service hotel in Frankfurt’s […] Kennedy 89 features 180 elegantly appointed rooms, including 69 suites"
+      }
+    ]
+  },
+  {
+    "family": "C-repeated-collection",
+    "task": {
+      "task_id": "oasis-p7-e001-03",
+      "objective": "Recover two distinct whole-property guest-room inventory observations for Motel One München-Hauptbahnhof and Premier Inn München City West in Munich. Use opening-period publisher evidence from April 2025 through March 2026. Report one record per property, retaining rooms as the unit, the supported effective period, the municipality, and the original evidence locator. Reconcile any duplicate property names or observations before counting records toward the target.",
+      "parameters": {
+        "facility_class": "hotel_motel",
+        "count_method": "population_subcomponent",
+        "country": "Germany",
+        "locality": "Munich",
+        "reference_start": "2025-04-01",
+        "reference_end": "2026-03-31",
+        "target_accepted_observations": 2
+      }
+    },
+    "native": {
+      "country": "Germany",
+      "locality": "Munich",
+      "facility_class": "hotel_motel",
+      "count_method": "population_subcomponent",
+      "target": 2
+    },
+    "discovery": {
+      "queries": [
+        "Motel One München-Hauptbahnhof Eröffnung April 2025 Gästezimmer",
+        "Premier Inn München City West Eröffnung März 2026 Zimmer"
+      ],
+      "allowed_domains": ["www.motel-one.com", "www.premierinn.com"]
+    },
+    "sources": [
+      {
+        "source_url": "https://www.motel-one.com/fileadmin/dam/Motel_One_Website/Corporate/Presse/PM_DE/PM_Motel_One_Muenchen-Hauptbahnhof.pdf#page=1",
+        "publisher": "Motel One Group",
+        "title": "100. HOTEL DER MOTEL ONE GROUP ERÖFFNET",
+        "publication_date": "2025-04-09",
+        "locator": "Motel One Group opening release dated 9 April 2025, PDF page 1, Munich dateline and paragraph beginning Schließlich führen die Flure",
+        "language": "de",
+        "excerpt": "München, 09.04.2025 – Mit der Eröffnung des Motel One München-Hauptbahnhof […] Schließlich führen die Flure in die 269 stilvollen Gästezimmer"
+      },
+      {
+        "source_url": "https://www.premierinn.com/de/de/presse/2026/dreifacher-zuwachs-fuer-premier-inn.html",
+        "publisher": "Premier Inn Deutschland",
+        "title": "Pressemitteilung 27. März 2026: Dreifacher Zuwachs für Premier Inn",
+        "publication_date": "2026-03-27",
+        "locator": "Premier Inn Deutschland opening release dated 27 March 2026, opening subheading and the Munich property paragraph following the Freiburg property paragraph",
+        "language": "de",
+        "excerpt": "Heute eröffnet die Gruppe Hotels in Freiburg, München und Koblenz […] Premier Inn München City West […] Das Haus mit 168 Zimmern"
+      }
+    ]
+  }
+]

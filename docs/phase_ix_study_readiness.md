@@ -1,5 +1,10 @@
 # Phase IX development evidence and study readiness
 
+Experiment 001 subsequently ran the four frozen OASIS/HIKARI arms and received a
+separate AI-assisted review. Its primary judgments and projection-correction
+sensitivity are recorded together. Human adjudication remains open.
+[Experiment 001 review](../benchmarks/phase_ix/experiment_001/README.md)
+
 The preserved Phase VII and VIII receipts support a six-case development audit. An independent comparative study still requires evaluator custody, prespecified treatment pairs, and scientific decisions on the draft records. The audit links each projected field or proposal to its receipt and marks causal interpretations separately from observed outcomes. [Failure accounting](../benchmarks/phase_ix/failure-accounting.json)
 
 | Case | Preserved outcome | Evidence needed for adjudication |

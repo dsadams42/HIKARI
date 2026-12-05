@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "file": "blinded_review/record-judgments.jsonl",
+      "sha256": "daa281e1f1c831cc07ee8757be184ffddab9dcbd7f19ae93e3a5da39608c4881"
+    },
+    {
+      "file": "blinded_review/abstention-judgments.jsonl",
+      "sha256": "cf182a6910f63d0b203c7b73207387b40071a543eb3c2c901793abd0e3020244"
+    },
+    {
+      "file": "blinded_review/submission-judgments.jsonl",
+      "sha256": "3d019945c4bbf576978692cba45d4fb5e2c271bb12bfe4ec0244844af8334677"
+    },
+    {
+      "file": "blinded_review/matching-threshold-notes.md",
+      "sha256": "88c7f02691ebaad906f7e04b63e3faa0b5187a30596cb79713e64c1acf0f91f5"
+    }
+  ],
+  "input_manifest_sha256": "2b5cb4a9ffbde50eac6b50f56e589ceeadac7172c172dbd45702837c1ffd935e",
+  "review_date": "2026-12-05"
+}

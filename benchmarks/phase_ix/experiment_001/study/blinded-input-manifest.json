@@ -1,0 +1,26 @@
+{
+  "files": [
+    {
+      "file": "tasks.jsonl",
+      "rows": 3,
+      "sha256": "52420bdd6c27a1d31bc1d6befdf5dd78c2481af98b302a7858c08f88e4406ad5"
+    },
+    {
+      "file": "submissions.jsonl",
+      "rows": 12,
+      "sha256": "c96469a5ddefc44e14ddcafc55ff3db82eb95a855e23f5503efd57cda4dc3865"
+    },
+    {
+      "file": "records.jsonl",
+      "rows": 12,
+      "sha256": "d5b7cd8b73abeb8882ee38bc26d42b49840cdf7463e5fa3627254a18972d025b"
+    },
+    {
+      "file": "abstentions.jsonl",
+      "rows": 3,
+      "sha256": "5919567590dd3aef200f4fed4602072f36afdca7ca5a8fd88d7d58ac970d1b72"
+    }
+  ],
+  "schema_version": 1,
+  "scientific_judgments_included": false
+}

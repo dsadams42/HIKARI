@@ -423,4 +423,7 @@ See the [Phase IX assessment](docs/phase_ix_scientific_assessment.md) and
 - [x] Document requirement and validation deferral boundaries and run scoped study preflight.
 - [ ] Verify original-byte collection and revised scientific yield with authorized public live runs.
 - [ ] Adjudicate the Census and historical shelter fields and historical geography.
-- [ ] Freeze and execute an investigator-approved independent OASIS comparison.
+- [x] Freeze and execute the developer-selected Experiment 001 fixed-evidence comparison
+  and record its separate AI-assisted review. [Experiment 001](benchmarks/phase_ix/experiment_001/README.md)
+- [ ] Obtain human adjudication for the two projection-affected records and
+  consequential findings from Experiment 001.

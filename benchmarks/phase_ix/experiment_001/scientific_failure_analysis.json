@@ -1,0 +1,52 @@
+{
+  "experiment_id": "oasis-experiment-001",
+  "primary_scientific_errors": [],
+  "observed_failures": [
+    {
+      "category": "other_technical_failure",
+      "affected_arm": "T1",
+      "affected_task_cells": 3,
+      "affected_record_ids": [],
+      "observed_cause": "The objective-only HIKARI package required language-identification and evidence-translation capabilities registered as unavailable.",
+      "consequence": "All three T1 cells failed before model calls and produced no scientific records.",
+      "severity": "critical"
+    },
+    {
+      "category": "record_assembly",
+      "affected_arm": "T2,T3",
+      "affected_task_cells": 2,
+      "affected_record_ids": [
+        "r_349f0fccb8b0a2a7c85241af",
+        "r_f3dabb3e34c4c922593aebae"
+      ],
+      "observed_cause": "The blinded evaluator projection omitted the original event_date field even though each original HIKARI capture retained 2025-11-02.",
+      "consequence": "The frozen blinded review scored two otherwise supported attendance records partial. This is an evaluation-package projection issue, not demonstrated scientific extraction failure.",
+      "severity": "moderate"
+    },
+    {
+      "category": "validation",
+      "affected_arm": "T2,T3",
+      "affected_task_cells": 6,
+      "affected_record_ids": [],
+      "observed_cause": "HIKARI internal validation sent all eight produced records to human review or unsupported states; independent review found their numeric claims and citations correct.",
+      "consequence": "The runtime validator was materially more restrictive than the independent scientific evaluation and would withhold usable records without review.",
+      "severity": "high"
+    }
+  ],
+  "not_observed": [
+    "information_discovery failure (search was disabled and fixed evidence supplied)",
+    "source acquisition failure",
+    "evidence fidelity error",
+    "incorrect scientific interpretation",
+    "entity resolution error",
+    "geographic resolution error",
+    "incorrect scientific derivation",
+    "duplicate output rows",
+    "resource exhaustion"
+  ],
+  "operational_findings": [
+    "T2 and T3 used about four times the execution tokens and reasoning calls of T0 for the same four raw numeric claims.",
+    "No billed monetary cost, preparation time, operator time, or reviewer time was measured.",
+    "Adaptation overhead is not included in the execution telemetry and cannot be retrospectively estimated from this archive."
+  ]
+}

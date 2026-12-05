@@ -1,0 +1,152 @@
+{
+  "experiment_id": "oasis-experiment-001",
+  "classification": "prospective_developer_frozen_matched_evidence_feasibility",
+  "frozen_at_utc": "2026-12-05T16:51:04.431988+00:00",
+  "hikari": "10d50351e4e0c17272b9177344ab050080eb532c",
+  "hikari_code_tree_sha256": "95a16c5dce7ea5267d592a5466d7e9368d1ff3a9f63ed68b5ddfda3abb3fea28",
+  "native_oasis": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "model": "gpt-6.2-sol",
+  "model_revision_available": false,
+  "python_version": "3.12.13",
+  "pydantic_version": "2.14.4",
+  "codex_cli_version": "codex-cli 0.173.0",
+  "budget": {
+    "additional_prefreeze_rehearsal_adaptation_calls_per_hikari_arm": 1,
+    "external_tool_calls": 0,
+    "maximum_scheduled_execution_calls": 96,
+    "model_final_adaptation_calls_per_hikari_arm": 1,
+    "pre_run_expected_total_primary_record_slots_per_arm": 4,
+    "reasoning_calls_per_task": 8,
+    "replicates": 1,
+    "timeout_seconds_per_task": 150
+  },
+  "evidence_route": "fixed-bounded-public-publisher-passages-no-runtime-web-or-shell",
+  "treatment_notes": {
+    "T0": "Native pinned OASIS harvest, common task and source roster, native completion and draft outputs.",
+    "T1": "Induced using only the common objective/scientific brief via objective formulation.",
+    "T2": "Induced using the common brief and vetted masked paired historical products.",
+    "T3": "Induced using the same products plus versioned public methodological sidecars."
+  },
+  "planned_cells": [
+    {
+      "arm": "T0",
+      "case": "oasis-p7-e001-01"
+    },
+    {
+      "arm": "T0",
+      "case": "oasis-p7-e001-02"
+    },
+    {
+      "arm": "T0",
+      "case": "oasis-p7-e001-03"
+    },
+    {
+      "arm": "T1",
+      "case": "oasis-p7-e001-01"
+    },
+    {
+      "arm": "T1",
+      "case": "oasis-p7-e001-02"
+    },
+    {
+      "arm": "T1",
+      "case": "oasis-p7-e001-03"
+    },
+    {
+      "arm": "T2",
+      "case": "oasis-p7-e001-01"
+    },
+    {
+      "arm": "T2",
+      "case": "oasis-p7-e001-02"
+    },
+    {
+      "arm": "T2",
+      "case": "oasis-p7-e001-03"
+    },
+    {
+      "arm": "T3",
+      "case": "oasis-p7-e001-01"
+    },
+    {
+      "arm": "T3",
+      "case": "oasis-p7-e001-02"
+    },
+    {
+      "arm": "T3",
+      "case": "oasis-p7-e001-03"
+    }
+  ],
+  "tasks": {
+    "oasis-p7-e001-01": {
+      "corpus_digest": "48345e05291d13c8f4326109e9c3eb6e0f26d5824c4c1ba5e068ec58080bf8cd",
+      "measurement": "direct_count",
+      "sources": [
+        {
+          "input_text_sha256": "c1ecfa98c23a6aac0fdc50478349084b3344dcf713a40d5a839f16d5cd6d72b4",
+          "uri": "https://tennis.tus-bietigheim.de/2025/12/22/saisonabschluss-und-ehrung-jubilare-6/"
+        }
+      ],
+      "target": 1
+    },
+    "oasis-p7-e001-02": {
+      "corpus_digest": "a17efefdf1b358afa4932208b48ff449e100ca2e7e8aea0400e18ca5e11e5bd5",
+      "measurement": "population_subcomponent",
+      "sources": [
+        {
+          "input_text_sha256": "9cab5513d3c91af5c0d6e40c74124ab2e4f8587422a226d622fe9d9888d6f341",
+          "uri": "https://newsroom.hyatt.com/Kennedy89"
+        }
+      ],
+      "target": 1
+    },
+    "oasis-p7-e001-03": {
+      "corpus_digest": "74b9f1e4dfa6e9af5499973d8f6938585fe2ab20ec8faccf92fbb327eeb2146e",
+      "measurement": "population_subcomponent",
+      "sources": [
+        {
+          "input_text_sha256": "75fd86c69770ed8cffd416961b7af106389a26df4b8d68c39ca69e132dc5adfc",
+          "uri": "https://www.motel-one.com/fileadmin/dam/Motel_One_Website/Corporate/Presse/PM_DE/PM_Motel_One_Muenchen-Hauptbahnhof.pdf#page=1"
+        },
+        {
+          "input_text_sha256": "9e614c8b5e7414e7fb7c91f1ce16f99cf200d6237ac6a76b74b7a559c22cdd70",
+          "uri": "https://www.premierinn.com/de/de/presse/2026/dreifacher-zuwachs-fuer-premier-inn.html"
+        }
+      ],
+      "target": 2
+    }
+  },
+  "common_brief_sha256": "0c39e85382440fd696efbbba5b62bbd588e5c01d74e76b34313f5d024bcc2b4d",
+  "frozen_roster_sha256": "3981ac9f089b58aafecce551a0f7b1124f056283809922fb1b44b146651fae4a",
+  "evaluator_contract_sha256": "c70a09d1a2776f0debba5c5722337884df4e45ee7f4457c1aaec1985094bf9e6",
+  "public_source_custody_sha256": "57a5914cdd457e682635a3b86e8fb92e9f652b0d3140d9ed7067379f0657ed1c",
+  "rehearsal_receipt_sha256": "04b3b45b727c3472907f49cd771c5776964d5f94d6610368e33f66e51bbc8aa1",
+  "original_freeze_manifest_sha256": "93dda36d684fcf106e5d6e707e5d4c6fd0162ba39c8d1ae6fee6451eecd45fe6",
+  "review_authority": "separate AI-assisted evidence review complete; final human adjudication pending",
+  "candidate_package_digests": {
+    "T1": "e76f60386d4fe7d5c28fe8c6b0d40973340cb56725fca2d6b4f2a8e98d8b8d90",
+    "T2": "79b7ef115c1e8426701137f8030431a49675448e015f6bdc8df6b9e54c2f7135",
+    "T3": "b9cc0742cd062c2e69b67cb4f681343f2243eef3a76b17196128fbc113cc0eb2"
+  },
+  "exposure": {
+    "T1": {
+      "demonstration_pairs": 0,
+      "representative_rows": 0,
+      "additional_methodology_items": 0,
+      "actual_request_sha256": "3d4d8dbf31707fe24f1682ad23634c29edbc1bdc74d2f9dd69f07125bae3ba29"
+    },
+    "T2": {
+      "demonstration_pairs": 2,
+      "representative_rows": 12,
+      "additional_methodology_items": 0,
+      "actual_request_sha256": "967e3da21246727bf6f4807835adb09b2db5c0dcb1ee232039d4bce21cfd27f1"
+    },
+    "T3": {
+      "demonstration_pairs": 2,
+      "representative_rows": 12,
+      "additional_methodology_items": 4,
+      "actual_request_sha256": "65f7bc98dfd8c761bf03a2f68940319721f9370e4150a9daa343116360a3e78a"
+    }
+  },
+  "original_archive_classification": "Local custody of exact packages, historical data, primary captures and blinding key."
+}
