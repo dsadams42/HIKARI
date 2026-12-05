@@ -79,3 +79,21 @@ repeats matched development comparisons, scores open-world evaluator
 references, and captures a bounded corpus-search baseline. The implementation
 assessment records the results and the remaining dependency on independent,
 evaluator-owned material. [Current scope](episode_induction_assessment.md)
+
+## Phase III checkpoint
+
+Phase III extends baseline commit `850449000b9e4164038e6620b61cabbd2be0b6c0`.
+The retained execution boundary is the registered compiler and runtime. Reviewed
+intake, package approval, partition isolation, single-pass and reflective builds,
+predefined candidate directions, and historical prefix excerpts remain controls.
+
+| Baseline seam | Phase III decision |
+| --- | --- |
+| Candidate population and configuration archive | Extend with a strategy interface driven by reviewed operations and selected supervision. Compare actual configurations and keep the existing scientific-adjudication boundary. |
+| Query-keyed development rehearsal | Extend with explicitly scoped fixed inputs through the local compiler and executor. Preserve frozen discovery replay and its existing receipts. |
+| Binary candidate checks and study pairing | Extend with a separate evaluator-owned quality and repeat policy. Preserve binary baselines and distinguish failed or missing results. |
+| Episode supervision and preparation | Extend with authority, provenance and inspectable representation receipts. Keep independent references outside the learner view. |
+| Historical OASIS export | Repair copied references in a separate curatorial package and record unresolved evidence authority. Keep original artifacts. |
+| Independent validity and new scientific operators | Defer claims pending evaluator-owned reference material. Unsupported tasks remain outside the registered runtime boundary. |
+
+[Phase III implementation plan](superpowers/plans/2026-12-04-generalized-induction.md)

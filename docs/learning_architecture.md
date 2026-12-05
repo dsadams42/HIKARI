@@ -197,3 +197,71 @@ can make a probe inconclusive. Subsequent induction reads the same cumulative
 development diagnostics and rechecks all retained cases. This is empirical
 counterexample-guided refinement of structured configurations. Statistical
 validation and formal correctness guarantees require separate methods.
+
+## Supervision authority and representation
+
+The version 2 episode manifest preserves one workflow episode per task and
+historical product. Product authority defaults to a historical draft.
+Explicit curator declarations can record verified properties, scientific
+adjudication, corrections, rejections, synthetic adjudication, and the
+origin of procedures and trajectories. Evidence linkage records the
+connection to a source. Scientific adjudication requires a separate
+declaration. Rejected products stay in the manifest for review and are
+withheld from workflow training. A rejected sidecar is eligible as a
+correction or contrast example. Independent evaluator references stay in
+evaluator partitions.
+
+The `excerpt` representation takes a prefix of the decoded, redacted
+sidecar. `section_aware` can surface relevant material later in a document.
+It prioritizes Markdown headings by supervision kind and uses paragraphs
+for unheaded text. Both select original text deterministically and preserve
+the stored source. A curator can compare representations with the same episode
+IDs, modality set and character limits. The default budgets are 1,600
+characters per sidecar and 16,000 across all selected sidecars. Allocation
+shares the total across artifacts and redistributes unused capacity from
+short sources. The receipt reports actual use, which can differ when a
+section does not fit.
+
+The local exposure receipt records authority, eligibility, representation,
+allowance, original artifact and excerpt fingerprints, and the selected
+half-open ranges within the normalized source. It includes the number of
+omitted characters. These are text budgets for additional supervision.
+Human preparation effort and full request costs require separate measurement.
+The version 2 preparation report describes declared supervision, missing
+modalities, evidence inventory and ingestion issues. It proposes roles from
+sidecar filenames for curator review.
+
+## Task-conditioned candidate formation
+
+The guided build exposes two interchangeable hypothesis strategies. The
+predefined treatment retains its three published directions. The task-conditioned
+treatment reads the reviewed evidence route, registered compiled capabilities,
+conditional requirements, open issues and selected episode metadata. It proposes
+separate treatments for local analysis, deterministic derivation, evidence
+synthesis and acquisition. Selected corrective or contrastive supervision raises
+the priority of a verification direction in a two-family population. Each
+proposal records its intended G/K/R/P/V components, supported capabilities and
+motivating references. Scientist-approved constraints apply to every direction.
+
+Formation draws on a small set of explicit templates. The learning backend
+proposes package configuration within those directions. HIKARI archives the
+resulting compiled component snapshots and compares them independently of their
+hypothesis labels. Families that converge can produce duplicate behavior.
+Differences in repeated outcomes for one behavior fingerprint can make that
+behavior ineligible. A fingerprint alone establishes identity of the archived
+configuration, leaving observed repeatability to replay.
+
+Use a query-keyed development corpus for discovery or a frozen corpus with the
+case's explicit `fixed_source_uris` for local analysis. Fixed-input replay sends
+only the listed documents through the registered compiler and executor and
+records their corpus fingerprint. Registry-only operator handoffs remain
+explicit. Each family has at most one reflective revision. The previous attempts
+remain inspectable, including drafts whose development behavior merited further
+review. The normal guided review gate binds the exact returned package.
+
+With an evaluator-owned grading contract, integrity and supported completion
+are prerequisites. The frontier then compares scientific quality, reliability,
+recorded execution cost and configuration size. Run failure, empty acquisition,
+incomplete output and reached evidence supporting abstention are distinguished.
+Consequential unresolved assumptions or unclassified scientific configuration
+changes remain on the scientist's review path. [Experimental scoring](clustered_study_scoring.md)

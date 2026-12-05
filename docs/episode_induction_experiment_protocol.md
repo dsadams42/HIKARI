@@ -197,3 +197,33 @@ execution costs, and scientist interventions. Report equivalence or failure
 to outperform simpler alternatives. The synthetic checks in this repository
 verify machinery. Measured gain on matched independent tasks is still open.
 [Paired scoring contract](clustered_study_scoring.md)
+
+## Phase III controlled comparisons
+
+The [controlled science benchmark](../benchmarks/synthetic/controlled_science/README.md)
+provides distinct induction, development, counterexample, configuration validation
+and reserved synthetic evaluation cases. The publicly authored fixture supplies
+an execution diagnostic. Preserve an independently owned private partition,
+separate evidence custody and case-cluster identifiers for a subsequent
+generalization study.
+
+For an operational pilot, freeze the same task, scientific rules, evidence
+access, model identifier and tool/turn budgets for schema-only, few-shot,
+single-pass, reflective, predefined competition and task-conditioned treatments.
+Score the frozen package under the same terminal replay or use a declared
+practical comparison when evidence access differs. Record per-arm intake and
+adaptation requests, specimen exposure, package and configuration digests,
+tool costs and terminal scores. Report conditional scientific quality and
+unconditional task success separately. For Experiment 002, vary one declared
+supervision modality or representation under matched episode IDs and budgets.
+Report the actual characters and scientist preparation effort separately.
+For Experiment 003, match the method authority, design revision allowance and
+candidate population, and report additional model calls induced by search.
+Multiple execution repeats of one package are distinct from replicates of the
+learning process. [Scoring protocol](clustered_study_scoring.md)
+
+The bounded fictional pilot is available through
+[the replay runner](../scripts/run_stage_ii_replay.py). It retains the original
+Stage II control and supports `--candidate-pilot`, `--direct-baselines` and an
+opt-in bounded revision. See the [Phase III implementation assessment](phase_iii_learning_assessment.md)
+for observations, scope and authorization conditions.

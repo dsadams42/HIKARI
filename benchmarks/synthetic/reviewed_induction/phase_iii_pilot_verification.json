@@ -1,0 +1,552 @@
+{
+  "schema_version": 1,
+  "partition": "development",
+  "baseline_checkpoint": "850449000b9e4164038e6620b61cabbd2be0b6c0",
+  "evidence_access": {
+    "induction": "frozen_query_keyed_replay",
+    "direct_baselines": "same_frozen_report_preloaded"
+  },
+  "fixture_sha256": {
+    "stage-ii-station-development.json": "fbeec86857113043ed894c9d557e6a41f0bfb565560840d0d5374279c8096ab1",
+    "stage-ii-station-replay.json": "cca6c8c70171cfe9171d643d74706f7e288e769f76883320ffbfebcb3639601d"
+  },
+  "pilot_runs": {
+    "matched_induction": {
+      "backend": "codex-cli",
+      "backend_version": "codex-cli 0.173.0",
+      "requested_model_id": "gpt-6.2-sol",
+      "recorded_reasoning_calls": 36,
+      "request_sha256": [
+        "0e3c74d00a66d6a869d8989b28ee514afd76ab5afffbb5ef38138359a4a67569",
+        "ef3836b7e8e90d53d37cbe881dd2cd06111eb929a3f2ae7add90853b2415016a",
+        "4a7dec95f7147f96aadec81233d9e8c3979065bdeb24fec8de2ce94fb9a312a6",
+        "cff02981b1a53a7e90720e6aa55f8e5839c754b7caaa81d09d6ac7805372933a",
+        "9189067bf9442d8d7a6fafa4c9b1ac0f8fe5a21665dd921de401ae7aed97cbbd",
+        "314d5a76d5c3e1805ab4e38b9b69d5a1e4f5e1e5c24bb9711b16cf13e1a81b46",
+        "d8e58ffc1bfd30f8535328efa42202be5184ca91c250dfdbaf96da2d3abc670f",
+        "842dc0e7f46316fcd1c34c9c3aed63e49c38f17af1281e7367e4206886832fa4",
+        "2f54f2f19fac6f3b3ba17991436e0c89be8149ca44fe37b320deec7d9a278285",
+        "9fd5705dd820cd3ca75e6b10c49a448276487ea56523390f985c1a3b5ff7436b",
+        "ea992748a05f1c6a1ec2554750b45b6663ec3f0934a47ab323c3a75650bee8fd",
+        "d402aac886b874d643047017168da2f9190c07279a2ecec8fecec87fde0fdb7b",
+        "0b6e73fad3bf83f9c3d26661e6c44e7d42350d65d48c31ee9f14ce728382cda0",
+        "7f6a2b743d7f6521c6793ef5d0376af05205f79986a6aa341f6c353014050ac2",
+        "53d946cfe489361e40cf956b0c0a95efbfa1e9cecb5e8508be0acf29aa20c505",
+        "4791253d170b948c004b81657589deff41e07e9e7c745179ed1b2ec5f996464b",
+        "00594ad5db5c1c737f11d2c38074ef8d317145a74dc347f6a1ca979a9b8d4619",
+        "29bf6221e0e301fe919ae4f057b07ddf297ef86fc44ead6e5e1641a2d543c921",
+        "02d573d77b06b463086c6226756bf470df360e7e19102622249ca1cc9367c9a5",
+        "6589fb28c6bcd4755ff1cc3cc36af3a34ae07df453505e03f1ac498cd5bd11c4",
+        "8816f28c6706fbc3fb19d5e595b3498fa84f8dd2e1d9caf37869267b8b466385",
+        "f62c5f81a8741ad726e8438e3eb82c49b34998efe71f5944cc19f5924e0d600c",
+        "e0dc0f91cdbbfcf7ef5924e39ac972a943c2c0e072ab014ce0beb0fd56bf8164",
+        "ec4377643eedec65bad8c93d488f9adbaf9bbd00393ee5c40303100089f87dfc",
+        "72e724a63b42ce7336b55c02c2cf2ddbec5ccc77fca2566d401fa1ed0855a43a",
+        "a4ac0f8e8bbff7318e8fcbeed5e837ec20231ec12add296d2b4061179a1723b3",
+        "bbbe942dbf13e73b3e633faf38be806fc95387b6f66b779edd6494449c1516bd",
+        "71ef596fd2af3c44633a7f22904ec8e8a6ec2643ec40fa70d61ab467ace692c2",
+        "2e26fe91ca6e612cb8c77db6ad079df2d4e2c076e104458e40ff717be8d959b6",
+        "649f3bc11e2d30841a0dbf0cf3395aca436113634bebf8485c0a58fc65b0eca7",
+        "21a601a44d9209b2731d53d13b6b6fc1f494dc89624b14fcbf73421c3949e699",
+        "ec5747288dfbf2f8d73e8c45a7daee864e7200a123f64371b6c378de3958a381",
+        "c049346ebbe1f61bac333bc0bb872656a0f388430b38bd00c6a0bd5e46e3f83f",
+        "9b7cc006062270d656d2c56edc37a322c84b31271c06580aedd705b1662a4119",
+        "e7820bfb576d1074471f00ec1bc82f71f96d829428c597b3bff77eabd293267d",
+        "a7e7176bd1ab094ff631cbac0f99fc6dafa42bbb366b936839afc9ebaa8113fa"
+      ],
+      "result_sha256": [
+        "085f0fdb3d3f771c8f8b641bc78d305c3fb77e36c1b74abce8ef67d1c5c8c81c",
+        "3839289bdc1714ea2f029b62486c1fae7ee527ebbbe67163c53c39ca93b0d138",
+        "26eae1e2f100855e8d7387e5fffafab4568165196b1846bcccfb0f6212be99ee",
+        "43d7fc83b13befdb3547a683c8e314f90e506a65a36a1bf37bde6e0172e6eb25",
+        "56d94addf2c70c85ad1878245473ac164e3b2f28b82107d5fe2eadacaa4acf6e",
+        "7be80e14933851c1eb6830ed44f99bdf2c34b36238f8d7811e32118683c5ab8b",
+        "df2d2ccc4469772b7b5081e429406639203c3aadddceca4a7c1410e1662443e2",
+        "c46ebab2cf56f439114bf592cfc65a288c678de13fb45270a9432ebae9ac7c67",
+        "0284e0f59dfe014939e82dcc647cb84b3eb4cbca3b321bd84c418d717ad7514e",
+        "c58d846c4e48a4532e3f19a20ee582cd61ad1bd7c06cb63e8d2dfb84435c6269",
+        "f045aed0d8a691decf36ba09acb3583a7e1554739d1d2e71efe524906afa42fa",
+        "e5683ffcea8e068ccaed5b21ce55c9e9a671dddbdbda9f89d058ca277a0d03f8",
+        "4ec3ec52508b7b54a2725952fc9b575a37f980e3141c9d053bc384ad4a6fdecb",
+        "311ea72f1f9497c30c6730e51893b5a7de309e556c0a9abfbe98aeca27d0855e",
+        "077964c92ffa237e1c821833b670e1a6e053a8bfce56cbb9bea92f27898c02ed",
+        "a6f4d1461a438b7ead182cb7745a9cfb7e1f62fdd50b1179d61c030c014993ee",
+        "32a052eda09234ff531809e3f1a710308ac237598307545e2223a5c53a30d488",
+        "113d3446865ee5400228e9b749339d880b6cb18a4fdb5a4d080f38a2dea6558f",
+        "25ccdc7db51c31065fee379081385446b6229a0dbf99846a0619fd5c6240446a",
+        "4aad9c555484ff44770a8dd17e328be152e707e950d874d50997d667e17b503f",
+        "fecab64f4dcab2f8ef55f956b230ab64520b0bb487258eb449b2c2f852bf8123",
+        "788eb5d31a38aa548f562d1198ca041253e006d14191b1031741b20ed84459a9",
+        "8d05a412a6a6a30628ba5d360cbe51c51c801c18f64ec1bdf816bb37cc9673d0",
+        "7e83fbd3332ba8ce763ef51e75cb0a3cd44aa00bcbae01413395df58bb7b62aa",
+        "f8fae7f9d7b97b6d48d44b6b60c59fff8d99b4f3c7097629080a977df7c34306",
+        "2fc3a592440b3b4e6b99ae3d2b49984f5d9b5711e28213ffc3eb1ce9f5f4cd95",
+        "27461108582e1c299ba85275a9f10474a261aac84bcb904a1102ec83950d5593",
+        "90e037d99bab72525acb76f539978214a668176de4dbbf4a5e549bdd4d24945f",
+        "5ff1b3bbaf218d8e07548faf76e703fecaa529876b4260bf398aa7d76b9d4b6f",
+        "763221aec519e36f513bbb428604af91b926a149bda5ebcda5676acb08ac0f75",
+        "cc15412a07e78c36cdb5cdaa685ec332eb1afed3e6d7b2b41fdf3bf01d9b7719",
+        "3ae4d419f4b772c859a72cb2d6f82e91aa740db310ff7ac7e52bbb620538c19d",
+        "3300ac4c1530c16af149ba64bbd0c01b368b3194c96458294b815c845354e778",
+        "cfe48e99565213befeb831e94e6fe3637f73d2eaa83f36afeee1c259c1200ba3",
+        "e51541fd0435c97be39ab2a32d466f68146b786b30e3de11c3bf44b10df50216",
+        "5a8cd028f86afa967d32f595f0d82aba0c2d989718d34b084391780fdb257381"
+      ],
+      "matrix_report_sha256": "f0f30ccf398c77cfde88172c107539c0575d7f43936f48de44fc930dd03111ca",
+      "arms": [
+        {
+          "name": "reflective",
+          "status": "blocked",
+          "stop_reason": "revision_limit",
+          "package_sha256": "43777165dd58709a99ead7af22b6097d0cb833ba802ad242f0bda3618625f3e4",
+          "build_reasoning_calls": 8,
+          "build_seconds": 163.56932341697393,
+          "terminal_passed_cases": 0,
+          "terminal_reasoning_calls": 2,
+          "review_attempts": 1,
+          "evaluations": [
+            {
+              "role": "during_build",
+              "sha256": "f246955a78bde7135c6195660087a491c1f007e5e6eea68a86c29986995b0704",
+              "passed": false,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": "value_or_unit_mismatch",
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degree_Celsius",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "terminal",
+              "sha256": "85b90afcdfd5089e92c5fcbfb26d22a7e17b9e2279caf212f1573208e35205ad",
+              "passed": false,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": "value_or_unit_mismatch",
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degree_Celsius",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "predefined",
+          "status": "no_admissible_candidate",
+          "stop_reason": "no_candidate_passed_admissibility",
+          "package_sha256": "162d21ae28305db67d22acdd3c5a6e6f96085a1d1875596c79d03747a09163e2",
+          "build_reasoning_calls": 13,
+          "build_seconds": 283.7328987920191,
+          "terminal_passed_cases": null,
+          "terminal_reasoning_calls": null,
+          "review_attempts": 1,
+          "archive_sha256": "cf59417ced15e7c886c626577b95a600cedbfea54305acb5e2f7baa66ccb7e8a",
+          "families": [
+            {
+              "hypothesis": "direct-evidence",
+              "status": "blocked",
+              "attempts": [
+                {
+                  "decision_reason": "development_checks_failed",
+                  "configuration_digest": "9ea4065498c9635c349e38d41f810b3c5c6f822f5378f52df7ff24e56d8c394a",
+                  "configuration_size": {
+                    "operations": 6,
+                    "rules": 2
+                  },
+                  "compilation_status": "ready_for_review",
+                  "passed_cases": 0
+                }
+              ]
+            },
+            {
+              "hypothesis": "targeted-follow-up",
+              "status": "blocked",
+              "attempts": [
+                {
+                  "decision_reason": "development_checks_failed",
+                  "configuration_digest": "7741255ace73144267b1d344872d2d53e9b4399d471bf701b764dad33747e40d",
+                  "configuration_size": {
+                    "operations": 6,
+                    "rules": 2
+                  },
+                  "compilation_status": "ready_for_review",
+                  "passed_cases": 0
+                }
+              ]
+            }
+          ],
+          "evaluations": [
+            {
+              "role": "during_build",
+              "sha256": "6c35552e62e64691e9755f4f6587581f12ccd49ace75406d0e033c39a09359f1",
+              "passed": false,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": "value_or_unit_mismatch",
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degree_Celsius",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "during_build",
+              "sha256": "98682a00a12733c6d414263e0fc495fa39993fbacceebc191069c6c1c9230ab6",
+              "passed": false,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": "value_or_unit_mismatch",
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degree_Celsius",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "conditioned",
+          "status": "no_admissible_candidate",
+          "stop_reason": "no_candidate_passed_admissibility",
+          "package_sha256": "6180ffd6ed3c5c32bbac92dd36236bf303219f63d4f42701dc5f18cfebcd5630",
+          "build_reasoning_calls": 13,
+          "build_seconds": 263.546783333004,
+          "terminal_passed_cases": null,
+          "terminal_reasoning_calls": null,
+          "review_attempts": 1,
+          "archive_sha256": "bf419dbb2d5ac0e4a929c67fd449b78e37d67893588d2f000ce4082342c849cf",
+          "families": [
+            {
+              "hypothesis": "single-pass-discovery",
+              "status": "blocked",
+              "attempts": [
+                {
+                  "decision_reason": "development_checks_failed",
+                  "configuration_digest": "9236d3a7ea68ed941eef01cc6ceef451e0b3212782b650bb0dba0bf74aa73df4",
+                  "configuration_size": {
+                    "operations": 5,
+                    "rules": 2
+                  },
+                  "compilation_status": "ready_for_review",
+                  "passed_cases": 0
+                }
+              ]
+            },
+            {
+              "hypothesis": "field-targeted-discovery",
+              "status": "blocked",
+              "attempts": [
+                {
+                  "decision_reason": "design_review_blocked",
+                  "configuration_digest": "fa6f3beaaa90c67e73e7e3226c7bb7c55f1b7e2ad50c1c3b03179c8b54661413",
+                  "configuration_size": {
+                    "operations": 6,
+                    "rules": 2
+                  },
+                  "compilation_status": "ready_for_review",
+                  "passed_cases": 1
+                }
+              ]
+            }
+          ],
+          "evaluations": [
+            {
+              "role": "during_build",
+              "sha256": "76644346775a1eff507a9432633d0469306bb5c2c4462dffc58c53b59127f850",
+              "passed": false,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": "value_or_unit_mismatch",
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degree_Celsius",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "during_build",
+              "sha256": "80693190c65b9bd679d7c79272244908fa506a205116fb4bbd3eb2d482f54234",
+              "passed": true,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": null,
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degC",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "objective_only_revision": {
+      "backend": "codex-cli",
+      "backend_version": "codex-cli 0.173.0",
+      "requested_model_id": "gpt-6.2-sol",
+      "recorded_reasoning_calls": 13,
+      "request_sha256": [
+        "7952a8402346ab17f90a69c7d63bb11cddde181b2282196a63ea9d616164ead7",
+        "d44f8438ea242f581155845e1f287ca46dd99ba43132ea1ad85054084ee6bd5b",
+        "41472fadbace45aab1d5e49317da47cb8d06903f5f9cf0173f29b0b6585aee65",
+        "a1ad44eebb27653042044ee91544ac47ce2cc70ea841d47e1cb907a420f49566",
+        "19befb2fc2014cb448605bd237f67934e782131fac1b1f41b3e93baef308f053",
+        "3ba0c2dc9a0dc453eb5eb0e87c1a054a8c8ae47d1e3b8fcc4316702e55203cd1",
+        "4553bedd47cc0a03f20b49b01f3eb49565af47fc20d7c263d92b63ee14bcaaaf",
+        "9b1019647d070a7aa2e80334d1e6945f633e7b0e15949973e44dee1d5e0514b8",
+        "6f395b257b03ab121ce2d634c4da14cb67a23aaca0cdc08cb094209b802f68d8",
+        "c9cbfadb1c4449db3371f0bb6f0f4a3a512fc8e33197e15ee1075ba807ca95fd",
+        "07657d2df75c2cec618163a357e3d90cb7f93da596771188e14fa234ce42890f",
+        "a43b4b8bf3f78bc7d21ced21f239f010b9c6253aeb5c3ebc24e03c6b4c777061",
+        "0c463035bdfa7f0fc75bbf81d234649ec0dfa4507156aa3658289d386112aab0"
+      ],
+      "result_sha256": [
+        "6d6ce3370fe9daf19555b892aa7a5bbd2875dac38c19fc41ab8dfb7d0a3f1484",
+        "13442833fce3362c0f7c0f35e0b4a8e60e4cd753eab28debf60ec3c2eb63515d",
+        "914046cb25c6bc464c46a5b9fed0e34d5d06088ca27d84aa2f8e02bedb4b64ac",
+        "a1ad1315b6d331f38fd79d7409151f31abb55df18ee7974ff7cad1772e23da54",
+        "adc4d4ca2e6546648b53704a60de501ed751baf3349f61221c352a20ca8e9a2a",
+        "9ee825101f33c5653400e32e14d5f4ec557142d1919fb6884284aee3ae51dc2b",
+        "a633989ad42bdff691ccc8919db412fc2ffc02135bc1e40df8d821d29b48e879",
+        "4039444be416a7a24138b1a7ffb76e9911388932bcea97a4ed45723583e62865",
+        "a2380de48c0feba3fbc32c3b3fa6556695bdc12a68b787617e742c7bf3e3f2e8",
+        "51a92eebf5086312a00e517f18fc39e9f71f81d2f306c714ac0692a0078e19a9",
+        "6436fd65ffe7b9e950203a42c0300ed55a5d418b7e328f92c3121f2673319886",
+        "946ea88d109f268c2636bef0c2298a51a7a93ed120571727fb373f681be59ec4",
+        "48c9124ee1c94e632447fb17d4b4db3f070d9946f4565a7fba81d4f54884bdd0"
+      ],
+      "matrix_report_sha256": "e540e7e583270871a52af34dd77675f2a34d38352b7a03ad246e6b468961cfe2",
+      "arms": [
+        {
+          "name": "reflective",
+          "status": "blocked",
+          "stop_reason": "revision_limit",
+          "package_sha256": "f62f1237a4ee5ae702153e4aae4f0ba5a65eeb895b82f0e11c6b86562950b0c8",
+          "build_reasoning_calls": 11,
+          "build_seconds": 198.73220808297629,
+          "terminal_passed_cases": 1,
+          "terminal_reasoning_calls": 2,
+          "review_attempts": 2,
+          "evaluations": [
+            {
+              "role": "during_build",
+              "sha256": "9ec1cf969edbb54285245143900f718d81d612f332e02a3b2493bf66edc0d17f",
+              "passed": true,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": null,
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degC",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "during_build",
+              "sha256": "4af5e662caff0ec7a273e838345b80b963cb3cb6606b6aeb2b21c619f0930a98",
+              "passed": true,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": null,
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degC",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "terminal",
+              "sha256": "1ea65de74c9588d5d38394ce08dbba5f79fd9ccf1f61bb104a8e24cb87d7b095",
+              "passed": true,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": null,
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degC",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "single_pass": {
+      "backend": "codex-cli",
+      "backend_version": "codex-cli 0.173.0",
+      "requested_model_id": "gpt-6.2-sol",
+      "recorded_reasoning_calls": 6,
+      "request_sha256": [
+        "c100881379fa86885218e6f90bd1db250461e2c3ab4b450279526f430987d7db",
+        "9f953f7bb30e957063ec332df9d5a7904dc3ef6eb6829815d216e0d2f35fea56",
+        "1c78fe05c57ced0d068914a4c1737d966894bfb824c245f24cb48e86503ff12c",
+        "7ab11ab01f39eea86f3fd610cbcf7ee4b994fc89239430b5f3793b5b50717987",
+        "f1e35fbea3d65cd86e1424f9d8c1ea8f295347d57b2794b669a3c78763fe3208",
+        "0d56f56a1e84105aa064cf5ae19aecbd95f0d5623166de4c0841f69d75226cbc"
+      ],
+      "result_sha256": [
+        "13a1b8c5072f1479054036771edc628764091f6558d01a6d9a711483b9f98f7e",
+        "3356a702a7944330fa6946d32515b05f3e6ad50bcc35d5727b1ebf0261b68769",
+        "4dbea7e4388914e953a6b351a753450e9cda8ea7460542c783b2e1a4162877f1",
+        "5aa9402f1751c416f087a2423e969589fd45115eb1030592e8418aa295bbfcf0",
+        "174de0201031deadc457af06d264b41fa33edc958ed55e29820eb60d2dc26304",
+        "569baf615554c07aee1937c6e626c1e245f0b2f0faf75a2a6116f3c32c0cee58"
+      ],
+      "matrix_report_sha256": "e43470505c9faec8dd98e8be646010d03ee58fd20e79a4fcd07756bb9e637d18",
+      "arms": [
+        {
+          "name": "single-pass",
+          "status": "single_pass_draft",
+          "stop_reason": null,
+          "package_sha256": "ecb31c8ab616df148086662bf8ed44cdcf56df23bec2ab1134d77f41464cfe52",
+          "build_reasoning_calls": 4,
+          "build_seconds": 90.67559383297339,
+          "terminal_passed_cases": 1,
+          "terminal_reasoning_calls": 2,
+          "evaluations": [
+            {
+              "role": "terminal",
+              "sha256": "aa19393fdfc6ce6b76924ccd35e26d7ad39538cceecf2efa16dc3a8157147ef1",
+              "passed": true,
+              "stop_reason": "single_pass",
+              "reference_checks": [
+                {
+                  "code": null,
+                  "draft_values": [
+                    {
+                      "value": 12,
+                      "unit": "degC",
+                      "validation": "supported_draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "direct_baseline_initial_attempt": {
+      "backend": "codex-cli",
+      "backend_version": "codex-cli 0.173.0",
+      "requested_model_id": "gpt-6.2-sol",
+      "recorded_reasoning_calls": 2,
+      "request_sha256": [
+        "f1d92fd1f880e44c839aa52c4c66b08991e9f367c421df0c0ab2f8e595bbe2ac",
+        "90cc367fc0e65a704bf30d88952fe9a0ddef46da11a7117b46b3e81f616383e4"
+      ],
+      "result_sha256": [
+        "3e994379761dabdf55396d4f70161819b188e5f72b674130d744e1b8f28bf7b9",
+        "dc924bc1a92213388aaf3aca288f808fe45a7a4ed402091cf0ab59ef831d95ac"
+      ],
+      "study_score_sha256": "ac622e6f3ef7e04baf8abc74c8c01007c1474ae5bdf698a041a0e5de3e9cb3cc",
+      "captures": [
+        {
+          "treatment": "t1_schema_only",
+          "state": "failed",
+          "calls": 1,
+          "temperature": null,
+          "unit": null,
+          "failures": [
+            "Codex exited with status 1"
+          ],
+          "sha256": "ea3f1e7196dd942ec7c9d124b6f192dc8d83bb449fcc0e7ded749a15426f5eb7"
+        },
+        {
+          "treatment": "t2_raw_demonstrations",
+          "state": "failed",
+          "calls": 1,
+          "temperature": null,
+          "unit": null,
+          "failures": [
+            "Codex exited with status 1"
+          ],
+          "sha256": "3dd24444f32ad193f4c959a935efee4b5fab0e3e6d6b60c1ba155389fdae7774"
+        }
+      ]
+    },
+    "direct_baselines": {
+      "backend": "codex-cli",
+      "backend_version": "codex-cli 0.173.0",
+      "requested_model_id": "gpt-6.2-sol",
+      "recorded_reasoning_calls": 2,
+      "request_sha256": [
+        "f707303bb03f67973be1bc6520aa3e457427f97af89afcdc517b865ae9d3dbb1",
+        "bfc9e0b71f062c79e0c937ae118b397430a77ecf0d0dcd2c3d7680038a77d421"
+      ],
+      "result_sha256": [
+        "c80b9a6d530876cd660b5b1969235bfb31f0344498bff2519a531f4fe81ef287",
+        "285b16ad65f8adc8ebed673419704d6b52bc61887a75ea924c1296ae4f7927ce"
+      ],
+      "study_score_sha256": "46063c5b4810bf69ec9f0465c5b09d3a99b3c2adbce04885afc74253f3cd8608",
+      "captures": [
+        {
+          "treatment": "t1_schema_only",
+          "state": "completed",
+          "calls": 1,
+          "temperature": 12,
+          "unit": "C",
+          "failures": [],
+          "sha256": "29ae9ef397f36dc1bffef04999bc40ccb8b0851d786bdf4f07ce161f06754560"
+        },
+        {
+          "treatment": "t2_raw_demonstrations",
+          "state": "completed",
+          "calls": 1,
+          "temperature": 12,
+          "unit": "C",
+          "failures": [],
+          "sha256": "d682c6227417c90bfc7148bd1f8918ce3ac4ee00fefef3f478a655bb7d4e6b4a"
+        }
+      ]
+    }
+  }
+}
