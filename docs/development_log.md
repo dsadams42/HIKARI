@@ -844,3 +844,17 @@ and four unresolved questions. No independent scientist evaluated their quality.
   points remain visible in their cells; follow-up searches use approved WGS84 bounds instead of
   opaque cell hashes; and modified target labels or attributes are rejected.
 
+
+## 2026-12-04 — Phase V compositional scientific workflows
+
+Preserved the Phase IV baseline at `4dbdc37`. Added a scoped compiler handoff
+from validated observations to versioned artifact operators and a single
+scientific review path covering observations, derivation inputs, structural
+readback and deliverables. Added named historical product manifests, bounded
+profile exposure, and a Workbench view for historical bundle inspection,
+composed proposal, local evidence and review. OASIS preparation retained its
+six-episode, 50-record fingerprint. Three controlled source-to-product
+benchmark treatments each scored 9/9. A public objective-only displacement
+formulation surfaced unresolved scientific relationships. A separate fictional
+live-model graph compiled and ran against controlled evidence with an injected
+reader. See the [Phase V assessment](phase_v_composition_assessment.md).

@@ -301,3 +301,38 @@ capabilities accept separately prepared input artifacts and can appear as
 distinct named deliverables in one artifact package. Existing artifact lineage,
 run scoping and human review govern export. Field and relationship semantics
 belong to the project and evaluator. [Prospective publication verification](phase_iv_prospective_assessment.md)
+
+### Observation-to-artifact composition
+
+Set `extensions.observation_handoff` to version `1.0` and declare named views in
+`datasets`. Each view lists attribute IDs from the scientific output schema and
+may project named scalar fields from `scientific_context`, `geographic_context`,
+or `temporal_context`. Declare the same view names as `scientific_dataset` input
+ports in `artifact_workflow`.
+
+```json
+{
+  "version": "1.0",
+  "datasets": {
+    "measurements": {
+      "attributes": ["temperature"],
+      "fields": {"station_code": "scientific_context.station_code"}
+    }
+  }
+}
+```
+
+The compiler binds the scientific observation stage to a run-scoped
+materialization operation. Named views retain one row per eligible observation.
+They carry draft status, supporting fragment locators, source hashes, and
+derivation and observation context. Deterministic artifact operations can consume
+the views in separate branches and publish different deliverables. Retain
+distinct scientific units and specify any relationship or aggregation policy
+explicitly. Computation requires a single evidence execution scope. An external
+artifact cannot be substituted for a generated view.
+
+Approval and review remain separate. The artifact review requires acceptance of
+the underlying observations and their reviewed computation inputs, and any
+executed structural readback must pass. Reopen the original run to inspect its
+draft artifacts and the source of each field. Existing observation-only and
+artifact-only packages retain their format and execution route.

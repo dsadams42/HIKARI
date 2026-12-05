@@ -12,6 +12,7 @@
 - During Phase II, also treat [`docs/phase_ii_specification.md`](docs/phase_ii_specification.md) as the governing immediate-development specification; it supplements rather than replaces the original brief.
 - During Phase III, treat [`docs/phase_iii_specification.md`](docs/phase_iii_specification.md) as the governing implementation specification and [`docs/phase_iii_completion_ledger.json`](docs/phase_iii_completion_ledger.json) as the machine-readable evidence record.
 - During Phase IV, treat [`docs/phase_iv_specification.md`](docs/phase_iv_specification.md) as the governing implementation specification and [`docs/phase_iv_completion_ledger.json`](docs/phase_iv_completion_ledger.json) as the machine-readable evidence record.
+- For Phase V composition contracts, verification, and open research gates, see [the Phase V assessment](docs/phase_v_composition_assessment.md).
 - Support demonstration-driven, objective-driven, and hybrid onboarding through one project-package, knowledge-ledger, execution, evidence, and evaluation architecture.
 - Model-generated methodology is provisional. It cannot establish its own scientific authority; preserve targeted clarification, supervised pilot, review, and versioned approval boundaries.
 - Keep scientist-facing onboarding limited to paired task inputs/outputs plus optional context; generate internal manifests and profiles automatically.

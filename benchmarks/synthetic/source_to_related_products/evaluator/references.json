@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "task_manifest_sha256": "c0ee2be6c102f36876a53a5d12d35b1ff5585b382cb97bc1cdefc9f9e3163a22",
+  "authority": "Developer-stipulated scientific references for the fictitious source documents",
+  "cases": {
+    "case-001": {
+      "workflow": "related_products",
+      "retrievals": 1,
+      "geometry": [{"entity_id": "vial-east", "date": "2031-04-15", "coordinates": [0.125, 0.875], "source": "register"}],
+      "population": [{"entity_id": "vial-east", "value": 14, "date": "2031-04-15", "scope": "individual", "claimed_locator": "vial-east", "source": "register", "fragment_start": 63, "mapped_site": "vial-east", "mapped_date": "2031-04-15", "location_source": "register"}]
+    },
+    "case-002": {
+      "workflow": "related_products",
+      "retrievals": 2,
+      "geometry": [{"entity_id": "quartz-north", "date": "2031-05-10", "coordinates": [0.25, 0.875], "source": "atlas"}],
+      "population": [{"entity_id": "quartz-north", "value": 29, "date": "2031-05-10", "scope": "individual", "claimed_locator": "quartz-north", "source": "bulletin", "mapped_site": "quartz-north", "mapped_date": "2031-05-10", "location_source": "atlas"}]
+    },
+    "case-003": {
+      "workflow": "related_products",
+      "retrievals": 2,
+      "geometry": [
+        {"entity_id": "nebula-gold", "date": "2031-06-13", "coordinates": [0.5, 0.75], "source": "atlas", "fragment_start": 65},
+        {"entity_id": "nebula-green", "date": "2031-06-13", "coordinates": [0.375, 0.75], "source": "atlas"}
+      ],
+      "population": [{"entity_id": "nebula-cohort", "value": 91, "date": "2031-06-13", "scope": "aggregate", "reported_sites": 3, "source": "cohort-report"}]
+    },
+    "case-004": {
+      "workflow": "related_products",
+      "retrievals": 2,
+      "geometry": [{"entity_id": "comet-blue", "date": "2031-07-09", "coordinates": [0.625, 0.625], "source": "map"}],
+      "population": [{"entity_id": "comet-sector", "value": 23, "date": "2031-07-09", "scope": "area", "source": "dispatch"}]
+    },
+    "case-005": {
+      "workflow": "related_products",
+      "retrievals": 2,
+      "geometry": [{"entity_id": "tundra-red", "date": "2031-08-18", "coordinates": [0.75, 0.5], "source": "atlas"}],
+      "population": [{"entity_id": "tundra-red", "value": 17, "date": "2030-08-18", "scope": "individual", "claimed_locator": "tundra-red", "source": "archive"}]
+    },
+    "case-006": {
+      "workflow": "related_products",
+      "retrievals": 1,
+      "geometry": [],
+      "population": [{"entity_id": "harbor-violet", "value": 6, "date": "2031-09-08", "scope": "individual", "claimed_locator": "harbor-violet", "source": "dispatch"}]
+    },
+    "case-007": {
+      "workflow": "related_products",
+      "retrievals": 1,
+      "geometry": [{"entity_id": "mica-jade", "date": "2031-10-12", "coordinates": [0.875, 0.375], "source": "map"}],
+      "population": []
+    },
+    "case-008": {
+      "workflow": "observation_collection",
+      "retrievals": 1,
+      "observation": {"entity_id": "glass-pavilion", "attribute_id": "opening_year", "value": 1987, "date": "2031-11-03", "source": "archive"}
+    },
+    "case-009": {
+      "workflow": "fixed_input_analysis",
+      "retrievals": 0,
+      "input_sha256": "d578cffb8fcea02bf22d0c8f89a2b36ffc31e34052c06b917b9b5cdb93953b5c",
+      "means": {"east": {"value": "4", "members": [3]}, "west": {"value": "2", "members": [1, 2]}},
+      "unit": "degC"
+    }
+  }
+}

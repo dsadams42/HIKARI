@@ -1,0 +1,37 @@
+{
+  "call": {
+    "configuration": {
+      "model": "gpt-6.2-sol",
+      "sandbox": "read-only",
+      "native_tools": "disabled",
+      "ephemeral": true,
+      "external_transfer_authorized": true
+    },
+    "status": "succeeded",
+    "usage": {
+      "input_tokens": 26021,
+      "cached_input_tokens": 0,
+      "output_tokens": 290,
+      "reasoning_calls": 1
+    },
+    "backend_version": "codex-cli 0.173.0",
+    "request_file_sha256": "e3a254a0d6d1372f60b7afc7a10dbe2a6df8b4cb4daaaba995a28f71b98a7f0f",
+    "redacted_response_file_sha256": "84e986f238fd2870385ad0c4c12dbab7a7b03bc1e1b10abacbe0c0decd1df005",
+    "tool_calls": 0
+  },
+  "candidate_compile_report": {
+    "structurally_valid": true,
+    "semantically_interpretable": true,
+    "capabilities_available": true,
+    "approved_for_supervised_execution": true,
+    "capability_gaps": [],
+    "missing_variable_paths": [],
+    "unknown_parameter_paths": [],
+    "blocking_unresolved_issue_ids": [],
+    "errors": [],
+    "warnings": [],
+    "executable": true
+  },
+  "historical_episodes_exposed": 0,
+  "scientific_scope": "fictional_development_control"
+}

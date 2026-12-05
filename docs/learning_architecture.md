@@ -47,6 +47,17 @@ and \(A\) the task binding and output interface. Runtime state, approval,
 model weights, the external environment, and evaluation references are held
 outside that configuration.
 
+Phase V packages place the task and output interface `A` within the typed
+graph contract. The configuration is `θ = (G, K, R, P, V)`, where `G` includes
+the typed operations and `A`.
+The interface declares named observation views, their attributes and projections,
+typed downstream bindings, and terminal deliverables. A graph can share one
+scoped dataset across several operators or use separate views for distinct
+scientific units. The objective and authorized historical profiles inform the
+proposed decomposition. The compiler admits expressible configurations.
+A prospective replay and human review establish which assumptions and outputs
+are ready for scientific use.
+
 The admissible hypothesis space \(\Theta_{T,C}\) includes packages expressible
 by the current registry, compiler, contracts, and scientist-authorized brief.
 The model can propose changes to the typed workflow, bindings, evidence
@@ -84,14 +95,15 @@ universal learning threshold, or generalization result is estimated by that step
 
 ## Episode and supervision contract
 
-A prepared episode is \(d_i=(x_i,y_i,E_i,\tau_i,F_i,Q_i)\): historic task,
-scientific product, evidence, observed or explicitly reconstructed procedure,
-feedback, and reference conditions. One paired task and product count as one episode.
-Repeated observations, rows, citations and individual claims are nested
-measurements or supervision units. Their quantity does not increase the
-workflow-level sample size.
+A prepared episode is \(d_i=(x_i,\mathbf Y_i,L_i,E_i,\tau_i,F_i,Q_i)\).
+The task and inputs are \(x_i\), \(\mathbf Y_i\) is a named collection of
+typed historical products, and \(L_i\) contains relationships between them.
+The remaining terms describe supporting evidence, observed or reconstructed
+procedures, scientific feedback, and reference conditions. A paired task
+counts as one episode regardless of its number of products, records, citations,
+or claims. Those units provide nested measurements or supervision.
 
-`hikari prepare-episodes` uses the paired table importer, keeps
+`hikari prepare-episodes` imports paired tables or declared product bundles, keeps
 original bytes in the artifact store, and writes `training-episodes.json`.
 The manifest records hashes, statistical episode counts, nested row counts,
 parameter diversity, repeated task configurations, shared citation fingerprints,
@@ -104,10 +116,13 @@ describe.
 Paired folders use `input.json` and one of `output.csv`, `output.json`,
 or `output.parquet` per episode. JSON supports an array of records or a
 `records` array in an object. JSON and Parquet products use scalar table
-columns and retain their original bytes. The
-scientist can use existing intake pairing and the guided build will write this
-same episode manifest automatically. An optional JSON annotations index
-explicitly associates extra artifacts with an episode. For example:
+columns and retain their original bytes. Existing intake pairing still
+generates this manifest automatically. A `products.json` declaration supports
+multiple tables, geographic datasets and reports in one episode. Use the
+[multi-product episode contract](multi_product_episode_contract.md) for the
+bundle layout, declarative relationships, exposure limits, and compatibility.
+The optional JSON annotations index associates additional artifacts with the
+episode, as shown below.
 
 ```json
 {
@@ -200,8 +215,10 @@ validation and formal correctness guarantees require separate methods.
 
 ## Supervision authority and representation
 
-The version 2 episode manifest preserves one workflow episode per task and
-historical product. Product authority defaults to a historical draft.
+The version 2 episode manifest preserves the legacy single-output pairing.
+The version 3 manifest supports named bundles alongside the legacy pairs and
+includes every product hash in the partition audit. Product authority defaults
+to a historical draft.
 Explicit curator declarations can record verified properties, scientific
 adjudication, corrections, rejections, synthetic adjudication, and the
 origin of procedures and trajectories. Evidence linkage records the

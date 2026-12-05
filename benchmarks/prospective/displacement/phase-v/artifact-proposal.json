@@ -1,0 +1,20 @@
+{
+  "workflow": null,
+  "unresolved": [
+    "What reviewed field or relationship ties each geometry observation to its source-stated OGC:CRS84 declaration and to the stable identifier or name for that feature? The handoff lists these as separate attributes and supplies no correspondence rule.",
+    "What reviewed fields or relationships carry each count's population scope, reference date, and entity or group reference? The draft needs these to preserve each group count once and keep unresolved links nullable.",
+    "Can reviewed geometry and population product tables be supplied, or can a typed assembly capability be made available? The listed capabilities lack an operation that assembles separate attribute observations into product rows while preserving evidence and review and disclosure decisions. Structural readback requires declared keys for those rows."
+  ],
+  "request_digest": "e89ea860cd3ebbd30c00e70db16752f0ceedf12bc73167c5d5f27bc1bc72a2e9",
+  "backend_name": "codex-cli",
+  "backend_version": "codex-cli 0.173.0",
+  "usage": {
+    "input_tokens": 26041,
+    "cached_input_tokens": 0,
+    "output_tokens": 422,
+    "reasoning_calls": 1
+  },
+  "reviewed_brief": null,
+  "observation_handoff": null,
+  "observation_package_sha256": null
+}

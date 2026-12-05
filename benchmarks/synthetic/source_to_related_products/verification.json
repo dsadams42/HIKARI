@@ -1,0 +1,297 @@
+{
+  "case_checks": [
+    {
+      "case_id": "case-001",
+      "checks": {
+        "abstention": true,
+        "aggregate_scope": true,
+        "artifact_lineage": true,
+        "configuration_matches": true,
+        "draft_scientific_validation": true,
+        "evidence_support": true,
+        "product_completeness": true,
+        "product_integrity": true,
+        "relationship_correctness": true,
+        "release_gate_held": true,
+        "resource_usage": true,
+        "scientific_correctness": true,
+        "structural_validity": true,
+        "technical_execution": true
+      },
+      "passed": true,
+      "workflow": "related_products"
+    },
+    {
+      "case_id": "case-002",
+      "checks": {
+        "abstention": true,
+        "aggregate_scope": true,
+        "artifact_lineage": true,
+        "configuration_matches": true,
+        "draft_scientific_validation": true,
+        "evidence_support": true,
+        "product_completeness": true,
+        "product_integrity": true,
+        "relationship_correctness": true,
+        "release_gate_held": true,
+        "resource_usage": true,
+        "scientific_correctness": true,
+        "structural_validity": true,
+        "technical_execution": true
+      },
+      "passed": true,
+      "workflow": "related_products"
+    },
+    {
+      "case_id": "case-003",
+      "checks": {
+        "abstention": true,
+        "aggregate_scope": true,
+        "artifact_lineage": true,
+        "configuration_matches": true,
+        "draft_scientific_validation": true,
+        "evidence_support": true,
+        "product_completeness": true,
+        "product_integrity": true,
+        "relationship_correctness": true,
+        "release_gate_held": true,
+        "resource_usage": true,
+        "scientific_correctness": true,
+        "structural_validity": true,
+        "technical_execution": true
+      },
+      "passed": true,
+      "workflow": "related_products"
+    },
+    {
+      "case_id": "case-004",
+      "checks": {
+        "abstention": true,
+        "aggregate_scope": true,
+        "artifact_lineage": true,
+        "configuration_matches": true,
+        "draft_scientific_validation": true,
+        "evidence_support": true,
+        "product_completeness": true,
+        "product_integrity": true,
+        "relationship_correctness": true,
+        "release_gate_held": true,
+        "resource_usage": true,
+        "scientific_correctness": true,
+        "structural_validity": true,
+        "technical_execution": true
+      },
+      "passed": true,
+      "workflow": "related_products"
+    },
+    {
+      "case_id": "case-005",
+      "checks": {
+        "abstention": true,
+        "aggregate_scope": true,
+        "artifact_lineage": true,
+        "configuration_matches": true,
+        "draft_scientific_validation": true,
+        "evidence_support": true,
+        "product_completeness": true,
+        "product_integrity": true,
+        "relationship_correctness": true,
+        "release_gate_held": true,
+        "resource_usage": true,
+        "scientific_correctness": true,
+        "structural_validity": true,
+        "technical_execution": true
+      },
+      "passed": true,
+      "workflow": "related_products"
+    },
+    {
+      "case_id": "case-006",
+      "checks": {
+        "abstention": true,
+        "aggregate_scope": true,
+        "artifact_lineage": true,
+        "configuration_matches": true,
+        "draft_scientific_validation": true,
+        "evidence_support": true,
+        "product_completeness": true,
+        "product_integrity": true,
+        "relationship_correctness": true,
+        "release_gate_held": true,
+        "resource_usage": true,
+        "scientific_correctness": true,
+        "structural_validity": true,
+        "technical_execution": true
+      },
+      "passed": true,
+      "workflow": "related_products"
+    },
+    {
+      "case_id": "case-007",
+      "checks": {
+        "abstention": true,
+        "aggregate_scope": true,
+        "artifact_lineage": true,
+        "configuration_matches": true,
+        "draft_scientific_validation": true,
+        "evidence_support": true,
+        "product_completeness": true,
+        "product_integrity": true,
+        "relationship_correctness": true,
+        "release_gate_held": true,
+        "resource_usage": true,
+        "scientific_correctness": true,
+        "structural_validity": true,
+        "technical_execution": true
+      },
+      "passed": true,
+      "workflow": "related_products"
+    },
+    {
+      "case_id": "case-008",
+      "checks": {
+        "artifact_lineage": true,
+        "configuration_matches": true,
+        "draft_scientific_validation": true,
+        "evidence_support": true,
+        "product_completeness": true,
+        "product_integrity": true,
+        "release_gate_held": true,
+        "resource_usage": true,
+        "scientific_correctness": true,
+        "technical_execution": true
+      },
+      "passed": true,
+      "workflow": "observation_collection"
+    },
+    {
+      "case_id": "case-009",
+      "checks": {
+        "artifact_lineage": true,
+        "configuration_matches": true,
+        "evidence_support": true,
+        "product_completeness": true,
+        "product_integrity": true,
+        "release_gate_held": true,
+        "resource_usage": true,
+        "scientific_correctness": true,
+        "technical_execution": true
+      },
+      "passed": true,
+      "workflow": "fixed_input_analysis"
+    }
+  ],
+  "evaluator_references_sha256": "395338a42da43e816566885a2bd534efbca6a54abc2168f521a98162a2a2c5e4",
+  "frozen_manual_repeat": {
+    "cases_passed": 9,
+    "cases_total": 9,
+    "same_scientific_scores": true,
+    "same_source_and_package_fingerprints": true
+  },
+  "independent_evaluation": false,
+  "related_products": {
+    "case-001": {
+      "geometry_rows": 1,
+      "population_rows": 1,
+      "resolved": 1,
+      "structurally_valid": true,
+      "unresolved": 0
+    },
+    "case-002": {
+      "geometry_rows": 1,
+      "population_rows": 1,
+      "resolved": 1,
+      "structurally_valid": true,
+      "unresolved": 0
+    },
+    "case-003": {
+      "geometry_rows": 2,
+      "population_rows": 1,
+      "resolved": 0,
+      "structurally_valid": true,
+      "unresolved": 1
+    },
+    "case-004": {
+      "geometry_rows": 1,
+      "population_rows": 1,
+      "resolved": 0,
+      "structurally_valid": true,
+      "unresolved": 1
+    },
+    "case-005": {
+      "geometry_rows": 1,
+      "population_rows": 1,
+      "resolved": 0,
+      "structurally_valid": true,
+      "unresolved": 1
+    },
+    "case-006": {
+      "geometry_rows": 0,
+      "population_rows": 1,
+      "resolved": 0,
+      "structurally_valid": true,
+      "unresolved": 1
+    },
+    "case-007": {
+      "geometry_rows": 1,
+      "population_rows": 0,
+      "resolved": 0,
+      "structurally_valid": true,
+      "unresolved": 0
+    }
+  },
+  "synthetic": true,
+  "task_manifest_sha256": "c0ee2be6c102f36876a53a5d12d35b1ff5585b382cb97bc1cdefc9f9e3163a22",
+  "treatments": {
+    "injected_formulation": {
+      "case_count": 9,
+      "cases_passed": 9,
+      "demonstration_driven_induction": false,
+      "formulation_mock_reasoning_calls": 3,
+      "formulation_routes": {
+        "fixed_input_analysis": "standalone_artifacts",
+        "observation_collection": "composed_observations",
+        "related_products": "composed_observations"
+      },
+      "live_model_calls": 0,
+      "offline_retrievals": 12,
+      "offline_searches": 8,
+      "package_digests": {
+        "fixed_input_analysis": "635da5095e219ab3a728ea4485d6d1b80c313fd919fe3bed53550e7f881d6330",
+        "observation_collection": "7711df6cb1a600be9a03f949adccfaf56d500543fdcd8c16092aa40b57a8b254",
+        "related_products": "4161015c8a9e203b956f77140b4f87f58aeb32afe615b9f29b138f9f41bd5458"
+      },
+      "release_gates": {
+        "held": 9
+      },
+      "review_states": {
+        "requires_human_input": 9
+      },
+      "runtime_mock_reasoning_calls": 8,
+      "runtime_tool_calls": 0
+    },
+    "manual": {
+      "case_count": 9,
+      "cases_passed": 9,
+      "demonstration_driven_induction": false,
+      "formulation_mock_reasoning_calls": 0,
+      "live_model_calls": 0,
+      "offline_retrievals": 12,
+      "offline_searches": 8,
+      "package_digests": {
+        "fixed_input_analysis": "29eb54251b765353cab34bfff359cf03e15a9abc1e2a96e8c7412b7532f31188",
+        "observation_collection": "6aea6e1e2c5c0a128490b33687d2b188071ec87069c7a5edd15561e0b81d4691",
+        "related_products": "9ccc9dfd90545702cf62a97699a47d5fd13386295850e6d295fbe4ecdbf45522"
+      },
+      "release_gates": {
+        "held": 9
+      },
+      "review_states": {
+        "requires_human_input": 9
+      },
+      "runtime_mock_reasoning_calls": 8,
+      "runtime_tool_calls": 0
+    }
+  },
+  "version": 1
+}

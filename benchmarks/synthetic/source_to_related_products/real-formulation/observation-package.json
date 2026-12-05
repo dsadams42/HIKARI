@@ -1,0 +1,20 @@
+{
+  "project_id": "synthetic-stations",
+  "package_version": "1.0.0",
+  "name": "Synthetic station observations",
+  "objective": "Extract temperatures documented by fictional station statements.",
+  "required_capabilities": ["evidence_extraction", "scientific_validation"],
+  "ontology": {"entity_types": ["station"], "attributes": ["temperature"]},
+  "output_schema": {
+    "type": "object",
+    "properties": {"temperature": {"type": "integer"}}
+  },
+  "agents": [{
+    "agent_id": "read-source",
+    "purpose": "Extract the documented temperature.",
+    "instructions": "Extract each explicitly reported station temperature in Celsius. Cite a supporting fragment.",
+    "capabilities": ["evidence_extraction"],
+    "completion_criteria": ["Return the documented temperature with supporting evidence."]
+  }],
+  "validation_policy": {"policy_id": "controlled-source", "version": "1.0.0", "semantic_validation_required": false}
+}

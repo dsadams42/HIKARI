@@ -1,0 +1,679 @@
+{
+  "contract_version": "1.0.0",
+  "package_version": "0.1.0-provisional",
+  "project_id": "displacement-population",
+  "name": "Displacement population collection",
+  "objective": "For displacement events, acquire geolocated shelters, camps or displacement zones as points or polygons and collect the corresponding displaced population counts. Spatial and demographic sources may differ. Preserve the scientific scope of each count and the evidence for each geometry.",
+  "required_capabilities": [
+    "evidence_extraction",
+    "scientific_validation",
+    "coverage_assessment",
+    "information_acquisition",
+    "document_parsing",
+    "entity_resolution"
+  ],
+  "ontology": {
+    "entity_types": [
+      {
+        "entity_type": "displacement_site",
+        "description": "An individual shelter or camp with a source-supported identity and potentially a geometry or population observation."
+      },
+      {
+        "entity_type": "displacement_zone",
+        "description": "A defined displacement area that may have a geometry, a population observation or both."
+      },
+      {
+        "entity_type": "reported_displacement_group",
+        "description": "The source-defined group to which an aggregate count applies, including groups with unresolved member locations."
+      }
+    ],
+    "attributes": [
+      {
+        "attribute_id": "geometry_wkt",
+        "description": "Bounded source-stated WKT for a point or polygon representing an identified displacement site or zone.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "geometry_crs",
+        "description": "Source-supported coordinate reference system for the geometry. Preserve axis order in the evidence or observation context.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "geometry_uncertainty",
+        "description": "Source-reported spatial uncertainty or precision, including its meaning and unit when given.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "displaced_population_count",
+        "description": "Directly reported number of displaced people for the stated entity or group and reference date or period.",
+        "json_type": "integer",
+        "unit": "people",
+        "required": false
+      },
+      {
+        "attribute_id": "reported_camp_count",
+        "description": "Directly reported number of camps in a stated group. When reported alongside a population total, this describes the scope of that total.",
+        "json_type": "integer",
+        "unit": "camps",
+        "required": false
+      },
+      {
+        "attribute_id": "entity_name",
+        "description": "Source-stated name or designation of the site, zone or reported group, when available.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "entity_identifier",
+        "description": "Source-assigned identifier, with its namespace preserved in context when available.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "entity_type",
+        "description": "Source-supported classification of the subject, such as shelter, camp, displacement zone or reported group.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "population_scope",
+        "description": "Source-defined population and reporting extent, including the relevant entity or group, geographic scope and qualifying wording such as people remaining in transitional camps.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "observation_date",
+        "description": "Source-stated date, interval or date at the precision given, to which the geometry or count applies.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "reporting_date",
+        "description": "Source-stated reporting or publication date, retained separately from the observation date or period.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "population_uncertainty",
+        "description": "Source-stated qualifications on the count, such as an estimate, rounding, or an explicit uncertainty statement.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      }
+    ]
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "geometry_wkt": {
+        "type": "string"
+      },
+      "geometry_crs": {
+        "type": "string"
+      },
+      "geometry_uncertainty": {
+        "type": "string"
+      },
+      "displaced_population_count": {
+        "type": "integer"
+      },
+      "reported_camp_count": {
+        "type": "integer"
+      },
+      "entity_name": {
+        "type": "string"
+      },
+      "entity_identifier": {
+        "type": "string"
+      },
+      "entity_type": {
+        "type": "string"
+      },
+      "population_scope": {
+        "type": "string"
+      },
+      "observation_date": {
+        "type": "string"
+      },
+      "reporting_date": {
+        "type": "string"
+      },
+      "population_uncertainty": {
+        "type": "string"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "knowledge_rules": [
+    {
+      "rule_id": "knowledge-scientific-objective-6f6e3d1733",
+      "category": "objective",
+      "statement": "For displacement events, acquire geolocated shelters, camps or displacement zones as points or polygons and collect the corresponding displaced population counts. Spatial and demographic sources may differ. Preserve the scientific scope of each count and the evidence for each geometry.",
+      "status": "explicitly_provided",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-intended-downstream-use-cde1403338",
+      "category": "fitness-for-use",
+      "statement": "Produce two related Parquet datasets for scientific use. One contains displacement geometries and stable names or identifiers. The other contains population counts with references to the appropriate entity or group, provenance and reference dates.",
+      "status": "explicitly_provided",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-geometry-wkt-8fe0ace44a",
+      "category": "structural",
+      "statement": "Bounded source-stated WKT for a point or polygon representing an identified displacement site or zone.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-geometry-crs-e2da3d0f88",
+      "category": "structural",
+      "statement": "Source-supported coordinate reference system for the geometry. Preserve axis order in the evidence or observation context.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-geometry-uncertainty-574a6b2b57",
+      "category": "structural",
+      "statement": "Source-reported spatial uncertainty or precision, including its meaning and unit when given.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-displaced-population-count-32603d467e",
+      "category": "structural",
+      "statement": "Directly reported number of displaced people for the stated entity or group and reference date or period.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-reported-camp-count-5de6d5ce8c",
+      "category": "structural",
+      "statement": "Directly reported number of camps in a stated group. When reported alongside a population total, this describes the scope of that total.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-entity-name-cb5b76be05",
+      "category": "structural",
+      "statement": "Source-stated name or designation of the site, zone or reported group, when available.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-entity-identifier-48b217bce9",
+      "category": "structural",
+      "statement": "Source-assigned identifier, with its namespace preserved in context when available.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-entity-type-9bb9e12d7c",
+      "category": "structural",
+      "statement": "Source-supported classification of the subject, such as shelter, camp, displacement zone or reported group.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-population-scope-1ad98a605f",
+      "category": "structural",
+      "statement": "Source-defined population and reporting extent, including the relevant entity or group, geographic scope and qualifying wording such as people remaining in transitional camps.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-observation-date-0030069588",
+      "category": "structural",
+      "statement": "Source-stated date, interval or date at the precision given, to which the geometry or count applies.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-reporting-date-9c3883db0d",
+      "category": "structural",
+      "statement": "Source-stated reporting or publication date, retained separately from the observation date or period.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-population-uncertainty-8f1a40b66a",
+      "category": "structural",
+      "statement": "Source-stated qualifications on the count, such as an estimate, rounding, or an explicit uncertainty statement.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-method-independent-extraction-fa469ac0a1",
+      "category": "methodology",
+      "statement": "Extract map features and demographic claims independently from bounded replay evidence. Compare their source identities, dates and scopes during review, and retain independently supported observations when links are unresolved.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-method-explicit-roster-linkage-627ebba951",
+      "category": "methodology",
+      "statement": "When the replay evidence includes a dated roster or cross-reference, use it to propose site and group links by documented names or identifiers. Retain the independently supported aggregate when the roster is absent or incomplete.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "induced-07ee6a244361e1710718",
+      "category": "scientific-method",
+      "statement": "A reported count in people is a nonnegative integer.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "induced-2840f4a994b597d81024",
+      "category": "scientific-method",
+      "statement": "An explicitly reported number of camps is a nonnegative integer.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "induced-9a5e7a56995531dbbf61",
+      "category": "scientific-method",
+      "statement": "Where supplied as WKT, the geometry value is a bounded string representing a point or polygon.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "research-policy-8bae188886e4f5794756",
+      "category": "research-policy",
+      "statement": "Use located replay evidence to identify the subject and verify the reported value and scope. Evidence alternatives nominate candidate subjects and do not establish cross-source equivalence.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "agent_id": "provisional-scientific-executor",
+      "purpose": "Execute the approved provisional methodology using supplied evidence.",
+      "instructions": "Apply only explicit project intent and approved package policy. Treat method proposals as provisional, preserve evidence, and abstain when unresolved scientific interpretation affects a value.",
+      "capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "coverage_assessment",
+        "document_parsing",
+        "entity_resolution"
+      ],
+      "allowed_tools": [],
+      "completion_criteria": [
+        "Return schema-valid draft observations with evidence references.",
+        "Expose unresolved scientific interpretation for human review."
+      ],
+      "delegation_allowed": false,
+      "budget": {
+        "max_reasoning_calls": 1,
+        "max_tool_calls": 0,
+        "max_retries": 0,
+        "timeout_seconds": 120.0
+      }
+    }
+  ],
+  "workflow": {
+    "mode": "provisional-supervised-scientific-collection",
+    "steps": [
+      "evidence_extraction",
+      "scientific_validation",
+      "coverage_assessment",
+      "information_acquisition",
+      "document_parsing",
+      "entity_resolution",
+      "human_review"
+    ],
+    "output_state": "requires_review"
+  },
+  "unresolved": [
+    {
+      "issue_id": "temporal_linkage",
+      "question": "For count-to-geometry links, should the geometry have documented applicability on the count reference date, or can evidence of site continuity across differently dated sources suffice?",
+      "competing_hypotheses": [
+        "Use only contemporaneous geometry for counts.",
+        "Allow documented continuity across differing source dates."
+      ],
+      "requested_evidence": "Clarification would improve scientific interpretation."
+    },
+    {
+      "issue_id": "unresolved-07ee6a244361e1710718",
+      "question": "A reported count in people is a nonnegative integer.",
+      "competing_hypotheses": [
+        "A household or family count measures a different quantity."
+      ],
+      "requested_evidence": "Resolve the scientific method or provide a supported operation: 'people' is not defined in the unit registry"
+    }
+  ],
+  "demonstration_ids": [],
+  "project_invariants": [
+    "knowledge-scientific-objective-6f6e3d1733",
+    "knowledge-intended-downstream-use-cde1403338"
+  ],
+  "task_variables": [
+    {
+      "variable_id": "displacement_event",
+      "input_path": "displacement_event",
+      "description": "Displacement event to which the observations must apply.",
+      "data_type": "string",
+      "observed_values": [],
+      "required": true
+    },
+    {
+      "variable_id": "study_area",
+      "input_path": "study_area",
+      "description": "Geographic area of interest for the displacement event.",
+      "data_type": "string",
+      "observed_values": [],
+      "required": true
+    },
+    {
+      "variable_id": "reference_period",
+      "input_path": "reference_period",
+      "description": "Observation date or period of scientific interest, when the collection is time-bounded.",
+      "data_type": "string",
+      "observed_values": [],
+      "required": false
+    },
+    {
+      "variable_id": "entity_types",
+      "input_path": "entity_types",
+      "description": "Requested subset of shelters, camps and displacement zones, when the collection is restricted by entity type.",
+      "data_type": "array",
+      "observed_values": [],
+      "required": false
+    }
+  ],
+  "conditional_requirements": [],
+  "knowledge_ledger_refs": [
+    "knowledge-scientific-objective-6f6e3d1733",
+    "knowledge-intended-downstream-use-cde1403338",
+    "knowledge-attribute-geometry-wkt-8fe0ace44a",
+    "knowledge-attribute-geometry-crs-e2da3d0f88",
+    "knowledge-attribute-geometry-uncertainty-574a6b2b57",
+    "knowledge-attribute-displaced-population-count-32603d467e",
+    "knowledge-attribute-reported-camp-count-5de6d5ce8c",
+    "knowledge-attribute-entity-name-cb5b76be05",
+    "knowledge-attribute-entity-identifier-48b217bce9",
+    "knowledge-attribute-entity-type-9bb9e12d7c",
+    "knowledge-attribute-population-scope-1ad98a605f",
+    "knowledge-attribute-observation-date-0030069588",
+    "knowledge-attribute-reporting-date-9c3883db0d",
+    "knowledge-attribute-population-uncertainty-8f1a40b66a",
+    "knowledge-method-independent-extraction-fa469ac0a1",
+    "knowledge-method-explicit-roster-linkage-627ebba951",
+    "induced-07ee6a244361e1710718",
+    "induced-2840f4a994b597d81024",
+    "induced-9a5e7a56995531dbbf61",
+    "research-policy-8bae188886e4f5794756"
+  ],
+  "capability_gaps": [
+    {
+      "capability_id": "unsupported-scientific-rule",
+      "requirement": "population_count_domain: A reported count in people is a nonnegative integer.",
+      "reason": "'people' is not defined in the unit registry",
+      "known_capability": false
+    }
+  ],
+  "declarative_rules": [],
+  "induced_scientific_rules": [
+    {
+      "rule_id": "camp_count_domain",
+      "assertion_id": "induced-2840f4a994b597d81024",
+      "consumer": "validation_constraint",
+      "description": "An explicitly reported number of camps is a nonnegative integer.",
+      "origin": "model_generated_hypothesis",
+      "supporting_demonstration_ids": [],
+      "alternative_interpretations": [
+        "A mapped-feature count can have a different scope from the reported camp count."
+      ],
+      "confirmed_by": null,
+      "confirmation_rationale": null
+    },
+    {
+      "rule_id": "geometry_value_type",
+      "assertion_id": "induced-9a5e7a56995531dbbf61",
+      "consumer": "validation_constraint",
+      "description": "Where supplied as WKT, the geometry value is a bounded string representing a point or polygon.",
+      "origin": "model_generated_hypothesis",
+      "supporting_demonstration_ids": [],
+      "alternative_interpretations": [
+        "A source may present coordinates or a map feature in another representation. Bounded source-stated WKT is the proposed observation encoding supported by the brief."
+      ],
+      "confirmed_by": null,
+      "confirmation_rationale": null
+    }
+  ],
+  "validation_policy": {
+    "policy_id": "provisional-supervised-validation",
+    "version": "0.1.0",
+    "require_evidence": true,
+    "minimum_evidence_fragments": 1,
+    "minimum_independent_sources": 0,
+    "semantic_validation_required": true,
+    "constraints": [
+      {
+        "constraint_id": "camp_count_domain",
+        "attribute_id": "reported_camp_count",
+        "expected_type": "integer",
+        "required_unit": null,
+        "target_unit": "camps",
+        "minimum": 0.0,
+        "maximum": null,
+        "allowed_values": [],
+        "status": "tentative"
+      },
+      {
+        "constraint_id": "geometry_value_type",
+        "attribute_id": "geometry_wkt",
+        "expected_type": "string",
+        "required_unit": null,
+        "target_unit": null,
+        "minimum": null,
+        "maximum": null,
+        "allowed_values": [],
+        "status": "tentative"
+      }
+    ],
+    "quote_requirements": [
+      {
+        "attribute_id": "displaced_population_count",
+        "require_literal_value": true
+      },
+      {
+        "attribute_id": "reported_camp_count",
+        "require_literal_value": true
+      },
+      {
+        "attribute_id": "population_scope",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "geometry_wkt",
+        "require_literal_value": true
+      }
+    ],
+    "applicability_requirements": []
+  },
+  "coverage_objective": {
+    "required_entities": [],
+    "required_attributes": [],
+    "minimum_evidence_fragments": 1,
+    "minimum_source_families_per_attribute": 1,
+    "required_geographic_units": [],
+    "required_temporal_periods": [],
+    "derivation_components": {},
+    "minimum_supported_observations": 0,
+    "spatial_policy": null,
+    "entity_evidence_alternatives": [
+      [
+        "entity_identifier"
+      ],
+      [
+        "entity_name",
+        "entity_type"
+      ],
+      [
+        "population_scope",
+        "observation_date"
+      ]
+    ]
+  },
+  "entity_resolution_candidates": [],
+  "spatial_regions": [],
+  "language_policy": null,
+  "location_resolution_policy": null,
+  "search_probe_policy": null,
+  "regional_discovery_policy": null,
+  "collection_policy": null,
+  "extensions": {
+    "initialization": {
+      "coverage_minimum_from_fields": true,
+      "mode": "objective_driven",
+      "provisional": true,
+      "intended_downstream_use": "Produce two related Parquet datasets for scientific use. One contains displacement geometries and stable names or identifiers. The other contains population counts with references to the appropriate entity or group, provenance and reference dates.",
+      "source_categories": [
+        "Humanitarian or government situation reports and demographic tables",
+        "Humanitarian mapping layers and dated spatial feature records",
+        "Dated site rosters or cross-references that document identity and group membership"
+      ],
+      "search_terminology": [
+        "displacement shelter, transitional camp, displacement zone, camp roster, site map",
+        "displaced people remaining, camp population, situation report, reference date",
+        "albergues temporales, campamentos de transición, personas desplazadas, informe de situación"
+      ],
+      "evidence_requirements": [
+        "For each geometry, preserve a located source feature or excerpt supporting the geometry, its identity, its CRS and axis order where documented, its date when stated, and any stated uncertainty. A map lead alone supplies no geometry observation.",
+        "For each count, preserve a located value and the surrounding text or table context needed to establish the unit, population definition, entity or group, reference date or period, and reporting date when stated. Retain report identity and version when available.",
+        "Require corroborating evidence of identity, scope and temporal compatibility before linking spatial and demographic observations. A shared place name or overlapping area alone is insufficient. Group membership requires explicit evidence.",
+        "The supplied UNICEF example identifies two candidate source-reported observations for the same stated group as of 11 October 2026: 18,055 people remaining and 86 transitional camps. The brief supplies neither verified member locations nor site-level population counts."
+      ],
+      "transformation_proposals": [
+        "Capture printed whole-number counts as integers and preserve the source text and unit in evidence. Preserve expressed approximation and date precision.",
+        "Retain source labels and identifiers for review. Use normalized labels only to nominate identity matches.",
+        "Keep bounded source-stated WKT and its CRS together. Carry source-supported identity, dates and provenance into the typed observations for the later artifact stage."
+      ],
+      "derivation_proposals": [],
+      "validation_requirements": [
+        "Validate each populated observation against its own evidence. Require a supported subject, and preserve the precision of reference and reporting dates. Missing counts remain missing and zero requires affirmative evidence.",
+        "Check that WKT parses as the stated point or polygon, that coordinates are consistent with the documented CRS and axis order, and that spatial precision or uncertainty is preserved as stated. Keep geometry with unresolved CRS out of spatial use pending clarification.",
+        "Check that counts refer to displaced people under the stated scope. Distinguish group counts from site counts and preserve the reported number of camps as a separate measure. Never allocate a reported aggregate to individual shelters without explicit evidence.",
+        "For downstream fitness, require source-supported geometry and stable identity in the spatial product. Require provenance, reference date or period, and an appropriate entity or group reference in the population product. Allow the geometry link to be absent for a supported group with unresolved locations.",
+        "Require human review for humanitarian spatial disclosure and for proposed cross-source links. This formulation is scoped to replay and carries no live acquisition or release authority."
+      ],
+      "methodology_alternatives": [
+        {
+          "alternative_id": "independent_extraction",
+          "description": "Extract map features and demographic claims independently from bounded replay evidence. Compare their source identities, dates and scopes during review, and retain independently supported observations when links are unresolved.",
+          "tradeoffs": [
+            "Preserves aggregates and usable geometries despite incomplete linkage.",
+            "May leave a larger share of observations without a cross-dataset link."
+          ]
+        },
+        {
+          "alternative_id": "explicit_roster_linkage",
+          "description": "When the replay evidence includes a dated roster or cross-reference, use it to propose site and group links by documented names or identifiers. Retain the independently supported aggregate when the roster is absent or incomplete.",
+          "tradeoffs": [
+            "Makes group membership and site correspondence easier to verify.",
+            "Depends on roster coverage and applicability to the count reference period. A roster alone cannot establish site-level population counts."
+          ]
+        }
+      ]
+    },
+    "blocking_unresolved_issue_ids": [],
+    "scientific_outputs_require_human_approval": true
+  }
+}

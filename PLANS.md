@@ -339,3 +339,21 @@ skipped. A continuous workbench run used actual Codex for adaptation and unseen-
 extraction, reached human review, accepted six fields, and exported one record with
 provenance. Live Firecrawl remains externally blocked, actual scientific treatment
 comparisons remain unexecuted, and independent frozen transfer remains future work.
+
+## Phase V compositional scientific workflows
+
+Baseline `4dbdc37be8c646379475fc3097389d9245dd7067` preserves the Phase IV
+prospective experiment. The [Phase V assessment](docs/phase_v_composition_assessment.md)
+records the implementation, comparative evidence, and remaining decisions.
+
+- [x] Audit data-handling operators and update their machine-readable contracts.
+- [x] Compile scoped observation views and deterministic artifact graphs together.
+- [x] Prepare and expose reviewed multi-product profiles while preserving legacy pairs.
+- [x] Verify source-to-related-product execution on the controlled benchmark and
+  preserve the six-episode OASIS preparation fingerprint.
+- [x] Exercise actual objective-only formulation on public displacement intake
+  and a fictional multi-output confirmation case.
+- [x] Add Workbench inspection, local execution, and scientific review.
+- [ ] Establish a release-safe, adjudicated displacement training corpus and
+  independently held evaluation cases, then compare objective-only and
+  demonstration-informed configurations.

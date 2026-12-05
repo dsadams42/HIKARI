@@ -1,0 +1,93 @@
+{
+  "comparison_checkpoint": "4dbdc37be8c646379475fc3097389d9245dd7067",
+  "historical_episodes_exposed": 0,
+  "public_intake_file_sha256": "e0ef1aa8b4ffed1f062fc76038257f96b394f3d11ca0eb560a5bb90df4606a6b",
+  "observation_stage": {
+    "model_requested": "gpt-6.2-sol",
+    "input_sha256": "e0ef1aa8b4ffed1f062fc76038257f96b394f3d11ca0eb560a5bb90df4606a6b",
+    "historical_episodes": 0,
+    "package_sha256": "6d4aee29878a886e60e229921fcb21d5e1e4b9db2404e609bf1e4d1ae2e0d7c2",
+    "required_capabilities": [
+      "evidence_extraction",
+      "scientific_validation",
+      "coverage_assessment",
+      "information_acquisition",
+      "document_parsing",
+      "entity_resolution"
+    ],
+    "attributes": [
+      "geometry_wkt",
+      "geometry_crs",
+      "geometry_uncertainty",
+      "displaced_population_count",
+      "reported_camp_count",
+      "entity_name",
+      "entity_identifier",
+      "entity_type",
+      "population_scope",
+      "observation_date",
+      "reporting_date",
+      "population_uncertainty"
+    ],
+    "unresolved": [
+      "Temporal compatibility for count-to-geometry links."
+    ]
+  },
+  "artifact_stage": {
+    "model_requested": "gpt-6.2-sol",
+    "unresolved": [
+      "What reviewed field or relationship ties each geometry observation to its source-stated OGC:CRS84 declaration and to the stable identifier or name for that feature? The handoff lists these as separate attributes and supplies no correspondence rule.",
+      "What reviewed fields or relationships carry each count's population scope, reference date, and entity or group reference? The draft needs these to preserve each group count once and keep unresolved links nullable.",
+      "Can reviewed geometry and population product tables be supplied, or can a typed assembly capability be made available? The listed capabilities lack an operation that assembles separate attribute observations into product rows while preserving evidence and review and disclosure decisions. Structural readback requires declared keys for those rows."
+    ],
+    "reasoning_calls": 1
+  },
+  "calls": [
+    {
+      "configuration": {
+        "model": "gpt-6.2-sol",
+        "sandbox": "read-only",
+        "native_tools": "disabled",
+        "ephemeral": true,
+        "external_transfer_authorized": true
+      },
+      "status": "succeeded",
+      "usage": {
+        "input_tokens": 34749,
+        "cached_input_tokens": 0,
+        "output_tokens": 2564,
+        "reasoning_calls": 1
+      },
+      "backend_version": "codex-cli 0.173.0",
+      "request_file_sha256": "a67d545672ed3a1de57f9e48b1f10049cb58503fd768ed7af1305941618ce28e",
+      "redacted_response_file_sha256": "7118610801e4ffba5b94a4620872cbcf45894c40d05de4d73ea960e3b47d93c5",
+      "tool_calls": 0
+    },
+    {
+      "configuration": {
+        "model": "gpt-6.2-sol",
+        "sandbox": "read-only",
+        "native_tools": "disabled",
+        "ephemeral": true,
+        "external_transfer_authorized": true
+      },
+      "status": "succeeded",
+      "usage": {
+        "input_tokens": 26041,
+        "cached_input_tokens": 0,
+        "output_tokens": 422,
+        "reasoning_calls": 1
+      },
+      "backend_version": "codex-cli 0.173.0",
+      "request_file_sha256": "ebb48aa36845f5a0dc4d9545bb01d366ab8264d247977fd731085f1344f6cfe4",
+      "redacted_response_file_sha256": "8e3ae9556e4f49efd49d075c7e23471add615c533878c7a681fe4a8290b58887",
+      "tool_calls": 0
+    }
+  ],
+  "composed_graph": null,
+  "composed_compilation": "not_attempted_no_candidate",
+  "source_execution": "not_attempted_no_candidate",
+  "intermediate_artifacts": [],
+  "final_deliverables": [],
+  "scientific_adjudication": "pending"
+}

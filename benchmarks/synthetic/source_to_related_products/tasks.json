@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "case_id": "case-001",
+      "workflow": "related_products",
+      "query": "synthetic azure exercise published records",
+      "documents": {
+        "https://reports.example/case-001/register": "Map register: vial-east at POINT (0.125 0.875) on 2031-04-15.\n\nPopulation bulletin: subject vial-east, 14 people on 2031-04-15, individual site vial-east."
+      }
+    },
+    {
+      "case_id": "case-002",
+      "workflow": "related_products",
+      "query": "synthetic quartz exercise published records",
+      "documents": {
+        "https://reports.example/case-002/atlas": "Map register: quartz-north at POINT (0.25 0.875) on 2031-05-10.",
+        "https://reports.example/case-002/bulletin": "Population bulletin: subject quartz-north, 29 people on 2031-05-10, individual site quartz-north."
+      }
+    },
+    {
+      "case_id": "case-003",
+      "workflow": "related_products",
+      "query": "synthetic nebula exercise published records",
+      "documents": {
+        "https://reports.example/case-003/atlas": "Map register: nebula-green at POINT (0.375 0.75) on 2031-06-13.\n\nMap register: nebula-gold at POINT (0.5 0.75) on 2031-06-13.",
+        "https://reports.example/case-003/cohort-report": "Population bulletin: subject nebula-cohort, 91 people on 2031-06-13, aggregate across 3 sites with no published membership."
+      }
+    },
+    {
+      "case_id": "case-004",
+      "workflow": "related_products",
+      "query": "synthetic comet exercise published records",
+      "documents": {
+        "https://reports.example/case-004/map": "Map register: comet-blue at POINT (0.625 0.625) on 2031-07-09.",
+        "https://reports.example/case-004/dispatch": "Population bulletin: subject comet-sector, 23 people on 2031-07-09, reporting area with no locator."
+      }
+    },
+    {
+      "case_id": "case-005",
+      "workflow": "related_products",
+      "query": "synthetic tundra exercise published records",
+      "documents": {
+        "https://reports.example/case-005/atlas": "Map register: tundra-red at POINT (0.75 0.5) on 2031-08-18.",
+        "https://reports.example/case-005/archive": "Population bulletin: subject tundra-red, 17 people on 2030-08-18, individual site tundra-red."
+      }
+    },
+    {
+      "case_id": "case-006",
+      "workflow": "related_products",
+      "query": "synthetic harbor exercise published records",
+      "documents": {
+        "https://reports.example/case-006/dispatch": "Population bulletin: subject harbor-violet, 6 people on 2031-09-08, individual site harbor-violet."
+      }
+    },
+    {
+      "case_id": "case-007",
+      "workflow": "related_products",
+      "query": "synthetic mica exercise published records",
+      "documents": {
+        "https://reports.example/case-007/map": "Map register: mica-jade at POINT (0.875 0.375) on 2031-10-12."
+      }
+    },
+    {
+      "case_id": "case-008",
+      "workflow": "observation_collection",
+      "query": "synthetic pavilion documented opening",
+      "documents": {
+        "https://reports.example/case-008/archive": "Venue catalogue: glass-pavilion opened in 1987, documented on 2031-11-03."
+      }
+    },
+    {
+      "case_id": "case-009",
+      "workflow": "fixed_input_analysis",
+      "dataset_csv": "sample_id,section,reading,quantity,units,definition\na,west,1.5,temperature,degC,calibrated water temperature\nb,west,2.5,temperature,degC,calibrated water temperature\nc,east,4,temperature,degC,calibrated water temperature\n"
+    }
+  ]
+}

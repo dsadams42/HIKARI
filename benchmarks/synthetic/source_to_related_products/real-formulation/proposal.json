@@ -1,0 +1,71 @@
+{
+  "workflow": {
+    "version": "1.0",
+    "inputs": {
+      "temperature_observations": "scientific_dataset"
+    },
+    "steps": [
+      {
+        "operation_id": "export_readings",
+        "capability_id": "parquet_export",
+        "configuration": {},
+        "bindings": {
+          "dataset": {
+            "source": "input",
+            "port": "temperature_observations"
+          }
+        },
+        "depends_on": [],
+        "when": null
+      },
+      {
+        "operation_id": "profile_readings",
+        "capability_id": "dataset_profiling",
+        "configuration": {
+          "mode": "full"
+        },
+        "bindings": {
+          "dataset": {
+            "source": "input",
+            "port": "temperature_observations"
+          }
+        },
+        "depends_on": [],
+        "when": null
+      }
+    ],
+    "deliverables": {
+      "readings": {
+        "source": "export_readings",
+        "port": "dataset"
+      },
+      "profile": {
+        "source": "profile_readings",
+        "port": "profile"
+      }
+    }
+  },
+  "unresolved": [],
+  "request_digest": "0bc28ef3de6e804895187d52eba8a16e2d32bb521ecad00aba59c8119ad984ba",
+  "backend_name": "codex-cli",
+  "backend_version": "codex-cli 0.173.0",
+  "usage": {
+    "input_tokens": 26021,
+    "cached_input_tokens": 0,
+    "output_tokens": 290,
+    "reasoning_calls": 1
+  },
+  "reviewed_brief": null,
+  "observation_handoff": {
+    "version": "1.0",
+    "datasets": {
+      "temperature_observations": {
+        "attributes": [
+          "temperature"
+        ],
+        "fields": {}
+      }
+    }
+  },
+  "observation_package_sha256": "c9087d34a87392337488aff6316bf929fa75f7db5a12832b58ae90da84ec416b"
+}

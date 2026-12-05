@@ -1,0 +1,5 @@
+{
+  "objective": "Use the supported temperature observations as one named dataset with station IDs and evidence references. Preserve one row per observation. Publish the dataset as Parquet and independently profile the same rows to report the dataset schema and coverage.",
+  "inputs": {},
+  "deliverables": {"readings": "parquet_table", "profile": "dataset_profile"}
+}

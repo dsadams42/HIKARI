@@ -1,0 +1,75 @@
+{
+  "capability_gaps": [
+    {
+      "capability_id": "unsupported-scientific-rule",
+      "known_capability": false,
+      "reason": "'people' is not defined in the unit registry",
+      "requirement": "population_count_domain: A reported count in people is a nonnegative integer."
+    }
+  ],
+  "clarification_questions": [
+    {
+      "candidate_interpretations": [
+        "Use only contemporaneous geometry for counts.",
+        "Allow documented continuity across differing source dates."
+      ],
+      "conservative_provisional_policy": "For supervised replay, keep observations with their own dates and propose a link only when the evidence supports identity, scope and temporal compatibility. Retain unmatched observations.",
+      "downstream_consequences": [
+        "Links require evidence that the geometry applies on the count reference date or throughout the relevant count period.",
+        "A geometry with a different or imprecise observation date can be linked when source evidence establishes continuity across the relevant period."
+      ],
+      "priority": 90,
+      "question": "For count-to-geometry links, should the geometry have documented applicability on the count reference date, or can evidence of site continuity across differently dated sources suffice?",
+      "question_id": "temporal_linkage",
+      "required_before_safe_execution": false,
+      "unresolved_requirement": "Temporal compatibility for count-to-geometry links.",
+      "why_it_matters": "Sites can move, close or change extent between a map update and a population reference date."
+    }
+  ],
+  "clarification_required_before_authoritative_use": true,
+  "executable_with_current_capabilities": false,
+  "formulation_id": "formulation-displacement-population-6d4aee29878a-b8ae1ffe56",
+  "limitations": [
+    "The methodology was proposed from objective and context, not learned from validated historical work.",
+    "Model-prior hypotheses are unconfirmed and not calibrated probabilities.",
+    "A supervised pilot tests feasibility; it does not validate scientific fitness for use."
+  ],
+  "methodology_alternatives": [
+    {
+      "alternative_id": "independent_extraction",
+      "description": "Extract map features and demographic claims independently from bounded replay evidence. Compare their source identities, dates and scopes during review, and retain independently supported observations when links are unresolved.",
+      "tradeoffs": [
+        "Preserves aggregates and usable geometries despite incomplete linkage.",
+        "May leave a larger share of observations without a cross-dataset link."
+      ]
+    },
+    {
+      "alternative_id": "explicit_roster_linkage",
+      "description": "When the replay evidence includes a dated roster or cross-reference, use it to propose site and group links by documented names or identifiers. Retain the independently supported aggregate when the roster is absent or incomplete.",
+      "tradeoffs": [
+        "Makes group membership and site correspondence easier to verify.",
+        "Depends on roster coverage and applicability to the count reference period. A roster alone cannot establish site-level population counts."
+      ]
+    }
+  ],
+  "package_valid": true,
+  "project_summary": "Formulate the scientific observation stage for displacement sites and population counts. Supervised replay can produce independently supported observations for a later artifact stage that receives typed datasets and prepares two related Parquet products. The motivating Venezuela earthquake references are supplied leads and a source-reported example. Precise geometries and approved demonstrations were not supplied.",
+  "required_capabilities": [
+    "evidence_extraction",
+    "scientific_validation",
+    "coverage_assessment",
+    "information_acquisition",
+    "document_parsing",
+    "entity_resolution"
+  ],
+  "safe_for_supervised_pilot": false,
+  "scientific_objectives": [
+    "Identify displacement shelters, camps and zones and preserve evidence for their point or polygon geometries.",
+    "Collect direct displaced-population counts at the site, zone or group scope used by the source, with reference dates and provenance.",
+    "Support downstream relationships between the geometry and population datasets while preserving supported group totals whose members remain unresolved."
+  ],
+  "unresolved_requirements": [
+    "For count-to-geometry links, should the geometry have documented applicability on the count reference date, or can evidence of site continuity across differently dated sources suffice?",
+    "A reported count in people is a nonnegative integer."
+  ]
+}

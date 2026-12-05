@@ -98,3 +98,36 @@ and **Artifacts**. Runs keeps the historical package version
 and run status visible above the operation rail, observation table, and evidence inspector.
 The inspector sits beside the table on wide screens and below it on narrow screens. The
 browser restores the selected run and observation within the current project and workflow.
+
+## Composed scientific products
+
+1. Prepare the project’s observation draft through the scientific workflow.
+2. In **Review and approve**, open **Artifact workflows** and select **Use this project’s observation draft**. Enter
+   the scientific objective for the products and name their expected artifact
+   types. To inspect a historical multi-product example, choose an episode folder
+   in **Historical episode**. The view profiles the folder locally. Review the
+   schemas and declared relationships and authorize their use separately when
+   requesting a proposal. See the [folder contract](multi_product_episode_contract.md).
+3. Review the compiled workflow, named observation dataset views, bindings,
+   and any missing scientific requirements. Approve when these describe the
+   intended pilot.
+4. For a workflow approved for supplied evidence, upload the source documents
+   and provide any required task parameters. After execution, inspect the
+   intermediate rows, excluded outcomes, observation evidence and lineage, and
+   the generated artifacts. Review the source observations before accepting the
+   deliverables. Download becomes available after the review and release checks.
+
+A draft that requires discovery or a nonlocal evidence policy needs the
+corresponding authorized scientific launch. The local Artifacts window accepts
+one supplied evidence batch. Its historical upload stages one inspected episode
+at a time.
+
+For reproducible CLI execution of a composed local package, use `hikari
+artifacts preview` and `hikari artifacts approve` with the intended task and
+graph digest. Start the approved package with `hikari run-local` and the
+source documents in the same lifecycle workspace. Use `hikari review` for the
+observations and `hikari artifacts status`, `review`, and `export` for the
+deliverables. For a frozen source corpus, include `--fixed-evidence` when
+previewing and approving and pass the preparer’s `--fixed-evidence-manifest`
+at launch. Machine-readable fields and reproduction commands are in the
+[Phase V assessment](phase_v_composition_assessment.md).

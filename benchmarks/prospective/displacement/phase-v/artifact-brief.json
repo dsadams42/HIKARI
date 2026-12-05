@@ -1,0 +1,8 @@
+{
+  "objective": "For displacement events, acquire geolocated shelters, camps or displacement zones as points or polygons and collect the corresponding displaced population counts. Spatial and demographic sources may differ. Preserve the scientific scope of each count and the evidence for each geometry. Produce two related Parquet datasets for scientific use. One contains displacement geometries and stable names or identifiers. The other contains population counts with references to the appropriate entity or group, provenance and reference dates. Preserve evidence and nullable unresolved links. Do not allocate or duplicate group counts. An artifact format can only declare a coordinate system explicitly known from the source. For the fictional development replay, eligible vector evidence has an explicitly stated OGC:CRS84. Use a structural readback if the graph can validate the two artifacts without assuming that matching identifiers establish scientific identity. Preserve review and disclosure decisions.",
+  "inputs": {},
+  "deliverables": {
+    "geometry": "geoparquet_dataset",
+    "population": "parquet_table"
+  }
+}

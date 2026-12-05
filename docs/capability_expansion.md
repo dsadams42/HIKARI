@@ -41,11 +41,13 @@ flowchart TD
     Store --> Review[Scientist reviews declared deliverables]
     Review --> Export[Export accepted artifact bytes]
     Observation[Existing observation packages] --> Legacy[Observation compiler and acquisition controller]
+    Legacy --> Materialize[Declared observation views]
+    Materialize --> Store
     Legacy --> Reviewed[Reviewed observation run]
     Reviewed --> Bind
 ```
 
-`artifact_workflow` is a package extension with its own version. The existing package lifecycle, task binding, operation engine, and workspace database remain authoritative. The compiler checks that capabilities are registered, bindings expose compatible types, and dependencies form a directed acyclic graph. Conditional producers can feed consumers with the same condition. Named terminal deliverables must be unconditional. Each registered adapter uses its current version and a validated Pydantic policy. The existing iterative observation controller remains the route for multiround observation collection. Artifact graphs currently compose artifact operators and an audited bridge from already reviewed observations. Fusing observation extraction and typed artifact operators into a single run remains open.
+`artifact_workflow` is a package extension with its own version. The existing package lifecycle, task binding, operation engine, and workspace database remain authoritative. The compiler checks that capabilities are registered, bindings expose compatible types, and dependencies form a directed acyclic graph. Conditional producers can feed consumers with the same condition. Named terminal deliverables must be unconditional. Each registered adapter uses its current version and a validated Pydantic policy. The existing iterative observation controller remains the route for multiround observation collection. A declared Phase V handoff exposes selected views of scoped observations to typed artifact steps in the same run. The inventory audit also retains its bridge from already reviewed observation runs.
 
 The artifact store records project, package digest, task and run IDs, byte hash, scientific artifact type, media type, producing operation, configuration, and parent references. It serves immutable draft artifacts to downstream operations by reference. Workflow dispatch receipts debit acquisition and reasoning independently of scientific success. A review gate records the actor, rationale, decision, and the declared artifacts covered by that decision. Export checks the exact approved artifact ID. Acceptance is an operator-supplied scientific decision in this local research environment. There is no production promotion action.
 
@@ -66,7 +68,7 @@ The artifact store records project, package digest, task and run IDs, byte hash,
 | Sampling and uncertainty | Seeded simple-random, stratified, systematic, and targeted samples from a supplied frame. Exact two-operand interval arithmetic handles zero-containing denominators and incompatible additive units. | No population representativeness claim, automatic frame design, inferred uncertainty distributions, covariance method, or Monte Carlo operation. |
 | Visual evidence | Existing technical assets remain readable through the supported text/image route. | Model-backed visual interpretation requires a suitable authorized backend and benchmark. It remains unavailable as an artifact capability. |
 
-### Related Parquet publication
+### Related scientific products
 
 The artifact runtime publishes bounded scientific tables as ordinary Parquet
 and CRS84 GeoJSON features as GeoParquet 1.1 with WKB. Typed separate ports
@@ -74,8 +76,44 @@ preserve feature IDs, nullable references, and the original row grain.
 Geometry input validation rejects malformed raw positions, invalid rings,
 unsupported CRS and over-budget geometry before serialization. Review and
 content-addressed provenance follow the existing artifact lifecycle.
-The offline structural inspector checks keys and GeoParquet metadata.
 [Phase IV prospective assessment](phase_iv_prospective_assessment.md)
+
+Phase V adds tabular staging, geographic construction, and readback to this
+path. `dataset_harmonization` selects rows by declared typed scalar equality,
+applies explicit mappings, and records source rows that were staged, excluded,
+or rejected. A target schema can specify string or integer primary keys,
+nullability, calendar dates, and date-interval bounds. Numeric type conversion
+rejects changed values. Input row lineage and a typed empty result distinguish
+an empty selection from a missing schema.
+
+`geographic_dataset_construction` accepts one declared WKT or GeoJSON field
+or separate longitude and latitude fields on a `scientific_dataset`. It
+requires an explicit `OGC:CRS84` declaration and checks the supplied
+two-dimensional positions, geometry, optional geometry types, and optional
+unique feature identifier. Null geometry requires an explicit policy.
+Construction derives one feature per source row and retains the input
+artifact and row correspondence. The `field_types` configuration on both
+publishers preserves declared scalar column types for zero-row products and
+all-null columns.
+
+`artifact_readback` runs the same structural inspector as the offline
+related-products command. Its `products` configuration names the `dataset`
+port and, when linked products need review, the `related_dataset` port. The
+inspector checks real Parquet contents, WKB geometry and CRS, unique primary
+keys, declared foreign keys and cardinality, and optional Arrow types,
+row counts, nullability, exact scalar checks, and SHA-256 digests. A nullable
+all-null relationship stays unresolved. A partial-null or dangling
+relationship fails the structural checks. Scientific correspondence and
+provenance interpretation remain review decisions.
+
+`scientific_aggregation` also exposes a `scientific_dataset` with scoped
+group rows, calculation or abstention status, exact values, measurement
+metadata, and operand row references. Its companion report carries the
+complete method and exclusions. Scope-compatible aggregation requires a
+declared policy. Dataset staging and exact-key integration operate on
+already declared rows and relationships. Assembling separately evidenced
+fields into a single observation and adjudicating identities across sources
+remain open.
 
 ## Verification and experimental scope
 
@@ -84,12 +122,12 @@ The offline structural inspector checks keys and GeoParquet metadata.
 - Two bounded fixtures measure different quantities with distinct source and target schemas. Each run starts with coverage counts, discovers one replay candidate, verifies sample access, archives CSV bytes, profiles the sample, validates an injected semantic proposal, produces a tentative mapping, and stages a package-approved unit conversion. Missing rows remain reportable. Actual Codex did not interpret these datasets.
 - Further integration exercises compare two releases, decline to extrapolate sample completeness, preserve ambiguous spatial correspondence, abstain from interval division by a possible zero, and reproduce a stratified sample given the same frame and seed.
 - The local browser workflow has an offline approval/run/review/export test and a desktop/mobile render check. The [Codex rehearsal notes](capability_expansion_rehearsals.md) record one invalid real proposal and one unchanged valid proposal that entered a bounded offline pilot. The two proposals had different task complexity. Neither establishes independent scientific effectiveness.
-- The Python regression suite passed **866 tests**, with **12 skips** for opt-in external integrations and a platform-specific process test. The workbench JavaScript suite passed **31 tests**. A final focused group across artifact composition, scientific execution, CLI, browser, and formulation passed **34 tests** after the pilot approval controls were exercised.
+- The original capability expansion regression suite passed **866 tests**, with **12 skips** for opt-in external integrations and a platform-specific process test. The workbench JavaScript suite passed **31 tests**. A final focused group across artifact composition, scientific execution, CLI, browser, and formulation passed **34 tests** after the pilot approval controls were exercised.
 - The tracked CLI pilot reproduced the accepted coverage result with SHA-256 `cde315722c3ea3a566528e227eb5db6ef5f79eb00170ebd61fd35497307359fb` after pausing and resuming. The [tracked package and inputs](../examples/artifact-workflows/coverage) allow this check without external reasoning or acquisition.
 
 ## Remaining work
 
-1. Connect existing demonstration-led and hybrid induction, guided feasibility, and artifact run approval end to end. The artifact workbench can formulate from reviewed objectives, declared roles and requested deliverables. A backend helper can incorporate confirmed metadata from a validated guided brief and retains its provenance. Legacy induction still owns the observation graph. Guided artifact drafts still need an artifact-aware approval path.
+1. Evaluate demonstration-led and hybrid composition with genuine adjudicated examples. Phase V connects the observation draft to an artifact graph and supports a separately authorized historical product profile, scoped local execution, and artifact review. Automatic proposal of scientific relationships and independent transfer remain open. [Phase V assessment](phase_v_composition_assessment.md)
 2. Add provider routing and resumable GUI acquisition for artifact graphs. Evaluate genuinely discovered sample endpoints with explicit execution-time authorization and confirm supported scientific data-service formats. Acquisition request counts persist across resume. Retained-byte and result ceilings are enforced by the supplied provider, so cumulative accounting across replacement provider instances remains open.
 3. Complete evidence-to-inventory audit composition, cross-round artifact working state and artifact-aware bounded planning. The current engine moves typed DAG artifacts between registered operations. It does not run an adaptive artifact acquisition controller.
 4. Extend scientific verification for complex documents, spatial and raster operations, dataset interpretation, and approved method selection. Preserve the division between verified computation and claims of scientific suitability.
