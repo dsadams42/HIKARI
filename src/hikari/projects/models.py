@@ -292,20 +292,33 @@ class ProjectPackage(ProjectModel):
             observation_attributes=set(self.output_schema.get("properties", {})),
         )
 
+    def applicable_scientific_formulas(self, parameters: dict[str, Any]) -> tuple[ScientificFormula, ...]:
+        properties = self.output_schema.get("properties", {})
+        return tuple(formula for formula in self.scientific_formulas
+                     if formula.output.attribute_id in properties and formula.applies(parameters))
+
     def coverage_for_task(self, parameters: dict[str, Any]) -> CoverageObjective | None:
         objective = self.coverage_objective
+        if objective is None:
+            return None
         rules = self.collection_policy.completion_rules if self.collection_policy else ()
-        if objective is None or not rules:
-            return objective
-        derive_minimum = self.extensions.get("initialization", {}).get(COVERAGE_MINIMUM_FROM_FIELDS) is True
-        if not rules[0].case_values:
-            return rules[0].apply(objective, derive_minimum=derive_minimum)
-        scope = DemonstrationScope.model_validate(self.extensions[SCOPE_KEY])
-        values = tuple(parameters.get(field) for field in scope.fields)
-        rule = next((item for item in rules if item.case_values == values), None)
-        if rule is None:
-            raise ValueError("Select a demonstrated task case with a reviewed completion rule.")
-        return rule.apply(objective, derive_minimum=derive_minimum)
+        if rules:
+            derive_minimum = self.extensions.get("initialization", {}).get(COVERAGE_MINIMUM_FROM_FIELDS) is True
+            if not rules[0].case_values:
+                rule = rules[0]
+            else:
+                scope = DemonstrationScope.model_validate(self.extensions[SCOPE_KEY])
+                values = tuple(parameters.get(field) for field in scope.fields)
+                rule = next((item for item in rules if item.case_values == values), None)
+                if rule is None:
+                    raise ValueError("Select a demonstrated task case with a reviewed completion rule.")
+            objective = rule.apply(objective, derive_minimum=derive_minimum)
+        required_outputs = tuple(formula.output.attribute_id for formula in self.applicable_scientific_formulas(parameters))
+        if required_outputs:
+            return objective.model_copy(update={
+                "required_attributes": tuple(dict.fromkeys((*objective.required_attributes, *required_outputs))),
+            })
+        return objective
 
     @model_validator(mode="after")
     def validate_contract(self) -> ProjectPackage:

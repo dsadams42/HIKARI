@@ -78,6 +78,47 @@ class DeclarativeRule(TransformationModel):
         return self
 
 
+class RequirementState(str, Enum):
+    AVAILABLE = "supported_and_available"
+    AWAITING_VALIDATION = "available_awaiting_validation"
+    EXTRACTED_NOT_ASSEMBLED = "extracted_not_assembled"
+    UNBOUND = "available_unbound"
+    CONFLICTING = "conflicting_evidence"
+    MISSING_ACQUIRABLE = "missing_potentially_acquirable"
+    ACQUISITION_SHORTFALL = "missing_after_bounded_acquisition"
+    MISSING_AUTHORITY = "missing_scientific_authority"
+    INAPPLICABLE = "inapplicable_requirement"
+    DEFERRED = "computationally_deferred"
+    TECHNICAL_FAILURE = "technically_failed"
+
+
+class RuleRequirementIssue(TransformationModel):
+    state: RequirementState
+    reason: str = Field(min_length=1)
+    argument_id: str | None = None
+    observation_ids: tuple[str, ...] = ()
+
+    @property
+    def disposition(self) -> str:
+        match self.state:
+            case RequirementState.MISSING_AUTHORITY:
+                return "authority_withholding"
+            case RequirementState.CONFLICTING:
+                return "scientific_abstention"
+            case RequirementState.INAPPLICABLE:
+                return "scientific_abstention" if self.observation_ids or self.argument_id else "inapplicable_requirement"
+            case RequirementState.MISSING_ACQUIRABLE | RequirementState.ACQUISITION_SHORTFALL:
+                return "evidence_acquisition_shortfall"
+            case RequirementState.DEFERRED:
+                return "computational_deferral"
+            case RequirementState.TECHNICAL_FAILURE:
+                return "technical_failure"
+            case RequirementState.AVAILABLE:
+                return "supported_observation"
+            case _:
+                return "incomplete_scientific_execution"
+
+
 class RuleExecutionResult(TransformationModel):
     rule_id: str
     applied: bool
@@ -85,6 +126,7 @@ class RuleExecutionResult(TransformationModel):
     derivation: Derivation | None = None
     missing_dependency_ids: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
+    requirement_issues: tuple[RuleRequirementIssue, ...] = Field(default=(), exclude_if=lambda issues: not issues)
 
     @model_validator(mode="after")
     def applied_results_have_lineage(self) -> RuleExecutionResult:

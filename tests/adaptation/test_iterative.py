@@ -5,7 +5,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from hikari.adaptation.diagnosis import FailureCategory, FailureEvidence, diagnose_failures
+from hikari.adaptation.diagnosis import (
+    FailureCategory,
+    FailureEvidence,
+    diagnose_failures,
+)
 from hikari.adaptation.iterative import (
     CandidateDecision,
     DevelopmentEvaluation,
@@ -406,3 +410,374 @@ def test_invalid_revision_is_recorded_as_failed_without_replacing_prior_package(
     assert "invalid" in result.iterations[0].decision_rationale.lower()
     assert result.selected_digest == initial_digest
     assert registry.describe(initial_digest).state is PackageState.FROZEN_EVALUATION
+
+
+def _scientific_contract():
+    from hikari.adaptation.iterative import ScientificRefinementContract
+
+    return ScientificRefinementContract(
+        evaluator_digest="a" * 64,
+        authority_digest="b" * 64,
+        development_digest="c" * 64,
+        task_ids=("development-task-001",),
+    )
+
+
+def _scientific_evaluation(package, *, attained, feedback=(), unsupported=0, model_calls=2):
+    from hikari.adaptation.iterative import (
+        ScientificDevelopmentReceipt,
+        ScientificOutcomeVector,
+    )
+    from hikari.projects.loader import package_digest
+
+    return DevelopmentEvaluation(
+        evaluation_id=f"scientific-{package.package_version}",
+        partition=DatasetPartition.DEVELOPMENT,
+        task_ids=("development-task-001",),
+        metrics=_metrics(correctness=1, coverage=1),
+        failures=(
+            FailureEvidence(
+                failure_id="raw-engineering-message",
+                category=FailureCategory.OPERATIONAL_FAILURE,
+                task_ids=("development-task-001",),
+                summary="Nonscientific implementation note excluded from the learner",
+            ),
+        ),
+        scientific=ScientificDevelopmentReceipt(
+            evaluator_digest="a" * 64,
+            authority_digest="b" * 64,
+            development_digest="c" * 64,
+            package_digest=package_digest(package),
+            judgment_digests={"development-task-001": "d" * 64},
+            outcomes=ScientificOutcomeVector(
+                scheduled_tasks=1,
+                target_slots=1,
+                evaluated_tasks=1,
+                scientifically_attained_tasks=attained,
+                accepted_unique_observations=attained,
+                correct_assertions=attained,
+                unsupported_assertions=unsupported,
+                consequential_errors=0,
+                appropriate_abstentions=0,
+                unnecessary_abstentions=1 - attained,
+                technical_failures=0,
+                model_calls=model_calls,
+            ),
+            feedback=feedback,
+        ),
+    )
+
+
+def _scientific_feedback(cause, *, task_id="development-task-001", confidence="established"):
+    from hikari.adaptation.iterative import ScientificFeedback
+
+    return ScientificFeedback(
+        feedback_id=f"feedback-{cause}",
+        task_id=task_id,
+        requirement_id="eligible-measurement",
+        judgment_digest="d" * 64,
+        observed_failure=f"Observed {cause}",
+        cause_class=cause,
+        cause_confidence=confidence,
+        trace_refs=("trace-1",),
+        suggested_improvement="Resolve the applicable measurement qualifier.",
+        constraints_to_preserve=("original-source attribution",),
+    )
+
+
+def _repair_for_scientific():
+    return ObjectiveRepairRequirements(
+        authoritative_objective=_package().objective,
+        scientific_requirements=("Preserve original-source attribution.",),
+        required_capabilities=("evidence_extraction",),
+    )
+
+
+def test_scientific_refinement_uses_verified_feedback_and_retains_improved_draft(tmp_path: Path):
+    registry, initial = _registry_with_initial(tmp_path)
+    package = _package()
+    agent = package.agents[0].model_copy(update={"instructions": "Preserve the source qualifier."})
+    candidate = package.model_copy(update={"package_version": "0.1.1", "agents": (agent,)})
+    backend = CapturingBackend({
+        "rationale": "Resolve the applicable qualifier.",
+        "addressed_failure_ids": ["feedback-learned_configuration"],
+        "proposed_package_json": candidate.model_dump_json(),
+    })
+    feedback = (
+        _scientific_feedback("learned_configuration"),
+        _scientific_feedback("software_defect"),
+        _scientific_feedback("incorrect_task_binding", confidence="suspected"),
+    )
+
+    def evaluate(package):
+        return _scientific_evaluation(
+            package, attained=int(package.package_version == "0.1.1"),
+            feedback=feedback if package.package_version == "0.1.0" else (),
+        )
+
+    result = IterativePackageAdapter(backend, registry).refine(
+        initial_digest=initial, evaluate_development=evaluate,
+        available_capabilities={"evidence_extraction"},
+        limits=IterativeAdaptationLimits(
+            max_iterations=2, max_candidates=2, max_reasoning_calls=2, max_runtime_seconds=2,
+        ),
+        criteria=SelectionCriteria(), repair_requirements=_repair_for_scientific(),
+        scientific_contract=_scientific_contract(),
+    )
+    assert result.selected_digest != initial
+    assert registry.describe(result.selected_digest).state is PackageState.EXECUTABLE
+    assert result.iterations[0].decision is CandidateDecision.ACCEPTED
+    assert len(backend.requests) == 1
+    request = backend.requests[0]
+    assert not request.available_tools
+    assert "feedback-learned_configuration" in request.model_dump_json()
+    assert "feedback-software_defect" not in request.model_dump_json()
+    assert "feedback-incorrect_task_binding" not in request.model_dump_json()
+    assert "raw-engineering-message" not in request.model_dump_json()
+    assert not request.prior_reasoning_state
+
+
+def test_scientific_control_samples_with_no_evaluation_feedback(tmp_path: Path):
+    registry, initial = _registry_with_initial(tmp_path)
+    package = _package()
+    agent = package.agents[0].model_copy(update={"instructions": "Preserve the source qualifier."})
+    candidate = package.model_copy(update={"package_version": "0.1.1", "agents": (agent,)})
+    backend = CapturingBackend({
+        "rationale": "Alternative candidate.",
+        "addressed_failure_ids": [],
+        "proposed_package_json": candidate.model_dump_json(),
+    })
+
+    def evaluate(package):
+        return _scientific_evaluation(
+            package, attained=int(package.package_version == "0.1.1"),
+            feedback=(_scientific_feedback("learned_configuration"),),
+        )
+
+    result = IterativePackageAdapter(backend, registry).refine(
+        initial_digest=initial, evaluate_development=evaluate,
+        available_capabilities={"evidence_extraction"},
+        limits=IterativeAdaptationLimits(
+            max_iterations=1, max_candidates=1, max_reasoning_calls=1, max_runtime_seconds=2,
+        ),
+        criteria=SelectionCriteria(), repair_requirements=_repair_for_scientific(),
+        scientific_contract=_scientific_contract(), revision_strategy="resampling",
+    )
+    assert result.selected_digest != initial
+    assert "development_evaluation" not in backend.requests[0].context
+    assert "prior_revision_diagnostics" not in backend.requests[0].context
+    assert "development-task-001" not in backend.requests[0].model_dump_json()
+    assert "Resolve the applicable" not in backend.requests[0].model_dump_json()
+
+
+def test_scientific_guard_preserves_evidence_and_excludes_mixed_partitions(tmp_path: Path):
+    from hikari.validation.models import ScientificValidationPolicy
+
+    registry, initial = _registry_with_initial(tmp_path)
+    relaxed = ScientificValidationPolicy(
+        policy_id="weaken-safeguards", version="1.0.0", require_evidence=False,
+        minimum_evidence_fragments=0, semantic_validation_required=False,
+    )
+    candidate = _package().model_copy(update={"package_version": "0.1.1", "validation_policy": relaxed})
+    backend = CapturingBackend({
+        "rationale": "Improves apparent yield by relaxing the evidence policy.",
+        "addressed_failure_ids": ["feedback-learned_configuration"],
+        "proposed_package_json": candidate.model_dump_json(),
+    })
+
+    def evaluate(package):
+        assert package.package_version == "0.1.0"
+        return _scientific_evaluation(
+            package, attained=0, feedback=(_scientific_feedback("learned_configuration"),),
+        )
+
+    adapter = IterativePackageAdapter(backend, registry)
+    options = {
+        "initial_digest": initial, "available_capabilities": {"evidence_extraction"},
+        "limits": IterativeAdaptationLimits(
+            max_iterations=1, max_candidates=1, max_reasoning_calls=1, max_runtime_seconds=2,
+        ),
+        "criteria": SelectionCriteria(), "repair_requirements": _repair_for_scientific(),
+        "scientific_contract": _scientific_contract(),
+    }
+    result = adapter.refine(evaluate_development=evaluate, **options)
+    assert result.selected_digest == initial
+    assert "validation" in result.iterations[0].decision_rationale
+    untouched_count = len(backend.requests)
+
+    def mixed_feedback(package):
+        return _scientific_evaluation(
+            package, attained=0,
+            feedback=(_scientific_feedback("learned_configuration", task_id="held-out-task"),),
+        )
+
+    with pytest.raises(ValueError, match="frozen development"):
+        adapter.refine(evaluate_development=mixed_feedback, **options)
+    assert len(backend.requests) == untouched_count
+
+
+def test_scientific_tradeoff_is_archived_without_replacing_incumbent(tmp_path: Path):
+    registry, initial = _registry_with_initial(tmp_path)
+    package = _package()
+    agent = package.agents[0].model_copy(update={"instructions": "Recover the precisely qualified measurement."})
+    candidate = package.model_copy(update={"package_version": "0.1.1", "agents": (agent,)})
+    backend = CapturingBackend({
+        "rationale": "More specific on measurement alignment.",
+        "addressed_failure_ids": ["feedback-learned_configuration"],
+        "proposed_package_json": candidate.model_dump_json(),
+    })
+
+    def evaluate(package):
+        changed = package.package_version != "0.1.0"
+        result = _scientific_evaluation(
+            package, attained=int(changed), feedback=(_scientific_feedback("learned_configuration"),),
+        )
+        assert result.scientific is not None
+        outcomes = result.scientific.outcomes.model_copy(update={"appropriate_abstentions": int(not changed)})
+        return result.model_copy(update={"scientific": result.scientific.model_copy(update={"outcomes": outcomes})})
+
+    result = IterativePackageAdapter(backend, registry).refine(
+        initial_digest=initial, evaluate_development=evaluate,
+        available_capabilities={"evidence_extraction"},
+        limits=IterativeAdaptationLimits(
+            max_iterations=1, max_candidates=1, max_reasoning_calls=1, max_runtime_seconds=2,
+        ),
+        criteria=SelectionCriteria(), repair_requirements=_repair_for_scientific(),
+        scientific_contract=_scientific_contract(),
+    )
+    iteration, = result.iterations
+    assert iteration.decision is CandidateDecision.ALTERNATIVE
+    assert result.selected_digest == initial
+    assert result.alternative_digests == (iteration.candidate_digest,)
+    assert registry.load(result.alternative_digests[0]) == candidate
+
+
+def test_scientific_resampling_uses_initial_package_across_accepted_proposals(tmp_path: Path):
+    registry, initial = _registry_with_initial(tmp_path)
+    package = _package()
+    approval = _repair_for_scientific()
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        choice = len(requests)
+        agent = package.agents[0].model_copy(update={"instructions": f"Explore source interpretation {choice}."})
+        candidate = package.model_copy(update={"package_version": f"0.1.{choice}", "agents": (agent,)})
+        return {
+            "rationale": "Alternate source interpretation.",
+            "addressed_failure_ids": [],
+            "proposed_package_json": candidate.model_dump_json(),
+        }
+
+    def evaluate(candidate):
+        return _scientific_evaluation(candidate, attained=int(candidate.package_version != "0.1.0"))
+
+    result = IterativePackageAdapter(MockReasoningBackend(respond), registry).refine(
+        initial_digest=initial, evaluate_development=evaluate,
+        available_capabilities={"evidence_extraction"},
+        limits=IterativeAdaptationLimits(
+            max_iterations=2, max_candidates=2, max_reasoning_calls=2, max_runtime_seconds=2,
+        ),
+        criteria=SelectionCriteria(), repair_requirements=approval,
+        scientific_contract=_scientific_contract(), revision_strategy="resampling",
+    )
+    first, second = result.iterations
+    assert first.decision is CandidateDecision.ACCEPTED
+    assert second.parent_digest == first.candidate_digest
+    assert second.proposer_parent_digest == initial
+    assert requests[1].context["starting_package"] == requests[0].context["starting_package"]
+    assert "development_evaluation" not in requests[1].context
+
+
+def test_scientific_feedback_requires_matching_reviewer_seals():
+    from hikari.adaptation.scientific_refinement import development_feedback_from_review
+    from hikari.evaluation.scientific_review import (
+        RequirementJudgment,
+        SealedDiagnosis,
+        SealedJudgment,
+    )
+    from hikari.evaluation.scientific_review import (
+        ScientificFeedback as ReviewerFeedback,
+    )
+    from hikari.evaluation.study import canonical_digest
+
+    def seal(cls, **data):
+        document = cls.model_construct(digest="0" * 64, **data).model_dump(mode="json", exclude={"digest"})
+        return cls.model_validate({**document, "digest": canonical_digest(document)})
+
+    judgment = seal(
+        SealedJudgment,
+        context_digest="a" * 64, case_digest="b" * 64, submission_digest="c" * 64,
+        evaluation_id="development-judgment", task_id="development-task-001", reconstruction_digest="d" * 64,
+        requirements=(RequirementJudgment(
+            requirement_id="population", complete_observations=0, required_observations=1, state="unattained",
+        ),),
+    )
+    diagnosis_data = {
+        "context_digest": judgment.context_digest,
+        "case_digest": judgment.case_digest,
+        "submission_digest": judgment.submission_digest,
+        "judgment_digest": judgment.digest,
+    }
+    diagnosis = seal(
+        SealedDiagnosis, **diagnosis_data,
+        feedback=(ReviewerFeedback(
+            feedback_id="proposal-one", requirement_id="population", observed_failure="Population qualifier was omitted.",
+            cause_class="learned_configuration", cause_confidence="established",
+            trace_refs=("instruction-trace",), suggested_improvement="Keep qualified measurements.",
+        ),),
+    )
+    feedback, = development_feedback_from_review(judgment, diagnosis)
+    assert feedback.task_id == judgment.task_id
+    assert feedback.judgment_digest == judgment.digest
+    assert feedback.eligible_for_revision
+
+    mismatched = seal(
+        SealedDiagnosis, **(diagnosis_data | {"judgment_digest": "e" * 64}),
+    )
+    with pytest.raises(ValueError, match="does not match the sealed judgment"):
+        development_feedback_from_review(judgment, mismatched)
+
+
+def test_scientific_refinement_stops_when_findings_cannot_guide_configuration(tmp_path: Path):
+    registry, initial = _registry_with_initial(tmp_path)
+
+    def no_reasoning(_request):
+        pytest.fail("The model received a technical defect rather than configuration feedback")
+
+    def evaluate(package):
+        return _scientific_evaluation(
+            package, attained=0,
+            feedback=(_scientific_feedback("evaluation_projection_error"),
+                      _scientific_feedback("incorrect_scientific_rule", confidence="suspected")),
+        )
+
+    result = IterativePackageAdapter(MockReasoningBackend(no_reasoning), registry).refine(
+        initial_digest=initial, evaluate_development=evaluate,
+        available_capabilities={"evidence_extraction"},
+        limits=IterativeAdaptationLimits(
+            max_iterations=1, max_candidates=1, max_reasoning_calls=1, max_runtime_seconds=2,
+        ),
+        criteria=SelectionCriteria(), repair_requirements=_repair_for_scientific(),
+        scientific_contract=_scientific_contract(),
+    )
+    assert result.selected_digest == initial
+    assert result.reasoning_calls_used == 0
+    assert not result.iterations
+
+
+def test_scientific_refinement_requires_provisional_provenance_for_new_execution_rules():
+    from hikari.adaptation.scientific_refinement import preserve_scientific_safeguards
+    from hikari.transformations.models import DeclarativeRule
+
+    package = _package()
+    candidate = package.model_copy(update={
+        "package_version": "0.1.1",
+        "required_capabilities": (*package.required_capabilities, "deterministic_transformation"),
+        "declarative_rules": (DeclarativeRule(
+            rule_id="new-sum", version="1.0.0", operator="add",
+            input_attribute_ids=("component-a", "component-b"), output_attribute_id="value",
+        ),),
+    })
+    with pytest.raises(ValueError, match="provisional ledger provenance"):
+        preserve_scientific_safeguards(package, candidate)

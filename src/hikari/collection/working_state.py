@@ -45,6 +45,7 @@ class ScientificWorkingState(WorkingModel):
     relationships: tuple[ObservationRelationship, ...] = ()
     revalidation_required_ids: tuple[str, ...] = ()
     rule_abstentions: tuple[dict[str, object], ...] = ()
+    rule_diagnostics: tuple[dict[str, object], ...] = ()
 
 
 def _measurement_scope(observation: Observation) -> str:

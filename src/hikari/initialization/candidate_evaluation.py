@@ -70,6 +70,20 @@ class DevelopmentScientificEvaluation(_EvaluationModel):
     cases: tuple[DevelopmentCaseScore, ...]
 
 
+def pareto_dominates(
+    left: tuple[float | int | None, ...], right: tuple[float | int | None, ...],
+) -> bool:
+    """Check lower-is-better coordinates without crediting missing measurements."""
+    pairs = []
+    for before, after in zip(left, right, strict=True):
+        if before is None or after is None:
+            if before != after:
+                return False
+        else:
+            pairs.append((before, after))
+    return all(before <= after for before, after in pairs) and any(before < after for before, after in pairs)
+
+
 def observed_mean(values: tuple[float | int | None, ...]) -> float | None:
     observed = [value for value in values if value is not None]
     return mean(observed) if observed else None

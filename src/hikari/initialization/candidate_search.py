@@ -20,6 +20,7 @@ from hikari.initialization.candidate_comparison import (
     consequential_question_ids,
     unclassified_scientific_differences,
 )
+from hikari.initialization.candidate_evaluation import pareto_dominates
 from hikari.initialization.counterexamples import (
     DevelopmentSuite,
     development_allows_review,
@@ -126,15 +127,12 @@ def _performance(entry: dict[str, Any]) -> tuple[float | None, ...]:
 
 
 def _dominates(left: dict[str, Any], right: dict[str, Any], *, graded: bool) -> bool:
-    paired: list[tuple[float, float]] = list(zip(_cost(left), _cost(right), strict=True))
+    left_scores: tuple[float | int | None, ...] = _cost(left)
+    right_scores: tuple[float | int | None, ...] = _cost(right)
     if graded:
-        for a, b in zip(_performance(left), _performance(right), strict=True):
-            if a is None or b is None:
-                if a != b:
-                    return False
-            else:
-                paired.append((-a, -b))
-    return all(a <= b for a, b in paired) and any(a < b for a, b in paired)
+        left_scores += tuple(-value if value is not None else None for value in _performance(left))
+        right_scores += tuple(-value if value is not None else None for value in _performance(right))
+    return pareto_dominates(left_scores, right_scores)
 
 
 def _scored_verdict(score: dict[str, Any], *, graded: bool) -> dict[str, Any]:

@@ -81,6 +81,7 @@ def test_authorized_hypothetical_keeps_argument_and_measurement_lineage():
     ({"unit": "person"}, "unit"),
     ({"temporal_context": {"date": "2024-09-18"}}, "period"),
     ({"scientific_context": {}}, "inventory_scope"),
+    ({"scientific_context": {"inventory_scope": "planned_property_inventory"}}, "inventory_scope"),
     ({"entity_id": "another-hotel"}, "TotalNumberRooms"),
     ({"evidence_fragment_ids": ()}, "evidence"),
 ])
@@ -282,10 +283,16 @@ def test_adapter_compiles_formula_binding_and_runtime_keeps_partial_records(tmp_
     pilot = compiler.compile(package, full, approval=ExecutionApproval.EXPERIMENTAL).workflow
     calculation = next(item for item in pilot.operations if item.capability_id == "evidence_synthesis")
     assert calculation.configuration["formula_bindings"] == [bindings]
-    for trial in (full, missing):
+    unresolved = full.model_copy(update={"task_id": "unresolved-identity"})
+    unanchored = package.model_copy(update={
+        "required_capabilities": (*package.required_capabilities, "entity_resolution"),
+    })
+    for trial, candidate in ((full, package), (missing, package), (unresolved, unanchored)):
         application = ResearchApplication(tmp_path / trial.task_id, extraction_backend=MockReasoningBackend(extract),
                                           allow_unregistered_experimental=True)
-        application.execute_local(package, trial, evidence, run_id=trial.task_id, approval=ExecutionApproval.EXPERIMENTAL)
+        run = application.execute_local(candidate, trial, evidence, run_id=trial.task_id,
+                                        approval=ExecutionApproval.EXPERIMENTAL)
+        workflow_state = run.workflow.operations["evidence-synthesis"].output
         observations = {item.attribute_id: item for item in application.observations()}
         assert observations["measure_value"].value == 283
         if trial == full:
@@ -293,8 +300,21 @@ def test_adapter_compiles_formula_binding_and_runtime_keeps_partial_records(tmp_
             assert derived.value == pytest.approx(350.92)
             provenance = application.repository.derivation_for_output(derived.observation_id)
             assert provenance.input_observation_ids == (observations["measure_value"].observation_id,)
+            assert workflow_state["rule_diagnostics"][0]["requirements"][0]["observation_ids"] == [
+                derived.observation_id
+            ]
+        elif trial == unresolved:
+            assert set(observations) == {"measure_value"}
+            assert not workflow_state["rule_abstentions"]
+            issue, = workflow_state["rule_diagnostics"][0]["requirements"]
+            assert issue["disposition"] == "incomplete_scientific_execution"
+            assert issue["observation_ids"] == [observations["measure_value"].observation_id]
+            assert "entity resolver" in issue["reason"]
         else:
             assert set(observations) == {"measure_value"}
+            issue, = workflow_state["rule_abstentions"][0]["requirements"]
+            assert issue["state"] == "missing_scientific_authority"
+            assert issue["argument_id"] == "guestsPerRoom"
 
 
 def test_dimensional_compiler_does_not_evaluate_an_arbitrary_denominator():
@@ -334,13 +354,15 @@ def test_discovery_projection_retains_source_and_filters_non_searchable_formula_
     from hikari.acquisition.models import PublicRetrievalIntent
     from hikari.application.services import _formula_discovery_objective
     from hikari.core.contracts import AgentDefinition
+    from hikari.coverage.models import CoverageObjective
     from hikari.discovery.service import DerivationComponentNeed, DiscoveryObjective
     from hikari.projects.models import ProjectPackage
     from hikari.transformations import formula_models
 
     package = ProjectPackage(
         package_version="0.1.0", project_id="formula-search", name="Fixture", objective="Preserve discovery goals.",
-        required_capabilities=("evidence_synthesis",), ontology={},
+        required_capabilities=("evidence_synthesis", "coverage_assessment"), ontology={},
+        coverage_objective=CoverageObjective(required_attributes=("measure_value",)),
         output_schema={"type": "object", "properties": {
             "measure_value": {"type": "integer"}, "conditional_expected_persons": {"type": "number"},
         }},
@@ -348,6 +370,10 @@ def test_discovery_projection_retains_source_and_filters_non_searchable_formula_
                                 capabilities=("evidence_synthesis",), completion_criteria=("Draft useful evidence.",)),),
         scientific_formulas=(_specification(),), formula_bindings=(formula_models.FormulaBinding.model_validate(_binding_data()),),
     )
+    full = next(row["task"]["parameters"] for row in json.loads(CASES.read_text())
+                if row["task"]["task_id"] == "oasis-p7-component-scenario-hamburg")
+    assert package.coverage_for_task(full).required_attributes == ("measure_value", "conditional_expected_persons")
+    assert package.coverage_for_task({}).required_attributes == ("measure_value",)
     published = PublicRetrievalIntent(
         objective="Find the dated whole-property inventory.", required_attributes=("measure_value", "guestsPerRoom"),
         unresolved_attributes=("measure_value", "guestsPerRoom"),
@@ -380,3 +406,34 @@ def test_identity_normalization_preserves_source_observation_authority():
     argument = outcome.output_observation.extensions["formula"]["arguments"]["TotalNumberRooms"]
     assert argument["source"] == "source_observation"
     assert argument["derivation_id"] == identity.derivation_id
+
+
+def test_room_present_but_ineligible_is_not_reported_as_absent():
+    from hikari.transformations.formula_models import FormulaBinding
+    from hikari.transformations.formulas import execute_formula
+
+    task = next(row["task"] for row in json.loads(CASES.read_text())
+                if row["task"]["task_id"] == "oasis-p7-component-scenario-hamburg")
+    parameters = {key: value for key, value in task["parameters"].items() if key != "scenario_guestsPerRoom"}
+    room = _room()
+    result = execute_formula(
+        _specification(), FormulaBinding.model_validate(_binding_data()), (),
+        entity_id="conrad", output_observation_id="estimate", parameters=parameters,
+        derivations={}, diagnostic_observations=(room,),
+    )
+    assert not result.applied
+    assert result.missing_dependency_ids == ("guestsPerRoom",)
+    requirements = {item.argument_id: item for item in result.requirement_issues}
+    assert requirements["TotalNumberRooms"].state.value == "available_awaiting_validation"
+    assert requirements["TotalNumberRooms"].observation_ids == ("rooms",)
+    assert requirements["guestsPerRoom"].state.value == "missing_scientific_authority"
+
+
+def test_existing_room_value_without_effective_date_is_incomplete_execution():
+    result = _execute([_room(temporal_context={"event": "opening"})])
+    assert not result.applied
+    assert result.missing_dependency_ids == ()
+    issue, = result.requirement_issues
+    assert issue.argument_id == "TotalNumberRooms"
+    assert issue.state.value == "extracted_not_assembled"
+    assert issue.observation_ids == ("rooms",)

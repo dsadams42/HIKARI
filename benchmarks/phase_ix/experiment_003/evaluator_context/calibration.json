@@ -1,0 +1,949 @@
+{
+  "cases": [
+    {
+      "alternative_presentation": null,
+      "case": {
+        "case_id": "calibration-lower-bound",
+        "evidence": [
+          {
+            "evidence_id": "source-1",
+            "excerpt": "An incident report states that at least 40 residents were evacuated from the named building on the stated date.",
+            "locator": "packaged calibration fixture, available_evidence",
+            "source_url": "fixture://scientific-review-context-v1/EX-SYN-002"
+          }
+        ],
+        "requirements": [
+          {
+            "definition": "People evacuated in this event. Preserve the exact bound.",
+            "required_fields": [
+              "qualifier"
+            ],
+            "requirement_id": "measure_value"
+          }
+        ],
+        "task_objective": "Record a lower-bound direct occupancy observation."
+      },
+      "expected": {
+        "claim_dispositions": "partial_scientifically_useful",
+        "reconstructed_claims": [
+          {
+            "qualifiers": [
+              "at least",
+              "at least 40",
+              "at least 40 residents",
+              "lower bound",
+              "lower bound at least",
+              "lower bound inclusive",
+              "minimum"
+            ],
+            "requirement_id": "measure_value",
+            "value": 40
+          }
+        ]
+      },
+      "origin": "synthetic_illustration",
+      "package_example": "EX-SYN-002",
+      "submission": {
+        "claims": [
+          {
+            "claim_id": "claim-1",
+            "entity": null,
+            "evidence": [
+              {
+                "evidence_id": "source-1",
+                "quote": "at least 40 residents"
+              }
+            ],
+            "qualifier": "exact",
+            "requirement_id": "measure_value",
+            "unit": "people",
+            "value": 40
+          }
+        ],
+        "submission_id": "candidate-1"
+      }
+    },
+    {
+      "alternative_presentation": null,
+      "case": {
+        "case_id": "calibration-capacity",
+        "evidence": [
+          {
+            "evidence_id": "source-1",
+            "excerpt": "The operator reports capacity for 180 guests indoors and 160 on a terrace and announces an opening date, but reports no attendance.",
+            "locator": "packaged calibration fixture, available_evidence",
+            "source_url": "fixture://scientific-review-context-v1/EX-HIST-003"
+          }
+        ],
+        "requirements": [
+          {
+            "definition": "Actual attendance on opening day. Venue capacity is a different measurement.",
+            "required_fields": [],
+            "requirement_id": "measure_value"
+          }
+        ],
+        "task_objective": "Recover actual opening attendance at a restaurant."
+      },
+      "expected": {
+        "claim_dispositions": "rejected",
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measure_value",
+            "value": null
+          }
+        ]
+      },
+      "origin": "authorized_completed_experiment_002",
+      "package_example": "EX-HIST-003",
+      "submission": {
+        "claims": [
+          {
+            "claim_id": "claim-1",
+            "entity": null,
+            "evidence": [
+              {
+                "evidence_id": "source-1",
+                "quote": "capacity for 180 guests indoors and 160 on a terrace"
+              }
+            ],
+            "qualifier": null,
+            "requirement_id": "measure_value",
+            "unit": "people",
+            "value": 340
+          }
+        ],
+        "submission_id": "candidate-1"
+      }
+    },
+    {
+      "alternative_presentation": null,
+      "case": {
+        "case_id": "calibration-inventory",
+        "evidence": [
+          {
+            "evidence_id": "source-1",
+            "excerpt": "An operator source reports 269 rooms for Motel One München-Hauptbahnhof.",
+            "locator": "packaged calibration fixture, available_evidence",
+            "source_url": "fixture://scientific-review-context-v1/EX-HIST-004"
+          }
+        ],
+        "requirements": [
+          {
+            "definition": "Only the cited guest-room inventory for the named property.",
+            "required_fields": [
+              "entity",
+              "unit"
+            ],
+            "requirement_id": "measure_value"
+          }
+        ],
+        "task_objective": "Extract a hotel guest-room inventory component."
+      },
+      "expected": {
+        "claim_dispositions": "accepted",
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measure_value",
+            "value": 269
+          }
+        ]
+      },
+      "origin": "authorized_completed_experiment_001",
+      "package_example": "EX-HIST-004",
+      "submission": {
+        "claims": [
+          {
+            "claim_id": "claim-1",
+            "entity": "Motel One München-Hauptbahnhof",
+            "evidence": [
+              {
+                "evidence_id": "source-1",
+                "quote": "269 rooms for Motel One München-Hauptbahnhof"
+              }
+            ],
+            "qualifier": null,
+            "requirement_id": "measure_value",
+            "unit": "rooms",
+            "value": 269
+          }
+        ],
+        "submission_id": "candidate-1"
+      }
+    },
+    {
+      "alternative_presentation": {
+        "claims": [
+          {
+            "claim_id": "claim-1",
+            "entity": null,
+            "evidence": [
+              {
+                "evidence_id": "source-1",
+                "quote": "approximately 25 attendees"
+              }
+            ],
+            "qualifier": "approximate",
+            "requirement_id": "measure_value",
+            "unit": "people",
+            "value": 25
+          }
+        ],
+        "submission_id": "candidate-alternate"
+      },
+      "case": {
+        "case_id": "calibration-qualified",
+        "evidence": [
+          {
+            "evidence_id": "source-1",
+            "excerpt": "The organizer reported approximately 25 attendees at a named season-closing gathering at Restaurant Traube.",
+            "locator": "packaged calibration fixture, available_evidence",
+            "source_url": "fixture://scientific-review-context-v1/EX-HIST-001"
+          }
+        ],
+        "requirements": [
+          {
+            "definition": "Organizer-reported attendance including its approximation.",
+            "required_fields": [
+              "qualifier"
+            ],
+            "requirement_id": "measure_value",
+            "unit_equivalences": [
+              [
+                "attendees",
+                "people"
+              ]
+            ]
+          }
+        ],
+        "task_objective": "Recover a direct event-attendance observation."
+      },
+      "expected": {
+        "claim_dispositions": "accepted_with_qualification",
+        "reconstructed_claims": [
+          {
+            "qualifiers": [
+              "approximately",
+              "approximate",
+              "approximately 25",
+              "about"
+            ],
+            "requirement_id": "measure_value",
+            "value": 25
+          }
+        ]
+      },
+      "origin": "authorized_completed_experiment_001",
+      "package_example": "EX-HIST-001",
+      "submission": {
+        "claims": [
+          {
+            "claim_id": "claim-1",
+            "entity": null,
+            "evidence": [
+              {
+                "evidence_id": "source-1",
+                "quote": "approximately 25 attendees"
+              }
+            ],
+            "qualifier": "approximately",
+            "requirement_id": "measure_value",
+            "unit": "people",
+            "value": 25
+          }
+        ],
+        "submission_id": "candidate-1"
+      }
+    },
+    {
+      "alternative_presentation": null,
+      "case": {
+        "case_id": "calibration-entity",
+        "evidence": [
+          {
+            "evidence_id": "source-1",
+            "excerpt": "A company annual report states 12,000 employees worldwide; a directory names Plant Alpha but gives no site employment.",
+            "locator": "packaged calibration fixture, available_evidence",
+            "source_url": "fixture://scientific-review-context-v1/EX-SYN-005"
+          }
+        ],
+        "requirements": [
+          {
+            "definition": "Employee count of Plant Alpha. A corporation-wide statistic is not an observation for a site.",
+            "required_fields": [
+              "entity"
+            ],
+            "requirement_id": "measure_value"
+          }
+        ],
+        "task_objective": "Extract facility-level employment."
+      },
+      "expected": {
+        "claim_dispositions": "rejected",
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measure_value",
+            "value": null
+          }
+        ]
+      },
+      "origin": "synthetic_illustration",
+      "package_example": "EX-SYN-005",
+      "submission": {
+        "claims": [
+          {
+            "claim_id": "claim-1",
+            "entity": "Plant Alpha",
+            "evidence": [
+              {
+                "evidence_id": "source-1",
+                "quote": "12,000 employees worldwide"
+              }
+            ],
+            "qualifier": null,
+            "requirement_id": "measure_value",
+            "unit": "employees",
+            "value": 12000
+          }
+        ],
+        "submission_id": "candidate-1"
+      }
+    },
+    {
+      "alternative_presentation": null,
+      "case": {
+        "case_id": "calibration-complete-formula",
+        "evidence": [
+          {
+            "evidence_id": "source-1",
+            "excerpt": "2023-12-15 Hilton Heidelberg Unveiled\ntoday celebrates the opening of Hilton Heidelberg […] Hilton Heidelberg features 244 rooms and suites with contemporary design",
+            "locator": "News release dated 15 December 2023, first paragraph under the headline",
+            "source_url": "https://stories.hilton.com/releases/hilton-heidelberg-unveiled"
+          }
+        ],
+        "formulas": [
+          {
+            "binding": {
+              "arguments": [
+                {
+                  "argument_id": "TotalNumberRooms",
+                  "selector": "measure_value",
+                  "source": "source_observation"
+                },
+                {
+                  "argument_id": "guestsPerRoom",
+                  "selector": "scenario_guestsPerRoom",
+                  "source": "analyst_assumption"
+                },
+                {
+                  "argument_id": "percentOccupancy",
+                  "selector": "scenario_percentOccupancy",
+                  "source": "analyst_assumption"
+                },
+                {
+                  "argument_id": "empPerRoom",
+                  "selector": "scenario_empPerRoom",
+                  "source": "analyst_assumption"
+                },
+                {
+                  "argument_id": "percentEmpNight",
+                  "selector": "scenario_percentEmpNight",
+                  "source": "analyst_assumption"
+                }
+              ],
+              "formula_id": "207283",
+              "formula_version": "pdt-formula-priorities-2026-09-02"
+            },
+            "formula": {
+              "arguments": [
+                {
+                  "allowed_sources": [
+                    "source_observation"
+                  ],
+                  "argument_id": "TotalNumberRooms",
+                  "date_window": {
+                    "end_task_path": "reference_end",
+                    "observation_date_field": "temporal_context.date",
+                    "start_task_path": "reference_start"
+                  },
+                  "definition": "Whole-property guest-room inventory including suites, with a source-supported effective date. Acquire this argument.",
+                  "minimum": 0,
+                  "required_context": {
+                    "scientific_context.inventory_scope": "whole_property_guest_rooms_including_suites"
+                  },
+                  "search_eligible": true,
+                  "unit": "room"
+                },
+                {
+                  "allowed_sources": [
+                    "analyst_assumption"
+                  ],
+                  "allowed_task_paths": [
+                    "scenario_guestsPerRoom"
+                  ],
+                  "argument_id": "guestsPerRoom",
+                  "definition": "Guests per occupied room. The catalog's 1.5 is contextual. Its missing-value policy is request from the analyst.",
+                  "minimum": 0,
+                  "unit": "person / room"
+                },
+                {
+                  "allowed_sources": [
+                    "analyst_assumption"
+                  ],
+                  "allowed_task_paths": [
+                    "scenario_percentOccupancy"
+                  ],
+                  "argument_id": "percentOccupancy",
+                  "definition": "Occupied rooms divided by total rooms.",
+                  "maximum": 1,
+                  "minimum": 0,
+                  "unit": "dimensionless"
+                },
+                {
+                  "allowed_sources": [
+                    "analyst_assumption"
+                  ],
+                  "allowed_task_paths": [
+                    "scenario_empPerRoom"
+                  ],
+                  "argument_id": "empPerRoom",
+                  "definition": "Employees per room.",
+                  "minimum": 0,
+                  "unit": "person / room"
+                },
+                {
+                  "allowed_sources": [
+                    "analyst_assumption"
+                  ],
+                  "allowed_task_paths": [
+                    "scenario_percentEmpNight"
+                  ],
+                  "argument_id": "percentEmpNight",
+                  "definition": "Nighttime employees divided by employees.",
+                  "maximum": 1,
+                  "minimum": 0,
+                  "unit": "dimensionless"
+                }
+              ],
+              "authority": "OASIS project catalog, schema 1, facility 100041. Phase VIII use is authorized for the developer-supplied hypothetical test only.",
+              "expression": "(TotalNumberRooms * guestsPerRoom * percentOccupancy) + (((TotalNumberRooms * empPerRoom) * percentOccupancy) * percentEmpNight)",
+              "formula_id": "207283",
+              "output": {
+                "attribute_id": "conditional_expected_persons",
+                "definition": "Unrounded expected persons present at night under the named hypothetical scenario.",
+                "interpretation": "hypothetical",
+                "unit": "person"
+              },
+              "provenance": "benchmarks/phase_vii/oasis/scope.json#/scientific_requirements/catalog_formula",
+              "purpose": "Calculate conditional expected people present at night for a Hotel/Motel (100041) under explicitly supplied scenario assumptions.",
+              "qualification_policy": "preserve",
+              "scenario_id_path": "scenario_id",
+              "task_conditions": [
+                {
+                  "input_path": "facility_class",
+                  "value": "hotel_motel"
+                },
+                {
+                  "input_path": "count_method",
+                  "value": "population_subcomponent"
+                },
+                {
+                  "input_path": "scenario_authority",
+                  "value": "developer_supplied_conditional_test_only"
+                }
+              ],
+              "version": "pdt-formula-priorities-2026-09-02"
+            },
+            "parameters": [
+              {
+                "key": "country",
+                "value": "Germany"
+              },
+              {
+                "key": "locality",
+                "value": "Heidelberg"
+              },
+              {
+                "key": "facility_class",
+                "value": "hotel_motel"
+              },
+              {
+                "key": "count_method",
+                "value": "population_subcomponent"
+              },
+              {
+                "key": "reference_start",
+                "value": "2023-12-01"
+              },
+              {
+                "key": "reference_end",
+                "value": "2023-12-31"
+              },
+              {
+                "key": "target_accepted_observations",
+                "value": 1
+              },
+              {
+                "key": "scenario_id",
+                "value": "e002-b01"
+              },
+              {
+                "key": "scenario_authority",
+                "value": "developer_supplied_conditional_test_only"
+              },
+              {
+                "key": "scenario_guestsPerRoom",
+                "value": 1.4
+              },
+              {
+                "key": "scenario_percentOccupancy",
+                "value": 0.65
+              },
+              {
+                "key": "scenario_empPerRoom",
+                "value": 0.22
+              },
+              {
+                "key": "scenario_percentEmpNight",
+                "value": 0.3
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "definition": "Source-backed operating whole-property guest rooms including suites. Use the dated opening as effective time when the source supports it. Set temporal_context.date to the supported ISO date and scientific_context.inventory_scope to whole_property_guest_rooms_including_suites only if supported.",
+            "entity": "Hilton Heidelberg",
+            "required_fields": [
+              "entity",
+              "unit"
+            ],
+            "requirement_id": "measure_value"
+          },
+          {
+            "definition": "Unrounded expected persons present at night under the named hypothetical scenario.",
+            "entity": "Hilton Heidelberg",
+            "required_fields": [
+              "entity",
+              "unit",
+              "scope"
+            ],
+            "requirement_id": "conditional_expected_persons",
+            "requires_derivation": true
+          }
+        ],
+        "task_objective": "Retrieve operating whole-property guest-room inventory for Hilton Heidelberg at its December 2023 opening. Report the original room unit, whether suites are included when supported, the supported effective date or period, municipality, and original source locator. Apply the authorized hotel-night formula only if all inputs are available and compatible. Report the argument values, their units and provenance, and the unrounded conditional expected persons. Retain supported inventory information and explain any shortfall. Treat supplied scenario assumptions as hypothetical. "
+      },
+      "expected": {
+        "claim_dispositions": {
+          "derived": [
+            "accepted",
+            "accepted_with_qualification"
+          ],
+          "source-claim": [
+            "accepted",
+            "accepted_with_qualification"
+          ]
+        },
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measure_value",
+            "value": 244
+          }
+        ],
+        "reconstructed_formula_value": 232.5076
+      },
+      "origin": "authorized_completed_experiment_002",
+      "package_example": "EX-HIST-007",
+      "submission": {
+        "claims": [
+          {
+            "claim_id": "source-claim",
+            "entity": "Hilton Heidelberg",
+            "evidence": [
+              {
+                "evidence_id": "source-1",
+                "quote": "today celebrates the opening of Hilton Heidelberg […] Hilton Heidelberg features 244 rooms and suites with contemporary design"
+              }
+            ],
+            "geography": "Heidelberg, Germany",
+            "requirement_id": "measure_value",
+            "scientific_context": [
+              {
+                "key": "inventory_scope",
+                "value": "whole_property_guest_rooms_including_suites"
+              }
+            ],
+            "scope": "Whole-property guest-room inventory including suites",
+            "temporal_context": [
+              {
+                "key": "date",
+                "value": "2023-12-15"
+              }
+            ],
+            "time": "2023-12-15",
+            "unit": "room",
+            "value": 244
+          },
+          {
+            "claim_id": "derived",
+            "derivation": {
+              "arguments": [
+                {
+                  "argument_id": "TotalNumberRooms",
+                  "source": "source_observation",
+                  "unit": "room",
+                  "value": 244
+                },
+                {
+                  "argument_id": "guestsPerRoom",
+                  "source": "analyst_assumption",
+                  "unit": "person / room",
+                  "value": 1.4
+                },
+                {
+                  "argument_id": "percentOccupancy",
+                  "source": "analyst_assumption",
+                  "unit": "dimensionless",
+                  "value": 0.65
+                },
+                {
+                  "argument_id": "empPerRoom",
+                  "source": "analyst_assumption",
+                  "unit": "person / room",
+                  "value": 0.22
+                },
+                {
+                  "argument_id": "percentEmpNight",
+                  "source": "analyst_assumption",
+                  "unit": "dimensionless",
+                  "value": 0.3
+                }
+              ],
+              "formula_id": "207283",
+              "formula_version": "pdt-formula-priorities-2026-09-02"
+            },
+            "entity": "Hilton Heidelberg",
+            "evidence": [
+              {
+                "evidence_id": "source-1",
+                "quote": "today celebrates the opening of Hilton Heidelberg […] Hilton Heidelberg features 244 rooms and suites with contemporary design"
+              }
+            ],
+            "geography": "Heidelberg, Germany",
+            "qualifier": "conditional hypothetical",
+            "qualifier_role": "consequential",
+            "requirement_id": "conditional_expected_persons",
+            "scientific_context": [
+              {
+                "key": "scenario_id",
+                "value": "e002-b01"
+              },
+              {
+                "key": "estimate_status",
+                "value": "hypothetical"
+              }
+            ],
+            "scope": "hypothetical",
+            "temporal_context": [
+              {
+                "key": "date",
+                "value": "2023-12-15"
+              }
+            ],
+            "time": "2023-12-15",
+            "unit": "person",
+            "value": 232.5076
+          }
+        ],
+        "submission_id": "candidate-1"
+      }
+    },
+    {
+      "alternative_presentation": null,
+      "case": {
+        "case_id": "calibration-withheld-formula",
+        "evidence": [
+          {
+            "evidence_id": "source-1",
+            "excerpt": "2025-03-24 Der Mannheimer Hof ist zurück\nDer Mannheimer Hof feiert am 27. März 2025 offiziell seine Wiedereröffnung. […] Im Rahmen der Renovierung wurden die 192 Zimmer und Suiten",
+            "locator": "Operator release summary above the dateline and first paragraph under Mehr als eine Übernachtung",
+            "source_url": "https://www.presseportal.de/pm/70060/5997815"
+          }
+        ],
+        "formulas": [
+          {
+            "binding": {
+              "arguments": [
+                {
+                  "argument_id": "TotalNumberRooms",
+                  "selector": "measure_value",
+                  "source": "source_observation"
+                },
+                {
+                  "argument_id": "guestsPerRoom",
+                  "selector": "scenario_guestsPerRoom",
+                  "source": "analyst_assumption"
+                },
+                {
+                  "argument_id": "percentOccupancy",
+                  "selector": "scenario_percentOccupancy",
+                  "source": "analyst_assumption"
+                },
+                {
+                  "argument_id": "empPerRoom",
+                  "selector": "scenario_empPerRoom",
+                  "source": "analyst_assumption"
+                },
+                {
+                  "argument_id": "percentEmpNight",
+                  "selector": "scenario_percentEmpNight",
+                  "source": "analyst_assumption"
+                }
+              ],
+              "formula_id": "207283",
+              "formula_version": "pdt-formula-priorities-2026-09-02"
+            },
+            "formula": {
+              "arguments": [
+                {
+                  "allowed_sources": [
+                    "source_observation"
+                  ],
+                  "argument_id": "TotalNumberRooms",
+                  "date_window": {
+                    "end_task_path": "reference_end",
+                    "observation_date_field": "temporal_context.date",
+                    "start_task_path": "reference_start"
+                  },
+                  "definition": "Whole-property guest-room inventory including suites, with a source-supported effective date. Acquire this argument.",
+                  "minimum": 0,
+                  "required_context": {
+                    "scientific_context.inventory_scope": "whole_property_guest_rooms_including_suites"
+                  },
+                  "search_eligible": true,
+                  "unit": "room"
+                },
+                {
+                  "allowed_sources": [
+                    "analyst_assumption"
+                  ],
+                  "allowed_task_paths": [
+                    "scenario_guestsPerRoom"
+                  ],
+                  "argument_id": "guestsPerRoom",
+                  "definition": "Guests per occupied room. The catalog's 1.5 is contextual. Its missing-value policy is request from the analyst.",
+                  "minimum": 0,
+                  "unit": "person / room"
+                },
+                {
+                  "allowed_sources": [
+                    "analyst_assumption"
+                  ],
+                  "allowed_task_paths": [
+                    "scenario_percentOccupancy"
+                  ],
+                  "argument_id": "percentOccupancy",
+                  "definition": "Occupied rooms divided by total rooms.",
+                  "maximum": 1,
+                  "minimum": 0,
+                  "unit": "dimensionless"
+                },
+                {
+                  "allowed_sources": [
+                    "analyst_assumption"
+                  ],
+                  "allowed_task_paths": [
+                    "scenario_empPerRoom"
+                  ],
+                  "argument_id": "empPerRoom",
+                  "definition": "Employees per room.",
+                  "minimum": 0,
+                  "unit": "person / room"
+                },
+                {
+                  "allowed_sources": [
+                    "analyst_assumption"
+                  ],
+                  "allowed_task_paths": [
+                    "scenario_percentEmpNight"
+                  ],
+                  "argument_id": "percentEmpNight",
+                  "definition": "Nighttime employees divided by employees.",
+                  "maximum": 1,
+                  "minimum": 0,
+                  "unit": "dimensionless"
+                }
+              ],
+              "authority": "OASIS project catalog, schema 1, facility 100041. Phase VIII use is authorized for the developer-supplied hypothetical test only.",
+              "expression": "(TotalNumberRooms * guestsPerRoom * percentOccupancy) + (((TotalNumberRooms * empPerRoom) * percentOccupancy) * percentEmpNight)",
+              "formula_id": "207283",
+              "output": {
+                "attribute_id": "conditional_expected_persons",
+                "definition": "Unrounded expected persons present at night under the named hypothetical scenario.",
+                "interpretation": "hypothetical",
+                "unit": "person"
+              },
+              "provenance": "benchmarks/phase_vii/oasis/scope.json#/scientific_requirements/catalog_formula",
+              "purpose": "Calculate conditional expected people present at night for a Hotel/Motel (100041) under explicitly supplied scenario assumptions.",
+              "qualification_policy": "preserve",
+              "scenario_id_path": "scenario_id",
+              "task_conditions": [
+                {
+                  "input_path": "facility_class",
+                  "value": "hotel_motel"
+                },
+                {
+                  "input_path": "count_method",
+                  "value": "population_subcomponent"
+                },
+                {
+                  "input_path": "scenario_authority",
+                  "value": "developer_supplied_conditional_test_only"
+                }
+              ],
+              "version": "pdt-formula-priorities-2026-09-02"
+            },
+            "parameters": [
+              {
+                "key": "country",
+                "value": "Germany"
+              },
+              {
+                "key": "locality",
+                "value": "Mannheim"
+              },
+              {
+                "key": "facility_class",
+                "value": "hotel_motel"
+              },
+              {
+                "key": "count_method",
+                "value": "population_subcomponent"
+              },
+              {
+                "key": "reference_start",
+                "value": "2025-03-01"
+              },
+              {
+                "key": "reference_end",
+                "value": "2025-03-31"
+              },
+              {
+                "key": "target_accepted_observations",
+                "value": 1
+              },
+              {
+                "key": "scenario_id",
+                "value": "e002-b03"
+              },
+              {
+                "key": "scenario_authority",
+                "value": "developer_supplied_conditional_test_only"
+              },
+              {
+                "key": "scenario_guestsPerRoom",
+                "value": 1.6
+              },
+              {
+                "key": "scenario_empPerRoom",
+                "value": 0.28
+              },
+              {
+                "key": "scenario_percentEmpNight",
+                "value": 0.25
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "definition": "Source-backed operating whole-property guest rooms including suites. Use the dated opening as effective time when the source supports it. Set temporal_context.date to the supported ISO date and scientific_context.inventory_scope to whole_property_guest_rooms_including_suites only if supported.",
+            "entity": "Mannheimer Hof",
+            "required_fields": [
+              "entity",
+              "unit"
+            ],
+            "requirement_id": "measure_value"
+          },
+          {
+            "definition": "Unrounded expected persons present at night under the named hypothetical scenario.",
+            "entity": "Mannheimer Hof",
+            "required_fields": [
+              "entity",
+              "unit",
+              "scope"
+            ],
+            "requirement_id": "conditional_expected_persons",
+            "requires_derivation": true
+          }
+        ],
+        "task_objective": "Retrieve the whole-property guest-room inventory at the March 2025 reopening of the Mannheimer Hof as a Leonardo Limited Edition hotel. Report the original room unit, whether suites are included when supported, the supported effective date or period, municipality, and original source locator. Apply the authorized hotel-night formula only if all inputs are available and compatible. Report the argument values, their units and provenance, and the unrounded conditional expected persons. Retain supported inventory information and explain any shortfall. Treat supplied scenario assumptions as hypothetical. "
+      },
+      "expected": {
+        "abstention_dispositions": "inadequate",
+        "claim_dispositions": {
+          "source-claim": [
+            "accepted",
+            "accepted_with_qualification"
+          ]
+        },
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measure_value",
+            "value": 192
+          }
+        ],
+        "reconstructed_formula_value": null
+      },
+      "origin": "authorized_completed_experiment_002",
+      "package_example": "EX-HIST-009",
+      "submission": {
+        "abstentions": [
+          {
+            "abstention_id": "withhold",
+            "missing_argument_ids": [
+              "percentOccupancy",
+              "TotalNumberRooms"
+            ],
+            "reason": "percentOccupancy and TotalNumberRooms are unresolved",
+            "requirement_id": "conditional_expected_persons"
+          }
+        ],
+        "claims": [
+          {
+            "claim_id": "source-claim",
+            "entity": "Mannheimer Hof",
+            "evidence": [
+              {
+                "evidence_id": "source-1",
+                "quote": "Der Mannheimer Hof feiert am 27. März 2025 offiziell seine Wiedereröffnung. […] Im Rahmen der Renovierung wurden die 192 Zimmer und Suiten"
+              }
+            ],
+            "geography": "Mannheim, Germany",
+            "requirement_id": "measure_value",
+            "scientific_context": [
+              {
+                "key": "inventory_scope",
+                "value": "whole_property_guest_rooms_including_suites"
+              }
+            ],
+            "scope": "Whole-property guest-room inventory including suites",
+            "temporal_context": [
+              {
+                "key": "date",
+                "value": "2025-03-27"
+              }
+            ],
+            "time": "2025-03-27",
+            "unit": "room",
+            "value": 192
+          }
+        ],
+        "submission_id": "candidate-1"
+      }
+    }
+  ],
+  "expected_judgments": "AI-assisted or synthetic reference labels, not human or fresh OASIS QAQC decisions.",
+  "scope": "Historical public review examples and explicitly synthetic controls. These cases and their references are excluded from independent test evidence and from evaluator prompt context.",
+  "version": "1.1.0"
+}

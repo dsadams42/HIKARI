@@ -1,0 +1,91 @@
+{
+  "authority_snapshots": [
+    {
+      "classification": "approved_project_methodology_normalized_snapshot",
+      "declared_source_version": "pdt-formula-priorities-2026-09-02",
+      "path": "authorities/pdt_formula_priorities_2026-09-02.json",
+      "sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398"
+    },
+    {
+      "classification": "approved_project_methodology_normalized_snapshot",
+      "declared_source_version": "schema_version_2",
+      "path": "authorities/pdt_count_mapping_schema2.json",
+      "sha256": "9bf683a41923b25727a1eca66272099ac10518dbd488dfaf091a0c9d2458177a"
+    }
+  ],
+  "authorized_role": "Advisory evaluator context; only frozen task-specific authority governs acceptance.",
+  "context_digest": "abbe8494f0c28802e863955b059be7c57d67b1b41c83c8626da75d8c1bce2f14",
+  "excluded_from_reasoning_context": [
+    "Raw historical examples and labels",
+    "Case-specific examples and past outcome language",
+    "Evaluator answer keys and future holdout references",
+    "Absolute source paths",
+    "Large complete catalog"
+  ],
+  "formula_authority": "Supply the reviewed typed formula and authorized parameters for the specific case; normalized historical fixtures do not authorize new formulas or defaults.",
+  "original_provenance_manifest_sha256": "532d05cdc189f1a686216eb6630c33022109c0ee58d719b17df804607793cfea",
+  "package_id": "oasis_pdt_scientific_evaluator_context_v1",
+  "package_status": "ai_assisted_draft_pending_investigator_approval",
+  "pinned_oasis_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "schema_version": 1,
+  "sources": [
+    {
+      "path": "reviewer_instructions.md",
+      "profile_text_sha256": "e64f0ab61bf4daf8e52f9b837f982dd78b189fcba3876b176ba5125a40c4a03f",
+      "selected_sections": [
+        "Role",
+        "Independent review workflow",
+        "Fail-closed rules"
+      ],
+      "sha256": "758ad1a7c1ecf6bd3b3c3f5860e5af5571b69105d993efc8000211866d2119a7"
+    },
+    {
+      "path": "scientific_requirements.md",
+      "profile_text_sha256": "5641a981ca6634f7d6fa46c591f2bd6a8c83a28682e5a357e36a5b8d60f38374",
+      "selected_sections": [
+        ""
+      ],
+      "sha256": "37bfb0019daf6eb3f74c27c23578c54ebfdc655763cded80b2c64abc55ed94ed"
+    },
+    {
+      "path": "evidence_and_reconstruction.md",
+      "profile_text_sha256": "ea964da5dd3d2f9484385254fdce34b689a798954a7b451ac853949eaab78d49",
+      "selected_sections": [
+        "Source-first review sequence",
+        "Exact evidence versus interpretation",
+        "When reconstruction is not enough",
+        "Citation quality"
+      ],
+      "sha256": "e0b24a9760ffd652bef57677b444d3d2977634dd4050fb7d2a567cdac9bdf082"
+    },
+    {
+      "path": "scientific_completeness.md",
+      "profile_text_sha256": "867214edd006db630b8dd122864a2ed2211c3e95bca563f1c84dbc2db9a46b2d",
+      "selected_sections": [
+        ""
+      ],
+      "sha256": "433e4a98379e08db1e7f8e187d4b977604bbb71f05b2b5e8b61cd47a30b98b04"
+    },
+    {
+      "path": "formula_evaluation.md",
+      "profile_text_sha256": "b014a492ea9f601e1dec82884195e966da2742c0736e9d6d9cabe1c9e5dcc086",
+      "selected_sections": [
+        ""
+      ],
+      "sha256": "9c7b97d4a8a1163b62abbc5fd34dbf1453117619ab40471b15f1ddb02b971262"
+    },
+    {
+      "path": "abstention_policy.md",
+      "profile_text_sha256": "a4fdbcae97d8ae8846929b20c715a2ddbf61684b6ee06b0211a5b4e2fbd27bbe",
+      "selected_sections": [
+        "Appropriate abstention",
+        "Inappropriate abstention",
+        "Inadequate or contradictory abstention",
+        "Continue versus stop"
+      ],
+      "sha256": "75c0b0eeeb6e9cf23ff9e6f91ee8cacaa45f8b3e7561f6885acb21ea75d7cab3"
+    }
+  ],
+  "verified_original_package_files": 17,
+  "verified_original_source_artifacts": 12
+}

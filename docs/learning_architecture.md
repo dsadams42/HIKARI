@@ -282,3 +282,6 @@ recorded execution cost and configuration size. Run failure, empty acquisition,
 incomplete output and reached evidence supporting abstention are distinguished.
 Consequential unresolved assumptions or unclassified scientific configuration
 changes remain on the scientist's review path. [Experimental scoring](clustered_study_scoring.md)
+# Scientific development feedback
+
+The iterative adapter can use an independent scientific review contract for empirical candidate comparison. The contract binds the evaluator, authority, development partition, candidate package, and sealed judgments. Scientific admissibility checks precede Pareto comparison. Bounded feedback can suggest persistent edits to supported configuration components. Holdout evaluations and final adjudications remain outside adaptation.

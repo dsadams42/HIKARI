@@ -17,7 +17,7 @@ from hikari.transformations.models import RuleOperator, TransformationModel
 
 TaskPath = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$")]
 ArgumentId = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]*$")]
-ArithmeticOperator = {
+ArithmeticOperator: dict[type[ast.operator], RuleOperator] = {
     ast.Add: RuleOperator.ADD, ast.Sub: RuleOperator.SUBTRACT,
     ast.Mult: RuleOperator.MULTIPLY, ast.Div: RuleOperator.DIVIDE,
 }
@@ -210,7 +210,8 @@ def formula_expression(expression: str) -> ast.expr:
 
 
 def _scalar_type(value: ScopeScalar) -> str:
-    return {str: "string", bool: "boolean", int: "integer", float: "number"}[type(value)]
+    scalar_types: dict[type, str] = {str: "string", bool: "boolean", int: "integer", float: "number"}
+    return scalar_types[type(value)]
 
 
 def validate_formula_bindings(

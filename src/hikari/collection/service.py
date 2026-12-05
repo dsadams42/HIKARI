@@ -507,11 +507,13 @@ class CollectionCoordinator:
             working.persist_revalidation()
             working_state = working.snapshot()
             if workflow is not None:
-                for operation_id in ("evidence-synthesis", "deterministic-transformation"):
+                for operation_id in ("coverage-assessment", "scientific-validation",
+                                     "evidence-synthesis", "deterministic-transformation"):
                     operation = workflow.operations.get(operation_id)
                     if operation is not None and operation.output is not None:
                         working_state = working_state.model_copy(update={
                             "rule_abstentions": tuple(operation.output.get("rule_abstentions", ())),
+                            "rule_diagnostics": tuple(operation.output.get("rule_diagnostics", ())),
                         })
                         break
             prior_table = current.rounds[-1].search_table if current.rounds else None
@@ -760,9 +762,9 @@ class CollectionCoordinator:
             objective = objective.model_copy(update={"expand_entity_discovery": True, "entity_target": None})
             return self._redirect_retrieval_intent(objective, None)
         table = run.rounds[-1].search_table if run.rounds else None
-        if not gaps or gaps[0].entity_id is None:
+        gap = gaps[0] if gaps else None
+        if gap is None or gap.entity_id is None:
             return objective
-        gap = gaps[0]
         label = base.reviewed_entity_labels.get(gap.entity_id)
         if table is None:
             if label is None:

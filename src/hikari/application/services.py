@@ -116,7 +116,9 @@ from hikari.transformations.formula_models import (
     OBSERVATION_SOURCES, ArgumentSource, non_acquirable_formula_fields,
 )
 from hikari.transformations.formulas import execute_formula
-from hikari.transformations.models import DeclarativeRule, ordered_scientific_rules
+from hikari.transformations.models import (
+    DeclarativeRule, RequirementState, RuleExecutionResult, RuleRequirementIssue, ordered_scientific_rules,
+)
 from hikari.validation.deterministic import DeterministicObservationValidator, applicability_errors
 from hikari.validation.evidence import evidence_shortfall
 from hikari.validation.models import ScientificValidationPolicy, ValidationDisposition
@@ -1587,6 +1589,7 @@ class ResearchApplication:
             identifier: self.repository.get_observation(identifier)
             for identifier in state["observation_ids"]
         }
+        source_observations = observations.copy()
         produced: list[Observation] = []
         derivations = []
         rule_abstentions: list[dict[str, Any]] = state["rule_abstentions"]
@@ -1594,6 +1597,7 @@ class ResearchApplication:
         policy = resources.package.validation_policy
         engine = ScientificRuleEngine()
         scope = resources.collection_scope
+        collection_conflicts: set[str] = set()
         current_ids = set(observations)
         known_derivations: set[tuple[str, tuple[str, ...]]] = set()
         if scope is not None:
@@ -1616,6 +1620,11 @@ class ResearchApplication:
                 package_digest=scope.package_digest, current_observations=tuple(candidates),
             )
             observations = dict(working.eligible)
+            source_observations = {**working.observations, **source_observations}
+            collection_conflicts = {
+                identifier for relation in working.relationships if relation.kind == "conflict"
+                for identifier in (relation.earlier_id, relation.later_id)
+            }
             known_derivations = {
                 (derivation.rule_id, derivation.input_observation_ids)
                 for identifier in working.observations
@@ -1702,43 +1711,83 @@ class ResearchApplication:
         if formula_pairs:
             validator = DeterministicObservationValidator()
             active_policy = policy or ScientificValidationPolicy(policy_id="formula-scope", version="1.0.0")
-            blocked = set(resolution_issues)
             parameters = context.workflow.task.parameters
             evidence_attributes = {
                 choice.selector for _, binding in formula_pairs for choice in binding.arguments
                 if choice.source in OBSERVATION_SOURCES
             }
-            for item in observations.values():
+            observation_issues = {}
+            for item in {**source_observations, **observations}.values():
                 if item.attribute_id not in evidence_attributes or item.value is None:
+                    continue
+                if item.observation_id in collection_conflicts:
+                    observation_issues[item.observation_id] = RuleRequirementIssue(
+                        state=RequirementState.CONFLICTING, observation_ids=(item.observation_id,),
+                        reason="The observation conflicts with a measured value for the same scientific scope.",
+                    )
+                    continue
+                if item.observation_id in resolution_issues:
+                    decision = state["entity_resolution"].get(item.entity_id, {})
+                    unresolved_entity = decision.get("status") not in (None, ResolutionStatus.MATCHED.value)
+                    observation_issues[item.observation_id] = RuleRequirementIssue(
+                        state=RequirementState.EXTRACTED_NOT_ASSEMBLED, observation_ids=(item.observation_id,),
+                        reason=("A source observation exists, but the entity resolver did not establish compatible identity."
+                                if unresolved_entity else "The source observation has an unresolved identity or spatial review requirement."),
+                    )
                     continue
                 fragments, artifacts = self._supporting_evidence(resources, item)
                 cited = set(item.evidence_fragment_ids)
                 fragments = tuple(fragment for fragment in fragments if fragment.fragment_id in cited)
-                if (not validator.validate(item, active_policy, fragments, task_parameters=parameters,
-                                           source_artifacts=artifacts).valid
-                        or evidence_shortfall(active_policy, fragments, artifacts) is not None):
-                    blocked.add(item.observation_id)
+                technical = validator.validate(item, active_policy, fragments, task_parameters=parameters,
+                                               source_artifacts=artifacts)
+                shortfall = evidence_shortfall(active_policy, fragments, artifacts)
+                if not technical.valid or shortfall is not None:
+                    observation_issues[item.observation_id] = RuleRequirementIssue(
+                        state=RequirementState.EXTRACTED_NOT_ASSEMBLED, observation_ids=(item.observation_id,),
+                        reason=(" ".join(technical.errors) if not technical.valid
+                                else "The retained observation does not meet the required evidence threshold."),
+                    )
+                elif item.observation_id not in observations:
+                    validations = self.repository.validations_for(item.observation_id)
+                    if validations and validations[-1].details.get("semantic_validation_deferred_reason"):
+                        observation_issues[item.observation_id] = RuleRequirementIssue(
+                            state=RequirementState.DEFERRED, observation_ids=(item.observation_id,),
+                            reason="The retained observation still needs semantic validation deferred by the reasoning budget.",
+                        )
+                    elif validations and validations[-1].scientific_outcome in (
+                        ValidationDisposition.UNSUPPORTED.value, ValidationDisposition.INSUFFICIENT_EVIDENCE.value,
+                    ):
+                        observation_issues[item.observation_id] = RuleRequirementIssue(
+                            state=RequirementState.EXTRACTED_NOT_ASSEMBLED, observation_ids=(item.observation_id,),
+                            reason="The retained observation did not establish the scientific support needed by this argument.",
+                        )
             formula_derivations = {item.output_observation_id: item for item in derivations}
-            for identifier in observations:
+            for identifier in set(observations) | set(source_observations):
                 if identifier not in formula_derivations:
                     previous = self.repository.derivation_for_output(identifier)
                     if previous is not None:
                         formula_derivations[identifier] = previous
+            diagnostic_observations = tuple(item for identifier, item in source_observations.items()
+                                            if identifier not in observations)
             for formula, binding in formula_pairs:
                 if not formula.applies(parameters):
-                    rule_abstentions.append({
-                        "rule_id": binding.rule_id, "reasons": ["Scientific formula applicability requirements are unmet."],
-                    })
+                    self._record_formula_status(state, binding.rule_id, formula.output.attribute_id, None, (
+                        RuleRequirementIssue(state=RequirementState.INAPPLICABLE,
+                                             reason="Scientific formula applicability requirements are unmet."),
+                    ))
                     continue
                 attributes = {choice.selector for choice in binding.arguments if choice.source in OBSERVATION_SOURCES}
-                entities = sorted({item.entity_id for item in observations.values() if item.attribute_id in attributes})
+                current_candidates = {**source_observations, **observations}
+                entities = sorted({item.entity_id for item in current_candidates.values() if item.attribute_id in attributes})
                 if not entities:
-                    rule_abstentions.append({
-                        "rule_id": binding.rule_id, "reasons": ["Required formula observation arguments are absent."],
-                        "missing_dependency_ids": [
-                            choice.argument_id for choice in binding.arguments if choice.source in OBSERVATION_SOURCES
-                        ],
-                    })
+                    outcome = execute_formula(
+                        formula, binding, (), entity_id="unresolved-entity", output_observation_id="unbound-output",
+                        parameters=parameters, derivations=formula_derivations, engine=engine,
+                    )
+                    self._record_formula_status(
+                        state, binding.rule_id, formula.output.attribute_id, None, outcome.requirement_issues, outcome,
+                        fixed=scope is None,
+                    )
                 for entity_id in entities:
                     output_id = self._rule_output_id(context.run_id, binding.rule_id, entity_id=entity_id, multiple=True)
                     if output_id in observations:
@@ -1746,17 +1795,18 @@ class ResearchApplication:
                     outcome = execute_formula(
                         formula, binding, tuple(observations.values()), entity_id=entity_id,
                         output_observation_id=output_id, parameters=parameters, derivations=formula_derivations,
-                        ineligible_observation_ids=frozenset(blocked), engine=engine,
+                        diagnostic_observations=diagnostic_observations,
+                        observation_issues=observation_issues, engine=engine,
                     )
                     if outcome.output_observation is None or outcome.derivation is None:
-                        rule_abstentions.append({
-                            "rule_id": binding.rule_id, "entity_id": entity_id, "reasons": list(outcome.warnings),
-                            "missing_dependency_ids": list(outcome.missing_dependency_ids),
-                        })
+                        self._record_formula_status(
+                            state, binding.rule_id, formula.output.attribute_id, entity_id,
+                            outcome.requirement_issues, outcome, fixed=scope is None,
+                        )
                         continue
-                    inputs = outcome.derivation.input_observation_ids
-                    signature = (binding.rule_id, inputs)
-                    if signature in known_derivations or scope is not None and not current_ids.intersection(inputs):
+                    input_ids = outcome.derivation.input_observation_ids
+                    signature = (binding.rule_id, input_ids)
+                    if signature in known_derivations or scope is not None and not current_ids.intersection(input_ids):
                         continue
                     produced.append(outcome.output_observation)
                     derivations.append(outcome.derivation)
@@ -1764,6 +1814,11 @@ class ResearchApplication:
                     current_ids.add(output_id)
                     observations[output_id] = outcome.output_observation
                     formula_derivations[output_id] = outcome.derivation
+                    self._record_formula_status(state, binding.rule_id, formula.output.attribute_id, entity_id, (
+                        RuleRequirementIssue(state=RequirementState.AWAITING_VALIDATION,
+                            reason="The deterministic result was assembled with lineage and awaits scientific validation.",
+                            observation_ids=(output_id,)),
+                    ), outcome)
         if produced:
             record_context = self._record_context(
                 context, origin=RecordOrigin.COMPUTED
@@ -1783,6 +1838,32 @@ class ResearchApplication:
         state["derivation_ids"].extend(item.derivation_id for item in derivations)
         state["resolution_issue_ids"] = sorted(resolution_issues)
         return OperationResult.completed(state)
+
+    @staticmethod
+    def _record_formula_status(
+        state: dict[str, Any], rule_id: str, attribute: str, entity_id: str | None,
+        issues: tuple[RuleRequirementIssue, ...], outcome: RuleExecutionResult | None = None, *, fixed: bool = False,
+    ) -> None:
+        if fixed:
+            issues = tuple(item.model_copy(update={"state": RequirementState.ACQUISITION_SHORTFALL})
+                           if item.state is RequirementState.MISSING_ACQUIRABLE else item for item in issues)
+        identity = {"rule_id": rule_id, "attribute_id": attribute, **({"entity_id": entity_id} if entity_id else {})}
+        derived = outcome.output_observation if outcome and outcome.applied else None
+        if derived is not None:
+            identity["derived_observation_id"] = derived.observation_id
+        statuses = [item.model_dump(mode="json") | {"disposition": item.disposition} for item in issues]
+        if statuses:
+            state["rule_diagnostics"].append({**identity, "requirements": statuses})
+        withholding = [item for item in issues if item.disposition in {"scientific_abstention", "authority_withholding"}]
+        if withholding:
+            withheld_arguments = {item.argument_id for item in withholding}
+            state["rule_abstentions"].append({
+                **identity, "reasons": [item.reason for item in withholding],
+                "missing_dependency_ids": [name for name in (outcome.missing_dependency_ids if outcome else ())
+                                           if name in withheld_arguments],
+                "requirements": [item.model_dump(mode="json") | {"disposition": item.disposition}
+                                 for item in withholding],
+            })
 
     @staticmethod
     def _collection_entity_identity(
@@ -2032,6 +2113,7 @@ class ResearchApplication:
         ))
         fallback_service = ScientificValidationService()
         dispositions: dict[str, str] = {}
+        requirement_states: dict[str, str] = {}
         formula_rule_ids = {binding.rule_id for binding in resources.package.formula_bindings}
         semantic_budget = (
             context.operation.budget.max_reasoning_calls
@@ -2049,6 +2131,9 @@ class ResearchApplication:
             if existing is not None:
                 state["validation_ids"].append(validation_id)
                 dispositions[identifier] = existing.scientific_outcome
+                recorded_state = existing.details.get("scientific_requirement_state")
+                if isinstance(recorded_state, str):
+                    requirement_states[identifier] = recorded_state
                 continue
             unvalidated_inputs = []
             derivation = self.repository.derivation_for_output(identifier) if (
@@ -2078,6 +2163,7 @@ class ResearchApplication:
             details = result.model_dump(mode="json")
             if budget_deferred and result.scientific.disposition is ValidationDisposition.REQUIRES_HUMAN_REVIEW:
                 details["semantic_validation_deferred_reason"] = "reasoning_budget_exhausted"
+                details["scientific_requirement_state"] = RequirementState.DEFERRED.value
                 details["scientific"]["reasons"] = [
                     "Required semantic validation was deferred because the reasoning call budget was exhausted."
                 ]
@@ -2113,6 +2199,22 @@ class ResearchApplication:
                 and (resolution_requires_review or multilingual_requires_review)
             ):
                 scientific_outcome = ValidationDisposition.REQUIRES_HUMAN_REVIEW.value
+            if "scientific_requirement_state" not in details:
+                if scientific_outcome == ValidationDisposition.CONFLICTING_EVIDENCE.value:
+                    requirement_state = RequirementState.CONFLICTING
+                elif scientific_outcome == ValidationDisposition.SUPPORTED_DRAFT.value and observation.value is not None:
+                    requirement_state = RequirementState.AVAILABLE
+                elif scientific_outcome in (ValidationDisposition.INSUFFICIENT_EVIDENCE.value,
+                                            ValidationDisposition.REQUIRES_ADDITIONAL_ACQUISITION.value) or observation.value is None:
+                    requirement_state = (RequirementState.MISSING_ACQUIRABLE if resources.collection_scope
+                                         else RequirementState.ACQUISITION_SHORTFALL)
+                elif scientific_outcome in (ValidationDisposition.REJECTED_TECHNICAL.value,
+                                            ValidationDisposition.UNSUPPORTED.value):
+                    requirement_state = RequirementState.EXTRACTED_NOT_ASSEMBLED
+                else:
+                    requirement_state = RequirementState.AWAITING_VALIDATION
+                details["scientific_requirement_state"] = requirement_state.value
+            requirement_states[identifier] = details["scientific_requirement_state"]
             self.repository.add_validation(
                 ValidationRecord(
                     validation_id=validation_id,
@@ -2126,6 +2228,20 @@ class ResearchApplication:
             dispositions[identifier] = scientific_outcome
             semantic_calls += int(result.scientific.semantic_backend_used)
         state["validation_dispositions"] = dispositions
+        diagnostics = []
+        for diagnostic in state["rule_diagnostics"]:
+            derived_id = diagnostic.get("derived_observation_id")
+            if not isinstance(derived_id, str) or derived_id not in requirement_states:
+                diagnostics.append(diagnostic)
+                continue
+            issue = RuleRequirementIssue(
+                state=RequirementState(requirement_states[derived_id]), observation_ids=(derived_id,),
+                reason="The persisted deterministic result has a scientific validation record.",
+            )
+            diagnostics.append(diagnostic | {
+                "requirements": [issue.model_dump(mode="json") | {"disposition": issue.disposition}],
+            })
+        state["rule_diagnostics"] = diagnostics
         return OperationResult.completed(state, reasoning_calls=semantic_calls)
 
     def _supporting_evidence(
@@ -2339,7 +2455,17 @@ class ResearchApplication:
     ) -> OperationResult:
         state = self._input_state(inputs)
         resources = self._resources(context.run_id)
-        objective = resources.package.coverage_for_task(context.workflow.task.parameters)
+        package = resources.package
+        parameters = context.workflow.task.parameters
+        bound = {formula.output.attribute_id for formula, _ in package.ordered_formula_bindings() if formula.applies(parameters)}
+        for formula in package.applicable_scientific_formulas(parameters):
+            if formula.output.attribute_id not in bound:
+                self._record_formula_status(
+                    state, formula.formula_id, formula.output.attribute_id, None,
+                    (RuleRequirementIssue(state=RequirementState.UNBOUND,
+                        reason="The task calls for this authoritative formula output, but no applicable rule is bound."),),
+                )
+        objective = package.coverage_for_task(parameters)
         if objective is None:
             return OperationResult.completed(state)
         spatial_report_payload = state.get("spatial_coverage_report")
@@ -2431,6 +2557,7 @@ class ResearchApplication:
             "observation_ids": [item.observation_id for item in observations],
             "derivation_ids": [],
             "rule_abstentions": [],
+            "rule_diagnostics": [],
             "observation_id_aliases": {},
             "resolution_ids": [],
             "resolution_issue_ids": [],
@@ -2459,6 +2586,7 @@ class ResearchApplication:
             "observation_ids": list(value.get("observation_ids", [])),
             "derivation_ids": list(value.get("derivation_ids", [])),
             "rule_abstentions": list(value.get("rule_abstentions", [])),
+            "rule_diagnostics": list(value.get("rule_diagnostics", [])),
             "observation_id_aliases": dict(
                 value.get("observation_id_aliases", {})
             ),

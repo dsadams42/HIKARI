@@ -1,0 +1,42 @@
+{
+  "actual_model_rounds": {
+    "initial": {
+      "actual_calls": 15,
+      "actual_cases": 7,
+      "assessment_sha256": {
+        "measurement": "997e81681e8b7c4f1a0815109aa27aaafad7a3d52625e0d703c603f90ad2cb8f",
+        "methods": "f4a8d5485d524e879b3b24f7534da90f2d7f67b785f9351b29ad6519de38f87b",
+        "negative": "be832dc6fd3d619bc99a45d2bb7d41a61b384b58fbf0b6ccd4db6d0923c00ee1"
+      },
+      "exact_case_agreements": 2,
+      "reported_input_tokens": 312704,
+      "reported_output_tokens": 6061
+    },
+    "v1.1": {
+      "actual_calls": 11,
+      "actual_cases": 5,
+      "assessment_sha256": {
+        "v1.1-measurement": "913f4f20af2dc63fdedb1e8bc4d39ce8a8b3af624e035016b9c1fc42ab395809",
+        "v1.1-methods": "68f80c12cafc6a22f5d12ba9cfb61419e01c8d256a7cefa2a6222b85ca384a9f"
+      },
+      "exact_case_agreements": 4,
+      "reported_input_tokens": 232589,
+      "reported_output_tokens": 5150
+    }
+  },
+  "comparability": "The two rounds used amended calibration inputs and cannot isolate model improvement.",
+  "deterministic_replay": {
+    "actual_judgment_seal": "98ac246d0cb63c248dc74b491a00a891139a786f12b6f2d4bb56f531af42eea9",
+    "actual_reconstruction_seal": "2c0540574edfcca78d624c3e43a4a66d64e331b86c795ee33b8af5ac0a1a44e8",
+    "before": "rejected",
+    "case_id": "calibration-lower-bound",
+    "new_model_calls": 0,
+    "replayed_evidence_support": "supports_partial",
+    "replayed_record_disposition": "partial_scientifically_useful"
+  },
+  "fresh_human_agreement": null,
+  "fresh_oasis_qaqc_agreement": null,
+  "reviewer_context_sha256": "abbe8494f0c28802e863955b059be7c57d67b1b41c83c8626da75d8c1bce2f14",
+  "same_reconstruction_presentation_agreement": true,
+  "same_version_repeatability": null
+}

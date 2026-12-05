@@ -2,6 +2,15 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Evaluation-driven induction
+
+- [x] Diagnose Experiment 002 formula abstention from archived traces and separate authority withholding from evidence, validation, and computational states.
+- [x] Add independent sealed reconstruction, structured scientific judgment, and development-only diagnostic feedback.
+- [x] Integrate the empirical admissibility and candidate policy into iterative adaptation.
+- [ ] Complete the paired Experiment 003 fixed-evidence comparison and deliver blinded test products for independent scientific review.
+
+[Experiment 003 protocol](benchmarks/phase_ix/experiment_003/README.md)
+
 ## Phase IV prospective multi-project adaptation
 
 - [x] Verify the Phase III checkpoint and capture the unmodified displacement intake before engineering.

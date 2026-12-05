@@ -1,0 +1,92 @@
+{
+  "audit_basis": "read-only inspection of selected candidate receipts, fixed workflows, extraction and validation records, live publisher receipts and retained SQLite resolution records",
+  "bounded_replay_caveat": "The argument-level counterfactual bypassed only application eligibility in memory on the retained fixed draft. It demonstrates arithmetic compatibility, never a production result or scientific acceptance.",
+  "cases": [
+    {
+      "all_analyst_inputs_in_task": 5,
+      "applicable": 5,
+      "calculation_operation_invoked": 5,
+      "canonical_date_populated": 5,
+      "case": "oasis-p7-e002-b01",
+      "cause": "Canonical identity gate. Five offline argument checks returned a numeric value when isolated from that gate. This diagnostic does not validate identity, confirm an observation, or replace a scientific run.",
+      "derived_observations_persisted": 0,
+      "hikari_scheduled": 6,
+      "inventory_drafts": 5,
+      "runtime_captures": 5,
+      "unresolved_identity": 5
+    },
+    {
+      "all_analyst_inputs_in_task": 5,
+      "applicable": 5,
+      "calculation_operation_invoked": 5,
+      "canonical_date_populated": 0,
+      "case": "oasis-p7-e002-b02",
+      "cause": "Canonical identity and missing structured effective date. The opening event text was not a canonical effective date. Omitting the identity gate alone did not permit any calculation.",
+      "derived_observations_persisted": 0,
+      "hikari_scheduled": 6,
+      "inventory_drafts": 5,
+      "runtime_captures": 5,
+      "unresolved_identity": 5
+    },
+    {
+      "all_analyst_inputs_in_task": 0,
+      "applicable": 5,
+      "calculation_operation_invoked": 5,
+      "canonical_date_populated": 4,
+      "case": "oasis-p7-e002-b03",
+      "cause": "The analyst deliberately withheld the occupancy fraction. Withholding the estimate is justified. The independent identity requirement and one absent structured date did not make the five inventory drafts disappear or prove that their reported values conflict.",
+      "derived_observations_persisted": 0,
+      "hikari_scheduled": 6,
+      "inventory_drafts": 5,
+      "runtime_captures": 5,
+      "unresolved_identity": 5
+    },
+    {
+      "applicable": 6,
+      "calculation_operation_invoked": 6,
+      "case": "oasis-p7-e002-b04",
+      "cause": "A plan for a property did not supply operating inventory. Supported planned context does not satisfy the operating-inventory requirement.",
+      "derived_observations_persisted": 0,
+      "hikari_scheduled": 6,
+      "inventory_drafts": 0,
+      "runtime_captures": 6
+    },
+    {
+      "acquisition_failed_before_extraction": 4,
+      "actual_acquisition_runs": 7,
+      "canonical_date_populated": 3,
+      "case": "oasis-p7-e002-l03",
+      "cause": "Four acquisition runs exceeded the publisher-byte budget. All three productive runs stored the July 15 inventory and an identity NO_MATCH record. Collection operand filtering excluded those unresolved observations before formula binding, which reported absence.",
+      "derived_observations_persisted": 0,
+      "hikari_scheduled": 9,
+      "runtime_captures_with_inventory": 3,
+      "unresolved_identity": 3
+    }
+  ],
+  "experiment": "oasis-experiment-002",
+  "frozen_protocol_sha256": "47894beee95a1bb9e3b4a618b44f1d165d9b9c199c4704a69e7d468926445162",
+  "independent_scientific_status": "AI-assisted external review pending human adjudication. Experiment 002 dispositions and source snapshots were preserved.",
+  "other_notes": [
+    "No examined fixed target inventory had persisted semantic validation budget deferral. The binding eligibility failure preceded semantic validation.",
+    "The correct unit, numeric values, and analyst parameter paths were present in the recorded complete formula attempts. Archived deterministic invocation is not proof that arithmetic was reached.",
+    "No formula result or formula lineage existed to be lost in the projection.",
+    "Muenster capacity is evidence of capacity, not attendance. A valid alternate measurement does not satisfy the requested output."
+  ],
+  "phase_viii_contrast": {
+    "case": "oasis-p7-component-scenario-hamburg",
+    "complete_reasoning_calls": 6,
+    "incomplete_arm_fresh_reasoning_calls": 0,
+    "instrumentation": "Verified original publisher excerpt, model-selected catalog binding, explicit task assumptions and separately scoped public identity anchor",
+    "interpretation": "hypothetical",
+    "public_identity_reference": "benchmarks/phase_viii/oasis/conrad-public-entity-reference.json",
+    "result": 350.92,
+    "unit": "person"
+  },
+  "selected_configs_with_common_formula_binding": 13,
+  "selected_configs_with_entity_reference": 0,
+  "selected_configs_with_resolution_and_synthesis": 13,
+  "selected_configurations": 13,
+  "unresolved_authority": [
+    "Potsdam task allows scoped subgroup sum, while frozen common direct method prohibits it. Omit as a development failure target until authority is resolved."
+  ]
+}

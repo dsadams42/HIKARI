@@ -28,7 +28,9 @@ from hikari.transformations.formula_models import (
     ScientificFormula,
     formula_expression,
 )
-from hikari.transformations.models import DeclarativeRule, RuleExecutionResult, RuleOperator
+from hikari.transformations.models import (
+    DeclarativeRule, RequirementState, RuleExecutionResult, RuleOperator, RuleRequirementIssue,
+)
 
 
 FORMULA_BINDING_GUIDANCE = (
@@ -102,15 +104,21 @@ def execute_formula(
     formula: ScientificFormula, binding: FormulaBinding, observations: tuple[Observation, ...], *,
     entity_id: str, output_observation_id: str, parameters: dict[str, Any],
     derivations: dict[str, Derivation], ineligible_observation_ids: frozenset[str] = frozenset(),
+    diagnostic_observations: tuple[Observation, ...] = (),
+    observation_issues: dict[str, RuleRequirementIssue] | None = None,
     engine: ScientificRuleEngine | None = None,
 ) -> RuleExecutionResult:
     """Bind one entity's arguments. Failed binding returns a reason and preserves inputs."""
-    def abstain(reasons: list[str], missing: list[str] | None = None) -> RuleExecutionResult:
-        return RuleExecutionResult(rule_id=binding.rule_id, applied=False, warnings=tuple(reasons),
-                                   missing_dependency_ids=tuple(missing or ()))
+    def abstain(issues: list[RuleRequirementIssue], missing: list[str] | None = None) -> RuleExecutionResult:
+        return RuleExecutionResult(
+            rule_id=binding.rule_id, applied=False, warnings=tuple(item.reason for item in issues),
+            missing_dependency_ids=tuple(missing or ()), requirement_issues=tuple(issues),
+        )
 
     if not formula.applies(parameters):
-        return abstain(["Scientific formula applicability requirements are unmet."])
+        return abstain([RuleRequirementIssue(
+            state=RequirementState.INAPPLICABLE, reason="Scientific formula applicability requirements are unmet.",
+        )])
     engine = engine or _formula_rule_engine()
     choices = {choice.argument_id: choice for choice in binding.arguments}
     values: dict[str, Observation] = {}
@@ -118,7 +126,7 @@ def execute_formula(
     anchors: list[Observation] = []
     assumptions = []
     missing = []
-    failures = []
+    issues = []
     qualifications = {}
     for argument in formula.arguments:
         name = argument.argument_id
@@ -126,17 +134,31 @@ def execute_formula(
         if choice is None:
             if argument.required:
                 missing.append(name)
+                issues.append(RuleRequirementIssue(
+                    state=RequirementState.UNBOUND, argument_id=name,
+                    reason=f"Required formula argument {name} has no authorized binding.",
+                ))
             continue
         try:
             lineage, observation = _bind_argument(
                 engine, argument, choice, observations, parameters, entity_id, derivations, ineligible_observation_ids,
+                diagnostic_observations, observation_issues or {},
             )
-        except ValueError as exc:
-            failures.append(str(exc))
+        except _ArgumentRequirementError as exc:
+            issues.append(exc.issue)
             continue
         if lineage is None:
             if argument.required:
                 missing.append(name)
+                if choice.source in OBSERVATION_SOURCES:
+                    state = RequirementState.MISSING_ACQUIRABLE if argument.search_eligible else RequirementState.EXTRACTED_NOT_ASSEMBLED
+                    if choice.source is ArgumentSource.DETERMINISTIC_DERIVATION:
+                        state = RequirementState.EXTRACTED_NOT_ASSEMBLED
+                    reason = f"No compatible observation is available for required argument {name}."
+                else:
+                    state = RequirementState.MISSING_AUTHORITY
+                    reason = f"Required formula argument {name} needs an authorized value."
+                issues.append(RuleRequirementIssue(state=state, argument_id=name, reason=reason))
             continue
         arguments[name] = lineage
         values[name] = Observation(observation_id=name, entity_id=entity_id, attribute_id=name,
@@ -148,10 +170,13 @@ def execute_formula(
                 qualifications[name] = qualification
         elif choice.source in APPROVED_SOURCES or choice.source is ArgumentSource.ANALYST_ASSUMPTION:
             assumptions.append(f"{name}: {choice.source.value} ({lineage['authority']})")
-    if missing or failures:
-        return abstain(failures, missing)
+    if issues:
+        return abstain(issues, missing)
     if not anchors:
-        return abstain(["Scientific calculation has no applicable observation anchor."])
+        return abstain([RuleRequirementIssue(
+            state=RequirementState.EXTRACTED_NOT_ASSEMBLED,
+            reason="Scientific calculation has no applicable observation anchor.",
+        )])
     scope_errors = []
     for name in formula.matching_observation_fields:
         scopes = [value_at_path(item.model_dump(), name) for item in anchors]
@@ -164,16 +189,27 @@ def execute_formula(
         if explicit_periods and any(not scope_values_match(explicit_periods[0], scope) for scope in explicit_periods[1:]):
             scope_errors.append(f"Scientific formula observation reporting periods conflict ({name}).")
     if scope_errors:
-        return abstain(scope_errors)
+        return abstain([RuleRequirementIssue(
+            state=RequirementState.INAPPLICABLE, reason=reason,
+            observation_ids=tuple(item.observation_id for item in anchors),
+        ) for reason in scope_errors])
     if qualifications and formula.qualification_policy == "abstain":
-        return abstain(["Qualified scientific inputs require review before applying this formula."])
+        return abstain([RuleRequirementIssue(
+            state=RequirementState.AWAITING_VALIDATION,
+            reason="Qualified scientific inputs require review before applying this formula.",
+            observation_ids=tuple(item.observation_id for item in anchors),
+        )])
     try:
         value = _calculate_expression(engine, formula_expression(formula.expression), values, formula.output.unit,
                                       binding.rule_id)
     except (RuleExecutionError, ArithmeticError, PintError, ValueError) as exc:
-        return abstain([f"Scientific formula calculation abstained: {exc}"])
+        return abstain([RuleRequirementIssue(
+            state=RequirementState.TECHNICAL_FAILURE, reason=f"Scientific formula calculation failed: {exc}",
+        )])
     if not math.isfinite(value):
-        return abstain(["Scientific formula result is non-finite."])
+        return abstain([RuleRequirementIssue(
+            state=RequirementState.TECHNICAL_FAILURE, reason="Scientific formula result is non-finite.",
+        )])
 
     evidence = tuple(dict.fromkeys(fragment for item in anchors for fragment in item.evidence_fragment_ids))
     uncertainty = (
@@ -214,43 +250,80 @@ def execute_formula(
     return RuleExecutionResult(rule_id=binding.rule_id, applied=True, output_observation=output, derivation=derivation)
 
 
+class _ArgumentRequirementError(ValueError):
+    def __init__(self, issue: RuleRequirementIssue) -> None:
+        self.issue = issue
+        super().__init__(issue.reason)
+
+
 def _bind_argument(
     engine: ScientificRuleEngine, argument: FormulaArgument, choice: FormulaArgumentBinding,
     observations: tuple[Observation, ...], parameters: dict[str, Any], entity_id: str,
     derivations: dict[str, Derivation], ineligible: frozenset[str],
+    diagnostic_observations: tuple[Observation, ...],
+    observation_issues: dict[str, RuleRequirementIssue],
 ) -> tuple[dict[str, Any] | None, Observation | None]:
     name = argument.argument_id
+
+    def fail(state: RequirementState, detail: str, *records: Observation) -> _ArgumentRequirementError:
+        return _ArgumentRequirementError(RuleRequirementIssue(
+            state=state, argument_id=name, reason=f"Scientific formula argument {name} {detail}.",
+            observation_ids=tuple(item.observation_id for item in records),
+        ))
+
     if choice.source not in argument.allowed_sources:
-        raise ValueError(f"Scientific formula argument {name} selects a source outside its authority.")
+        raise fail(RequirementState.MISSING_AUTHORITY, "selects a source outside its authority")
     if choice.source not in OBSERVATION_SOURCES | APPROVED_SOURCES and choice.selector not in argument.allowed_task_paths:
-        raise ValueError(f"Scientific formula argument {name} selects a task path outside its authority.")
+        raise fail(RequirementState.MISSING_AUTHORITY, "selects a task path outside its authority")
     observation = None
     lineage: dict[str, Any] = {"source": choice.source.value, "definition": argument.definition}
     if choice.source in OBSERVATION_SOURCES:
-        candidates = [item for item in observations if item.entity_id == entity_id and item.attribute_id == choice.selector
-                      and item.value is not None
-                      and _has_numeric_derivation(derivations.get(item.observation_id))
-                      == (choice.source is ArgumentSource.DETERMINISTIC_DERIVATION)]
+        def matching(records: tuple[Observation, ...]) -> list[Observation]:
+            return [item for item in records if item.entity_id == entity_id and item.attribute_id == choice.selector
+                    and item.value is not None
+                    and _has_numeric_derivation(derivations.get(item.observation_id))
+                    == (choice.source is ArgumentSource.DETERMINISTIC_DERIVATION)]
+
+        candidates = matching(observations)
+        diagnostic_only = not candidates
+        if diagnostic_only:
+            candidates = matching(diagnostic_observations)
         if not candidates:
             return None, None
         if len(candidates) != 1:
-            raise ValueError(f"Scientific formula argument {name} has ambiguous observation evidence.")
+            if diagnostic_only and not any(item.conflict_group for item in candidates):
+                raise fail(RequirementState.AWAITING_VALIDATION,
+                           "has observations that require review before binding", *candidates)
+            raise fail(RequirementState.CONFLICTING, "has ambiguous observation evidence", *candidates)
         observation = candidates[0]
-        if observation.conflict_group is not None or observation.observation_id in ineligible:
-            raise ValueError(f"Scientific formula argument {name} has conflicting evidence or unresolved applicability.")
+        if observation.conflict_group is not None:
+            raise fail(RequirementState.CONFLICTING, "has conflicting evidence", observation)
         if not observation.evidence_fragment_ids:
-            raise ValueError(f"Scientific formula argument {name} has no source evidence.")
+            raise fail(RequirementState.EXTRACTED_NOT_ASSEMBLED, "has no source evidence", observation)
         document = observation.model_dump(mode="json")
         for field, expected in argument.required_context.items():
             if not scope_values_match(value_at_path(document, field), expected):
-                raise ValueError(f"Scientific formula argument {name} lacks applicable {field}.")
+                state = (RequirementState.INAPPLICABLE if is_scope_value(value_at_path(document, field))
+                         else RequirementState.EXTRACTED_NOT_ASSEMBLED)
+                raise fail(state, f"lacks applicable {field}", observation)
         if argument.date_window:
             window = argument.date_window
             effective = _date(value_at_path(document, window.observation_date_field))
             start = _date(value_at_path(parameters, window.start_task_path))
             end = _date(value_at_path(parameters, window.end_task_path))
-            if effective is None or start is None or end is None or not start <= effective <= end:
-                raise ValueError(f"Scientific formula argument {name} lies outside the task reporting period or lacks an effective date.")
+            if effective is None:
+                raise fail(RequirementState.EXTRACTED_NOT_ASSEMBLED,
+                           f"lacks a source-supported effective date at {window.observation_date_field}", observation)
+            if start is None or end is None or end < start:
+                raise fail(RequirementState.MISSING_AUTHORITY, "needs a valid caller-supplied reporting period", observation)
+            if not start <= effective <= end:
+                raise fail(RequirementState.INAPPLICABLE, "lies outside the task reporting period", observation)
+        issue = observation_issues.get(observation.observation_id)
+        if issue is not None:
+            raise _ArgumentRequirementError(issue.model_copy(update={"argument_id": name}))
+        if diagnostic_only or observation.observation_id in ineligible:
+            raise fail(RequirementState.AWAITING_VALIDATION,
+                       "has a source observation awaiting validation or applicability review", observation)
         source_derivation = derivations.get(observation.observation_id)
         lineage.update(
             observation_id=observation.observation_id, attribute_id=observation.attribute_id, entity_id=entity_id,
@@ -262,7 +335,7 @@ def _bind_argument(
         value = observation.value
         unit = observation.unit
         if unit is None:
-            raise ValueError(f"Scientific formula argument {name} has no stated unit.")
+            raise fail(RequirementState.EXTRACTED_NOT_ASSEMBLED, "has no stated unit", observation)
     elif choice.source in APPROVED_SOURCES:
         approved = argument.approved_quantity
         assert approved is not None
@@ -280,13 +353,15 @@ def _bind_argument(
         unit = argument.unit
         lineage.update(task_parameter=choice.selector, authority="Explicit caller-supplied task input")
     if type(value) not in {int, float}:
-        raise ValueError(f"Scientific formula argument {name} requires a finite numeric value.")
+        raise fail(RequirementState.INAPPLICABLE, "requires a finite numeric value", *((observation,) if observation else ()))
     try:
         normalized = float(engine.units.Quantity(value, unit).to(argument.unit).magnitude)
     except (PintError, OverflowError, ValueError) as exc:
-        raise ValueError(f"Scientific formula argument {name} has an incompatible unit or value: {exc}") from exc
+        raise fail(RequirementState.INAPPLICABLE, f"has an incompatible unit or value ({exc})",
+                   *((observation,) if observation else ())) from exc
     if not math.isfinite(normalized) or not argument.permits_value(normalized):
-        raise ValueError(f"Scientific formula argument {name} is outside its allowed scientific range.")
+        raise fail(RequirementState.INAPPLICABLE, "is outside its allowed scientific range",
+                   *((observation,) if observation else ()))
     return lineage | {"value": value, "unit": unit, "normalized_value": normalized, "normalized_unit": argument.unit}, observation
 
 

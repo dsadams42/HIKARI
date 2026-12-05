@@ -201,6 +201,7 @@ def test_composed_run_records_why_semantic_validation_requires_review(tmp_path, 
     assert held.details["authoritative"] is False
     if deferred:
         assert held.details["semantic_validation_deferred_reason"] == "reasoning_budget_exhausted"
+        assert held.details["scientific_requirement_state"] == "computationally_deferred"
         assert held.details["scientific"]["semantic_backend_used"] is False
         assert "budget" in held.details["scientific"]["reasons"][0]
     else:

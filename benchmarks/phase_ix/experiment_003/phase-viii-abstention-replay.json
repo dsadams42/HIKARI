@@ -1,0 +1,79 @@
+{
+  "acquisition_requests": 0,
+  "authority": "Phase VIII public fixed-evidence hypothetical development case",
+  "derived_observations": 0,
+  "formula_abstentions": {
+    "deterministic-transformation": [
+      {
+        "attribute_id": "conditional_expected_persons",
+        "entity_id": "conrad-hamburg",
+        "missing_dependency_ids": [
+          "guestsPerRoom"
+        ],
+        "reasons": [
+          "Required formula argument guestsPerRoom needs an authorized value."
+        ],
+        "requirements": [
+          {
+            "argument_id": "guestsPerRoom",
+            "disposition": "authority_withholding",
+            "observation_ids": [],
+            "reason": "Required formula argument guestsPerRoom needs an authorized value.",
+            "state": "missing_scientific_authority"
+          }
+        ],
+        "rule_id": "formula-bbb28ce3a2763908cac3"
+      }
+    ],
+    "evidence-synthesis": [
+      {
+        "attribute_id": "conditional_expected_persons",
+        "entity_id": "conrad-hamburg",
+        "missing_dependency_ids": [
+          "guestsPerRoom"
+        ],
+        "reasons": [
+          "Required formula argument guestsPerRoom needs an authorized value."
+        ],
+        "requirements": [
+          {
+            "argument_id": "guestsPerRoom",
+            "disposition": "authority_withholding",
+            "observation_ids": [],
+            "reason": "Required formula argument guestsPerRoom needs an authorized value.",
+            "state": "missing_scientific_authority"
+          }
+        ],
+        "rule_id": "formula-bbb28ce3a2763908cac3"
+      },
+      {
+        "attribute_id": "conditional_expected_persons",
+        "entity_id": "conrad-hamburg",
+        "missing_dependency_ids": [
+          "guestsPerRoom"
+        ],
+        "reasons": [
+          "Required formula argument guestsPerRoom needs an authorized value."
+        ],
+        "requirements": [
+          {
+            "argument_id": "guestsPerRoom",
+            "disposition": "authority_withholding",
+            "observation_ids": [],
+            "reason": "Required formula argument guestsPerRoom needs an authorized value.",
+            "state": "missing_scientific_authority"
+          }
+        ],
+        "rule_id": "formula-bbb28ce3a2763908cac3"
+      }
+    ]
+  },
+  "fresh_reasoning_calls": 0,
+  "independent_scientific_acceptance": null,
+  "matched_recorded_reasoning_calls": 6,
+  "original_artifacts_preserved": true,
+  "receipt_sha256": "499d801f89724d65824c3c2e42c007efc38d94b665d429015c4e7d601ec59c2d",
+  "retained_observations": 10,
+  "verification": "captured_model_response_replay",
+  "workflow_state": "requires_human_input"
+}
