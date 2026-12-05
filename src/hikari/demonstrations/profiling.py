@@ -45,6 +45,11 @@ class ColumnProfile(ProfileModel):
     candidate_roles: tuple[str, ...] = ()
 
 
+def is_source_column(column: ColumnProfile) -> bool:
+    parts = set(column.name.lower().replace("-", "_").split("_"))
+    return "source_url" in column.candidate_roles or bool(parts & {"excerpt", "quote", "quotation", "citation"})
+
+
 class RepresentativeRecord(ProfileModel):
     row_number: int = Field(ge=1)
     values: dict[str, str]
@@ -172,7 +177,8 @@ def _candidate_roles(name: str, values: list[str], inferred: str, unique: int, r
     nonempty = [value for value in values if value.strip()]
     if (lowered == "id" or lowered.endswith("_id")) and rows > 0 and unique == rows:
         roles.append("identifier")
-    if "url" in lowered or "uri" in lowered or (
+    name_parts = re.findall(r"[A-Z]+(?=[A-Z][a-z]|[^a-zA-Z]|$)|[A-Z]?[a-z]+", name)
+    if {part.casefold() for part in name_parts} & {"url", "uri", "urls", "uris"} or (
         nonempty and all(value.startswith(("http://", "https://")) for value in nonempty)
     ):
         roles.append("source_url")

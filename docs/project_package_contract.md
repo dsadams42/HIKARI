@@ -248,6 +248,12 @@ When guided induction consumes linked historical packets, the package records
 `extensions.scientific_intent.historical_evidence_sha256`. It binds the draft to the
 reviewed packets and their readiness records for the authorized pairs. Updated
 historical evidence requires a revised draft before guided approval.
+An explicit guided episode selection records its content fingerprint, selected
+episode IDs, quantity, seed and supervision exposure in
+`extensions.scientific_intent.training_exposure`. The candidate competition
+archive stays outside the package and cannot confer approval. Its candidates
+also carry `extensions.candidate_development_inputs`, which binds the local
+development suite and replay fingerprints into the reviewed package.
 Reviewed complete-row policies can record a shared completion rule or one rule
 per demonstrated task binding. Always-required fields and alternative
 sufficient sets must use declared scientific attributes. Every rule preserves

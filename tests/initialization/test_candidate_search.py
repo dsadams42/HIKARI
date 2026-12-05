@@ -1,0 +1,271 @@
+import json
+
+import pytest
+
+from hikari.backends.base import ReasoningBackend
+from hikari.core.contracts import ReasoningResult, ReasoningStatus, ValidationReport
+from hikari.initialization import guided
+from hikari.initialization.candidate_search import run_candidate_search
+from hikari.initialization.workflow_feasibility import require_candidate_workflow_review, review_candidate_workflow
+from hikari.persistence.database import Database
+from hikari.projects.lifecycle import InvalidPackageTransition, PackageLifecycleRegistry, PackageState
+from hikari.projects.loader import package_digest
+from test_counterexample_induction import suite
+from test_reviewed_induction import FIXTURES, reviewed_case
+
+
+def install_search(monkeypatch, proposals, *, handlers=None, rewrite=None, runtime_override=None):
+    """Run the new strategy through the real guided fixture with controlled model replies."""
+    seen = []
+    package_builds = []
+
+    class FixtureBackend(ReasoningBackend):
+        def __init__(self, backend):
+            self.backend = backend
+            self.hypotheses = []
+
+        def reason(self, request):
+            seen.append(request)
+            induction = request.context.get("reviewed_induction")
+            if induction is None:
+                reply = self.backend.reason(request)
+                if runtime_override is not None and request.request_id.startswith("extract-"):
+                    return runtime_override(len(self.hypotheses) - 1, reply)
+                return reply
+            hypothesis = induction["candidate_hypothesis"]["id"]
+            if hypothesis not in self.hypotheses:
+                self.hypotheses.append(hypothesis)
+            index = self.hypotheses.index(hypothesis)
+            policy = proposals[index]
+            if handlers is not None:
+                handlers(index)
+            if policy == "failure":
+                return ReasoningResult(
+                    status=ReasoningStatus.FAILED, errors=("Injected design failure.",),
+                    validation=ValidationReport(valid=False, errors=("Injected design failure.",)),
+                )
+            reply = self.backend.reason(request)
+            payload = reply.structured_output
+            if payload is not None and policy is not None:
+                payload = {**payload, "collection_policy": {"max_rounds": policy, "max_requests": 8}}
+            return reply.model_copy(update={"structured_output": payload})
+
+    def reviewed(*, research_provider, design_replay, research_scope, research_refresh_of, **kwargs):
+        original_build = kwargs["build"]
+
+        def build(backend, version):
+            outcome = original_build(backend, version)
+            package_builds.append(outcome.package.package_version)
+            return rewrite(version, outcome) if rewrite is not None else outcome
+
+        return run_candidate_search(
+            **{**kwargs, "build": build, "backend": FixtureBackend(kwargs["backend"])},
+            population_size=len(proposals),
+        )
+
+    monkeypatch.setattr(guided, "run_design_review", reviewed)
+    return seen, package_builds
+
+
+def run_search(tmp_path, *, corpus=None, revise=False, cases=None, confirm_fields=False):
+    return reviewed_case(
+        tmp_path, revise=revise, premature_clearance=True, methods_require_collection=False,
+        development_suite=(cases or suite(), corpus or FIXTURES / "station-replay.json"), confirm_fields=confirm_fields,
+    )
+
+
+def archive(tmp_path):
+    return json.loads((tmp_path / "candidate" / "candidate-archive.json").read_text(encoding="utf-8"))
+
+
+def test_guided_build_dispatches_candidate_competition_through_the_normal_entry_point(tmp_path):
+    package, calls, review = reviewed_case(
+        tmp_path, premature_clearance=True, methods_require_collection=False, candidate_population=2,
+        development_suite=(suite(), FIXTURES / "station-replay.json"),
+    )
+    result = archive(tmp_path)
+
+    assert calls.count("research") == 1
+    assert calls.count("design") == 4
+    assert len(result["families"]) == 2
+    assert package.extensions["candidate_development_inputs"] == result["development_inputs"]
+    modified = package.model_copy(update={"extensions": {
+        **package.extensions, "candidate_development_inputs": {
+            **result["development_inputs"], "corpus_sha256": "a" * 64,
+        },
+    }})
+    with pytest.raises(ValueError, match="stale"):
+        require_candidate_workflow_review(modified, review_candidate_workflow(package)["digest"])
+    assert result["selected_package_digest"] == package_digest(package)
+    assert review["status"] == "ready_for_scientist"
+    assert require_candidate_workflow_review(package, review_candidate_workflow(package)["digest"])
+
+
+def test_competition_executes_candidates_under_one_rubric_and_returns_the_reviewed_winner(tmp_path, monkeypatch):
+    mutable_corpus = tmp_path / "source.json"
+    mutable_corpus.write_bytes((FIXTURES / "station-replay.json").read_bytes())
+    seen, versions = install_search(
+        monkeypatch, (None, 3),
+        handlers=lambda index: mutable_corpus.write_bytes(b"changed after snapshot") if index == 0 else None,
+    )
+    package, _, review = run_search(tmp_path, corpus=mutable_corpus)
+    result = archive(tmp_path)
+    finalists = [family["attempts"][-1] for family in result["families"]]
+
+    assert len(set(versions)) == 2
+    assert [draft["development"]["passed_cases"] for draft in finalists] == [1, 3]
+    assert [draft["decision"] for draft in finalists] == ["ineligible", "selected"]
+    assert result["selected_package_digest"] == package_digest(package)
+    assert review == package.extensions["induction_design_review"]
+    assert require_candidate_workflow_review(package, review_candidate_workflow(package)["digest"])
+    assert result["status"] == "selected"
+    assert sum(request.request_id.startswith("methods-") for request in seen) == 1
+    assert (tmp_path / "candidate" / finalists[1]["package_artifact"]).is_file()
+    for draft in finalists:
+        ledger = json.loads((tmp_path / "candidate" / draft["ledger_artifact"]).read_text(encoding="utf-8"))
+        assert ledger["project_id"] == "stations"
+        assert all(draft["package_version"] in item["project_package_versions"] for item in ledger["assertions"])
+    assert (tmp_path / "candidate" / result["families"][1]["trace_artifact"]).is_file()
+
+    outgoing = "\n".join(
+        request.model_dump_json() for request in seen
+        if request.request_id.startswith(("formulation-", "methods-", "critique-"))
+    )
+    assert "https://station.example/conductance" not in outgoing
+    assert "temperature 12 C" not in outgoing
+    assert '"value":65' not in outgoing
+
+    lifecycle = PackageLifecycleRegistry(Database(tmp_path / "lifecycle.sqlite3"))
+    assert lifecycle.register(package).state is PackageState.CANDIDATE
+    with pytest.raises(InvalidPackageTransition):
+        lifecycle.freeze_for_evaluation(package_digest(package), actor="Scientist", rationale="Confirm evaluation.")
+
+
+def test_duplicate_configuration_is_archived_without_claiming_an_alternative(tmp_path, monkeypatch):
+    def rename(version, outcome):
+        return outcome.model_copy(update={"package": outcome.package.model_copy(update={"name": f"Draft {version}"})})
+
+    install_search(monkeypatch, (3, 3), rewrite=rename)
+    package, _, _ = run_search(tmp_path)
+    result = archive(tmp_path)
+    first, second = [family["attempts"][0] for family in result["families"]]
+
+    assert first["package_digest"] != second["package_digest"]
+    assert first["behavior_digest"] == second["behavior_digest"]
+    assert second["decision"] == "duplicate"
+    assert second["duplicate_of"] == first["candidate_id"]
+    assert result["selected_package_digest"] == package_digest(package)
+
+
+def test_failed_design_is_archived_and_does_not_prevent_selection(tmp_path, monkeypatch):
+    install_search(monkeypatch, ("failure", 3))
+    package, _, _ = run_search(tmp_path)
+    result = archive(tmp_path)
+
+    failed = result["families"][0]["attempts"][0]
+    assert failed["decision"] == "design_failed"
+    assert failed["diagnostic"]
+    assert result["selected_package_digest"] == package_digest(package)
+
+
+def test_different_budget_policies_with_equal_observed_results_surface_ambiguity(tmp_path, monkeypatch):
+    cases = suite()
+    cases = cases.model_copy(update={"cases": cases.cases[:2]})
+    install_search(monkeypatch, (3, 4))
+    with pytest.raises(ValueError, match="ambiguity"):
+        run_search(tmp_path, cases=cases)
+    result = archive(tmp_path)
+    first, second = [family["attempts"][0] for family in result["families"]]
+
+    assert [draft["decision"] for draft in (first, second)] == ["retained", "retained"]
+    assert first["behavior_digest"] != second["behavior_digest"]
+    assert result["status"] == "scientific_ambiguity"
+    assert result["ambiguity_kind"] == "indistinguishable_on_development"
+    assert result["selected_package_digest"] is None
+    assert not (tmp_path / "candidate" / "project-package.json").exists()
+
+
+def test_no_clearing_candidate_keeps_a_review_that_still_blocks_approval(tmp_path, monkeypatch):
+    install_search(monkeypatch, (None, None))
+    package, _, review = run_search(tmp_path)
+
+    assert archive(tmp_path)["status"] == "no_admissible_candidate"
+    assert review["status"] == "blocked"
+    with pytest.raises(ValueError, match="blocked"):
+        require_candidate_workflow_review(package, review_candidate_workflow(package)["digest"])
+
+
+def test_a_family_can_reflect_on_replay_failure_and_keep_its_parent_in_the_archive(tmp_path, monkeypatch):
+    install_search(monkeypatch, (None, 3))
+    package, _, _ = run_search(tmp_path, revise=True)
+    families = archive(tmp_path)["families"]
+    original, revision = families[0]["attempts"]
+
+    assert revision["parent_id"] == original["candidate_id"]
+    assert original["development"]["passed_cases"] == 1
+    assert revision["development"]["passed_cases"] == 3
+    assert revision["decision"] == "selected"
+    assert package.collection_policy.max_rounds == 3
+    assert families[1]["attempts"][0]["duplicate_of"] == revision["candidate_id"]
+
+
+def test_disagreement_between_duplicate_runs_blocks_selection(tmp_path, monkeypatch):
+    def inconsistent(index, reply):
+        if index == 0 and reply.structured_output:
+            structured = {"observations": [
+                {**item, "value_json": "999"} for item in reply.structured_output["observations"]
+            ]}
+            return reply.model_copy(update={"structured_output": structured})
+        return reply
+
+    install_search(monkeypatch, (3, 3), runtime_override=inconsistent)
+    package, _, review = run_search(tmp_path)
+    result = archive(tmp_path)
+
+    matching = [family["attempts"][0] for family in result["families"]]
+    assert result["stop_reason"] == "inconsistent_duplicate_evaluation"
+    assert result["unstable_behaviors"] == [matching[0]["behavior_digest"]]
+    assert matching[1]["decision"] == "unstable"
+    assert result["selected_package_digest"] is None
+    assert review["status"] == "blocked"
+    with pytest.raises(ValueError, match="blocked"):
+        require_candidate_workflow_review(package, review_candidate_workflow(package)["digest"])
+
+
+def test_a_passing_draft_must_preserve_the_confirmed_output_contract(tmp_path, monkeypatch):
+    from hikari.projects.output_design import OUTPUT_DESIGN_KEY
+
+    def drop_confirmed_design(version, outcome):
+        if version != 0:
+            return outcome
+        extensions = {key: value for key, value in outcome.package.extensions.items() if key != OUTPUT_DESIGN_KEY}
+        return outcome.model_copy(update={"package": outcome.package.model_copy(update={"extensions": extensions})})
+
+    install_search(monkeypatch, (3, 3), rewrite=drop_confirmed_design)
+    package, _, _ = run_search(tmp_path, confirm_fields=True)
+    result = archive(tmp_path)
+
+    first, second = [family["attempts"][0] for family in result["families"]]
+    assert first["development"]["supports_clearance"]
+    assert first["decision"] == "ineligible"
+    assert second["decision"] == "selected"
+    assert all(field["required"] for field in package.extensions[OUTPUT_DESIGN_KEY]["fields"])
+
+
+def test_runtime_visible_configuration_text_prevents_deduplication(tmp_path, monkeypatch):
+    def change_runtime_description(version, outcome):
+        package = outcome.package
+        schema = package.output_schema
+        fields = schema["properties"]
+        updated = {**schema, "properties": {
+            **fields, "temperature": {**fields["temperature"], "description": f"Treatment-specific scope {version}"},
+        }}
+        return outcome.model_copy(update={"package": package.model_copy(update={"output_schema": updated})})
+
+    cases = suite()
+    cases = cases.model_copy(update={"cases": cases.cases[:2]})
+    install_search(monkeypatch, (3, 3), rewrite=change_runtime_description)
+    with pytest.raises(ValueError, match="ambiguity"):
+        run_search(tmp_path, cases=cases)
+    first, second = [family["attempts"][0] for family in archive(tmp_path)["families"]]
+    assert first["behavior_digest"] != second["behavior_digest"]

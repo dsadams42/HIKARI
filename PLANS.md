@@ -2,6 +2,17 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Episode-based workflow learning
+
+- [x] Preserve the existing guided induction and establish a repository and literature baseline.
+- [x] Prepare hierarchical episode manifests with artifact lineage, available supervision, and nested counts.
+- [x] Control whole-episode selection and products versus grounded exposure in guided builds.
+- [x] Run bounded competition and local scoring across typed guided configurations under one replay contract.
+- [x] Discover scoreable failures in pre-adjudicated probes and retain them in a cumulative development suite.
+- [ ] Extract procedural and corrective labels into separately controlled model inputs. Extend preparation to further structured product formats.
+- [ ] Measure supervision and quantity effects using independently prepared transfer cases and matched live discovery trials.
+- [ ] Add retrospective cost curves, repeated-study orchestration, and disagreement-driven scientist questions after validating the CLI experiment surface.
+
 ## Reviewed scientific induction
 
 - [x] Route all three guided observation onboarding modes through optional independent methods research, compilation and bounded critique. Enable reviewed builds in the browser UI and CLI while retaining a legacy comparison path.

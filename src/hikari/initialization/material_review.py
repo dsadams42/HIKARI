@@ -10,6 +10,7 @@ from threading import Lock
 from typing import TYPE_CHECKING, Any
 
 from hikari.adaptation.single_pass import _redact, _redact_text, _safe_categorical_fields, _safe_table_profile
+from hikari.demonstrations.profiling import is_source_column
 from hikari.demonstrations.coverage import categorical_fields, coverage_axes
 from hikari.demonstrations.ingestion import (
     DemonstrationIngestionError,
@@ -82,7 +83,7 @@ def _format_summary(
             for column in profile.columns:
                 parts = set(column.name.lower().replace("-", "_").split("_"))
                 if column.missing_count < profile.record_count and (
-                    "source_url" in column.candidate_roles or parts & {"excerpt", "quote", "quotation", "citation"}
+                    is_source_column(column)
                 ):
                     source_fields.append(column.name)
                 if parts & {"review", "approval", "disposition", "validation", "qa", "qc", "qaqc"} and parts & {

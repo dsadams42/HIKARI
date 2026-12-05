@@ -14,7 +14,10 @@ from hikari.backends.base import ReasoningBackend
 from hikari.core.capability_registry import default_capability_registry
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
 from hikari.core.contracts import ReasoningRequest, ReasoningResult
+from hikari.demonstrations.episode_selection import TrainingSelection, select_training_episodes, write_episode_receipts
+from hikari.demonstrations.episodes import prepare_episodes
 from hikari.demonstrations.ingestion import ingest_collection
+from hikari.evidence.store import ArtifactStore
 from hikari.demonstrations.models import DemonstrationCollection
 from hikari.initialization.brief import validate_task_brief
 from hikari.initialization.design_review import DesignReviewOptions, REVIEW_KEY, run_design_review
@@ -91,6 +94,8 @@ def build_guided_workflow(
     design_replay: tuple[DesignReplayCase, Path] | None = None,
     development_suite: tuple[DevelopmentSuite, Path | bytes] | None = None,
     progress: Callable[[str], None] = lambda _: None,
+    candidate_population: int | None = None,
+    training_selection: TrainingSelection | None = None,
 ) -> tuple[InitializationOutcome, ScientificTaskBrief]:
     if not authorized:
         raise ValueError("Explicitly authorize transferring the selected intake material before building a workflow.")
@@ -120,6 +125,13 @@ def build_guided_workflow(
                 and prior.project_id == brief.intent.project_id
                 and intent.get("brief_sha256") == hashlib.sha256(brief.model_dump_json().encode()).hexdigest()):
             raise ValueError("Refresh research from the same reviewed scientific brief, an existing regional policy, and a new public research scope.")
+    if candidate_population is not None and (
+        candidate_population not in {2, 3} or design_review_options is None or development_suite is None
+        or any(value is not None for value in (research_provider, research_scope, design_replay, refresh_parent))
+    ):
+        raise ValueError("Candidate competition needs two or three families, a frozen development suite and a reviewed build.")
+    if training_selection is not None and (not pairs or refresh_parent is not None):
+        raise ValueError("Choosing training supervision requires historical pairs and a new build.")
     supporting = engine.supporting_materials(session, include_historical=False)
     output.mkdir(parents=True, exist_ok=False)
     # Record the exact reviewed brief even if preparation or reasoning subsequently fails.
@@ -131,6 +143,14 @@ def build_guided_workflow(
         collection = collection.model_copy(update={
             "metadata": {**collection.metadata, "example_scope_fields": fields},
         })
+    exposure = None
+    manifest = prepare_episodes(collection) if collection is not None else None
+    if training_selection is not None and collection is not None and manifest is not None:
+        collection, exposure = select_training_episodes(
+            collection, manifest, training_selection, ArtifactStore(output / "ingestion" / "artifacts"),
+        )
+    if manifest is not None:
+        write_episode_receipts(manifest, output, exposure)
     # Both upload halves identify the pair only after preflight and successful ingestion.
     demonstrations = {
         (item.task_input.content_hash, item.task_output.content_hash): item.demonstration_id
@@ -164,6 +184,11 @@ def build_guided_workflow(
     lineage = hashlib.sha256(brief.intent.workflow_id.encode()).hexdigest()[:12]
     version = (f"{rebuild_of.package_version}-retry" if rebuild_of is not None
                else f"0.1.{brief.revision}-workflow-{lineage}")
+    if exposure is not None:
+        version += "-exposure-" + hashlib.sha256(exposure.model_dump_json().encode()).hexdigest()[:10]
+    if candidate_population is not None:
+        run_id = hashlib.sha256(str(output.resolve()).encode()).hexdigest()[:12]
+        version += f"-competition-{candidate_population}-{run_id}"
     if refresh_parent is not None:
         refresh_id = hashlib.sha256(str(output.resolve()).encode()).hexdigest()[:12]
         version = f"{refresh_parent.package.package_version}-research-{refresh_id}"
@@ -191,6 +216,14 @@ def build_guided_workflow(
             outcome = outcome.model_copy(update={"package": package.model_copy(update={"extensions": {
                 **package.extensions, "scientific_intent": {**intent, "historical_evidence_sha256": evidence_digest},
             }})})
+        if exposure is not None:
+            package = outcome.package
+            intent = package.extensions.get("scientific_intent", {})
+            outcome = outcome.model_copy(update={"package": package.model_copy(update={"extensions": {
+                **package.extensions, "scientific_intent": {
+                    **intent, "training_exposure": exposure.model_dump(mode="json"),
+                },
+            }})})
         candidate_version = f"{version}-review-{revision}" if revision else version
         return outcome.model_copy(update={
             "package": outcome.package.model_copy(update={"package_version": candidate_version}),
@@ -202,7 +235,17 @@ def build_guided_workflow(
             }),
         })
 
-    if design_review_options is not None:
+    if candidate_population is not None:
+        from hikari.initialization.candidate_search import run_candidate_search
+
+        assert development_suite is not None
+        outcome = run_candidate_search(
+            brief=brief, backend=reviewed_backend, output=output, options=DesignReviewOptions.model_validate(design_review_options),
+            build=build, progress=progress, current_scope=lambda: engine.assert_current_transfer_scope(session),
+            development_suite=development_suite, policy_owner="adaptation" if collection is not None else "formulation",
+            population_size=candidate_population,
+        )
+    elif design_review_options is not None:
         outcome = run_design_review(
             brief=brief, backend=reviewed_backend, options=(DesignReviewOptions(max_revisions=0) if refresh_parent
                                                           else DesignReviewOptions.model_validate(design_review_options)),

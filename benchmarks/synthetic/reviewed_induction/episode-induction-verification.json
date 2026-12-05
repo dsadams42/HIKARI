@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "data_origin": "synthetic development fixtures",
+  "reasoning": "injected structured responses",
+  "execution": "HIKARI compiler, replay acquisition, scientific runtime and independent local grader",
+  "competition": {
+    "frozen_inputs": {
+      "partition": "development",
+      "cases": 3,
+      "suite_sha256": "18a6f503ef35e8f13fd9d2740433a0f6bfca67e756d86dcfa81481ed95825586",
+      "corpus_sha256": "0cb397ac22f8fd3afa8f14c22f008261d6b477ce8461db69b9a7b6ae484cc7eb"
+    },
+    "status": "selected",
+    "winner_package_sha256": "95681258e12bd1bd16765928693afb7efaf4a52c97eb004a4e18becda52c059c",
+    "parent_case_counts": [
+      1,
+      3
+    ],
+    "families": [
+      {
+        "hypothesis": "direct-evidence",
+        "passed_cases": 1,
+        "decision": "ineligible"
+      },
+      {
+        "hypothesis": "targeted-follow-up",
+        "passed_cases": 3,
+        "decision": "selected"
+      }
+    ],
+    "tie": "indistinguishable_on_development",
+    "inconsistent_repeated_behavior": "inconsistent_duplicate_evaluation"
+  },
+  "probe": {
+    "baseline_cases_passed": 1,
+    "admitted_probes": [
+      "pine-abstention"
+    ],
+    "decision": {
+      "probe_id": "pine-abstention",
+      "adjudication_id": "synthetic-review-001",
+      "task_sha256": "33b707e4288390703c792a20a862613ac52414e914c5e675fc3e6050ca2824ca",
+      "labels_sha256": "06e33a47010f81f240f540643915ecaca7e993babbccda2d9f8388473b02a583",
+      "decision": "admitted",
+      "failures": [
+        {
+          "code": "expected_abstention",
+          "attribute": "conductance"
+        }
+      ]
+    },
+    "expanded_suite_sha256": "6713432f7681372574080b72b68395153bd60690f5878af8320260b99235c997",
+    "corrected_recheck_case_passes": [
+      true,
+      true
+    ]
+  },
+  "withheld_synthetic_replay": {
+    "reflective": {
+      "package_digest": "e0382549a23c80a3921f91c17e172a42be3be17bbc883aa6068c3e8b7df219b9",
+      "frozen_state": "frozen_for_independent_evaluation",
+      "replay_stop_reason": "row_quota_reached",
+      "provider_requests": 2,
+      "reasoning_calls": 3,
+      "supported_observations": 2,
+      "completed_rows": 1
+    },
+    "competing": {
+      "package_digest": "edb1d96bc7f88ff2cfd15604a6e70c287cb0f853b81e24632e9d11a77ddca6ea",
+      "frozen_state": "frozen_for_independent_evaluation",
+      "replay_stop_reason": "row_quota_reached",
+      "provider_requests": 2,
+      "reasoning_calls": 3,
+      "supported_observations": 2,
+      "completed_rows": 1
+    }
+  }
+}

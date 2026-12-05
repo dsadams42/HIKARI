@@ -30,6 +30,8 @@ from hikari.collection.service import CollectionCoordinator
 from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
+from hikari.demonstrations.episode_selection import write_episode_receipts
+from hikari.demonstrations.episodes import EpisodeAnnotations, prepare_episodes
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.demonstrations.source_linking import link_prepared_sources
 from hikari.demonstrations.source_preparation import (
@@ -44,6 +46,8 @@ from hikari.evidence.store import ArtifactStore
 from hikari.geocoding.base import GeocodingProvider
 from hikari.geocoding.models import ForwardGeocodeRequest, ReverseGeocodeRequest
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
+from hikari.initialization.counterexamples import load_development_suite
+from hikari.initialization.development_probes import discover_development_counterexamples, load_development_probes
 from hikari.initialization.elicitation_cli import add_intake_cli, run_intake_cli
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
@@ -73,6 +77,25 @@ def _parser() -> argparse.ArgumentParser:
     add_inventory_commands(inventory)
     add_artifact_commands(commands.add_parser("artifacts", help="run approved artifact workflows and review deliverables"))
     add_intake_cli(commands.add_parser("intake", help="clarify intent and build scientific workflow packages"))
+
+    episodes = commands.add_parser("prepare-episodes", help="prepare a local training episode manifest")
+    episodes.add_argument("--demonstrations", type=Path, required=True)
+    episodes.add_argument("--workspace", type=Path, required=True)
+    episodes.add_argument("--project-id", required=True)
+    episodes.add_argument("--episode-annotations", type=Path)
+    episodes.add_argument("--products-only", action="store_true", help="Do not import optional evidence packets.")
+    episodes.add_argument("--synthetic", action="store_true")
+
+    probes = commands.add_parser("discover-development-counterexample", help="test adjudicated development probes in replay")
+    probes.add_argument("--workspace", type=Path, required=True)
+    probes.add_argument("--package", type=Path, required=True)
+    probes.add_argument("--development-suite", type=Path, required=True)
+    probes.add_argument("--probes", type=Path, required=True)
+    probes.add_argument("--development-replay", type=Path, required=True)
+    probes.add_argument("--output", type=Path, required=True)
+    probes.add_argument("--authorize-external-transfer", action="store_true")
+    probes.add_argument("--model")
+    probes.add_argument("--timeout-seconds", type=float, default=150.0)
 
     run = commands.add_parser("run-local", help="execute a supervised local-evidence task")
     run.add_argument("--workspace", type=Path, required=True)
@@ -653,6 +676,30 @@ def main(
             payload = run_artifact_cli(arguments, backend)
         elif arguments.command == "intake":
             payload = run_intake_cli(arguments, reasoning_backend)
+        elif arguments.command == "prepare-episodes":
+            annotations = EpisodeAnnotations.model_validate_json(
+                arguments.episode_annotations.read_text(encoding="utf-8-sig"),
+            ) if arguments.episode_annotations else EpisodeAnnotations()
+            root = arguments.workspace.resolve()
+            collection = ingest_collection(
+                arguments.demonstrations, root, project_id=arguments.project_id,
+                include_optional_evidence=not arguments.products_only, strict_paths=True,
+            )
+            manifest = prepare_episodes(
+                collection, annotations=annotations, artifact_store=ArtifactStore(root / "artifacts"),
+                origin="synthetic" if arguments.synthetic else "historical",
+            )
+            write_episode_receipts(manifest, root)
+            payload = {"manifest": str(root / "training-episodes.json"), "dataset_sha256": manifest.digest,
+                       "episodes": manifest.episode_count, "records": manifest.record_count}
+        elif arguments.command == "discover-development-counterexample":
+            if reasoning_backend is None and not arguments.authorize_external_transfer:
+                raise ValueError("Authorize the reasoning backend for controlled development replay.")
+            payload = discover_development_counterexamples(
+                load_project_package(arguments.package), load_development_suite(arguments.development_suite),
+                load_development_probes(arguments.probes), arguments.development_replay,
+                output=arguments.output, backend=reasoning_backend or _codex_backend(arguments),
+            )
         elif arguments.command == "review-demonstration-sources":
             preparation = prepare_source_packets(arguments.demonstrations)
             payload = preparation.model_dump(mode="json")

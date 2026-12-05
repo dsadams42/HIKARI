@@ -887,3 +887,12 @@ Firecrawl is not yet selected by this command. A future Firecrawl provider must 
 the same acquisition and source-review interfaces, retain explicit credentials and
 transfer authorization, and preserve the same fidelity distinctions.
 
+
+
+## Episode-based induction experiments
+
+Use the [episode induction protocol](episode_induction_experiment_protocol.md)
+to prepare a local episode manifest, compare candidate workflows and incorporate
+adjudicated development failures. The existing guided default and single-pass
+CLI remain available. The scientist approves and runs the selected package
+through the existing lifecycle.

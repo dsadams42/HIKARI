@@ -36,7 +36,7 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                   confirm_fields=False, review_options=None, unresolved_across_revisions=False,
                   development_suite=None, observe_request=lambda request: None,
                   extraction=station_extraction, methods_require_collection=True, evidence_route='replay',
-                  scoped=False, prepare_history=None):
+                  scoped=False, prepare_history=None, candidate_population=None):
     calls = []
 
     def respond(request):
@@ -181,6 +181,7 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
         design_review_options=review_options if review_options is not None else {'max_revisions': int(revise)},
         research_provider=methods_provider,
         design_replay=design_replay,
+        candidate_population=candidate_population,
         **({'development_suite': development_suite} if development_suite else {}),
     )
     return outcome.package, calls, json.loads((output / 'induction-review.json').read_text(encoding='utf-8'))

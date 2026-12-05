@@ -108,6 +108,16 @@ def test_development_replay_rejects_invalid_tables_before_running():
         validate_replay(b'{"searches":[]}')
 
 
+def test_design_replay_rejects_marked_holdout_corpus():
+    with pytest.raises(ValueError, match="development corpus"):
+        validate_replay(b'{"partition":"holdout","searches":{},"documents":{}}')
+
+
+def test_frozen_development_replay_rejects_an_untyped_reference_blob():
+    with pytest.raises(ValueError, match="recognized search and document tables"):
+        validate_replay(b'{"holdout_records":[]}', strict_shape=True)
+
+
 def test_new_failure_on_a_previously_passing_case_is_recorded_as_regression(tmp_path):
     cases = suite()
     _, _, trace = reviewed_case(tmp_path, premature_clearance=True, development_suite=(
@@ -118,3 +128,20 @@ def test_new_failure_on_a_previously_passing_case_is_recorded_as_regression(tmp_
     assert trace['status'] == 'blocked'
     assert evaluation['regressions'] == [3]
     assert evaluation['cases'][2]['failures'] == [{'code': 'stop_mismatch'}]
+
+
+@pytest.mark.parametrize("semantics,clears", [("partial", True), ("exact", False)])
+def test_reference_completeness_controls_unlisted_observations(tmp_path, semantics, clears):
+    # The Pine report contains an unlisted temperature and explicitly states
+    # that conductance was not measured, which is the adjudicated expectation.
+    case = suite().cases[2].model_dump(mode='json')
+    case['reference_semantics'] = semantics
+    cases = DevelopmentSuite.model_validate_json(json.dumps({'partition': 'development', 'cases': [case]}))
+    _, _, trace = reviewed_case(
+        tmp_path, revise=False, premature_clearance=True, methods_require_collection=False,
+        development_suite=(cases, FIXTURES / 'station-replay.json'),
+    )
+    record = trace['attempts'][0]['development_evaluation']
+    assert record['supports_clearance'] is clears
+    if not clears:
+        assert record['cases'][0]['failures'] == [{'code': 'unexpected_observation'}]

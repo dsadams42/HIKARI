@@ -1,0 +1,290 @@
+"""Prepare hierarchical training episodes without exposing evaluation references."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import Counter
+from enum import StrEnum
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from hikari.demonstrations.coverage import categorical_fields
+from hikari.demonstrations.models import (
+    DatasetPartition,
+    DemonstrationCollection,
+    ProjectDemonstration,
+)
+from hikari.demonstrations.sources import EvidenceVerificationStatus, safe_snapshot_path
+from hikari.evaluation.partitions import ExperimentalItem
+from hikari.evidence.models import ArtifactType
+from hikari.evidence.store import ArtifactStore
+
+
+class EpisodeModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ReferenceSemantics(StrEnum):
+    EXACT = "exact"
+    PARTIAL = "partial"
+    SET_VALUED = "set_valued"
+    CONSTRAINT_BASED = "constraint_based"
+    EXPERT_ADJUDICATED = "expert_adjudicated"
+
+
+class SupervisionKind(StrEnum):
+    PROCEDURE = "procedure"
+    TRAJECTORY = "trajectory"
+    CORRECTION = "correction"
+    CONTRAST = "contrast"
+    CONSTRAINT = "constraint"
+    BEHAVIOR = "behavior"
+
+
+EvidenceOrigin = Literal["observed", "expert_supplied", "synthetic", "reconstructed"]
+EpisodeOrigin = Literal["historical", "synthetic"]
+
+
+class SupervisionDeclaration(EpisodeModel):
+    path: str
+    kind: SupervisionKind
+    origin: EvidenceOrigin
+
+
+class EpisodeDeclaration(EpisodeModel):
+    source_folder: str
+    origin: EpisodeOrigin = "historical"
+    reference_semantics: ReferenceSemantics = ReferenceSemantics.PARTIAL
+    scientific_groups: tuple[str, ...] = ()
+    supervision: tuple[SupervisionDeclaration, ...] = ()
+
+
+class EpisodeAnnotations(EpisodeModel):
+    episodes: tuple[EpisodeDeclaration, ...] = ()
+
+
+class EpisodeArtifact(EpisodeModel):
+    artifact_id: str
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class SupervisionArtifact(EpisodeArtifact):
+    kind: SupervisionKind
+    origin: EvidenceOrigin
+
+
+class EpisodeSupervision(EpisodeModel):
+    products: bool = True
+    grounded: bool
+    procedure: bool = False
+    corrective: bool = False
+    contrastive: bool = False
+    constraints: bool = False
+    behavioral: bool = False
+
+
+class EvidenceInventory(EpisodeModel):
+    packet_fingerprint: str
+    cited_sources: int
+    verified_links: int
+    candidate_claims: int
+    fidelity_counts: dict[str, int]
+    availability_counts: dict[str, int]
+    cited_source_fingerprints: tuple[str, ...]
+    snapshot_hashes: tuple[str, ...]
+
+
+class TrainingEpisode(EpisodeModel):
+    episode_id: str
+    origin: EpisodeOrigin
+    task: EpisodeArtifact
+    task_group: str
+    scientific_groups: tuple[str, ...] = ()
+    product: EpisodeArtifact
+    record_count: int
+    reference_semantics: ReferenceSemantics
+    evidence: EvidenceInventory | None = None
+    trajectory: tuple[SupervisionArtifact, ...] | None = None
+    feedback: tuple[SupervisionArtifact, ...] | None = None
+    criteria: tuple[SupervisionArtifact, ...] | None = None
+    methods: tuple[SupervisionArtifact, ...] | None = None
+    unclassified_artifact_ids: tuple[str, ...] = ()
+    supervision: EpisodeSupervision
+
+
+class EpisodeManifest(EpisodeModel):
+    schema_version: Literal[1] = 1
+    project_id: str
+    collection_id: str
+    partition: Literal["adaptation"] = "adaptation"
+    episodes: tuple[TrainingEpisode, ...]
+    context: EpisodeArtifact | None = None
+    episode_count: int
+    record_count: int
+    parameter_value_counts: dict[str, int]
+    duplicate_pairs: int
+    repeated_task_groups: int
+    shared_source_count: int
+
+    @property
+    def digest(self) -> str:
+        def without_store_ids(value: Any) -> Any:
+            if isinstance(value, dict):
+                return {key: without_store_ids(item) for key, item in value.items()
+                        if key not in {"artifact_id", "collection_id", "unclassified_artifact_ids"}}
+            if isinstance(value, list):
+                return [without_store_ids(item) for item in value]
+            return value
+
+        return _fingerprint(without_store_ids(self.model_dump(mode="json")))
+
+    def experimental_items(self) -> tuple[ExperimentalItem, ...]:
+        """Export overlap fingerprints for a curator's partition audit."""
+        return tuple(ExperimentalItem(
+            item_id=episode.episode_id,
+            partition=DatasetPartition.ADAPTATION,
+            group_ids=(episode.task_group, *episode.scientific_groups),
+            artifact_hashes=(
+                episode.task.sha256, episode.product.sha256,
+                *(episode.evidence.snapshot_hashes if episode.evidence else ()),
+                *(ref.sha256 for refs in (episode.methods, episode.trajectory, episode.feedback, episode.criteria)
+                  for ref in refs or ()),
+            ),
+            source_family_ids=episode.evidence.cited_source_fingerprints if episode.evidence else (),
+        ) for episode in self.episodes)
+
+
+def _fingerprint(value: object) -> str:
+    return hashlib.sha256(
+        json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def _inventory(item: ProjectDemonstration) -> EvidenceInventory | None:
+    packet = item.source_packet
+    if packet is None:
+        return None
+    fidelity: dict[str, int] = {}
+    availability: dict[str, int] = {}
+    for source in packet.sources:
+        value = source.fidelity.value
+        fidelity[value] = fidelity.get(value, 0) + 1
+        status = source.status.value
+        availability[status] = availability.get(status, 0) + 1
+    return EvidenceInventory(
+        packet_fingerprint=_fingerprint(packet.model_dump(mode="json", exclude={"sources": {"__all__": {"artifact_id"}}})),
+        cited_sources=len({source.cited_uri for source in packet.sources}),
+        verified_links=sum(link.verification_status is EvidenceVerificationStatus.VERIFIED for link in packet.evidence_links),
+        candidate_claims=len(packet.claims),
+        fidelity_counts=fidelity, availability_counts=availability,
+        cited_source_fingerprints=tuple(sorted({
+            _fingerprint((source.canonical_uri or source.cited_uri).split("#", 1)[0].rstrip("/"))
+            for source in packet.sources
+        })),
+        snapshot_hashes=tuple(sorted({source.content_hash for source in packet.sources if source.content_hash})),
+    )
+
+
+def _read_declarations(
+    declaration: EpisodeDeclaration, root: Path | None, artifacts: ArtifactStore | None,
+) -> tuple[SupervisionArtifact, ...]:
+    if not declaration.supervision:
+        return ()
+    if root is None or artifacts is None:
+        raise ValueError("Declared supervision requires an authorized episode directory and artifact store.")
+    directory = root / declaration.source_folder
+    if directory.parent != root or directory.resolve(strict=True) != directory:
+        raise ValueError("Supervision location must be a direct episode directory.")
+    result = []
+    for item in declaration.supervision:
+        candidate = directory / safe_snapshot_path(item.path)
+        path = candidate.resolve(strict=True)
+        if path != candidate or not path.is_relative_to(directory) or not path.is_file():
+            raise ValueError("Supervision artifacts must be regular files within the named episode.")
+        if path.parent == directory and path.name in {"input.json", "output.csv"}:
+            raise ValueError("Declare extra supervision separately from the task and historical product.")
+        with path.open("rb") as stream:
+            contents = stream.read(8 * 1024 * 1024 + 1)
+        if len(contents) > 8 * 1024 * 1024:
+            raise ValueError("Declared supervision artifact exceeds 8 MiB.")
+        artifact = artifacts.put_bytes(
+            contents, source_uri=path.as_uri(), artifact_type=ArtifactType.DOCUMENT,
+            metadata={"supervision_kind": item.kind.value, "declared_origin": item.origin},
+        )
+        result.append(SupervisionArtifact(
+            artifact_id=artifact.artifact_id, sha256=artifact.content_hash, kind=item.kind, origin=item.origin,
+        ))
+    return tuple(sorted(result, key=lambda ref: (ref.kind, ref.origin, ref.sha256, ref.artifact_id)))
+
+
+def _episode(
+    item: ProjectDemonstration, declaration: EpisodeDeclaration, refs: tuple[SupervisionArtifact, ...],
+) -> TrainingEpisode:
+    def of_kind(*kinds: SupervisionKind) -> tuple[SupervisionArtifact, ...] | None:
+        return tuple(ref for ref in refs if ref.kind in kinds) or None
+
+    evidence = _inventory(item)
+    trajectory = of_kind(SupervisionKind.TRAJECTORY)
+    methods = of_kind(SupervisionKind.PROCEDURE)
+    feedback = of_kind(SupervisionKind.CORRECTION, SupervisionKind.CONTRAST)
+    criteria = of_kind(SupervisionKind.CONSTRAINT, SupervisionKind.BEHAVIOR)
+    return TrainingEpisode(
+        episode_id=item.demonstration_id, origin=declaration.origin,
+        task=EpisodeArtifact(artifact_id=item.task_input.artifact_id, sha256=item.task_input.content_hash),
+        task_group="task-" + _fingerprint(item.task_input.parsed),
+        scientific_groups=tuple(sorted(set(declaration.scientific_groups))),
+        product=EpisodeArtifact(artifact_id=item.task_output.artifact_id, sha256=item.task_output.content_hash),
+        record_count=int((item.task_output.profile or {})["record_count"]),
+        reference_semantics=declaration.reference_semantics, evidence=evidence, trajectory=trajectory,
+        feedback=feedback, criteria=criteria, methods=methods,
+        unclassified_artifact_ids=tuple(sorted(set(item.evidence_artifact_ids + item.review_artifact_ids + item.trace_artifact_ids)
+                                               - {ref.artifact_id for ref in refs})),
+        supervision=EpisodeSupervision(
+            grounded=bool(evidence and evidence.verified_links),
+            procedure=bool(methods or any(ref.origin == "observed" for ref in trajectory or ())),
+            corrective=bool(of_kind(SupervisionKind.CORRECTION)), contrastive=bool(of_kind(SupervisionKind.CONTRAST)),
+            constraints=bool(of_kind(SupervisionKind.CONSTRAINT)), behavioral=bool(of_kind(SupervisionKind.BEHAVIOR)),
+        ),
+    )
+
+
+def prepare_episodes(
+    collection: DemonstrationCollection, *, annotations: EpisodeAnnotations | None = None,
+    artifact_store: ArtifactStore | None = None, origin: EpisodeOrigin = "historical",
+) -> EpisodeManifest:
+    """Bind one episode to each accepted task/product pair in the adaptation partition."""
+    if collection.partition is not DatasetPartition.ADAPTATION or any(
+        item.partition is not DatasetPartition.ADAPTATION for item in collection.demonstrations
+    ):
+        raise ValueError("Training episodes require the adaptation partition.")
+    supplied = annotations.episodes if annotations is not None else ()
+    declarations = {item.source_folder: item for item in supplied}
+    seen_folders = {item.metadata.get("source_folder") for item in collection.demonstrations}
+    if len(declarations) != len(supplied) or not declarations.keys() <= seen_folders:
+        raise ValueError("Declare supervision at most once for each recognized episode folder.")
+    source_root = collection.metadata.get("source_root")
+    root = Path(source_root).resolve(strict=True) if declarations and source_root else None
+    episodes = []
+    values: dict[str, set[str]] = {}
+    for item in sorted(collection.demonstrations, key=lambda candidate: candidate.demonstration_id):
+        name = str(item.metadata.get("source_folder") or item.demonstration_id)
+        declaration = declarations.get(name, EpisodeDeclaration(source_folder=name, origin=origin))
+        refs = _read_declarations(declaration, root, artifact_store)
+        episodes.append(_episode(item, declaration, refs))
+        for parameter, value in categorical_fields(item.task_input.parsed).items():
+            values.setdefault(parameter, set()).add(value)
+    context = collection.supplementary_context
+    cited = [fingerprint for episode in episodes if episode.evidence
+             for fingerprint in episode.evidence.cited_source_fingerprints]
+    return EpisodeManifest(
+        project_id=collection.project_id, collection_id=collection.collection_id, episodes=tuple(episodes),
+        context=EpisodeArtifact(artifact_id=context.artifact_id, sha256=context.content_hash) if context else None,
+        episode_count=len(episodes), record_count=sum(episode.record_count for episode in episodes),
+        parameter_value_counts={name: len(items) for name, items in sorted(values.items())},
+        duplicate_pairs=sum(issue.code == "duplicate_demonstration" for issue in collection.issues),
+        repeated_task_groups=len(episodes) - len({item.task_group for item in episodes}),
+        shared_source_count=sum(count > 1 for count in Counter(cited).values()),
+    )

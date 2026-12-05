@@ -228,6 +228,14 @@ executable packages with three and four unresolved scientific questions respecti
 are bounded, variable development results, not independent validation of methodology quality
 or generalized scientific value.
 
+## Episode-based induction experiments
+
+Prepare whole-task episodes from historical pairs, control exposure to linked
+evidence, and compare multiple typed workflow families through the guided CLI.
+The [learning architecture](docs/learning_architecture.md) and
+[experiment protocol](docs/episode_induction_experiment_protocol.md) describe the
+scientific constraints, archived decisions and replay controls.
+
 ## Setup and validation
 
 Python 3.12 and [`uv`](https://docs.astral.sh/uv/) are used for the reproducible development environment.

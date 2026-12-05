@@ -49,10 +49,16 @@ def replay_clears(state: str, stop: str, accepted_stops: tuple[ReplayStopReason,
     return (not accepted_stops or stop in accepted_stops) and (completed or (budget_stop and stop in accepted_stops))
 
 
-def validate_replay(content: bytes) -> None:
+def validate_replay(content: bytes, *, strict_shape: bool = False) -> None:
     if len(content) > MAX_DESIGN_REPLAY_BYTES or not isinstance(payload := json.loads(content), dict):
         raise ValueError("A design replay requires a development corpus with a JSON object under 1 MiB.")
-    for table in ("searches", "documents", "errors", "terminology_suggestions"):
+    if payload.get("partition", "development") != "development":
+        raise ValueError("A design replay requires a development corpus.")
+    tables = ("searches", "documents", "errors", "terminology_suggestions")
+    if strict_shape and (not {"searches", "documents"} <= payload.keys()
+                         or payload.keys() - {"partition", *tables}):
+        raise ValueError("A frozen development replay needs recognized search and document tables.")
+    for table in tables:
         if not isinstance(payload.get(table, {}), dict):
             raise ValueError(f"The replay {table} table must be a JSON object.")
     if any(not isinstance(row, dict) for row in payload.get("documents", {}).values()):
@@ -65,13 +71,13 @@ def validate_replay(content: bytes) -> None:
                 model.model_validate(row)
 
 
-def snapshot_replay(source: Path | bytes, output: Path) -> Path:
+def snapshot_replay(source: Path | bytes, output: Path, *, strict_shape: bool = False) -> Path:
     if isinstance(source, Path):
         with source.open("rb") as stream:
             content = stream.read(MAX_DESIGN_REPLAY_BYTES + 1)
     else:
         content = source
-    validate_replay(content)
+    validate_replay(content, strict_shape=strict_shape)
     target = output / "design-replay-corpus.json"
     target.write_bytes(content.removeprefix(b"\xef\xbb\xbf"))
     return target
@@ -98,7 +104,7 @@ def execute_design_replay(
     objective = DiscoveryObjective(scientific_need=task.objective, terminology=case.terminology,
         required_attributes=package.coverage_objective.required_attributes if package.coverage_objective else (),
     )
-    report = {"corpus_sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(), "target": case.row_target}
+    report: dict[str, Any] = {"corpus_sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(), "target": case.row_target}
     try:
         compiled = ProjectExecutionCompiler(default_capability_registry()).compile(package, task, approval=ExecutionApproval.EXPERIMENTAL,
             externally_satisfied_capabilities=PRE_WORKFLOW_CAPABILITY_ORDER)

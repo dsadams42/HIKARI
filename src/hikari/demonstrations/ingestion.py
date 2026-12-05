@@ -123,16 +123,44 @@ def _put_file(store: ArtifactStore, path: Path, artifact_type: ArtifactType) -> 
     )
 
 
+def _check_episode_paths(root: Path, *, include_optional_evidence: bool) -> None:
+    """Reject links in the declared training inputs before any content is read."""
+    from hikari.evaluation.isolation import _is_link_or_reparse
+
+    def require_local(path: Path) -> None:
+        if _is_link_or_reparse(path):
+            raise ValueError(f"A training episode input contains a symbolic link or junction: {path.relative_to(root)}")
+
+    for path in root.iterdir():
+        require_local(path)
+        if not path.is_dir():
+            continue
+        for name in ("input.json", "output.csv"):
+            require_local(path / name)
+        if include_optional_evidence:
+            for name in ("evidence", "reviews"):
+                folder = path / name
+                require_local(folder)
+                for member in folder.rglob("*"):
+                    require_local(member)
+
+
 def ingest_collection(
     root: Path,
     store_root: Path,
     *,
     project_id: str | None = None,
     partition: DatasetPartition = DatasetPartition.ADAPTATION,
+    include_optional_evidence: bool = True,
+    strict_paths: bool = False,
 ) -> DemonstrationCollection:
     """Discover paired folders, preserve originals, and generate a manifest."""
 
+    if strict_paths and root.is_symlink():
+        raise ValueError("The declared training episode root is a symbolic link.")
     root = root.resolve()
+    if strict_paths:
+        _check_episode_paths(root, include_optional_evidence=include_optional_evidence)
     project_id = project_id or _default_project_id(root.name)
     store_root.mkdir(parents=True, exist_ok=True)
     issues: list[IngestionIssue] = []
@@ -192,7 +220,7 @@ def ingest_collection(
         except DemonstrationIngestionError as exc:
             issues.extend(exc.issues)
         try:
-            source_packet = load_source_packet(folder)
+            source_packet = load_source_packet(folder) if include_optional_evidence else None
         except ValueError as exc:
             source_packet_valid = False
             issues.append(
@@ -289,16 +317,16 @@ def ingest_collection(
             if path.is_file()
             and path.name not in {"source-manifest.json", "source-evidence-index.json"}
             and "source_artifacts" not in path.relative_to(folder / "evidence").parts
-        ) if (folder / "evidence").is_dir() else ()
+        ) if include_optional_evidence and (folder / "evidence").is_dir() else ()
         review_ids = tuple(
             _put_file(store, path, ArtifactType.DOCUMENT).artifact_id
             for path in sorted((folder / "reviews").rglob("*"))
             if path.is_file()
-        ) if (folder / "reviews").is_dir() else ()
+        ) if include_optional_evidence and (folder / "reviews").is_dir() else ()
         demonstration_id = _identifier(
             "demo", f"{project_id}:{input_hash}:{output_hash}"
         )
-        readiness = load_evidence_readiness(folder, source_packet)
+        readiness = load_evidence_readiness(folder, source_packet) if include_optional_evidence else None
         metadata: dict[str, Any] = {"source_folder": folder.name}
         if readiness is not None:
             metadata["historical_evidence_readiness"] = readiness.model_dump(

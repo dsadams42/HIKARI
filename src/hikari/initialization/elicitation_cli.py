@@ -11,6 +11,7 @@ from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.ledger import KnowledgeLedger
+from hikari.demonstrations.episode_selection import TrainingSelection
 from hikari.initialization.elicitation import Elicitation, MAX_ARTIFACT_BYTES
 from hikari.initialization.elicitation_models import (
     IntakeInput, IntakeResource, IntakeSession, ProjectConventions, ScientistResponse,
@@ -68,6 +69,12 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
             command.add_argument("--design-corpus", type=Path, help="Replay corpus authorized for this design rehearsal.")
             command.add_argument("--development-suite", type=Path, help="Local labeled development cases for scoring drafts.")
             command.add_argument("--development-replay", type=Path, help="Authorized evidence corpus for the development suite.")
+            command.add_argument("--candidate-population", type=int, choices=(2, 3),
+                                 help="Compete reviewed candidates on the same authorized development replay.")
+            command.add_argument("--episode-supervision", choices=("products", "grounded"),
+                                 help="Choose historical evidence exposure for a controlled build.")
+            command.add_argument("--max-training-episodes", type=int)
+            command.add_argument("--episode-seed", type=int, default=0)
             command.add_argument("--research-scope", type=Path, help="Public topic, requested fields, domains and optional locales.")
             command.add_argument("--refresh-research-from", type=Path, metavar="APPROVED_BUILD_DIRECTORY",
                                  help="Version regional research from an approved workflow without rebuilding its methodology.")
@@ -205,17 +212,25 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
         elif args.methods_replay is not None:
             provider = ReplayAcquisitionProvider(args.methods_replay, cache_root=cache,
                 budget=methods_research_budget(scope))
+        selection = TrainingSelection(
+            supervision=args.episode_supervision or "grounded",
+            max_episodes=args.max_training_episodes, seed=args.episode_seed,
+        ) if args.episode_supervision or args.max_training_episodes is not None or args.episode_seed else None
         outcome, _ = build_guided_workflow(
             engine, args.session_id, project_name=args.project_name, authorized=args.authorize_external_transfer,
             acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions, output=args.output, backend=backend,
             design_review_options=None if args.single_pass else DesignReviewOptions(max_revisions=args.max_design_revisions),
             research_provider=provider, design_replay=replay, development_suite=development, research_scope=scope, refresh_parent=refresh,
+            candidate_population=args.candidate_population, training_selection=selection,
         )
         if refresh is not None:
             registry.register(outcome.package, parent_digest=outcome.parent_package_digest)
         return {
             "package": str(args.output / "project-package.json"), "version": outcome.package.package_version,
             "workflow_review": str(args.output / "candidate-workflow-review.json"),
+            **({"candidate_archive": str(args.output / "candidate-archive.json")} if args.candidate_population else {}),
+            **({"training_episodes": str(args.output / "training-episodes.json")} if (args.output / "training-episodes.json").is_file() else {}),
+            **({"training_exposure": str(args.output / "training-exposure.json")} if selection is not None else {}),
             **({"induction_review": str(args.output / "induction-review.json")} if not args.single_pass else {}),
         }
     elif command == "history":

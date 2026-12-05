@@ -1,5 +1,17 @@
 # HIKARI Development Log
 
+## 2026-12-04 — Episode-based induction research
+
+- Prepared versioned episode manifests, tracked nested supervision and retained
+  the current guided strategies as experimental baselines.
+- Added bounded, independently scored candidate competition and cumulative
+  development probes through the existing compiler and runtime.
+- Added controlled historical evidence exposure and episode subsampling.
+  Added partial and exact reference semantics for local development replay.
+- Prepared the supplied OASIS product pairs locally. See the
+  [implementation assessment](episode_induction_assessment.md) for evidence and
+  the remaining independent experiment.
+
 ## 2026-12-04 — Historical source review in Chat
 
 - Show the number of cited URLs after the material readback. Offer separate

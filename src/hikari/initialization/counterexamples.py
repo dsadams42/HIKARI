@@ -52,6 +52,7 @@ class ExpectedObservation(DevelopmentModel):
 
 class DevelopmentCase(DevelopmentModel):
     task: DesignReplayCase
+    reference_semantics: Literal["partial", "exact"] = "partial"
     expectations: tuple[ExpectedObservation, ...] = Field(min_length=1, max_length=8)
     accepted_stop_reasons: tuple[ReplayStopReason, ...] = Field(default=(), max_length=3)
 
@@ -171,10 +172,19 @@ def _score_expectation(
     return {"attribute": expected.attribute_id, "code": code, "observations": recorded}
 
 
+def _unlisted_observation(
+    repository: ScientificRepository, observation: Observation, expected_keys: set[tuple[str, str]],
+) -> bool:
+    if repository.entity_normalization_output_id(observation.observation_id) is not None:
+        return False
+    labels = repository.get_entity(observation.entity_id).labels
+    return all((_label(label), observation.attribute_id) not in expected_keys for label in labels)
+
+
 def evaluate_development_suite(
     package: ProjectPackage, suite: DevelopmentSuite, corpus: Path, *, output: Path, backend: ReasoningBackend,
 ) -> dict[str, Any]:
-    cases = []
+    cases: list[dict[str, Any]] = []
     fields = package.output_schema.get("properties", {})
     for number, case in enumerate(suite.cases, 1):
         case_output = output / f"case-{number}"
@@ -193,6 +203,16 @@ def evaluate_development_suite(
                 check["code"] = "missing_workflow_field"
         failures = [{"code": check["code"], **({"attribute": check["attribute"]} if check["attribute"] in fields else {})}
                     for check in checks if check["code"]]
+        if case.reference_semantics == "exact":
+            expected_keys = {(_label(item.entity_label), item.attribute_id) for item in case.expectations}
+            unlisted = [
+                item.observation_id for item in observations
+                if item.value is not None and _unlisted_observation(app.repository, item, expected_keys)
+            ]
+            if unlisted:
+                failures.append({"code": "unexpected_observation"})
+        else:
+            unlisted = []
         stops = case.accepted_stop_reasons or ((case.task.expected_stop_reason,) if case.task.expected_stop_reason else ())
         clears = replay_clears(replay["state"], replay["stop_reason"], stops)
         if not clears:
@@ -204,10 +224,11 @@ def evaluate_development_suite(
         (case_output / "evaluation.json").write_text(json.dumps({"replay": receipt, "checks": checks,
                                                                   "reasoning_calls_attempted": reasoning.calls,
                                                                   "inspected_fragments": sorted(reasoning.inspected_fragments),
+                                                                  "unlisted_observations": unlisted,
                                                                   "failures": failures,
                                                                   "passed": not failures}, indent=2),
                                                      encoding="utf-8")
-        cases.append({"case": number, "passed": not failures, "rounds": len(rounds),
+        cases.append({"case": number, "reference_semantics": case.reference_semantics, "passed": not failures, "rounds": len(rounds),
                       "provider_requests": replay["provider_requests"], "reasoning_calls": reasoning.calls,
                       "failures": failures})
     passed = sum(case["passed"] for case in cases)

@@ -2,6 +2,14 @@
 
 ## Implemented but intentionally narrow
 
+- Episode preparation supports paired JSON and CSV. Declared methods, reviews
+  and traces are catalogued with their origins. The current typed exposure
+  controls cover products and linked historical evidence. Candidate competition
+  runs two or three families with at most one reflective revision per family
+  over the same small query-keyed replay. Scientific adjudication, richer
+  supervision treatments, independent measurement and live discovery still
+  need their own studies.
+
 - Historical evidence review samples claims and matches them to stored source text.
   Exact quote checks establish traceability to a snapshot. Scientific entailment and
   the benefits of evidence linking on held-out workflows still require independent
@@ -11,8 +19,9 @@
   draft using authorized replay evidence. The scorer covers exact scalar values,
   units, citation text in a persisted fragment, draft validation, abstention
   after the designated evidence reaches extraction, and optional stopping
-  conditions. It does not grade unlisted entity and attribute pairs, calibrated
-  uncertainty, or arbitrary artifact deliverables. The synthetic verification
+  conditions. Exact references also flag unlisted values. Partial references
+  leave unlisted values for separate scientific review. The scorer does not grade
+  calibrated uncertainty or arbitrary artifact deliverables. The synthetic verification
   uses injected reasoning. A matched development suite does not establish
   independent scientific quality or live search performance.
 
