@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 
-from pydantic import Field, JsonValue, model_validator
+from pydantic import Field, JsonValue, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from hikari.evaluation.corpus_search import CorpusSearcher, SearchReceipt
 from hikari.evaluation.matching import (
@@ -35,6 +36,12 @@ from hikari.evaluation.study import (
     canonical_digest,
     write_study_artifact,
 )
+from hikari.evaluation.study_pairing import (
+    PairedStudyComparison,
+    PairedStudyScore,
+    StudyPartition,
+    score_paired_comparison,
+)
 
 ReferenceKey = tuple[str | int | float | bool | None, ...]
 
@@ -56,6 +63,7 @@ RecordCriterion = Annotated[SetValuedRecord | ConstrainedRecord, Field(discrimin
 
 class ReferenceTask(StudyModel):
     task_id: Identifier
+    cluster_id: Identifier | None = None
     matching: MatchingConfig
     records: tuple[dict[str, Any], ...]
     expected_abstentions: tuple[tuple[str | int | float | bool, ...], ...] | None = None
@@ -96,11 +104,18 @@ class ReferenceTask(StudyModel):
 class StudyReferences(StudyModel):
     experiment_id: Identifier
     tasks: tuple[ReferenceTask, ...] = Field(min_length=1)
+    paired_comparisons: tuple[PairedStudyComparison, ...] = ()
 
     @model_validator(mode="after")
     def check_tasks(self) -> StudyReferences:
-        if len({item.task_id for item in self.tasks}) != len(self.tasks):
+        tasks = {item.task_id for item in self.tasks}
+        if len(tasks) != len(self.tasks):
             raise ValueError("Duplicate evaluator reference task ID")
+        if len({item.comparison_id for item in self.paired_comparisons}) != len(self.paired_comparisons):
+            raise ValueError("Duplicate evaluator paired comparison ID")
+        for comparison in self.paired_comparisons:
+            if not set(comparison.task_ids) <= tasks:
+                raise ValueError("A paired comparison may only name declared evaluator reference tasks.")
         return self
 
 
@@ -143,6 +158,14 @@ class StudyScoreReport(StudyModel):
     experiment_id: str
     runs: tuple[StudyScore, ...]
     limitations: tuple[str, ...]
+    paired_comparisons: tuple[PairedStudyScore, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def omit_undeclared_comparisons(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        payload = handler(self)
+        if not self.paired_comparisons:
+            payload.pop("paired_comparisons", None)
+        return payload
 
 
 def _match_reference_records(records: StudyRecords, reference: ReferenceTask) -> MatchingResult:
@@ -270,6 +293,7 @@ def score_study_runs(
     replicate_settings = {}
     seen = set()
     result = []
+    by_partition: dict[StudyPartition, list[StudyScore]] = defaultdict(list)
     for path in paths:
         capture = StudyCapture.model_validate_json(path.read_bytes())
         spec = StudyRunSpec.model_validate_json((path.parent / "request.json").read_bytes())
@@ -278,9 +302,9 @@ def score_study_runs(
             raise ValueError("Capture metadata does not match its execution specification")
         if identity.experiment_id != references.experiment_id or identity.task_id not in by_task:
             raise ValueError("Capture does not match this evaluator's experiment and task")
-        cell = (identity.comparison, identity.treatment, identity.route, identity.task_id, identity.replicate)
+        cell = (identity.comparison, identity.arm_key, identity.task_id, identity.replicate)
         if cell in seen:
-            raise ValueError("Several captures claim the same comparison, treatment, route, task, and replicate")
+            raise ValueError("Several captures claim the same comparison, arm, task, and replicate")
         seen.add(cell)
         if capture.partition == "holdout":
             if evaluator_canary is None or not evaluator_canary.is_absolute():
@@ -302,14 +326,14 @@ def score_study_runs(
             )
         if matched_inputs.setdefault(matched_key, common) != common:
             raise ValueError("Arms do not share the declared task, evidence, output, and comparison settings")
-        arm = (identity.comparison, capture.partition, identity.task_id, identity.treatment, identity.route)
+        arm = (identity.comparison, capture.partition, identity.task_id, identity.arm_key)
         settings = (
             identity.framework_digest, identity.package_digest, identity.model_configuration,
             spec.budget, spec.demonstrations,
             spec.external_capture.implementation_version if spec.external_capture else None,
         )
         if replicate_settings.setdefault(arm, settings) != settings:
-            raise ValueError("Replicates of one treatment must keep the same framework, model, and context")
+            raise ValueError("Replicates of one arm must keep the same framework, model, and context")
         corpus_evidence = _validate_exposure(spec, capture, path.parent)
         reference = by_task[identity.task_id]
         reviewed_path = path.parent / "reviewed.json"
@@ -318,7 +342,7 @@ def score_study_runs(
             reviewed = StudyReviewCapture.model_validate_json(reviewed_path.read_bytes())
             if reviewed.identity != identity:
                 raise ValueError("Reviewed artifacts must match the original capture identity")
-        result.append(StudyScore(
+        scored = StudyScore(
             identity=identity, capture_state=capture.state, draft=_score(capture.draft, reference, capture, corpus_evidence),
             reference_semantics=reference.reference_semantics,
             reference_authority=reference.reference_authority,
@@ -330,14 +354,27 @@ def score_study_runs(
             ),
             reasoning_calls=capture.reasoning_calls, tool_calls=capture.tool_calls,
             runtime_seconds=capture.runtime_seconds, failures=capture.failures,
-        ))
+        )
+        result.append(scored)
+        by_partition[capture.partition].append(scored)
+    paired_comparisons = tuple(
+        score_paired_comparison(comparison, by_task, by_partition[comparison.partition])
+        for comparison in references.paired_comparisons
+    )
+    paired_limitations = (
+        "Paired results are descriptive estimates for the declared, scoreable task episodes.",
+        "Each cluster contributes equally after averaging paired replicates within tasks and scored tasks within clusters.",
+        "Missing and unscoreable pairs are reported and excluded from the point estimate.",
+    ) if paired_comparisons else ()
     report = StudyScoreReport(
         experiment_id=references.experiment_id,
         runs=tuple(result),
+        paired_comparisons=paired_comparisons,
         limitations=(
             "Technical schema validity, record accuracy and provenance coverage measure different properties.",
             "Citation annotations are evaluator judgments and may omit valid alternative evidence.",
             "Unlisted records have separately reported scientific assessment status. Provenance checks use all predictions.",
+            *paired_limitations,
             *limitations,
         ),
     )

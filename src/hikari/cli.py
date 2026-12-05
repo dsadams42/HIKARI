@@ -47,7 +47,12 @@ from hikari.geocoding.base import GeocodingProvider
 from hikari.geocoding.models import ForwardGeocodeRequest, ReverseGeocodeRequest
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
 from hikari.initialization.counterexamples import load_development_suite
-from hikari.initialization.development_probes import discover_development_counterexamples, load_development_probes
+from hikari.initialization.development_probes import (
+    discover_development_counterexamples,
+    evaluate_generated_development_probe,
+    generate_development_evidence_removal,
+    load_development_probes,
+)
 from hikari.initialization.elicitation_cli import add_intake_cli, run_intake_cli
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
@@ -84,6 +89,7 @@ def _parser() -> argparse.ArgumentParser:
     episodes.add_argument("--project-id", required=True)
     episodes.add_argument("--episode-annotations", type=Path)
     episodes.add_argument("--products-only", action="store_true", help="Do not import optional evidence packets.")
+    episodes.add_argument("--preparation-report", action="store_true", help="Write a local report with sidecar role suggestions.")
     episodes.add_argument("--synthetic", action="store_true")
 
     probes = commands.add_parser("discover-development-counterexample", help="test adjudicated development probes in replay")
@@ -96,6 +102,19 @@ def _parser() -> argparse.ArgumentParser:
     probes.add_argument("--authorize-external-transfer", action="store_true")
     probes.add_argument("--model")
     probes.add_argument("--timeout-seconds", type=float, default=150.0)
+
+    generate_probe = commands.add_parser("generate-development-probe", help="freeze a development evidence-removal probe")
+    evaluate_probe = commands.add_parser("evaluate-generated-development-probe", help="compare frozen packages on a generated probe")
+    for command in (generate_probe, evaluate_probe):
+        command.add_argument("--development-suite", type=Path, required=True)
+        command.add_argument("--development-replay", type=Path, required=True)
+        command.add_argument("--case", type=int, required=True, help="One-based source case number.")
+        command.add_argument("--output", type=Path, required=True)
+    evaluate_probe.add_argument("--workspace", type=Path, required=True)
+    evaluate_probe.add_argument("--package", type=Path, action="append", required=True)
+    evaluate_probe.add_argument("--authorize-external-transfer", action="store_true")
+    evaluate_probe.add_argument("--model")
+    evaluate_probe.add_argument("--timeout-seconds", type=float, default=150.0)
 
     run = commands.add_parser("run-local", help="execute a supervised local-evidence task")
     run.add_argument("--workspace", type=Path, required=True)
@@ -692,6 +711,10 @@ def main(
             write_episode_receipts(manifest, root)
             payload = {"manifest": str(root / "training-episodes.json"), "dataset_sha256": manifest.digest,
                        "episodes": manifest.episode_count, "records": manifest.record_count}
+            if arguments.preparation_report:
+                from hikari.demonstrations.preparation_report import write_preparation_report
+
+                payload["preparation_report"] = str(write_preparation_report(collection, manifest, root))
         elif arguments.command == "discover-development-counterexample":
             if reasoning_backend is None and not arguments.authorize_external_transfer:
                 raise ValueError("Authorize the reasoning backend for controlled development replay.")
@@ -699,6 +722,20 @@ def main(
                 load_project_package(arguments.package), load_development_suite(arguments.development_suite),
                 load_development_probes(arguments.probes), arguments.development_replay,
                 output=arguments.output, backend=reasoning_backend or _codex_backend(arguments),
+            )
+        elif arguments.command == "generate-development-probe":
+            payload = generate_development_evidence_removal(
+                load_development_suite(arguments.development_suite), arguments.development_replay,
+                case_number=arguments.case, output=arguments.output,
+            )
+        elif arguments.command == "evaluate-generated-development-probe":
+            if reasoning_backend is None and not arguments.authorize_external_transfer:
+                raise ValueError("Authorize the reasoning backend for controlled development replay.")
+            payload = evaluate_generated_development_probe(
+                tuple(load_project_package(path) for path in arguments.package),
+                load_development_suite(arguments.development_suite), arguments.development_replay,
+                case_number=arguments.case, output=arguments.output,
+                backend=reasoning_backend or _codex_backend(arguments),
             )
         elif arguments.command == "review-demonstration-sources":
             preparation = prepare_source_packets(arguments.demonstrations)

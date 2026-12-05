@@ -1,0 +1,9 @@
+{
+  "partition": "development",
+  "searches": {
+    "station official report": [{"uri": "https://station.example/temperature", "title": "Fictional Station Cedar water temperature report"}]
+  },
+  "documents": {
+    "https://station.example/temperature": {"media_type": "text/plain", "content": "Station Cedar reported water temperature 12 C."}
+  }
+}

@@ -55,6 +55,8 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
     matrix.add_argument("--acknowledge-pilot-assumptions", action="store_true")
     matrix.add_argument("--training-annotations", type=Path)
     matrix.add_argument("--training-annotations-root", type=Path)
+    matrix.add_argument("--authority", type=Path, help="Independent scientific authority for a fresh intake in each arm.")
+    matrix.add_argument("--model", help="Select the Codex model for the research matrix.")
     for name in ("show", "history", "recover", "advance", "feasibility", "respond", "attach", "classify", "revise", "brief", "build",
                  "adopt-conventions", "explore"):
         command = commands.add_parser(name)
@@ -143,7 +145,7 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
             workflow_review_digest=args.workflow_review_digest,
         )}
     if command in {"advance", "feasibility", "build", "experiment"} and args.authorize_external_transfer and backend is None:
-        backend = codex_backend(args.workspace, authorized=True)
+        backend = codex_backend(args.workspace, authorized=True, model=getattr(args, "model", None))
     engine = Elicitation(args.workspace, backend)
     if command == "start":
         session = engine.start(IntakeInput.model_validate_json(args.intent.read_text(encoding="utf-8-sig")))
@@ -201,6 +203,7 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
         ).model_dump(mode="json")
     elif command == "experiment":
         from hikari.application.experiment_matrix import ExperimentMatrixSpec, run_experiment_matrix
+        from hikari.application.isolated_intake import ExperimentAuthority
 
         if backend is None or not args.authorize_external_transfer:
             raise ValueError("Explicitly authorize the reasoning provider before running a matrix.")
@@ -210,6 +213,7 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
             acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions, output=args.output, backend=backend,
             development_suite=(load_development_suite(args.development_suite), args.development_replay),
             training_annotations=_episode_annotations(args), training_annotations_root=args.training_annotations_root,
+            authority=ExperimentAuthority.model_validate_json(args.authority.read_bytes()) if args.authority else None,
         )
         return report.model_dump(mode="json")
     elif command == "build":

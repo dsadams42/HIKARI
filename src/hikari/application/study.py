@@ -175,7 +175,11 @@ def _direct(
     if spec.demonstrations:
         context["demonstrations"] = spec.demonstrations
     if spec.package is not None:
-        context["project_package"] = spec.package.model_dump(mode="json")
+        package = spec.package.model_dump(mode="json")
+        intent = package["extensions"].get("scientific_intent")
+        if isinstance(intent, dict):
+            intent.pop("training_exposure", None)
+        context["project_package"] = package
     result = ReasoningTreatmentExecutor(backend)(context)
     return (
         _annotate_schema(result.records, spec.output_schema, abstentions=result.abstention_keys),

@@ -1217,6 +1217,9 @@ class ResearchApplication:
         confirmed_fields = OUTPUT_DESIGN_KEY in resources.package.extensions
         execution_knowledge = package_document(resources.package)
         execution_knowledge["extensions"].pop(INDUCTION_REVIEW_KEY, None)
+        scientific_intent = execution_knowledge["extensions"].get("scientific_intent")
+        if isinstance(scientific_intent, dict):
+            scientific_intent.pop("training_exposure", None)
         request = ReasoningRequest(
             request_id=f"extract-{context.run_id}",
             task_instructions=(

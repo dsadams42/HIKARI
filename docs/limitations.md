@@ -10,8 +10,10 @@
   omit token counts. Episode sampling seeds do not set model seeds.
 - Sidecar excerpts are bounded UTF-8 text associated with an explicit pair
   and origin. Automated historical classification and document-to-episode
-  grouping remain open. The objective-only arm may share a brief that already
-  reflects prior intake exposure.
+  grouping remain open. Without an independently supplied authority, a
+  direct-adaptation ablation can share a brief that already reflects prior
+  exposure. Fresh-intake ablations apply declared role and field masks before
+  learner-visible profiles. Mixed or unlabeled source cells need curator review.
 - Development acquisition remains query-keyed. The tool-using baseline can
   search arbitrary terms over its frozen corpus. Comparing discovery policies
   requires a common retrieval environment and matched evidence access.

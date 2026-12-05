@@ -10,7 +10,7 @@ from tempfile import NamedTemporaryFile
 from typing import Annotated, Any, Literal
 
 from jsonschema import Draft202012Validator
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from hikari.compiler.models import ScientificTask
 from hikari.core.contracts import ExecutionBudget, IDENTIFIER_PATTERN, ReasoningUsage
@@ -50,6 +50,17 @@ def write_study_artifact(path: Path, value: BaseModel) -> None:
 
 class StudyModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+
+class NamedStudyArmModel(StudyModel):
+    arm_id: Identifier | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_unnamed_arm(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        payload = handler(self)
+        if self.arm_id is None:
+            payload.pop("arm_id", None)
+        return payload
 
 
 class StudySource(StudyModel):
@@ -147,7 +158,7 @@ class ExternalTreatmentCapture(StudyModel):
     review_seconds: float | None = Field(default=None, ge=0)
 
 
-class StudyRunIdentity(StudyModel):
+class StudyRunIdentity(NamedStudyArmModel):
     experiment_id: Identifier
     comparison: ComparisonKind
     treatment: StudyTreatment
@@ -164,11 +175,15 @@ class StudyRunIdentity(StudyModel):
     exposure_digest: Digest
 
     @property
+    def arm_key(self) -> tuple[StudyTreatment, StudyRoute, str | None]:
+        return self.treatment, self.route, self.arm_id
+
+    @property
     def run_id(self) -> str:
         return "study-" + canonical_digest(self.model_dump(mode="json"))
 
 
-class StudyRunSpec(StudyModel):
+class StudyRunSpec(NamedStudyArmModel):
     experiment_id: Identifier
     comparison: ComparisonKind
     treatment: StudyTreatment
@@ -250,6 +265,7 @@ class StudyRunSpec(StudyModel):
             comparison=self.comparison,
             treatment=self.treatment,
             route=self.route,
+            arm_id=self.arm_id,
             task_id=self.task.task_id,
             replicate=self.replicate,
             framework_version=self.framework_version,

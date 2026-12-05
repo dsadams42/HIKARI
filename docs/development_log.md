@@ -1,5 +1,18 @@
 # HIKARI Development Log
 
+## 2026-12-04 — Stage II learning formalization
+
+- Added independently specified common authority and a fresh masked intake
+  for each study arm. Extended trace checks from intake through critique.
+- Audited the six OASIS demonstrations, including claim-row joins, original
+  versus later evidence, stage counts, relationship across method families,
+  and scientific suitability. Added local, reviewable sidecar suggestions.
+- Added component-level configuration comparison and a gate for unresolved
+  scientific disagreements among admissible candidates.
+- Added a deterministic evidence-removal probe and evaluator-only paired
+  task and cluster summaries. Ran a bounded actual Codex replay on fictional
+  observations. [Stage II record](stage_ii_learning_assessment.md)
+
 ## 2026-12-04 — Supervision, repeated experiments and open-world scoring
 
 - Preserved original CSV, JSON and Parquet demonstration products in local

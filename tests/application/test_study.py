@@ -105,6 +105,9 @@ def _backend(*, observation_variants: tuple[dict[str, str], ...] = ()):
 def test_compiled_and_direct_replicates_score_separately(tmp_path: Path) -> None:
     runtime = tmp_path / "runtime"
     learned = _spec()
+    assert "arm_id" not in learned.model_dump(mode="json")
+    assert "arm_id" not in learned.identity.model_dump(mode="json")
+    assert learned.identity.run_id == "study-5381fbbf505e8a5a427477d0e6eac1915a3c5c7f9203aba1f5fedfb0f3d007f1"
     paths = [
         capture_study_run(learned, runtime, backend=_backend()),
         capture_study_run(_spec(replicate=2), runtime, backend=_backend()),
@@ -149,13 +152,113 @@ def test_compiled_and_direct_replicates_score_separately(tmp_path: Path) -> None
             "evidence_fragment_ids": [learned.corpus.fragments()[0]["fragment_id"]],
         },),
     ),))
-    report = score_study_runs(paths, references, tmp_path / "evaluator-only" / "scores.json")
+    score_path = tmp_path / "evaluator-only" / "scores.json"
+    report = score_study_runs(paths, references, score_path)
+    assert "paired_comparisons" not in json.loads(score_path.read_bytes())
     assert len(report.runs) == 4
     assert [item.identity.replicate for item in report.runs] == [1, 2, 1, 1]
     assert all(item.draft.metrics.correct_coverage == 1 for item in report.runs)
     assert all(item.draft.metrics.provenance_completeness == 1 for item in report.runs)
     assert report.runs[0].reviewed.metrics.correct_coverage == 1
     assert report.runs[1].reviewed is None
+
+
+def test_paired_study_distinguishes_named_compiled_t3_arms(tmp_path: Path) -> None:
+    base = _spec(comparison="mechanistic")
+    refined_package = base.package.model_copy(update={
+        "package_version": "1.1.0",
+        "agents": (base.package.agents[0].model_copy(update={"instructions": "Read the reported value and cite it."}),),
+    })
+    left = StudyRunSpec.model_validate(base.model_dump() | {"arm_id": "single-pass"})
+    right = StudyRunSpec.model_validate(base.model_dump() | {"arm_id": "reflective", "package": refined_package})
+    assert left.identity.package_digest != right.identity.package_digest
+    paths = [
+        capture_study_run(left, tmp_path / "runtime", backend=_backend(observation_variants=({"value_json": "7.0"},))),
+        capture_study_run(right, tmp_path / "runtime", backend=_backend()),
+    ]
+    references = StudyReferences.model_validate({
+        "experiment_id": base.experiment_id,
+        "tasks": [{
+            "task_id": base.task.task_id,
+            "matching": {"key_fields": ["entity_id"], "evaluated_fields": ["value"]},
+            "records": [{"entity_id": "station-a", "value": 4.5}],
+        }],
+        "paired_comparisons": [{
+            "comparison_id": "reflective-versus-single-pass", "comparison": "mechanistic",
+            "left": {"treatment": base.treatment, "route": base.route, "arm_id": "single-pass"},
+            "right": {"treatment": base.treatment, "route": base.route, "arm_id": "reflective"},
+            "task_ids": [base.task.task_id], "replicates": [1],
+        }],
+    })
+    report = score_study_runs(paths, references, tmp_path / "evaluator" / "scores.json")
+    comparison, = report.paired_comparisons
+    pair, = comparison.clusters[0].tasks[0].replicates
+    assert (pair.left_run_id, pair.right_run_id) == (left.identity.run_id, right.identity.run_id)
+    assert [run.identity.arm_id for run in report.runs] == ["single-pass", "reflective"]
+    assert (pair.left_value, pair.right_value, comparison.mean_difference) == (0, 1, 1)
+
+
+def test_paired_study_averages_replicates_tasks_and_clusters_separately(tmp_path: Path) -> None:
+    left = "t1_schema_only"
+    right = "t2_raw_demonstrations"
+
+    def capture(treatment: str, task_id: str, replicate: int, rows: int, correct: bool | None) -> Path:
+        def respond(request: ReasoningRequest) -> dict:
+            assert "paired_comparisons" not in request.model_dump_json()
+            assert "site-shared" not in request.model_dump_json()
+            if correct is None:
+                raise TimeoutError("No scientific output")
+            fragment = request.context["evidence"][0]["fragment_id"]
+            return {"records": [
+                {"entity_id": f"station-{index}", "value": 4.5 if correct else 7.0,
+                 "evidence_fragment_ids": [fragment]}
+                for index in range(rows)
+            ], "abstention_keys": []}
+
+        spec = _spec(treatment, "bounded_codex", replicate, task=ScientificTask(
+            task_id=task_id, objective="Read the named stations' observations", parameters={},
+        ))
+        return capture_study_run(spec, tmp_path / "runtime", backend=MockReasoningBackend(respond))
+
+    paths = [
+        capture(left, "task-a", 1, 4, False), capture(right, "task-a", 1, 4, True),
+        capture(left, "task-a", 2, 4, False), capture(right, "task-a", 2, 4, False),
+        capture(left, "task-b", 1, 1, False), capture(right, "task-b", 1, 1, True),
+        capture(left, "task-b", 2, 1, False),
+        capture(left, "task-c", 1, 1, True), capture(right, "task-c", 1, 1, False),
+        capture(left, "task-c", 2, 1, False), capture(right, "task-c", 2, 1, None),
+    ]
+    tasks = ("task-a", "task-b", "task-c", "task-d")
+    references = StudyReferences.model_validate({
+        "experiment_id": "controlled-study",
+        "tasks": [{
+            "task_id": task_id, "cluster_id": "site-shared" if task_id in {"task-a", "task-b"} else None,
+            "matching": {"key_fields": ["entity_id"], "evaluated_fields": ["value"]},
+            "records": [{"entity_id": f"station-{index}", "value": 4.5}
+                        for index in range(4 if task_id == "task-a" else 1)],
+        } for task_id in tasks],
+        "paired_comparisons": [{
+            "comparison_id": "raw-versus-schema", "comparison": "practical", "partition": "development",
+            "left": {"treatment": left, "route": "bounded_codex"},
+            "right": {"treatment": right, "route": "bounded_codex"},
+            "task_ids": tasks, "replicates": [1, 2], "metric": "correct_coverage",
+        }],
+    })
+
+    score_path = tmp_path / "evaluator" / "scores.json"
+    report = score_study_runs(paths, references, score_path)
+    comparison, = report.paired_comparisons
+    assert json.loads(score_path.read_bytes())["paired_comparisons"] == [comparison.model_dump(mode="json")]
+    assert (comparison.paired_replicate_count, comparison.paired_task_count, comparison.paired_cluster_count) == (4, 3, 2)
+    assert (comparison.missing_pair_count, comparison.unscoreable_pair_count) == (3, 1)
+    assert comparison.mean_difference == -0.125
+    clustered, single, entirely_missing = comparison.clusters
+    assert [cluster.mean_difference for cluster in comparison.clusters] == [0.75, -1, None]
+    assert [task.mean_difference for task in clustered.tasks] == [0.5, 1]
+    assert clustered.tasks[1].replicates[1].right_status == "missing_capture"
+    assert single.tasks[0].replicates[1].right_status == "failed_capture"
+    assert entirely_missing.tasks[0].replicates[0].left_status == "missing_capture"
+    assert entirely_missing.tasks[0].replicates[0].right_status == "missing_capture"
 
 
 @pytest.mark.parametrize('semantics,expected_counts,assessed_correctness', [

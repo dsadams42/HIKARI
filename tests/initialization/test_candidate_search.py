@@ -22,7 +22,7 @@ from hikari.projects.lifecycle import (
 )
 from hikari.projects.loader import load_project_package, package_digest
 from hikari.projects.models import ProjectPackage
-from hikari.validation.models import QuoteRequirement, ScientificValidationPolicy
+from hikari.validation.models import ConstraintStatus, QuoteRequirement, ScientificValidationPolicy, ValueConstraint
 
 
 def install_search(monkeypatch, proposals, *, handlers=None, rewrite=None, runtime_override=None):
@@ -130,6 +130,22 @@ def test_competition_executes_candidates_under_one_rubric_and_returns_the_review
     assert review == package.extensions["induction_design_review"]
     assert require_candidate_workflow_review(package, review_candidate_workflow(package)["digest"])
     assert result["status"] == "selected"
+    comparison = result["configuration_comparison"]
+    assert [record["candidate_id"] for record in comparison["representatives"]] == [
+        draft["candidate_id"] for draft in finalists
+    ]
+    for draft, record in zip(finalists, comparison["representatives"], strict=True):
+        assert set(record["components"]) == set("G K R P V".split())
+        assert set(draft["component_digests"]) == set(record["components"])
+        assert draft["configuration_digest"] == record["configuration_digest"]
+        assert record["components"]["G"]["operations"]
+        assert record["components"]["K"]["knowledge_rules"]
+        assert record["components"]["V"]["validation_policy"]
+    differences, = comparison["pairwise"]
+    assert {change["field"]: change["classification"] for change in differences["components"]["P"]}[
+        "collection_policy"
+    ] == "operational"
+    assert differences["scientific_differences"] == []
     assert sum(request.request_id.startswith("methods-") for request in seen) == 1
     assert (tmp_path / "candidate" / finalists[1]["package_artifact"]).is_file()
     for draft in finalists:
@@ -163,6 +179,8 @@ def test_duplicate_configuration_is_archived_without_claiming_an_alternative(tmp
 
     assert first["package_digest"] != second["package_digest"]
     assert first["behavior_digest"] == second["behavior_digest"]
+    assert first["configuration_digest"] == second["configuration_digest"]
+    assert len(result["configuration_comparison"]["representatives"]) == 1
     assert second["decision"] == "duplicate"
     assert second["duplicate_of"] == first["candidate_id"]
     assert result["selected_package_digest"] == package_digest(package)
@@ -228,6 +246,41 @@ def test_evidence_admissibility_questions_precede_acquisition_budget_questions(t
     assert [question["dimension"] for question in questions] == ["evidence_sufficiency", "acquisition_budget"]
     assert questions[0]["scientific_impact"] == "evidence_admissibility"
     assert [item["decision"]["minimum_evidence_fragments"] for item in questions[0]["alternatives"]] == [0, 1]
+
+
+def test_cost_cannot_select_a_passing_candidate_with_an_unresolved_scientific_difference(tmp_path, monkeypatch):
+    def change_range(version, outcome):
+        if version == 0:
+            return outcome
+        package = outcome.package
+        constraint = ValueConstraint(
+            constraint_id="temperature-floor", attribute_id="temperature", minimum=-100,
+            status=ConstraintStatus.TENTATIVE,
+        )
+        validation = package.validation_policy.model_copy(update={"constraints": (constraint,)})
+        return outcome.model_copy(update={"package": package.model_copy(update={"validation_policy": validation})})
+
+    install_search(monkeypatch, (3, 3), rewrite=change_range)
+    with pytest.raises(ValueError, match="ambiguity"):
+        run_search(tmp_path)
+
+    result = archive(tmp_path)
+    first, second = [family["attempts"][0] for family in result["families"]]
+    assert all(draft["development"]["supports_clearance"] for draft in (first, second))
+    assert first["configuration_size"]["rules"] < second["configuration_size"]["rules"]
+    assert result["frontier"] == [first["candidate_id"]]
+    assert result["ambiguity_kind"] == "unresolved_scientific_assumptions"
+    assert result["selected_package_digest"] is None
+    assert not (tmp_path / "candidate" / "project-package.json").exists()
+    question, = result["active_elicitation"]["questions"]
+    assert question["dimension"] == "value_constraints"
+    assert question["scope"] == {"project_id": "stations", "attribute_id": "temperature"}
+    assert [choice["candidate_ids"] for choice in question["alternatives"]] == [
+        [first["candidate_id"]], [second["candidate_id"]],
+    ]
+    difference, = result["configuration_comparison"]["pairwise"][0]["scientific_differences"]
+    assert difference["component"] == "V"
+    assert difference["question_id"] == question["question_id"]
 
 
 def test_completion_question_names_the_task_case_and_groups_equivalent_field_sets():

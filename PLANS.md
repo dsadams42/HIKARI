@@ -2,6 +2,17 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Stage II learning formalization
+
+- [x] Separate fresh-intake ablation from direct adaptation of a shared brief.
+- [x] Reassess the actual configuration grammar and record component-level candidate differences.
+- [x] Audit the six OASIS episodes and their methodological coverage. Add an optional local preparation report.
+- [x] Test a controlled evidence-removal probe and evaluator-owned paired task and cluster aggregation.
+- [ ] Curate scientific references and original snapshots for the first independently controlled OASIS study.
+- [ ] Match live discovery access across learned and direct baselines. Measure scientific quality and human review effort on unseen task groups.
+
+[Stage II implementation assessment](docs/stage_ii_learning_assessment.md)
+
 ## Episode-based workflow learning
 
 - [x] Preserve the existing guided induction and establish a repository and literature baseline.

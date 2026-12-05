@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-04",
+  "environment": "fictional_frozen_development_replay",
+  "independent_evaluation": false,
+  "backend": "codex-cli",
+  "backend_version": "codex-cli 0.173.0",
+  "model": "codex-cli-default-unpinned",
+  "approved_observations": 0,
+  "final_fixture_sha256": {
+    "stage-ii-station-replay.json": "cca6c8c70171cfe9171d643d74706f7e288e769f76883320ffbfebcb3639601d",
+    "stage-ii-station-development.json": "fbeec86857113043ed894c9d557e6a41f0bfb565560840d0d5374279c8096ab1"
+  },
+  "runs": [
+    {
+      "strategy": "single-pass",
+      "draft_package_sha256": "e62db03f840c0f7903f26246e099b05b599a1544a45963902971287ad84238b1",
+      "adaptation_reasoning_calls": 4,
+      "reported_adaptation_input_tokens": 133559,
+      "reported_adaptation_output_tokens": 4173,
+      "final_replay_state": "requires_human_input",
+      "final_replay_scored_cases": 1,
+      "final_replay_passing_cases": 1,
+      "final_replay_reasoning_calls": 2,
+      "final_replay_provider_requests": 2,
+      "draft_observation": {
+        "observation_id": "observation-9f7eacab90168396c379767143c8c09e29ddb7c87664c75bbefd96157448aaf2",
+        "value": 12,
+        "unit": "degC",
+        "citations": [
+          {
+            "source_uri": "https://station.example/temperature",
+            "fragment_id": "fragment-4d1ce89be062462c7381"
+          }
+        ],
+        "validation": "supported_draft"
+      },
+      "prior_literal_unit_failures": [
+        {
+          "code": "value_or_unit_mismatch",
+          "attribute": "temperature"
+        }
+      ]
+    },
+    {
+      "strategy": "reflective",
+      "draft_package_sha256": "745171aa4bc2ff95f1d0bf1b33891c547e8753748e44ec4e60bfa681731b0404",
+      "adaptation_reasoning_calls": 6,
+      "reported_adaptation_input_tokens": 186704,
+      "reported_adaptation_output_tokens": 6576,
+      "final_replay_state": "requires_human_input",
+      "final_replay_scored_cases": 1,
+      "final_replay_passing_cases": 1,
+      "final_replay_reasoning_calls": 2,
+      "final_replay_provider_requests": 2,
+      "draft_observation": {
+        "observation_id": "observation-9f7eacab90168396c379767143c8c09e29ddb7c87664c75bbefd96157448aaf2",
+        "value": 12,
+        "unit": "degC",
+        "citations": [
+          {
+            "source_uri": "https://station.example/temperature",
+            "fragment_id": "fragment-aaf80837fe6e1474cf09"
+          }
+        ],
+        "validation": "supported_draft"
+      },
+      "prior_literal_unit_failures": [
+        {
+          "code": "value_or_unit_mismatch",
+          "attribute": "temperature"
+        }
+      ]
+    }
+  ]
+}

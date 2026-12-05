@@ -214,6 +214,26 @@ def test_unverified_or_unsupported_links_never_masquerade_as_verified_evidence()
         "relationship_status": "unsupported",
         "verification_status": "unverified",
     }]
+    assert build_source_context(_demo(packet), verified_only=True) == {
+        "sources": [], "claims": [], "truncated": False,
+    }
+
+
+def test_isolated_grounding_exposes_only_verified_links_for_projected_fields() -> None:
+    packet = HistoricalSourcePacket(
+        sources=(_source("source-one"), _source("source-hidden")),
+        claims=(_claim("claim-one", "facility-one", "employee_count"), _claim("claim-hidden", "facility-one", "review-note")),
+        citation_scopes=(_scope("scope-one", ("claim-one", "claim-hidden"), ("source-one", "source-hidden")),),
+        evidence_links=(_link("link-one", "claim-one", "source-one"), _link("link-hidden", "claim-hidden", "source-hidden")),
+    )
+    collection = DemonstrationCollection(
+        collection_id="collection-one", project_id="project-one", demonstrations=(_demo(packet),),
+        partition=DatasetPartition.ADAPTATION, metadata={"isolated_supervision": True},
+    )
+    result = _context(collection)["demonstrations"][0]["historical_source_evidence"]
+    assert result["claims"][0]["verified_evidence"][0]["supporting_quote"] == "reported 42 people"
+    wire = json.dumps(result)
+    assert all(label not in wire for label in ("source-hidden", "review_outcomes", "excerpt"))
 
 
 def test_claim_selection_preserves_field_and_observation_diversity() -> None:

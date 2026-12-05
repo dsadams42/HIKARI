@@ -26,7 +26,7 @@ def arm(arm_id, supervision="grounded", count=None, *, strategy="single_pass", *
     }, **kwargs}
 
 
-def prepared_intake(directory, *, observe=lambda _: None):
+def prepared_intake(directory, *, observe=lambda _: None, mixed=False):
     def respond(request):
         observe(request)
         identifier = request.request_id
@@ -86,9 +86,14 @@ def prepared_intake(directory, *, observe=lambda _: None):
         project_id="stations", workflow_id="readings", objective="Collect cited temperature readings.",
     ))
     for index in range(3):
+        task = {"location": f"Historical station {index}"}
+        product = f"temperature,source_url\n{index},https://historical.example/{index}\n"
+        if mixed:
+            task["procedure"] = "EMBEDDED-PROCEDURE-CANARY"
+            product = f"temperature,review_status,source_url\n{index},EMBEDDED-REVIEW-CANARY,https://historical.example/{index}\n"
         for kind, extension, content in (
-            ("input", "json", json.dumps({"location": f"Historical station {index}"}).encode()),
-            ("output", "csv", f"temperature,source_url\n{index},https://historical.example/{index}\n".encode()),
+            ("input", "json", json.dumps(task).encode()),
+            ("output", "csv", product.encode()),
         ):
             session = engine.attach(session.session_id, IntakeResource(
                 name=f"historical-{kind}-{index}.{extension}", roles=(f"historical_{kind}",),
@@ -145,6 +150,10 @@ def test_matrix_repeats_matched_subsets_and_keeps_training_cost_separate(tmp_pat
     assert all(summary.evaluated_replicates == 2 for summary in matrix.arms)
     adapt_requests = [request for request in requests if request.request_id.startswith("adapt-")]
     assert len(adapt_requests) == 6
+    for request in adapt_requests:
+        choices = request.output_schema["properties"]["required_capabilities"]["items"]["enum"]
+        assert choices == list(request.project_knowledge["selectable_capability_ids"])
+        assert "document_parsing" in choices
     assert "historical.example" not in adapt_requests[0].model_dump_json()
     with pytest.raises(FileExistsError):
         run_matrix(output, spec, engine, session, backend)
@@ -318,3 +327,68 @@ def test_matrix_rejects_changed_supervision_before_second_arm_reasoning(tmp_path
             training_annotations=annotations, training_annotations_root=directory.parent,
         )
     assert sum(request.request_id.startswith("adapt-") for request in requests) == 1
+
+
+def test_isolated_matrix_masks_supervision_before_intake_and_never_reuses_old_assessment(tmp_path):
+    from hikari.application.isolated_intake import ExperimentAuthority
+    from hikari.backends.base import ReasoningBackend
+    from hikari.demonstrations.episodes import EpisodeAnnotations
+
+    requests = {"blind": [], "products": [], "corrective": []}
+    engine, session, backend = prepared_intake(tmp_path / "intake", mixed=True)
+    task, product = session.resources[:2]
+    sidecars = tmp_path / "extras"
+    folder = sidecars / "station-zero"
+    folder.mkdir(parents=True)
+    (folder / "correction.md").write_text("CORRECTION-CANARY Prefer the same station identifier.", encoding="utf-8")
+    (folder / "trajectory.md").write_text("TRAJECTORY-CANARY Original human action record.", encoding="utf-8")
+    annotations = EpisodeAnnotations.model_validate({"episodes": [{
+        "source_folder": folder.name, "task_sha256": task.sha256, "product_sha256": product.sha256,
+        "supervision": [{"path": "correction.md", "kind": "correction", "origin": "expert_supplied"},
+                        {"path": "trajectory.md", "kind": "trajectory", "origin": "observed"}],
+    }]})
+    # This metadata was approved in the original intake. An independent arm must still never reuse it.
+    session = engine.attach(session.session_id, IntakeResource(name="old-context.md", roles=("context",),
+                             transfer_allowed=True), b"UNSEALED-INTAKE-CANARY")
+
+    class RecordingBackend(ReasoningBackend):
+        def __init__(self, captured):
+            self.captured = captured
+
+        def reason(self, request):
+            self.captured.append(request)
+            return backend.reason(request)
+
+    corrected = arm("corrective", "products", strategy="reflective", max_revisions=1)
+    corrected["training_selection"]["additional_supervision"] = ["correction"]
+    result = run_experiment_matrix(
+        matrix_spec(arm("blind", "objective"), arm("products", "products", 1), corrected),
+        engine=engine, session_id=session.session_id, project_name="Fixture stations", output=tmp_path / "matrix",
+        backend=backend, arm_backends={name: RecordingBackend(values) for name, values in requests.items()},
+        authorized=True, acknowledge_pilot_assumptions=False,
+        development_suite=(suite().model_copy(update={"cases": suite().cases[:1]}), FIXTURES / "station-replay.json"),
+        authority=ExperimentAuthority(
+            intent=session.intent.model_copy(update={"context": "FIXED-SCIENCE-CANARY"}),
+            historical_input_fields=("location",), historical_product_fields=("temperature",),
+        ),
+        training_annotations=annotations, training_annotations_root=sidecars,
+    )
+    assert result.exposure_scope == "fresh_intake_and_adaptation"
+    for name, calls in requests.items():
+        intake = next(request for request in calls if "-round-" in request.request_id)
+        assert "FIXED-SCIENCE-CANARY" in intake.model_dump_json()
+        serialized = "\n".join(request.model_dump_json() for request in calls)
+        assert result.training_dataset_sha256 not in serialized
+        assert "UNSEALED-INTAKE-CANARY" not in serialized and "TRAJECTORY-CANARY" not in serialized
+        assert all(marker not in serialized for marker in ("EMBEDDED-PROCEDURE-CANARY", "EMBEDDED-REVIEW-CANARY", session.session_id))
+        assert "historical.example" not in serialized
+        assert ("Historical station" in serialized) == (name != "blind")
+        assert ("CORRECTION-CANARY" in serialized) == (name == "corrective")
+    assert result.runs[0].training_exposure.episode_ids == ()
+    assert result.runs[1].training_exposure.episode_ids[0] in result.runs[2].training_exposure.episode_ids
+    for stage in ("methods-", "critique-"):
+        observed = next(request for request in requests["corrective"] if request.request_id.startswith(stage))
+        assert "CORRECTION-CANARY" in observed.model_dump_json()
+    for request in requests["corrective"]:
+        if request.request_id.startswith("extract-"):
+            assert "CORRECTION-CANARY" not in request.model_dump_json()

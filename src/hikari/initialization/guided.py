@@ -9,12 +9,13 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from hikari.adaptation.induced_rules import InductionSources
-from hikari.adaptation.single_pass import SinglePassAdapter
+from hikari.adaptation.single_pass import SinglePassAdapter, _context
 from hikari.backends.base import ReasoningBackend
 from hikari.core.capability_registry import default_capability_registry
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
 from hikari.core.contracts import ReasoningRequest, ReasoningResult
 from hikari.demonstrations.episode_selection import (
+    PreparedLearningView,
     TrainingCorpusChangedError,
     TrainingSelection,
     select_training_episodes,
@@ -56,13 +57,21 @@ if TYPE_CHECKING:
 
 
 class _ReviewedScopeBackend(ReasoningBackend):
-    def __init__(self, engine: Elicitation, session: IntakeSession, backend: ReasoningBackend) -> None:
+    def __init__(
+        self, engine: Elicitation, session: IntakeSession, backend: ReasoningBackend, *,
+        training: DemonstrationCollection | None = None,
+    ) -> None:
         self._engine = engine
         self._session = session
         self._backend = backend
+        self._design_examples = _context(training, session.intent.output_design) if training is not None else None
 
     def reason(self, request: ReasoningRequest) -> ReasoningResult:
         self._engine.assert_current_transfer_scope(self._session)
+        if self._design_examples is not None and request.request_id.startswith(("methods-", "formulation-", "critique-")):
+            request = request.model_copy(update={
+                "context": {**request.context, "controlled_historical_examples": self._design_examples},
+            })
         result = self._backend.reason(request)
         self._engine.assert_current_transfer_scope(self._session)
         return result
@@ -105,6 +114,7 @@ def build_guided_workflow(
     training_annotations_root: Path | None = None,
     expected_training_dataset_sha256: str | None = None,
     record_candidate_issues: bool = True,
+    learning_view: PreparedLearningView | None = None,
 ) -> tuple[InitializationOutcome, ScientificTaskBrief]:
     if not authorized:
         raise ValueError("Explicitly authorize transferring the selected intake material before building a workflow.")
@@ -112,6 +122,13 @@ def build_guided_workflow(
     if expected_revision is not None and session.revision != expected_revision:
         raise ValueError("The approved intake revision changed. Review its files before building a workflow.")
     pairs = validated_historical_pairs(engine, session)
+    if learning_view is not None and (
+        pairs or any(option is not None for option in (
+            rebuild_of, training_selection, training_annotations, training_annotations_root,
+            expected_training_dataset_sha256, refresh_parent, research_provider, research_scope,
+        ))
+    ):
+        raise ValueError("An isolated learning view cannot be combined with inherited training or research.")
     brief = engine.brief(session_id, acknowledge_pilot_assumptions=acknowledge_pilot_assumptions)
     if brief.revision != session.revision:
         raise ValueError("The approved intake revision changed. Review its files before building a workflow.")
@@ -154,18 +171,22 @@ def build_guided_workflow(
     # Record the exact reviewed brief even if preparation or reasoning subsequently fails.
     (output / "scientific-task-brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
     fields = example_coverage(session, pairs)["scope_fields"]
-    reviewed_corpus, evidence_digest = reviewed_historical_corpus(engine, session, pairs)
-    collection = _demonstrations(engine, session, output, pairs, reviewed_corpus)
+    if learning_view is None:
+        reviewed_corpus, evidence_digest = reviewed_historical_corpus(engine, session, pairs)
+        collection = _demonstrations(engine, session, output, pairs, reviewed_corpus)
+    else:
+        collection, evidence_digest = learning_view.collection, None
+        fields = session.intent.example_scope_fields or ()
     if collection is not None and fields:
         collection = collection.model_copy(update={
             "metadata": {**collection.metadata, "example_scope_fields": fields},
         })
-    exposure = None
-    training_store = ArtifactStore(output / "ingestion" / "artifacts") if collection is not None else None
+    exposure = learning_view.exposure if learning_view is not None else None
+    training_store = ArtifactStore(output / "ingestion" / "artifacts") if pairs and collection is not None else None
     manifest = prepare_episodes(
         collection, annotations=training_annotations, artifact_store=training_store,
         annotations_root=training_annotations_root,
-    ) if collection is not None else None
+    ) if pairs and collection is not None else None
     if expected_training_dataset_sha256 is not None and (
         manifest is None or manifest.digest != expected_training_dataset_sha256
     ):
@@ -177,6 +198,8 @@ def build_guided_workflow(
         )
     if manifest is not None:
         write_episode_receipts(manifest, output, exposure)
+    elif learning_view is not None:
+        (output / "training-exposure.json").write_text(learning_view.exposure.model_dump_json(indent=2) + "\n", encoding="utf-8")
     # Both upload halves identify the pair only after preflight and successful ingestion.
     demonstrations = {
         (item.task_input.content_hash, item.task_output.content_hash): item.demonstration_id
@@ -206,12 +229,16 @@ def build_guided_workflow(
         demonstration_collection_id=collection.collection_id if collection else None,
     )
     capabilities = default_capability_registry()
-    reviewed_backend = _ReviewedScopeBackend(engine, session, backend)
+    reviewed_backend = _ReviewedScopeBackend(engine, session, backend, training=collection if learning_view else None)
     lineage = hashlib.sha256(brief.intent.workflow_id.encode()).hexdigest()[:12]
     version = (f"{rebuild_of.package_version}-retry" if rebuild_of is not None
                else f"0.1.{brief.revision}-workflow-{lineage}")
-    if exposure is not None:
-        version += "-exposure-" + hashlib.sha256(exposure.model_dump_json().encode()).hexdigest()[:10]
+    if learning_view is not None:
+        version += "-study-" + hashlib.sha256(session.session_id.encode()).hexdigest()[:10]
+    elif exposure is not None:
+        version += "-exposure-" + hashlib.sha256(
+            exposure.model_dump_json(exclude={"visible_episode_ids"}).encode(),
+        ).hexdigest()[:10]
     if candidate_population is not None:
         run_id = hashlib.sha256(str(output.resolve()).encode()).hexdigest()[:12]
         version += f"-competition-{candidate_population}-{run_id}"
@@ -242,12 +269,12 @@ def build_guided_workflow(
             outcome = outcome.model_copy(update={"package": package.model_copy(update={"extensions": {
                 **package.extensions, "scientific_intent": {**intent, "historical_evidence_sha256": evidence_digest},
             }})})
-        if exposure is not None:
+        if exposure is not None and learning_view is None:
             package = outcome.package
             intent = package.extensions.get("scientific_intent", {})
             outcome = outcome.model_copy(update={"package": package.model_copy(update={"extensions": {
                 **package.extensions, "scientific_intent": {
-                    **intent, "training_exposure": exposure.model_dump(mode="json"),
+                    **intent, "training_exposure": exposure.model_dump(mode="json", exclude={"visible_episode_ids"}),
                 },
             }})})
         candidate_version = f"{version}-review-{revision}" if revision else version

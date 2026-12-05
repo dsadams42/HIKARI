@@ -1,0 +1,19 @@
+{
+  "partition": "development",
+  "cases": [
+    {
+      "task": {"parameters": {"station_id": "station-cedar"}, "terminology": ["station"]},
+      "reference_semantics": "partial",
+      "reference_authority": {"kind": "authoritative_specification", "reference_id": "fictional-station-celsius"},
+      "expectations": [
+        {
+          "entity_label": "Station Cedar",
+          "attribute_id": "temperature",
+          "outcome": "supported",
+          "value": {"kind": "set_valued", "options": [{"value": 12, "unit": "C"}, {"value": 12, "unit": "degC"}]},
+          "citations": [{"source_uri": "https://station.example/temperature", "quote": "water temperature 12 C"}]
+        }
+      ]
+    }
+  ]
+}

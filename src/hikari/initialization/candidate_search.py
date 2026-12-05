@@ -12,6 +12,13 @@ from typing import TYPE_CHECKING, Any, Literal
 from hikari.backends.base import ReasoningBackend
 from hikari.core.contracts import ReasoningRequest, ReasoningResult
 from hikari.initialization.active_elicitation import derive_active_elicitation
+from hikari.initialization.candidate_comparison import (
+    EvaluatedConfiguration,
+    compare_configurations,
+    configuration_components,
+    configuration_digests,
+    consequential_question_ids,
+)
 from hikari.initialization.counterexamples import (
     DevelopmentSuite,
     record_development_inputs,
@@ -117,6 +124,7 @@ def _unstable_behaviors(seen: dict[str, list[dict[str, Any]]]) -> list[str]:
             unstable.append(digest)
             for entry in entries:
                 entry["decision"] = "unstable"
+                entry["decision_reason"] = "identical_behavior_produced_inconsistent_development_verdicts"
     return unstable
 
 
@@ -148,6 +156,7 @@ def _admissible(package: ProjectPackage, brief: ScientificTaskBrief, brief_diges
 def _archive_attempts(
     *, output: Path, directory: Path, family: dict[str, Any], trace: dict[str, Any],
     outcome: InitializationOutcome | None, seen: dict[str, list[dict[str, Any]]],
+    evaluated: dict[str, EvaluatedConfiguration],
 ) -> dict[str, Any] | None:
     bound_attempt = None
     parent = None
@@ -156,7 +165,11 @@ def _archive_attempts(
         candidate_id = f"{family['id']}-attempt-{number}"
         entry = {
             "candidate_id": candidate_id, "parent_id": parent, "decision": "design_failed",
-            "diagnostic": attempt.get("design_error"),
+            "decision_reason": "candidate_build_failed", "diagnostic": attempt.get("design_error"),
+            "adaptation_cost": {
+                "designer_reasoning_calls": len(attempt["designer_calls"]),
+                "critique_reasoning_calls": int("review_call" in attempt),
+            },
         }
         path = directory / f"candidate-attempt-{number}.json"
         if path.is_file():
@@ -165,20 +178,33 @@ def _archive_attempts(
             behavior = _behavior_digest(package)
             previous = seen.setdefault(behavior, [])
             compiled = attempt.get("compiled") or {}
+            components = configuration_components(package, compiled)
+            configuration_digest, component_digests = configuration_digests(components)
             development = attempt.get("development_evaluation")
+            intent = package.extensions.get("scientific_intent", {})
             entry.update(
                 package_artifact=str(path.relative_to(output)), package_digest=digest, package_version=package.package_version,
+                configuration_digest=configuration_digest, component_digests=component_digests,
                 ledger_artifact=str((directory / f"candidate-ledger-{number}.json").relative_to(output)),
                 behavior_digest=behavior, duplicate_of=previous[0]["candidate_id"] if previous else None,
                 supporting_demonstrations=package.demonstration_ids,
+                supporting_supervision={key: intent[key] for key in (
+                    "brief_sha256", "historical_evidence_sha256", "training_exposure",
+                ) if key in intent},
                 unresolved=[issue.model_dump(mode="json") for issue in package.unresolved],
                 provisional_rule_ids=[rule.rule_id for rule in package.induced_scientific_rules if rule.confirmed_by is None],
-                compiler_blockers=compiled.get("blockers", []), development=development,
+                compilation_status=compiled.get("status"), compiler_blockers=compiled.get("blockers", []),
+                development=development,
                 configuration_size={"operations": len(compiled.get("operations", [])),
                                     "rules": len(package.declarative_rules) + (
                                         len(package.validation_policy.constraints) if package.validation_policy else 0)},
                 decision="ineligible" if compiled.get("blockers") else "revised",
+                decision_reason="compilation_blocked" if compiled.get("blockers") else "not_final_family_attempt",
             )
+            if development is not None:
+                requests, reasoning_calls, _, _ = _cost(entry)
+                entry["execution_cost"] = {"provider_requests": requests, "reasoning_calls": reasoning_calls}
+                evaluated[candidate_id] = (entry, package, components)
             if outcome is not None and digest == review_binding(outcome.package):
                 bound_attempt = entry
                 entry["reviewed_package_digest"] = package_digest(outcome.package)
@@ -223,6 +249,7 @@ def run_candidate_search(
         "requested_revisions_per_family": options.max_revisions, "revisions_per_family": revisions,
         "status": "in_progress", "selection_criteria": [
             "normal guided scientific admissibility", "all frozen scientific development checks pass",
+            "unresolved scientific disagreements across admissible candidates require scientist adjudication",
             "Pareto comparison of actual acquisition requests, reasoning calls, compiled operations and rule count",
         ],
         "selected_package_digest": None, "families": [],
@@ -231,6 +258,7 @@ def run_candidate_search(
     _write_json(archive_path, archive)
     runner = _CompetitionBackend(backend)
     seen: dict[str, list[dict[str, Any]]] = {}
+    evaluated: dict[str, EvaluatedConfiguration] = {}
     admissible: dict[str, tuple[InitializationOutcome, dict[str, Any], Path]] = {}
     blocked: list[tuple[InitializationOutcome, dict[str, Any], Path]] = []
     for index, (identifier, hypothesis) in enumerate(_HYPOTHESES[:population_size]):
@@ -275,18 +303,26 @@ def run_candidate_search(
                       learning_reasoning_calls=runner.learning_calls, replay_reasoning_calls=runner.execution_calls,
                       elapsed_seconds=round(time.monotonic() - started, 6))
         entry = _archive_attempts(output=output, directory=directory, family=family, trace=trace,
-                                  outcome=outcome, seen=seen)
+                                  outcome=outcome, seen=seen, evaluated=evaluated)
         if outcome is not None and entry is not None:
             development = entry["development"]
             if development and development["supports_clearance"] and _admissible(outcome.package, brief, brief_digest):
                 digest = entry["behavior_digest"]
                 if digest in admissible:
                     entry["decision"] = "duplicate"
+                    entry["decision_reason"] = "equivalent_admissible_behavior_already_retained"
                 else:
                     entry["decision"] = "retained"
+                    entry["decision_reason"] = "passed_development_and_admissibility"
                     admissible[digest] = (outcome, entry, receipt)
             else:
                 entry["decision"] = "ineligible"
+                entry["decision_reason"] = (
+                    "compilation_blocked" if entry["compiler_blockers"] else
+                    "development_not_evaluated" if development is None else
+                    "development_checks_failed" if not development["supports_clearance"] else
+                    "scientific_admissibility_failed"
+                )
                 if trace["status"] == "blocked":
                     blocked.append((outcome, entry, receipt))
         _write_json(archive_path, archive)
@@ -295,21 +331,42 @@ def run_candidate_search(
     unstable = _unstable_behaviors(seen)
     viable = [item for digest, item in admissible.items() if digest not in unstable]
     frontier = [item for item in viable if not any(_dominates(other[1], item[1]) for other in viable)]
+    representatives: dict[str, EvaluatedConfiguration] = {}
+    for evaluated_entry, package, components in evaluated.values():
+        representatives.setdefault(evaluated_entry["behavior_digest"], (evaluated_entry, package, components))
+    for _, entry, _ in viable:
+        representatives[entry["behavior_digest"]] = evaluated[entry["candidate_id"]]
+    archive["configuration_comparison"] = compare_configurations(list(representatives.values()))
     archive["methods_reasoning_calls"] = int(runner.methods_result is not None)
     archive["frontier"] = [item[1]["candidate_id"] for item in frontier]
-    archive["active_elicitation"] = derive_active_elicitation([
-        (entry["candidate_id"], outcome.package) for outcome, entry, _ in frontier
-    ]).model_dump(mode="json", exclude_none=True)
+    elicitation = derive_active_elicitation([(entry["candidate_id"], outcome.package) for outcome, entry, _ in viable])
+    unresolved = consequential_question_ids(elicitation)
+    archive["unresolved_scientific_question_ids"] = unresolved
+    if not unresolved and len(frontier) != len(viable):
+        elicitation = derive_active_elicitation([
+            (entry["candidate_id"], outcome.package) for outcome, entry, _ in frontier
+        ])
+    archive["active_elicitation"] = elicitation.model_dump(mode="json", exclude_none=True)
     archive["unstable_behaviors"] = unstable
     disputed = any(entry["stop_reason"] == "scientist_decision" for entry in archive["families"])
-    if len(frontier) == 1 and not disputed:
+    for _, entry, _ in viable:
+        if disputed or unresolved:
+            entry["decision_reason"] = "scientist_adjudication_required"
+        elif entry["candidate_id"] not in archive["frontier"]:
+            entry["decision_reason"] = "resource_cost_dominated"
+        elif len(frontier) > 1:
+            entry["decision_reason"] = "no_unique_resource_frontier"
+    if len(frontier) == 1 and not disputed and not unresolved:
         outcome, entry, receipt = frontier[0]
         entry["decision"] = "selected"
+        entry["decision_reason"] = "unique_admissible_frontier"
         archive.update(status="selected", stop_reason="unique_admissible_frontier",
                        selected_package_digest=package_digest(outcome.package))
     else:
         if disputed:
             ambiguity = "expert_adjudication_required"
+        elif unresolved:
+            ambiguity = "unresolved_scientific_assumptions"
         elif len(frontier) > 1:
             costs = {_cost(item[1]) for item in frontier}
             ambiguity = "indistinguishable_on_development" if len(costs) == 1 else "resource_tradeoff"
@@ -317,11 +374,11 @@ def run_candidate_search(
             ambiguity = None
         if ambiguity:
             archive.update(status="scientific_ambiguity", ambiguity_kind=ambiguity,
-                           stop_reason="scientist_decision" if disputed else "unresolved_frontier")
+                           stop_reason="scientist_decision" if disputed or unresolved else "unresolved_frontier")
         else:
             reason = "inconsistent_duplicate_evaluation" if unstable else "no_candidate_passed_admissibility"
             archive.update(status="no_admissible_candidate", stop_reason=reason)
-        if not blocked:
+        if unresolved or not blocked:
             _write_json(archive_path, archive)
             message = "Scientific ambiguity remains" if ambiguity else "No admissible candidate was produced"
             raise ValueError(f"{message}. See {archive_path}.")

@@ -98,12 +98,24 @@ for ablations out of the shared intake brief and its supporting materials.
 
 ### Repeat a development comparison
 
-Create a reviewed intake with the replay evidence route, then run the matrix
+For a fresh-intake ablation, attach and authorize the declared historical
+pairs in a source intake. The source intake can be unassessed. Independently
+write an authority document with `intent` in the guided intake format and
+optional `conventions` with the scientist's fixed rules. Use the same
+confirmed field mapping, scope and constraints for every arm. Declare the
+scientific product columns with `historical_product_fields` or the confirmed
+output design. Select scientific input leaves using `historical_input_fields`
+with dotted paths for nested objects. Unlisted historical input fields are
+withheld. The product projection keeps unlisted procedure, review and outcome
+columns out of learner-visible profiles. Grounded input supplies exact verified
+passages for those columns. It omits the negative review outcomes in the
+source-linking archive. Run the matrix
 under one frozen development suite and replay corpus.
 
 ```sh
 hikari intake --workspace INTAKE experiment SESSION \
   --project-name PROJECT --output MATRIX --spec matrix.json \
+  --authority authority.json \
   --development-suite CASES.json --development-replay REPLAY.json \
   --authorize-external-transfer
 ```
@@ -123,19 +135,44 @@ hikari intake --workspace INTAKE experiment SESSION \
 ```
 
 Equal seeds match episode selections within a repeat. Smaller samples are
-nested in larger ones. Each repeat offsets the selection seed by one. The
-configured backend has its own model and reproducibility controls. The
-matrix keeps a fixed scientific brief, checks that training material is
-stable, and records per-run receipts and an `experiment-matrix.json` report.
-Exposure controls act on direct adaptation inputs after shared intake. An
-assessment prepared from the complete historical corpus can already summarize
-examples omitted by one arm. To estimate the effect of objective-only exposure
-or episode quantity across the full process, prepare the common brief without
-seeing the episodes reserved for the ablation.
+nested in larger ones. Each repeat offsets the selection seed by one. Use
+`--model` to choose a Codex model and retain its reported identity. The
+experiment path freezes the training corpus locally, starts each arm in a
+clean intake, and binds them to one `experiment-authority.json` digest.
+A confirmed historical output mapping constrains the columns presented to a
+learner before profiling. Prepare modality-mixed files into explicit product
+and sidecar inputs. Arm-specific intake summaries and ledgers are generated
+after masking. Unspecified supervision remains absent or unverified in the
+manifest.
+
+| Condition | Configuration under the same authority |
+| --- | --- |
+| Objective only | `objective` with no episodes or sidecars |
+| Products | `products` with the designated count and seed |
+| Products and evidence | `grounded` with the same count and seed |
+| Products, evidence and procedure | `grounded` plus `procedure` or `trajectory`, declared separately |
+| Products, evidence and corrective or negative examples | `grounded` plus `correction` or `contrast` |
+| Full available supervision | `grounded` plus every applicable declared modality |
+
+The existing experiment command without `--authority` uses the same reviewed
+brief and ablates direct adaptation input only. Its report distinguishes this
+from `fresh_intake_and_adaptation` because a shared intake assessment can
+already summarize withheld products.
+
+The objective-only treatment exercises objective-led formulation. A
+nonempty episode treatment can run hybrid formulation and demonstration
+adaptation. Interpret that contrast as a difference between pipelines and
+available information. For a modality contrast at fixed strategy, compare
+nonempty views with the same episode IDs.
 Adaptation calls, latency and reported token usage remain separate from the
 terminal development replay. Failed and blocked outcomes stay visible. The
 report identifies its partition as development because the same declared cases
-can inform reviewed learners. Run the independent study after approval and freeze.
+can inform reviewed learners. Run the independent study after approval and
+freeze. Use the study worker for an objective-and-tools arm, a few-shot arm,
+compiled packages, and external captures where evidence access is matched.
+For the active-refinement arm, freeze candidate and control packages and test
+a predeclared development perturbation before training a new reviewed version.
+[Generated probes](generated_development_probes.md) [Controlled study worker](controlled_study_runner.md)
 
 A pre-adjudicated probe uses the development schema
 `{"partition":"development","probes":[{"probe_id":"p1","adjudication_id":"review-1","case":{...}}]}`.
@@ -149,10 +186,14 @@ combined use at most three development cases.
 
 Primary scientific gates cover case-specific correctness, evidence and
 citations, applicable entity, unit and scope compatibility, abstention and
-stopping. For an open-world output, evaluate unsupported output and known
+stopping. Predeclare the task and cluster membership and average paired
+replicates within each task before comparing clusters. Inspect missing or
+unscoreable pairs and report correct abstention separately from incorrect
+abstention when labels support it. For an open-world output, evaluate unsupported output and known
 reference recall separately and send supported novel observations for blind
 adjudication. Aggregate by the declared independent unit. Report variability
 over repeats, scientific costs and limits, failure modes, adaptation latency,
 execution costs, and scientist interventions. Report equivalence or failure
 to outperform simpler alternatives. The synthetic checks in this repository
-verify machinery; measured gain on matched independent tasks is still open.
+verify machinery. Measured gain on matched independent tasks is still open.
+[Paired scoring contract](clustered_study_scoring.md)

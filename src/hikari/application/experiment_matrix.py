@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.adaptation.single_pass import AdaptationError
+from hikari.application.isolated_intake import ExperimentAuthority, IsolatedExperimentIntake, prepare_experiment_corpus
 from hikari.backends.base import ReasoningBackend
 from hikari.core.contracts import (
     ReasoningRequest,
@@ -22,12 +23,14 @@ from hikari.core.contracts import (
     ValidationReport,
 )
 from hikari.demonstrations.episode_selection import (
+    PreparedLearningView,
     TrainingCorpusChangedError,
     TrainingExposure,
     TrainingSelection,
+    select_training_episodes,
 )
 from hikari.demonstrations.episodes import EpisodeAnnotations
-from hikari.evaluation.study import Digest, write_study_artifact
+from hikari.evaluation.study import Digest, canonical_digest, write_study_artifact
 from hikari.initialization.counterexamples import (
     DevelopmentSuite,
     evaluate_development_suite,
@@ -150,6 +153,8 @@ class ExperimentRun(MatrixModel):
     package_sha256: Digest | None
     configuration_size: ExperimentConfigurationSize | None
     training_exposure: TrainingExposure | None
+    intake_session_id: str | None = None
+    intake_brief_sha256: Digest | None = None
     adaptation: ExperimentCost
     evaluation: ExperimentEvaluation | None
 
@@ -170,10 +175,13 @@ class ExperimentMatrixReport(MatrixModel):
     partition: Literal["development"] = "development"
     environment: Literal["frozen_query_keyed_development_replay"] = "frozen_query_keyed_development_replay"
     independent_evaluation: Literal[False] = False
-    exposure_scope: Literal["direct_adaptation_context_after_shared_intake"] = "direct_adaptation_context_after_shared_intake"
+    exposure_scope: Literal["direct_adaptation_context_after_shared_intake", "fresh_intake_and_adaptation"] = (
+        "direct_adaptation_context_after_shared_intake"
+    )
     session_id: str
     intake_revision: int
-    brief_sha256: Digest
+    brief_sha256: Digest | None
+    authority_sha256: Digest | None = None
     training_dataset_sha256: Digest | None
     development_suite_sha256: Digest
     development_corpus_sha256: Digest
@@ -250,6 +258,7 @@ def run_experiment_matrix(
     arm_backends: Mapping[str, ReasoningBackend] | None = None,
     training_annotations: EpisodeAnnotations | None = None,
     training_annotations_root: Path | None = None,
+    authority: ExperimentAuthority | None = None,
 ) -> ExperimentMatrixReport:
     """Measure adaptation and a common terminal development replay in separate phases.
 
@@ -269,8 +278,12 @@ def run_experiment_matrix(
     revision = session.revision
     if expected_revision is not None and expected_revision != revision:
         raise ValueError("The approved intake revision changed. Review it before running the matrix.")
-    brief = engine.brief(session_id, acknowledge_pilot_assumptions=acknowledge_pilot_assumptions)
-    brief_sha256 = hashlib.sha256(brief.model_dump_json().encode("utf-8")).hexdigest()
+    if authority is not None:
+        authority = ExperimentAuthority.model_validate_json(authority.model_dump_json())
+        if authority.intent.project_id != session.intent.project_id:
+            raise ValueError("The experiment authority must name the project that owns the training examples.")
+    brief = engine.brief(session_id, acknowledge_pilot_assumptions=acknowledge_pilot_assumptions) if authority is None else None
+    brief_sha256 = hashlib.sha256(brief.model_dump_json().encode("utf-8")).hexdigest() if brief is not None else None
 
     def check_scope() -> None:
         engine.assert_current_transfer_scope(session)
@@ -281,11 +294,12 @@ def run_experiment_matrix(
             raise ValueError("The reviewed intake changed during the experiment matrix.")
 
     check_scope()
-    if brief.revision != revision:
+    if brief is not None and brief.revision != revision:
         raise ValueError("The approved intake revision changed. Review it before running the matrix.")
-    if brief.feasibility is None or brief.feasibility.proposal.evidence_mode != "replay":
+    if brief is not None and (brief.feasibility is None or brief.feasibility.proposal.evidence_mode != "replay"):
         raise ValueError("Review a replay evidence route for the intake before running the matrix.")
-    if brief.intent.require_complete_rows and any(arm.strategy == "single_pass" for arm in spec.arms):
+    intent = authority.intent if authority is not None else session.intent
+    if intent.require_complete_rows and any(arm.strategy == "single_pass" for arm in spec.arms):
         raise ValueError("The reviewed brief requires complete-row discovery and cannot use a single-pass build.")
 
     suite = DevelopmentSuite.model_validate_json(development_suite[0].model_dump_json())
@@ -295,6 +309,25 @@ def run_experiment_matrix(
     corpus_digest = hashlib.sha256(frozen_corpus).hexdigest()
     record_development_inputs(suite, snapshot, output)
     training_digest = None
+    authority_digest = None
+    collection = manifest = store = None
+    if authority is not None:
+        collection, manifest, store = prepare_experiment_corpus(
+            engine, session, output / ".training-source", training_annotations, training_annotations_root,
+        )
+        authority_digest = canonical_digest(authority.model_dump(mode="json"))
+        write_study_artifact(output / "experiment-authority.json", authority)
+        training_digest = manifest.digest if manifest is not None else canonical_digest([])
+        for arm in spec.arms:
+            selection = arm.training_selection
+            if selection.supervision != "objective" and manifest is None:
+                raise ValueError("The matrix requests examples, but its source intake has no approved historical pairs.")
+            if selection.supervision != "objective" and authority.product_fields is None:
+                raise ValueError("Declare scientific product fields or confirm the output design before masked intake.")
+            if selection.max_episodes is not None and manifest is not None and selection.max_episodes > manifest.episode_count:
+                raise ValueError("An arm requests more historical examples than are available.")
+            if selection.additional_supervision and training_annotations is None:
+                raise ValueError("Additional supervision requires a declared episode annotations index.")
     runs = []
     summaries = []
 
@@ -308,6 +341,20 @@ def run_experiment_matrix(
             run_output = output / relative
             exposure = None
             exposure_path = run_output / "training-exposure.json"
+            trial_engine = engine
+            trial_session = session
+            learning_view = None
+            if authority is not None:
+                assert training_digest is not None
+                if collection is not None and manifest is not None and store is not None:
+                    exposed_collection, exposure = select_training_episodes(
+                        collection, manifest, selection, store,
+                        isolated_intake=True, product_fields=authority.product_fields, input_fields=authority.historical_input_fields,
+                    )
+                else:
+                    exposed_collection = None
+                    exposure = TrainingExposure(dataset_sha256=training_digest, selection=selection, episode_ids=())
+                learning_view = PreparedLearningView(exposed_collection, exposure)
 
             def check_training_scope(path: Path = exposure_path) -> None:
                 nonlocal exposure, training_digest
@@ -326,17 +373,35 @@ def run_experiment_matrix(
             outcome = None
             returned_brief = None
             stop_reason = None
+            trial_session_id = None
             try:
+                if authority is not None:
+                    assert learning_view is not None
+                    trial_engine = IsolatedExperimentIntake(
+                        output / ".study-intakes" / relative, adaptation, learning_view, authority.intent.output_design,
+                    )
+                    stop_reason = "intake_blocked"
+                    trial_session = trial_engine.begin_authority(authority)
+                    trial_session_id = trial_session.session_id
+                    trial_session = trial_engine.advance(trial_session_id, authorized=True, expected_revision=trial_session.revision)
+                    trial_session = trial_engine.assess_feasibility(
+                        trial_session_id, authorized=True, expected_revision=trial_session.revision,
+                    )
+                stop_reason = "invalid_build"
                 outcome, returned_brief = build_guided_workflow(
-                    engine, session_id, project_name=project_name, authorized=authorized, expected_revision=revision,
+                    trial_engine, trial_session.session_id, project_name=project_name, authorized=authorized,
+                    expected_revision=trial_session.revision,
                     acknowledge_pilot_assumptions=acknowledge_pilot_assumptions, output=run_output, backend=adaptation,
                     design_review_options=options,
                     development_suite=(suite, frozen_corpus) if options is not None else None,
-                    candidate_population=arm.candidate_population, training_selection=selection,
-                    training_annotations=training_annotations, training_annotations_root=training_annotations_root,
-                    expected_training_dataset_sha256=training_digest,
-                    record_candidate_issues=False,
+                    candidate_population=arm.candidate_population,
+                    training_selection=selection if authority is None else None,
+                    training_annotations=training_annotations if authority is None else None,
+                    training_annotations_root=training_annotations_root if authority is None else None,
+                    expected_training_dataset_sha256=training_digest if authority is None else None,
+                    record_candidate_issues=False, learning_view=learning_view,
                 )
+                stop_reason = None
             except TrainingCorpusChangedError:
                 raise
             except AdaptationError:
@@ -344,10 +409,12 @@ def run_experiment_matrix(
             except FormulationError:
                 stop_reason = "formulation_error"
             except ValueError:
-                stop_reason = "invalid_build"
+                stop_reason = stop_reason or "invalid_build"
             adaptation_cost = adaptation.cost()
             check_training_scope()
-            if returned_brief is not None and hashlib.sha256(returned_brief.model_dump_json().encode("utf-8")).hexdigest() != brief_sha256:
+            run_brief_digest = (hashlib.sha256(returned_brief.model_dump_json().encode("utf-8")).hexdigest()
+                                if returned_brief is not None else None)
+            if brief_sha256 is not None and run_brief_digest is not None and run_brief_digest != brief_sha256:
                 raise ValueError("An experiment arm used a different scientific brief.")
 
             # Use only the locally written design disposition, never backend exception text.
@@ -386,6 +453,7 @@ def run_experiment_matrix(
             run = ExperimentRun(
                 arm_id=arm.arm_id, replicate=replicate, selection_seed=selection.seed, run_directory=relative.as_posix(),
                 status=status, stop_reason=stop_reason, training_exposure=exposure, package_sha256=package_sha256,
+                intake_session_id=trial_session_id, intake_brief_sha256=run_brief_digest,
                 configuration_size=configuration_size, adaptation=adaptation_cost, evaluation=evaluation,
             )
             write_study_artifact(run_output / "result.json", run)
@@ -395,6 +463,8 @@ def run_experiment_matrix(
 
     report = ExperimentMatrixReport(
         session_id=session_id, intake_revision=revision, brief_sha256=brief_sha256,
+        authority_sha256=authority_digest,
+        exposure_scope="fresh_intake_and_adaptation" if authority is not None else "direct_adaptation_context_after_shared_intake",
         training_dataset_sha256=training_digest,
         development_suite_sha256=hashlib.sha256(suite.model_dump_json().encode("utf-8")).hexdigest(),
         development_corpus_sha256=corpus_digest, spec=spec, runs=tuple(runs), arms=tuple(summaries),

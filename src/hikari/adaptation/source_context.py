@@ -140,11 +140,14 @@ def build_source_context(
     *,
     limits: SourceContextLimits = SourceContextLimits(),
     field_names: dict[str, str] | None = None,
+    verified_only: bool = False,
 ) -> dict[str, Any]:
     if demonstration.partition is not DatasetPartition.ADAPTATION:
         raise ValueError("historical source context is restricted to the adaptation partition")
     packet = demonstration.source_packet
     if packet is None:
+        if verified_only:
+            return {"sources": [], "claims": [], "truncated": False}
         return {
             "source_count": 0,
             "candidate_claim_count": 0,
@@ -171,6 +174,7 @@ def build_source_context(
     eligible_claims = tuple(
         item for item in packet.claims
         if (field_names is None or item.field_name in field_names)
+        and (not verified_only or item.claim_id in verified_claim_ids)
         and not is_sensitive_key(item.field_name)
         and redact_text(str(item.reported_value)) == str(item.reported_value)
     )
@@ -179,10 +183,18 @@ def build_source_context(
         verified_claim_ids=frozenset(verified_claim_ids),
         maximum=limits.max_claims,
     )
-    selected_sources = _select_sources(packet.sources, selected_claims, limits.max_sources)
-    source_by_id = {item.source_id: item for item in packet.sources}
+    claim_ids = {claim.claim_id for claim in selected_claims}
+    exposed_links = tuple(link for link in packet.evidence_links if (
+        not verified_only or (link.claim_id in claim_ids and link.verification_status is EvidenceVerificationStatus.VERIFIED)
+    ))
+    exposed_source_ids = {link.source_id for link in exposed_links}
+    exposed_sources = tuple(
+        source for source in packet.sources if not verified_only or source.source_id in exposed_source_ids
+    )
+    selected_sources = _select_sources(exposed_sources, selected_claims, limits.max_sources)
+    source_by_id = {item.source_id: item for item in exposed_sources}
     links_by_claim: dict[str, list[HistoricalEvidenceLink]] = {}
-    for link in packet.evidence_links:
+    for link in exposed_links:
         links_by_claim.setdefault(link.claim_id, []).append(link)
     payload: dict[str, Any] = {
         "source_count": len(packet.sources),
@@ -228,6 +240,20 @@ def build_source_context(
             or len(selected_sources) < len(packet.sources)
         ),
     }
+    if verified_only:
+        verified_claims = []
+        for claim in payload["claims"]:
+            claim.pop("review_outcomes")
+            # The exact linked passage carries the evidence. Surrounding context can
+            # contain review text outside the declared evidence supervision.
+            for evidence in claim["verified_evidence"]:
+                evidence.pop("excerpt")
+            verified_claims.append(claim)
+        payload = {
+            "sources": payload["sources"],
+            "claims": verified_claims,
+            "truncated": len(eligible_claims) > len(selected_claims) or len(exposed_sources) > len(selected_sources),
+        }
     while len(json.dumps(payload, sort_keys=True, ensure_ascii=False)) > limits.max_total_characters:
         payload["truncated"] = True
         if payload["claims"]:
