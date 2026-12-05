@@ -25,7 +25,7 @@ Open `scientist-review.md` beside `review-package.json` and `scientist-decisions
 
 ## Reproduce the local preparation
 
-Run from the HIKARI checkout with its Python environment active. Use a private output directory outside the repository. Each preparation command below uses a separate output directory.
+Run from the HIKARI checkout with its Python environment active. Keep the full Germany archive in the ignored `benchmarks/phase_vi/oasis/local/` directory. Set `ORIGINAL_ARCHIVE` to the bundle directory inside it. Use a private output directory outside the repository. Each preparation command below uses a separate output directory. The tracked frozen public development cases are under [OASIS development](../benchmarks/phase_vi/oasis/development).
 
 ```sh
 python scripts/prepare_oasis_curation.py "$ORIGINAL_ARCHIVE" "$PRIVATE/curation-v1"
