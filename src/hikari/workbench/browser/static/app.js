@@ -671,6 +671,104 @@ function inductionDesignReview(evidence) {
   return section;
 }
 
+function candidateLearningDetails(review) {
+  const body = element("div");
+  const status = [review.status, review.stop_reason, review.hypothesis_strategy].filter(Boolean).map(labelize);
+  if (status.length) body.append(element("p", status.join(" · ")));
+  if (review.environment) body.append(element("p", labelize(review.environment)));
+  if (review.frontier?.length) body.append(element("p", "Retained frontier · " + review.frontier.join(", ")));
+  if (review.earlier_attempts_for_review?.length) body.append(element("p",
+    "Earlier drafts retained for review · " + review.earlier_attempts_for_review.join(", ")));
+  for (const family of review.families) {
+    const details = disclosure(family.hypothesis?.id ? labelize(family.hypothesis.id) : labelize(family.id));
+    if (family.hypothesis?.direction) details.append(element("p", family.hypothesis.direction));
+    if (family.hypothesis?.rationale) details.append(element("p", family.hypothesis.rationale));
+    if (family.stop_reason) details.append(element("p", labelize(family.stop_reason)));
+    if (family.learning_reasoning_calls != null) details.append(list([
+      `${family.learning_reasoning_calls} learning calls`, `${family.replay_reasoning_calls} execution calls`,
+      `${family.elapsed_seconds} seconds`,
+    ]));
+    family.attempts.forEach((attempt, index) => {
+      const notes = [attempt.decision, attempt.decision_reason, attempt.compilation_status].filter(Boolean).map(labelize);
+      if (attempt.configuration_size) notes.push(
+        `${attempt.configuration_size.operations} compiled operations · ${attempt.configuration_size.rules} rules`);
+      if (attempt.execution_cost) notes.push(
+        `${attempt.execution_cost.provider_requests} evidence requests · ${attempt.execution_cost.reasoning_calls} execution calls`);
+      const performance = attempt.development;
+      if (performance) notes.push(`${performance.passed_cases} of ${performance.case_count} development cases passed`);
+      const metrics = performance?.scientific_evaluation;
+      for (const key of ["correct_coverage", "appropriate_abstention", "incorrect_abstention", "completion_rate",
+        "technical_failure_rate", "integrity_failure_rate"]) {
+        if (metrics?.[key] != null) notes.push(`${labelize(key)} · ${(100 * metrics[key]).toFixed(1)}%`);
+      }
+      if (metrics?.execution_replicates != null) notes.push(`${metrics.execution_replicates} executions per case`);
+      if (notes.length || attempt.earlier_attempt_for_review) {
+        const title = attempt.candidate_id || `Draft ${index + 1}`;
+        details.append(disclosure(title + (attempt.earlier_attempt_for_review ? " · Earlier draft for review" : ""), list(notes)));
+      }
+    });
+    body.append(details);
+  }
+  for (const difference of review.differences) {
+    const changes = Object.entries(difference.components).flatMap(([component, items]) =>
+      items.map((item) => ({...item, component})));
+    if (!changes.length) continue;
+    const comparison = disclosure(`${difference.candidate_ids.join(" / ")} · ${changes.length} configuration changes`);
+    for (const change of changes) {
+      const label = `${change.component} · ${labelize(change.field)} · ${change.classification}`;
+      if (!Object.hasOwn(change, "left")) {
+        comparison.append(element("p", label));
+        continue;
+      }
+      const values = element("div", "", {className: "candidate-comparison-values"});
+      [change.left, change.right].forEach((value, index) => {
+        const side = element("div");
+        side.append(element("h5", difference.candidate_ids[index]),
+          value === null ? element("p", "None configured") : code(value));
+        values.append(side);
+      });
+      comparison.append(disclosure(label, values));
+    }
+    body.append(comparison);
+  }
+  for (const question of review.questions) {
+    const details = disclosure(question.question, element("p", question.rationale));
+    if (question.probe?.scenario) details.append(element("p", question.probe.scenario));
+    if (question.probe?.reference_needed) details.append(element("p", question.probe.reference_needed));
+    body.append(details);
+  }
+  return body;
+}
+
+function buildLearningDisclosure(current, preparation) {
+  const builds = current.jobs.filter((job) => ["intake-prepare", "intake-build"].includes(job.kind) && !activeStates.has(job.state));
+  if (!builds.length) return null;
+  const build = select("Build", builds.map((job) => [job.id,
+    `${new Date(job.updated_at).toLocaleString()} · ${labelize(job.state)}`]));
+  const body = element("div");
+  body.setAttribute("aria-live", "polite");
+  const details = disclosure(preparation ? "Episode preparation report" : "Learning and candidate review", build.wrapper, body);
+  const workflow = current.intake.intent.workflow_id;
+  let request = 0;
+  async function load() {
+    const ticket = ++request;
+    body.replaceChildren(element("p", "Loading the selected build…"));
+    try {
+      const url = projectUrl(current.id) + "/jobs/" + encodeURIComponent(build.input.value) + "/learning-review";
+      const result = await api(url, undefined, workflow);
+      if (ticket !== request) return;
+      const content = preparation ? result.preparation_report : result.candidate_review;
+      body.replaceChildren(content ? preparation ? element("pre", content) : candidateLearningDetails(content) :
+        element("p", preparation ? "This build has no episode preparation report." : "This build has no candidate review."));
+    } catch (error) {
+      if (ticket === request) body.replaceChildren(element("p", error.message, {role: "alert"}));
+    }
+  }
+  details.addEventListener("toggle", () => { if (details.open) load(); });
+  build.input.addEventListener("change", load);
+  return details;
+}
+
 function revision(current) {
   const form = element("form", "", {className: "form"});
   const feedback = field("What should the workflow do differently?", {tag: "textarea", rows: 3, maxLength: 4000});
@@ -2862,22 +2960,30 @@ function intakePanel(current, busy, workspace) {
               search_terms: csv(vocabulary.input.value)}] : [], task_parameter: binding.input.value.trim() || null,
           }};
         };
-        if (["replay", "live"].includes(state.planned_evidence_route)) {
+        if (["local", "replay", "live"].includes(state.planned_evidence_route)) {
           const suite = field("Labeled development cases", {type: "file", accept: ".json,application/json"});
-          const corpus = field("Replay evidence", {type: "file", accept: ".json,application/json"});
+          const corpus = field(state.planned_evidence_route === "local" ? "Fixed source corpus" : "Replay evidence",
+            {type: "file", accept: ".json,application/json"});
+          const strategy = select("Draft strategy", [["single", "Single candidate lineage"],
+            ["task_conditioned/2", "Compare two task-conditioned families"],
+            ["task_conditioned/3", "Compare three task-conditioned families"],
+            ["predefined/2", "Compare two predefined families"], ["predefined/3", "Compare three predefined families"]]);
           form.append(disclosure("Check drafts against development cases",
             element("p", "Select both files to test up to three cases before review. Expected answers stay local. "
               + "Case inputs and authorized evidence excerpts can be sent to Codex.", {className: "muted"}),
-            suite.wrapper, corpus.wrapper));
+            suite.wrapper, corpus.wrapper, strategy.wrapper));
           prepareDevelopment = async () => {
             const [labels] = suite.input.files;
             const [evidence] = corpus.input.files;
-            if (!labels && !evidence) return {};
-            if (!labels || !evidence) throw new Error("Select the development cases and replay evidence together.");
+            const [hypothesis_strategy, count] = strategy.input.value.split("/");
+            if (!labels && !evidence && !count) return {};
+            if (!labels || !evidence) throw new Error("Select the development cases and frozen evidence together.");
+            if (count && methodsWeb.input.checked) throw new Error("Turn off public methods search to compare candidate families.");
             if (labels.size > 65_536 || evidence.size > 1_048_576) {
               throw new Error("Use at most 64 KiB of development cases and 1 MiB of replay evidence.");
             }
-            return {development_suite_json: await labels.text(), development_replay_json: await evidence.text()};
+            return {development_suite_json: await labels.text(), development_replay_json: await evidence.text(),
+              ...(count ? {hypothesis_strategy, candidate_population: Number(count)} : {})};
           };
         }
       }
@@ -4003,6 +4109,8 @@ function guidedWorkspaceViews(current, busy, workspace, draft, runLink, projectU
   }
   const materials = element("div", "", {className: "stack"});
   materials.append(stages.materials);
+  const preparationReview = buildLearningDisclosure(current, true);
+  if (preparationReview) stages.materials.append(preparationReview);
   if (current.intake.assessment) materials.append(workingUnderstandingPanel(current));
   materials.append(stages.coverage);
   const sourceReview = historicalSourceReviewPanel(current, busy);
@@ -4012,6 +4120,8 @@ function guidedWorkspaceViews(current, busy, workspace, draft, runLink, projectU
   plan.append(stages.plan);
   if (current.intake.feasibility) plan.append(stages.readiness);
   if (draft || runLink) plan.append(stages.approval);
+  const learningReview = buildLearningDisclosure(current, false);
+  if (learningReview) stages.plan.append(learningReview);
   plan.append(workflowPicker(current));
   for (const [id, node] of Object.entries(stages)) node.id = `workflow-stage-${id}`;
   return {chat, materials, outputs: stages.outputs, plan, stages};

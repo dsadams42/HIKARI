@@ -11,7 +11,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from time import time_ns
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
@@ -40,6 +40,7 @@ from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.elicitation_models import IntakeInput, IntakeSession
 from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, repair_unplanned_calculation
 from hikari.initialization.historical_sources import historical_evidence_changed
+from hikari.initialization.hypothesis_generation import HypothesisStrategy
 from hikari.initialization.design_review import DesignReviewOptions, REVIEW_KEY, methods_web_provider
 from hikari.initialization.domain_research import PublicResearchScope
 from hikari.initialization.formulation import ProjectFormulationService
@@ -55,6 +56,7 @@ from hikari.workbench.shared import codex_backend, offline_backend
 from hikari.workflow.models import WorkflowRun, WorkflowState
 from hikari.workflow.scientific_artifacts import ArtifactScope
 from hikari.workflow.store import WorkflowStore
+from hikari.workbench.browser.learning_review import build_learning_review
 
 from hikari.workbench.browser.materials import Upload, UploadRole, prepare_materials, upload_media_type
 
@@ -333,6 +335,8 @@ class Workspace:
         design_review: bool = True, research_web: bool = False,
         research_scope: PublicResearchScope | None = None,
         development_suite: tuple[DevelopmentSuite, bytes] | None = None,
+        candidate_population: Literal[2, 3] | None = None,
+        hypothesis_strategy: HypothesisStrategy = "predefined",
     ) -> dict[str, Any]:
         engine = self.intake(project_id)
         session = engine.load(session_id)
@@ -383,6 +387,7 @@ class Workspace:
             research_provider=methods_web_provider(root / "methods-research" / identifier(job_id), research_scope)
             if research_web else None,
             research_scope=research_scope, development_suite=development_suite, progress=progress,
+            candidate_population=candidate_population, hypothesis_strategy=hypothesis_strategy,
         )
         if rebuild_of is not None and outcome.package.model_copy(update={
             "package_version": rebuild_of.package_version,
@@ -456,6 +461,12 @@ class Workspace:
                 if previous is not None and candidate is not None else ()
             ),
         }
+
+    def learning_review(self, project_id: str, job: dict[str, Any]) -> dict[str, Any]:
+        directory = self.project(project_id) / "browser-builds" / identifier(job["id"])
+        if directory.resolve() != directory:
+            raise KeyError("Build artifacts are unavailable.")
+        return build_learning_review(directory, job["state"])
 
     def _save_candidate(self, root: Path, candidate: InitializationOutcome) -> str:
         digest = self._registry(root).register(

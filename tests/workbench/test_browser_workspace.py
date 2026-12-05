@@ -457,6 +457,104 @@ def test_browser_serves_local_typography(browser_api) -> None:
     assert send("GET", "/assets/unlisted.ttf")[0] == 404
 
 
+def test_learning_review_keeps_failed_scoped_build_and_omits_evaluator_details(tmp_path) -> None:
+    import asyncio
+
+    from hikari.initialization.elicitation_models import IntakeInput
+
+    project_id = "project-stations"
+    workflow = "station-method"
+    job_id = "failed-review"
+    main = Workspace(tmp_path)
+    main.create(project_id, name="Stations", objective="Assess station readings.", context="", uploads=())
+    main.start_intake(IntakeInput(project_id=project_id, workflow_id=workflow, objective="Assess station readings."))
+    workspace = main.scoped(project_id, workflow)
+    output = workspace.project(project_id) / "browser-builds" / job_id
+    output.mkdir(parents=True)
+    (output / "episode-preparation-report.md").write_text("Two task episodes. Procedure missing.", encoding="utf-8")
+    (output / "candidate-archive.json").write_text(json.dumps({
+        "status": "blocked", "stop_reason": "scientist_decision", "hypothesis_strategy": "task_conditioned",
+        "families": [{"id": "family-1", "hypothesis": {"id": "procedural", "direction": "Check repeat readings."},
+                      "status": "blocked", "stop_reason": "scientist_decision",
+                      "attempts": [{"candidate_id": "family-1-attempt-1", "decision": "revised",
+                                    "development": {"passed_cases": 1, "cases": [{"expected": "PRIVATE TARGET"}],
+                                                    "scientific_evaluation": {"correct_coverage": 0.5, "cases": [
+                                                        {"expected": "PRIVATE TARGET"}]}}}]}],
+        "earlier_attempts_for_review": ["family-1-attempt-1"],
+        "configuration_comparison": {"pairwise": [{
+            "candidate_ids": ["family-1-attempt-1", "family-2-attempt-1"],
+            "components": {
+                "G": [{"field": "operations", "classification": "operational",
+                       "left": [{"operation_id": "extract", "capability_id": "evidence_extraction",
+                                 "artifact_path": "/private/fixture/PRIVATE TARGET"}],
+                       "right": [{"operation_id": "normalize", "capability_id": "deterministic_transformation"}]}],
+                "K": [{"field": "knowledge_rules", "classification": "unclassified",
+                       "left": [{"statement": "PRIVATE TARGET"}], "right": []}],
+                "R": [{"field": "declarative_rules", "classification": "scientific",
+                       "left": [{"operator": "weighted_sum", "parameters": {"weights": [1, 2], "secret": "PRIVATE TARGET"}}],
+                       "right": [{"operator": "add", "assumptions": ["PRIVATE TARGET"]}]}],
+                "V": [{"field": "validation_policy", "classification": "scientific",
+                       "left": {"minimum_independent_sources": 1}, "right": {"minimum_independent_sources": 2}}],
+            },
+        }]},
+        "active_elicitation": {"questions": [{"question_id": "recheck", "question": "When is a recheck required?"}]},
+    }), encoding="utf-8")
+    endpoint = f"/api/projects/{project_id}/jobs/{job_id}/learning-review"
+    app = create_app(tmp_path)
+
+    async def get(query=b""):
+        messages = []
+        received = False
+
+        async def receive():
+            nonlocal received
+            if received:
+                await asyncio.Event().wait()
+            received = True
+            return {"type": "http.request"}
+
+        async def send(message):
+            messages.append(message)
+
+        await app({"type": "http", "method": "GET", "path": endpoint, "query_string": query,
+                   "headers": [(b"host", b"127.0.0.1")], "client": ("127.0.0.1", 1)}, receive, send)
+        return messages[0]["status"], b"".join(item["body"] for item in messages if item["type"] == "http.response.body")
+
+    async def request_review():
+        async with app.router.lifespan_context(app):
+            assert (await get())[0] == 404
+            return await get(b"workflow=station-method")
+
+    jobs = Jobs(tmp_path)
+    try:
+        with closing(sqlite3.connect(tmp_path / "browser-jobs.sqlite3")) as database, database:
+            database.execute(
+                "INSERT INTO jobs (id, project_id, kind, state, stage, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (job_id, f"{project_id}:{workflow}", "intake-build", "failed", "Needs attention", "2026-12-04"),
+            )
+    finally:
+        jobs.close()
+    status, body = asyncio.run(request_review())
+    assert status == 200, body
+    result = json.loads(body)
+    assert result["job_state"] == "failed"
+    assert result["preparation_report"] == "Two task episodes. Procedure missing."
+    review = result["candidate_review"]
+    assert review["stop_reason"] == "scientist_decision"
+    attempt, = review["families"][0]["attempts"]
+    assert attempt["earlier_attempt_for_review"]
+    assert attempt["development"]["case_count"] == 1
+    assert attempt["development"]["scientific_evaluation"] == {"correct_coverage": 0.5}
+    assert review["questions"][0]["question"] == "When is a recheck required?"
+    pair, = review["differences"]
+    assert pair["components"]["G"][0]["left"] == [{"operation_id": "extract", "capability_id": "evidence_extraction"}]
+    assert pair["components"]["G"][0]["right"][0]["operation_id"] == "normalize"
+    assert pair["components"]["R"][0]["left"] == [{"operator": "weighted_sum", "parameters": {"weights": [1, 2]}}]
+    assert pair["components"]["V"][0]["right"] == {"minimum_independent_sources": 2}
+    assert "left" not in pair["components"]["K"][0]
+    assert "PRIVATE TARGET" not in json.dumps(result)
+
+
 def test_browser_serves_layered_branding(browser_api) -> None:
     send, _ = browser_api
     status, emblem = send("GET", "/assets/emblem.svg")
@@ -1061,6 +1159,10 @@ def test_guided_demonstrations_use_existing_adapter(tmp_path: Path, objective: s
     assert observed[0]["scientific_task_brief"]["session_id"] == brief.session_id
     assert [item["name"] for item in observed[0]["supporting_materials"]] == ["review.txt"]
     assert "station report" in observed[0]["supporting_materials"][0]["excerpts"]
+    report = (tmp_path / "candidate" / "episode-preparation-report.md").read_text(encoding="utf-8")
+    assert "Report schema 2" in report
+    assert "historical_draft" in report and "exploratory" in report
+    assert "Observed value appears in the station report." not in report
 
 
 @pytest.mark.parametrize("method", ["rule", "reviewed_rule", "operator_only", "deterministic_transformation", "evidence_synthesis",

@@ -44,7 +44,12 @@ from hikari.initialization.counterexamples import (
     MAX_DEVELOPMENT_SUITE_BYTES,
     parse_development_suite,
 )
-from hikari.initialization.design_replay import MAX_DESIGN_REPLAY_BYTES, validate_replay
+from hikari.initialization.design_replay import (
+    MAX_DESIGN_REPLAY_BYTES,
+    validate_fixed_inputs,
+    validate_replay,
+    validate_replay_route,
+)
 from hikari.initialization.domain_research import PublicResearchScope
 from hikari.initialization.elicitation_cli import session_view
 from hikari.initialization.elicitation_models import (
@@ -62,6 +67,7 @@ from hikari.initialization.elicitation_models import (
 from hikari.initialization.exploration import explore_intake
 from hikari.initialization.guided import require_current_intake_for_approval
 from hikari.initialization.historical_sources import historical_evidence_changed
+from hikari.initialization.hypothesis_generation import HypothesisStrategy
 from hikari.initialization.material_review import (
     review_example,
     review_materials,
@@ -192,6 +198,8 @@ class IntakeReasoningRequest(WireModel):
     research_scope: PublicResearchScope | None = None
     development_suite_json: str | None = Field(default=None, min_length=1, max_length=MAX_DEVELOPMENT_SUITE_BYTES)
     development_replay_json: str | None = Field(default=None, min_length=1, max_length=MAX_DESIGN_REPLAY_BYTES)
+    candidate_population: Literal[2, 3] | None = None
+    hypothesis_strategy: HypothesisStrategy = "predefined"
 
 
 class IntakeRevisionRequest(WireModel):
@@ -617,6 +625,14 @@ def create_app(
             job_scope(request, request.path_params["project_id"]), request.path_params["job_id"],
         ))
 
+    async def learning_review(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        job = job_store(request).get(job_scope(request, project_id), request.path_params["job_id"])
+        if job["kind"] not in {"intake-build", "intake-prepare"}:
+            raise KeyError("Learning review is available for guided build jobs.")
+        target = scoped(request, project_id)
+        return JSONResponse(await run_in_threadpool(target.learning_review, project_id, job))
+
     async def approved_workflows(_: Request) -> Response:
         return JSONResponse(await run_in_threadpool(workspace.approved_workflows))
 
@@ -855,13 +871,22 @@ def create_app(
             payload = IntakeReasoningRequest.model_validate(await request.json())
             development = None
             if payload.development_suite_json is not None or payload.development_replay_json is not None:
+                route = session.planned_evidence_route
                 if (action not in {"build", "prepare"} or not payload.design_review
                         or not payload.development_suite_json or not payload.development_replay_json
-                        or session.planned_evidence_route not in {"replay", "live"}):
-                    raise ValueError("Select both development files when preparing a reviewed discovery workflow.")
+                        or route is None):
+                    raise ValueError("Select both development files when preparing a reviewed workflow.")
                 corpus = payload.development_replay_json.encode("utf-8")
-                validate_replay(corpus)
-                development = (parse_development_suite(payload.development_suite_json.encode("utf-8")), corpus)
+                validate_replay(corpus, strict_shape=payload.candidate_population is not None)
+                suite = parse_development_suite(payload.development_suite_json.encode("utf-8"))
+                cases = tuple(case.task for case in suite.cases)
+                validate_replay_route(route, cases)
+                validate_fixed_inputs(cases, corpus)
+                development = (suite, corpus)
+            if payload.candidate_population is not None and (development is None or payload.authorize_methods_web):
+                raise ValueError("Candidate comparison needs a frozen development suite and replay evidence.")
+            if payload.candidate_population is None and payload.hypothesis_strategy != "predefined":
+                raise ValueError("A hypothesis strategy requires candidate comparison.")
             if payload.authorize_methods_web and (not payload.design_review or action not in {"build", "prepare"}):
                 raise ValueError("Authorize public methods search as part of a reviewed workflow build.")
             if payload.research_scope is not None and not payload.authorize_methods_web:
@@ -936,7 +961,8 @@ def create_app(
                     acknowledge_pilot_assumptions=payload.acknowledge_pilot_assumptions, progress=progress,
                     expected_revision=updated.revision, design_review=payload.design_review,
                     research_web=payload.authorize_methods_web, research_scope=payload.research_scope,
-                    development_suite=development,
+                    development_suite=development, candidate_population=payload.candidate_population,
+                    hypothesis_strategy=payload.hypothesis_strategy,
                 )
 
             return JSONResponse(jobs.submit(scope, job_id, f"intake-{action}", process), status_code=202)
@@ -1341,6 +1367,7 @@ def create_app(
             ),
             Route(project + "/intakes/{session_id}/{action}", intake_action, methods=["POST"]),
             Route(project + "/jobs/{job_id}", job_status),
+            Route(project + "/jobs/{job_id}/learning-review", learning_review),
             Route(project + "/jobs/{job_id}/activity", run_activity),
             Route(project + "/run-preview", run_preview),
             Route(project + "/pilots/{job_id}", pilot_result),

@@ -54,12 +54,24 @@ The workflow graph and the single launch action follow that discussion.
 **Learning materials** holds file corrections, example coverage, and intake
 settings. **Output fields** holds the proposed columns and historical mappings.
 **Workflow** holds the plan, readiness, approval, runs, and artifacts.
+After a guided build, **Episode preparation report** in Learning materials
+shows the prepared pairs, declared authority, supervision coverage and
+outstanding data issues. **Learning and candidate review** in Workflow
+shows saved build dispositions, including stopped builds, and any candidate
+families, development summaries, cost, disagreements and proposed probes.
+The disclosures let the scientist choose a build from the current workflow.
 After the evidence route is set, **Prepare pilot proposal** checks feasibility
 and builds the proposed workflow in Chat. If the check blocks preparation,
 Chat shows the findings and asks the next required scientific question. It
 keeps the result visible until the intake changes or the scientist requests
 a specific plan revision. The pilot card shows one case, the compiled graph,
 an illustrative result, and the target for reviewed rows.
+**Check drafts against development cases** accepts a frozen development
+suite and evidence corpus with either fixed local inputs or replay discovery
+through the reviewed route. It defaults to a single lineage. A scientist can
+compare two or three predefined or task-conditioned families under the same
+development cases. Expected answers remain in the evaluator. Candidate
+comparison uses the frozen inputs and requires public methods search to be off.
 When Chat proposes a change to the scientific steps, it shows a checked graph.
 **Use revised plan** updates the plan and makes the earlier draft stale.
 The scientist can then prepare a revised draft for approval.

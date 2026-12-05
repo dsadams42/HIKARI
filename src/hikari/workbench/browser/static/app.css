@@ -232,6 +232,9 @@ details { min-width: 0; }
 details > label, details > form { margin-top: .65rem; }
 summary { cursor: pointer; font-weight: 600; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: .65rem; background: var(--page); border: 1px solid #e2e8f0; border-radius: .4rem; font-size: .85rem; }
+.candidate-comparison-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.candidate-comparison-values h5 { margin-bottom: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .candidate-comparison-values { grid-template-columns: 1fr; } }
 blockquote { margin: .5rem 0; padding: .4rem .75rem; border-left: 3px solid #7dd3fc; background: var(--page); white-space: pre-wrap; overflow-wrap: anywhere; }
 ul, ol { padding-inline-start: 1.3rem; }
 .table-wrap { overflow: auto; margin: .6rem 0; }
