@@ -1,0 +1,668 @@
+{
+  "contract_version": "1.0.0",
+  "package_version": "0.1.0-provisional",
+  "project_id": "displacement-population",
+  "name": "Displacement population collection",
+  "objective": "For displacement events, acquire geolocated shelters, camps or displacement zones as points or polygons and collect the corresponding displaced population counts. Spatial and demographic sources may differ. Preserve the scientific scope of each count and the evidence for each geometry.",
+  "required_capabilities": [
+    "evidence_extraction",
+    "scientific_validation",
+    "coverage_assessment",
+    "information_discovery",
+    "information_acquisition",
+    "document_parsing",
+    "entity_resolution",
+    "spatial_resolution",
+    "deterministic_transformation"
+  ],
+  "ontology": {
+    "entity_types": [
+      {
+        "entity_type": "displacement_geometry",
+        "description": "One sourced point or polygon observation of a shelter, camp, displacement zone, or documented group footprint."
+      },
+      {
+        "entity_type": "displacement_population_count",
+        "description": "One sourced population observation for a site, zone, or explicitly reported group, with the applicable date or interval when supported."
+      }
+    ],
+    "attributes": [
+      {
+        "attribute_id": "geometry_entity_id",
+        "description": "Geometry dataset. Runtime-generated stable identifier for the mapped site, zone, or documented group footprint within the event. May recur across dated or sourced geometry observations.",
+        "json_type": "string",
+        "unit": "",
+        "required": true
+      },
+      {
+        "attribute_id": "place_name",
+        "description": "Geometry dataset. Source-reported site, zone, or group name.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "geometry_wkt",
+        "description": "Geometry dataset. Source-supported point or polygon serialized as WKT for the draft.",
+        "json_type": "string",
+        "unit": "",
+        "required": true
+      },
+      {
+        "attribute_id": "geometry_crs",
+        "description": "Geometry dataset. Documented CRS and coordinate axis convention for the stored geometry.",
+        "json_type": "string",
+        "unit": "",
+        "required": true
+      },
+      {
+        "attribute_id": "geometry_uncertainty",
+        "description": "Geometry dataset. Source-stated positional accuracy, approximate location, or boundary uncertainty, with units when reported.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "geometry_reference_date",
+        "description": "Geometry dataset. Observation date or validity interval at the precision supported by the source.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "geometry_reporting_date",
+        "description": "Geometry dataset. Publication date of the geometry source when supported.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "scope_id",
+        "description": "Population dataset. Runtime-generated stable identifier for the counted site, zone, or group within the event. A group can have an identifier with no mapped members.",
+        "json_type": "string",
+        "unit": "",
+        "required": true
+      },
+      {
+        "attribute_id": "population_count",
+        "description": "Population dataset. Source-reported count of displaced people for the stated scope. Store as a Parquet signed 64-bit integer.",
+        "json_type": "integer",
+        "unit": "people",
+        "required": true
+      },
+      {
+        "attribute_id": "population_scope",
+        "description": "Population dataset. Source-stated population definition and coverage of the site, zone, or group. Preserve qualifiers and reported group membership totals.",
+        "json_type": "string",
+        "unit": "",
+        "required": true
+      },
+      {
+        "attribute_id": "count_reference_date",
+        "description": "Population dataset. Date or interval to which the count applies, at the precision supported by the source.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "count_reporting_date",
+        "description": "Population dataset. Publication date of the count source when supported.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "count_uncertainty",
+        "description": "Population dataset. Source-stated estimation qualifier, uncertainty, or bounds when available.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      },
+      {
+        "attribute_id": "count_geometry_entity_id",
+        "description": "Population dataset. Nullable reference to geometry_entity_id, supported by evidence of the same entity or group and compatible dates. Resolve against the compatible dated geometry observation.",
+        "json_type": "string",
+        "unit": "",
+        "required": false
+      }
+    ]
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "geometry_entity_id": {
+        "type": "string"
+      },
+      "place_name": {
+        "type": "string"
+      },
+      "geometry_wkt": {
+        "type": "string"
+      },
+      "geometry_crs": {
+        "type": "string"
+      },
+      "geometry_uncertainty": {
+        "type": "string"
+      },
+      "geometry_reference_date": {
+        "type": "string"
+      },
+      "geometry_reporting_date": {
+        "type": "string"
+      },
+      "scope_id": {
+        "type": "string"
+      },
+      "population_count": {
+        "type": "integer"
+      },
+      "population_scope": {
+        "type": "string"
+      },
+      "count_reference_date": {
+        "type": "string"
+      },
+      "count_reporting_date": {
+        "type": "string"
+      },
+      "count_uncertainty": {
+        "type": "string"
+      },
+      "count_geometry_entity_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "geometry_entity_id",
+      "geometry_wkt",
+      "geometry_crs",
+      "scope_id",
+      "population_count",
+      "population_scope"
+    ],
+    "additionalProperties": false
+  },
+  "knowledge_rules": [
+    {
+      "rule_id": "knowledge-scientific-objective-6f6e3d1733",
+      "category": "objective",
+      "statement": "For displacement events, acquire geolocated shelters, camps or displacement zones as points or polygons and collect the corresponding displaced population counts. Spatial and demographic sources may differ. Preserve the scientific scope of each count and the evidence for each geometry.",
+      "status": "explicitly_provided",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-intended-downstream-use-cde1403338",
+      "category": "fitness-for-use",
+      "statement": "Produce two related Parquet datasets for scientific use. One contains displacement geometries and stable names or identifiers. The other contains population counts with references to the appropriate entity or group, provenance and reference dates.",
+      "status": "explicitly_provided",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-geometry-entity-id-a6d2f7846b",
+      "category": "structural",
+      "statement": "Geometry dataset. Runtime-generated stable identifier for the mapped site, zone, or documented group footprint within the event. May recur across dated or sourced geometry observations.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-place-name-062e3ee384",
+      "category": "structural",
+      "statement": "Geometry dataset. Source-reported site, zone, or group name.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-geometry-wkt-8fe0ace44a",
+      "category": "structural",
+      "statement": "Geometry dataset. Source-supported point or polygon serialized as WKT for the draft.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-geometry-crs-e2da3d0f88",
+      "category": "structural",
+      "statement": "Geometry dataset. Documented CRS and coordinate axis convention for the stored geometry.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-geometry-uncertainty-574a6b2b57",
+      "category": "structural",
+      "statement": "Geometry dataset. Source-stated positional accuracy, approximate location, or boundary uncertainty, with units when reported.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-geometry-reference-date-51fe559ada",
+      "category": "structural",
+      "statement": "Geometry dataset. Observation date or validity interval at the precision supported by the source.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-geometry-reporting-date-0b5aea4ed6",
+      "category": "structural",
+      "statement": "Geometry dataset. Publication date of the geometry source when supported.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-scope-id-06eeaa6cb7",
+      "category": "structural",
+      "statement": "Population dataset. Runtime-generated stable identifier for the counted site, zone, or group within the event. A group can have an identifier with no mapped members.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-population-count-350b752c7a",
+      "category": "structural",
+      "statement": "Population dataset. Source-reported count of displaced people for the stated scope. Store as a Parquet signed 64-bit integer.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-population-scope-1ad98a605f",
+      "category": "structural",
+      "statement": "Population dataset. Source-stated population definition and coverage of the site, zone, or group. Preserve qualifiers and reported group membership totals.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-count-reference-date-f7daf3a7ad",
+      "category": "structural",
+      "statement": "Population dataset. Date or interval to which the count applies, at the precision supported by the source.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-count-reporting-date-acd25368ec",
+      "category": "structural",
+      "statement": "Population dataset. Publication date of the count source when supported.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-count-uncertainty-46b0da6328",
+      "category": "structural",
+      "statement": "Population dataset. Source-stated estimation qualifier, uncertainty, or bounds when available.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-attribute-count-geometry-entity-id-b9f6180f44",
+      "category": "structural",
+      "statement": "Population dataset. Nullable reference to geometry_entity_id, supported by evidence of the same entity or group and compatible dates. Resolve against the compatible dated geometry observation.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-method-independent-extraction-c0cab117c1",
+      "category": "methodology",
+      "statement": "Extract geometries and population claims independently from bounded replay artifacts. Assign stable event-scoped identifiers and link individual observations only after reviewing evidence of shared scope and compatible dates.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "knowledge-method-crosswalk-assisted-reconcilia-2004f43ad7",
+      "category": "methodology",
+      "statement": "When replay includes an explicit dated correspondence source, use it to align map features and count scopes during review. Preserve independently supported observations outside the documented crosswalk.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    },
+    {
+      "rule_id": "induced-e7eed505148e7ea654b9",
+      "category": "scientific-method",
+      "statement": "A populated count is a nonnegative whole number of people reported for the documented scope. Preserve estimation qualifiers separately.",
+      "status": "unresolved",
+      "supporting_demonstration_ids": [],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Provisional objective-driven formulation."
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "agent_id": "provisional-scientific-executor",
+      "purpose": "Execute the approved provisional methodology using supplied evidence.",
+      "instructions": "Apply only explicit project intent and approved package policy. Treat method proposals as provisional, preserve evidence, and abstain when unresolved scientific interpretation affects a value.",
+      "capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "coverage_assessment",
+        "document_parsing",
+        "entity_resolution",
+        "spatial_resolution",
+        "deterministic_transformation"
+      ],
+      "allowed_tools": [],
+      "completion_criteria": [
+        "Return schema-valid draft observations with evidence references.",
+        "Expose unresolved scientific interpretation for human review."
+      ],
+      "delegation_allowed": false,
+      "budget": {
+        "max_reasoning_calls": 1,
+        "max_tool_calls": 0,
+        "max_retries": 0,
+        "timeout_seconds": 120.0
+      }
+    }
+  ],
+  "workflow": {
+    "mode": "provisional-supervised-scientific-collection",
+    "steps": [
+      "evidence_extraction",
+      "scientific_validation",
+      "coverage_assessment",
+      "information_discovery",
+      "information_acquisition",
+      "document_parsing",
+      "entity_resolution",
+      "spatial_resolution",
+      "deterministic_transformation",
+      "human_review"
+    ],
+    "output_state": "requires_review"
+  },
+  "unresolved": [
+    {
+      "issue_id": "map-count-correspondence",
+      "question": "Can the bounded replay evidence establish that a mapped feature represents the counted site or group for the relevant date?",
+      "competing_hypotheses": [
+        "The mapped features cover a different set of sites or the available evidence leaves correspondence unresolved.",
+        "An explicit source statement or reviewed crosswalk establishes the same counted entity or group and compatible dates."
+      ],
+      "requested_evidence": "Clarification would improve scientific interpretation."
+    },
+    {
+      "issue_id": "spatial-disclosure",
+      "question": "What geometry precision and access are approved for the intended audience after reviewing the draft?",
+      "competing_hypotheses": [
+        "Review approves source precision for the intended audience.",
+        "Review limits precision or access for some or all geometries."
+      ],
+      "requested_evidence": "Clarification would improve scientific interpretation."
+    },
+    {
+      "issue_id": "parquet-export-support",
+      "question": "Does the execution runtime expose a Parquet writer and reader that can produce and verify both datasets under the requested other deliverable?",
+      "competing_hypotheses": [
+        "The runtime provides a compatible exporter and reader outside the selectable registry.",
+        "The runtime lacks a compatible exporter and reader."
+      ],
+      "requested_evidence": "Scientist clarification required."
+    },
+    {
+      "issue_id": "unresolved-e7eed505148e7ea654b9",
+      "question": "A populated count is a nonnegative whole number of people reported for the documented scope. Preserve estimation qualifiers separately.",
+      "competing_hypotheses": [
+        "The supplied evidence does not yet establish the scientific method."
+      ],
+      "requested_evidence": "Resolve the scientific method or provide a supported operation: 'people' is not defined in the unit registry"
+    }
+  ],
+  "demonstration_ids": [],
+  "project_invariants": [
+    "knowledge-scientific-objective-6f6e3d1733",
+    "knowledge-intended-downstream-use-cde1403338"
+  ],
+  "task_variables": [
+    {
+      "variable_id": "event",
+      "input_path": "event",
+      "description": "Displacement event identity used to define scope and namespace identifiers.",
+      "data_type": "string",
+      "observed_values": [],
+      "required": true
+    },
+    {
+      "variable_id": "study_area",
+      "input_path": "study_area",
+      "description": "Study area defining the geographic scope of observations.",
+      "data_type": "string",
+      "observed_values": [],
+      "required": true
+    },
+    {
+      "variable_id": "observation_window_start",
+      "input_path": "observation_window_start",
+      "description": "Start date of the scientific observation window.",
+      "data_type": "string",
+      "observed_values": [],
+      "required": true
+    },
+    {
+      "variable_id": "observation_window_end",
+      "input_path": "observation_window_end",
+      "description": "End date of the scientific observation window.",
+      "data_type": "string",
+      "observed_values": [],
+      "required": true
+    },
+    {
+      "variable_id": "reporting_cutoff",
+      "input_path": "reporting_cutoff",
+      "description": "Publication cutoff for eligible reports when the study specifies one.",
+      "data_type": "string",
+      "observed_values": [],
+      "required": false
+    }
+  ],
+  "conditional_requirements": [],
+  "knowledge_ledger_refs": [
+    "knowledge-scientific-objective-6f6e3d1733",
+    "knowledge-intended-downstream-use-cde1403338",
+    "knowledge-attribute-geometry-entity-id-a6d2f7846b",
+    "knowledge-attribute-place-name-062e3ee384",
+    "knowledge-attribute-geometry-wkt-8fe0ace44a",
+    "knowledge-attribute-geometry-crs-e2da3d0f88",
+    "knowledge-attribute-geometry-uncertainty-574a6b2b57",
+    "knowledge-attribute-geometry-reference-date-51fe559ada",
+    "knowledge-attribute-geometry-reporting-date-0b5aea4ed6",
+    "knowledge-attribute-scope-id-06eeaa6cb7",
+    "knowledge-attribute-population-count-350b752c7a",
+    "knowledge-attribute-population-scope-1ad98a605f",
+    "knowledge-attribute-count-reference-date-f7daf3a7ad",
+    "knowledge-attribute-count-reporting-date-acd25368ec",
+    "knowledge-attribute-count-uncertainty-46b0da6328",
+    "knowledge-attribute-count-geometry-entity-id-b9f6180f44",
+    "knowledge-method-independent-extraction-c0cab117c1",
+    "knowledge-method-crosswalk-assisted-reconcilia-2004f43ad7",
+    "induced-e7eed505148e7ea654b9"
+  ],
+  "capability_gaps": [
+    {
+      "capability_id": "parquet_export",
+      "requirement": "Bind a compatible writer and reader, register the related geometry and population Parquet files as the other deliverable, and round-trip both schemas and their contents. Apply the recorded disclosure decision to any release output.",
+      "reason": "The requested Parquet pair is the deliverable currently labeled other. The selectable registry provides no verified producer for it.",
+      "known_capability": false
+    },
+    {
+      "capability_id": "unsupported-scientific-rule",
+      "requirement": "population-count-domain: A populated count is a nonnegative whole number of people reported for the documented scope. Preserve estimation qualifiers separately.",
+      "reason": "'people' is not defined in the unit registry",
+      "known_capability": false
+    }
+  ],
+  "declarative_rules": [],
+  "induced_scientific_rules": [],
+  "validation_policy": {
+    "policy_id": "provisional-supervised-validation",
+    "version": "0.1.0",
+    "require_evidence": true,
+    "minimum_evidence_fragments": 1,
+    "minimum_independent_sources": 0,
+    "semantic_validation_required": true,
+    "constraints": [],
+    "quote_requirements": [],
+    "applicability_requirements": []
+  },
+  "coverage_objective": {
+    "required_entities": [],
+    "required_attributes": [
+      "geometry_entity_id",
+      "geometry_wkt",
+      "geometry_crs",
+      "scope_id",
+      "population_count",
+      "population_scope"
+    ],
+    "minimum_evidence_fragments": 1,
+    "minimum_source_families_per_attribute": 1,
+    "required_geographic_units": [],
+    "required_temporal_periods": [],
+    "derivation_components": {},
+    "minimum_supported_observations": 6,
+    "spatial_policy": null,
+    "entity_evidence_alternatives": []
+  },
+  "entity_resolution_candidates": [],
+  "spatial_regions": [],
+  "language_policy": null,
+  "location_resolution_policy": null,
+  "search_probe_policy": null,
+  "regional_discovery_policy": null,
+  "collection_policy": null,
+  "extensions": {
+    "initialization": {
+      "coverage_minimum_from_fields": true,
+      "mode": "objective_driven",
+      "provisional": true,
+      "intended_downstream_use": "Produce two related Parquet datasets for scientific use. One contains displacement geometries and stable names or identifiers. The other contains population counts with references to the appropriate entity or group, provenance and reference dates.",
+      "source_categories": [
+        "Preserved humanitarian map exports or bounded geometry table excerpts",
+        "Preserved humanitarian situation reports or located demographic excerpts",
+        "Preserved site registers or dated correspondence records when available"
+      ],
+      "search_terminology": [
+        "displacement shelter",
+        "transitional camp",
+        "displacement zone",
+        "people remaining in camps",
+        "population as of",
+        "albergue temporal",
+        "campamento de transición",
+        "personas desplazadas",
+        "Venezuela earthquake response"
+      ],
+      "evidence_requirements": [
+        "Bind preserved replay inputs through the runtime. The bounded pilot needs a located population passage and, to test the geometry path, a map feature or geometry excerpt with an identifier and documented CRS and axis order. Include a correspondence excerpt where available. A count-only sample can test the aggregate path.",
+        "Use the supplied HOT ChatMap and UNICEF situation-report URLs to identify replay artifacts. Record missing bindings. Retain replay artifact identifiers and feature, page, table, or passage locators in runtime-generated source columns for evidenced fields.",
+        "Capture the count and the wording that establishes who was counted, entity or group coverage, relevant qualifiers, and the reference date or interval when available. Record publication dates separately for both observation types.",
+        "Preserve source geometry, documented CRS and axis order, reference and reporting dates, and available positional or boundary uncertainty. Leave unknown dates and uncertainty null.",
+        "Require explicit evidence of identity and compatible dates to populate count_geometry_entity_id. Preserve a locator for the source statement or reviewed crosswalk that supports the link. Names, proximity, overlap, and map feature totals can support candidate selection for review."
+      ],
+      "transformation_proposals": [
+        "Match candidates within the replay bundle, parse bounded inputs into located fragments, and extract geometry and count observations independently. Use the event and study area to scope collection and distinguish the observation window from the publication cutoff.",
+        "Parse supported count literals into integers. Normalize unambiguous dates and intervals while preserving source precision. Serialize points or polygons as provisional WKT with documented axis order and CRS. Record any serialization or reprojection and retain the original evidence.",
+        "Assign stable event-scoped identifiers through the runtime using documented identity. Allow multiple dated or sourced observations per identifier. Resolve a geometry reference only against a compatible dated observation and leave ambiguous references null.",
+        "Write two Parquet schemas using the declared fields and runtime-generated source columns. Required attributes describe complete observations of their respective type. Permit nulls where evidence is missing in supported partial drafts and record gaps separately."
+      ],
+      "derivation_proposals": [],
+      "validation_requirements": [
+        "If bound replay evidence supports the motivating example, extract one source-reported count of 18,055 people remaining in 86 transitional camps as of 2026-10-11. Keep 86 camps in population_scope. Preserve the group observation when geometry remains unresolved. Any site-level count requires explicit evidence for that site.",
+        "Verify stable identifiers and source locators for complete observations. Check the population definition, date precision and interval ordering. Keep reporting dates distinct from reference dates, and leave links null if either side lacks date evidence sufficient to establish compatibility.",
+        "Validate nonempty point or polygon geometry, finite coordinates, coordinate domain under the documented CRS and axis order, and polygon ring and topology validity. Use the supported coordinate checks for controlled WGS84 fixtures and route geometry that exceeds automated checks to review before treating it as validated.",
+        "Check every non-null reference against a date-compatible geometry observation and its identity evidence. Record missing replay coverage, missing evidence, and unresolved links separately from scientific fields. An independently supported aggregate satisfies the count-side check at its stated scope.",
+        "Read both Parquet files back and compare schemas, values, stable IDs, nullable references, null preservation, WKT and CRS, and provenance. Verify that released references resolve after applying the documented disclosure decision, and review proposed precision and access before releasing precise geometries."
+      ],
+      "methodology_alternatives": [
+        {
+          "alternative_id": "independent-extraction",
+          "description": "Extract geometries and population claims independently from bounded replay artifacts. Assign stable event-scoped identifiers and link individual observations only after reviewing evidence of shared scope and compatible dates.",
+          "tradeoffs": [
+            "Supports geometry-only and count-only coverage, including a usable group count when member locations are unresolved.",
+            "Sparse correspondence evidence can leave many references null."
+          ]
+        },
+        {
+          "alternative_id": "crosswalk-assisted-reconciliation",
+          "description": "When replay includes an explicit dated correspondence source, use it to align map features and count scopes during review. Preserve independently supported observations outside the documented crosswalk.",
+          "tradeoffs": [
+            "Can make repeat matching more consistent when a crosswalk documents site or group identity and validity.",
+            "Depends on dated crosswalk coverage. A list of member sites alone leaves the aggregate without a group geometry reference unless a feature representing that group is supported."
+          ]
+        }
+      ]
+    },
+    "blocking_unresolved_issue_ids": [
+      "parquet-export-support"
+    ],
+    "scientific_outputs_require_human_approval": true
+  }
+}

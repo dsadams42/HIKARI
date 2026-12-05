@@ -1,0 +1,11 @@
+{
+  "objective": "Prepare two related scientific products from already prepared input datasets for a displacement study. Preserve the supplied vector feature identifiers, coordinates and properties in a GeoParquet layer. Preserve the original population rows, dates, scope, lineage columns and unresolved references in an ordinary Parquet table. Keep group totals once in the population table and never copy, distribute or join them onto individual features. Use only the two declared inputs. Data acquisition, scientific adjudication and release approval are outside this publication task.",
+  "inputs": {
+    "vector_records": "geographic_dataset",
+    "population_records": "scientific_dataset"
+  },
+  "deliverables": {
+    "geometry": "geoparquet_dataset",
+    "population": "parquet_table"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "report": {
+    "structurally_valid": false,
+    "semantically_interpretable": false,
+    "capabilities_available": false,
+    "approved_for_supervised_execution": true,
+    "capability_gaps": [
+      {
+        "capability_id": "parquet_export",
+        "known_capability": false,
+        "current_status": "unavailable",
+        "reason": "The requested Parquet pair is the deliverable currently labeled other. The selectable registry provides no verified producer for it."
+      },
+      {
+        "capability_id": "unsupported-scientific-rule",
+        "known_capability": false,
+        "current_status": "unavailable",
+        "reason": "'people' is not defined in the unit registry"
+      }
+    ],
+    "missing_variable_paths": [
+      "event",
+      "study_area",
+      "observation_window_start",
+      "observation_window_end"
+    ],
+    "unknown_parameter_paths": [],
+    "blocking_unresolved_issue_ids": [
+      "parquet-export-support"
+    ],
+    "errors": [
+      "Missing required task variable: event",
+      "Missing required task variable: study_area",
+      "Missing required task variable: observation_window_start",
+      "Missing required task variable: observation_window_end",
+      "Blocking unresolved scientific requirements prevent execution: parquet-export-support"
+    ],
+    "warnings": [],
+    "executable": false
+  },
+  "workflow": null,
+  "bound_variables": {},
+  "active_requirement_ids": []
+}

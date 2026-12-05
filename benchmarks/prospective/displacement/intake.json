@@ -1,0 +1,20 @@
+{
+  "project_name": "Displacement population collection",
+  "intake": {
+    "project_id": "displacement-population",
+    "workflow_id": "event-collection",
+    "mode": "objective_driven",
+    "objective": "For displacement events, acquire geolocated shelters, camps or displacement zones as points or polygons and collect the corresponding displaced population counts. Spatial and demographic sources may differ. Preserve the scientific scope of each count and the evidence for each geometry.",
+    "downstream_use": "Produce two related Parquet datasets for scientific use. One contains displacement geometries and stable names or identifiers. The other contains population counts with references to the appropriate entity or group, provenance and reference dates.",
+    "context": "Motivating example: Venezuela earthquake response, 2026. Supplied map lead: https://chatmap.hotosm.org/#map/147b96ff-8b56-4c2e-bb30-67ee6fbdd5c4 . Demographic report: https://www.unicef.org/documents/venezuela-situation-report-no10-earthquake-response-8-september-19-october-2026 . UNICEF reports 18,055 people remaining in 86 transitional camps as of 11 October 2026. This is a source-reported example, not an adjudicated output. Treat maps and counts as separate observations until the entity scope and dates can be corroborated. Keep a supported aggregate when member locations are unresolved. Do not attribute or allocate an aggregate total to individual shelters without explicit evidence. Preserve reporting and observation dates, source provenance, coordinate reference system and uncertainty. Humanitarian spatial disclosure requires review. No precise location data or approved historical task/output demonstrations are supplied. A discovery workflow may be proposed, but this diagnostic uses replay and does not authorize live acquisition.",
+    "starting_points": ["discover", "create"],
+    "desired_deliverables": ["observations", "other"],
+    "evidence_route": "replay",
+    "limits": {"max_reasoning_calls": 1, "max_feasibility_calls": 1, "timeout_seconds": 120}
+  },
+  "development_task": {
+    "task_id": "venezuela-response-diagnostic",
+    "objective": "For the Venezuela earthquake response, recover disclosed displacement geometries and population observations as of 11 October 2026 where evidence supports them. Preserve the original scope of reported counts.",
+    "parameters": {}
+  }
+}

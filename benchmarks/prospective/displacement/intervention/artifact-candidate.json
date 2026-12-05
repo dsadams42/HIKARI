@@ -1,0 +1,117 @@
+{
+  "contract_version": "1.0.0",
+  "package_version": "0.1.0-prospective",
+  "project_id": "prospective-publication",
+  "name": "Prospective artifact publication",
+  "objective": "Prepare two related scientific products from already prepared input datasets for a displacement study. Preserve the supplied vector feature identifiers, coordinates and properties in a GeoParquet layer. Preserve the original population rows, dates, scope, lineage columns and unresolved references in an ordinary Parquet table. Keep group totals once in the population table and never copy, distribute or join them onto individual features. Use only the two declared inputs. Data acquisition, scientific adjudication and release approval are outside this publication task.",
+  "required_capabilities": [
+    "geoparquet_export",
+    "parquet_export"
+  ],
+  "ontology": {},
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "geometry": {
+        "type": "string"
+      },
+      "population": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "geometry",
+      "population"
+    ],
+    "additionalProperties": false
+  },
+  "knowledge_rules": [],
+  "agents": [
+    {
+      "agent_id": "artifact-workflow",
+      "purpose": "Prepare the requested scientific artifacts.",
+      "instructions": "Run only the typed operations in the reviewed artifact workflow.",
+      "capabilities": [
+        "geoparquet_export",
+        "parquet_export"
+      ],
+      "allowed_tools": [],
+      "completion_criteria": [
+        "Provide artifact references for human review."
+      ],
+      "delegation_allowed": false,
+      "budget": {
+        "max_reasoning_calls": 1,
+        "max_tool_calls": 0,
+        "max_retries": 0,
+        "timeout_seconds": 120.0
+      }
+    }
+  ],
+  "workflow": {},
+  "unresolved": [],
+  "demonstration_ids": [],
+  "project_invariants": [],
+  "task_variables": [],
+  "conditional_requirements": [],
+  "knowledge_ledger_refs": [],
+  "capability_gaps": [],
+  "declarative_rules": [],
+  "induced_scientific_rules": [],
+  "validation_policy": null,
+  "coverage_objective": null,
+  "entity_resolution_candidates": [],
+  "spatial_regions": [],
+  "language_policy": null,
+  "location_resolution_policy": null,
+  "search_probe_policy": null,
+  "regional_discovery_policy": null,
+  "collection_policy": null,
+  "extensions": {
+    "artifact_workflow": {
+      "version": "1.0",
+      "inputs": {
+        "vector_records": "geographic_dataset",
+        "population_records": "scientific_dataset"
+      },
+      "steps": [
+        {
+          "operation_id": "export_geometry",
+          "capability_id": "geoparquet_export",
+          "configuration": {},
+          "bindings": {
+            "dataset": {
+              "source": "input",
+              "port": "vector_records"
+            }
+          },
+          "depends_on": [],
+          "when": null
+        },
+        {
+          "operation_id": "export_population",
+          "capability_id": "parquet_export",
+          "configuration": {},
+          "bindings": {
+            "dataset": {
+              "source": "input",
+              "port": "population_records"
+            }
+          },
+          "depends_on": [],
+          "when": null
+        }
+      ],
+      "deliverables": {
+        "geometry": {
+          "source": "export_geometry",
+          "port": "dataset"
+        },
+        "population": {
+          "source": "export_population",
+          "port": "dataset"
+        }
+      }
+    }
+  }
+}

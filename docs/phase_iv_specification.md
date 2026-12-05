@@ -8,6 +8,9 @@ This document records the governing Phase IV direction supplied by the project o
 2026-11-25. The original research brief and Phase II and Phase III specifications remain
 in force. Where priorities conflict, Phase IV governs the immediate implementation.
 
+The later multi-project prospective Phase IV assignment has a separate
+[implementation and evaluation record](phase_iv_prospective_assessment.md).
+
 ## Governing objective
 
 Expand HIKARI from a system that learns an established scientific workflow into one that

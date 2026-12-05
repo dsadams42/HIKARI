@@ -1,0 +1,15 @@
+{
+  "task_id": "venezuela-response-diagnostic",
+  "objective": "Check nonempty declared object task parameters.",
+  "parameters": {
+    "event_id": "venezuela-earthquake-2026",
+    "geographic_extent": {
+      "label": "Venezuela"
+    },
+    "collection_window": {
+      "start": "2026-10-11",
+      "end": "2026-10-11"
+    }
+  },
+  "evidence_artifact_ids": []
+}

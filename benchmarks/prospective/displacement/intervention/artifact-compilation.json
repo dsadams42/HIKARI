@@ -1,0 +1,161 @@
+{
+  "report": {
+    "structurally_valid": true,
+    "semantically_interpretable": true,
+    "capabilities_available": true,
+    "approved_for_supervised_execution": true,
+    "capability_gaps": [],
+    "missing_variable_paths": [],
+    "unknown_parameter_paths": [],
+    "blocking_unresolved_issue_ids": [],
+    "errors": [],
+    "warnings": [],
+    "executable": true
+  },
+  "workflow": {
+    "workflow_id": "workflow-4e85b1ad5a3f9693",
+    "project_id": "prospective-publication",
+    "package_version": "0.1.0-prospective",
+    "package_digest": "b126bf5a13906fd4f38b1716d202cc2ccde03f1b0d612b63b131b426de9f95bc",
+    "task": {
+      "task_id": "publication-preview",
+      "objective": "Prepare two related scientific products from already prepared input datasets for a displacement study. Preserve the supplied vector feature identifiers, coordinates and properties in a GeoParquet layer. Preserve the original population rows, dates, scope, lineage columns and unresolved references in an ordinary Parquet table. Keep group totals once in the population table and never copy, distribute or join them onto individual features. Use only the two declared inputs. Data acquisition, scientific adjudication and release approval are outside this publication task.",
+      "parameters": {},
+      "evidence_artifact_ids": []
+    },
+    "operations": [
+      {
+        "operation_id": "artifact-inputs",
+        "capability_id": "artifact-inputs",
+        "kind": "capability",
+        "dependencies": [],
+        "agent_id": null,
+        "configuration": {
+          "artifact_ids": {},
+          "input_types": {
+            "vector_records": "geographic_dataset",
+            "population_records": "scientific_dataset"
+          }
+        },
+        "budget": {
+          "max_reasoning_calls": 1,
+          "max_tool_calls": 0,
+          "max_retries": 0,
+          "timeout_seconds": 120.0
+        },
+        "expected_reasoning_calls": 0,
+        "expected_tool_calls": 0,
+        "retryable": false,
+        "requires_human_input": false
+      },
+      {
+        "operation_id": "export_geometry",
+        "capability_id": "geoparquet_export",
+        "kind": "capability",
+        "dependencies": [
+          "artifact-inputs"
+        ],
+        "agent_id": null,
+        "configuration": {
+          "artifact_operation": true,
+          "version": "1.0.0",
+          "policy": {},
+          "bindings": {
+            "dataset": {
+              "source": "input",
+              "port": "vector_records"
+            }
+          }
+        },
+        "budget": {
+          "max_reasoning_calls": 1,
+          "max_tool_calls": 0,
+          "max_retries": 0,
+          "timeout_seconds": 120.0
+        },
+        "expected_reasoning_calls": 0,
+        "expected_tool_calls": 0,
+        "retryable": false,
+        "requires_human_input": false
+      },
+      {
+        "operation_id": "export_population",
+        "capability_id": "parquet_export",
+        "kind": "capability",
+        "dependencies": [
+          "artifact-inputs"
+        ],
+        "agent_id": null,
+        "configuration": {
+          "artifact_operation": true,
+          "version": "1.0.0",
+          "policy": {},
+          "bindings": {
+            "dataset": {
+              "source": "input",
+              "port": "population_records"
+            }
+          }
+        },
+        "budget": {
+          "max_reasoning_calls": 1,
+          "max_tool_calls": 0,
+          "max_retries": 0,
+          "timeout_seconds": 120.0
+        },
+        "expected_reasoning_calls": 0,
+        "expected_tool_calls": 0,
+        "retryable": false,
+        "requires_human_input": false
+      },
+      {
+        "operation_id": "artifact-review",
+        "capability_id": "human_review",
+        "kind": "human_gate",
+        "dependencies": [
+          "export_geometry",
+          "export_population"
+        ],
+        "agent_id": null,
+        "configuration": {
+          "deliverables": {
+            "geometry": {
+              "source": "export_geometry",
+              "port": "dataset"
+            },
+            "population": {
+              "source": "export_population",
+              "port": "dataset"
+            }
+          }
+        },
+        "budget": {
+          "max_reasoning_calls": 1,
+          "max_tool_calls": 0,
+          "max_retries": 0,
+          "timeout_seconds": 120.0
+        },
+        "expected_reasoning_calls": 0,
+        "expected_tool_calls": 0,
+        "retryable": false,
+        "requires_human_input": true
+      }
+    ],
+    "project_invariants": [],
+    "enforced_requirement_ids": [],
+    "tentative_requirement_ids": [],
+    "unresolved_issue_ids": [],
+    "requires_human_review": true,
+    "completion_criteria": [
+      "Provide artifact references for human review."
+    ],
+    "budget": {
+      "max_reasoning_calls": 1,
+      "max_tool_calls": 0,
+      "max_retries": 0,
+      "timeout_seconds": 120.0
+    }
+  },
+  "bound_variables": {},
+  "active_requirement_ids": []
+}

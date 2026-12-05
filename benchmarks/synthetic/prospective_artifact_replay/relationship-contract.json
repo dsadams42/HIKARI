@@ -1,0 +1,10 @@
+{
+  "products": {
+    "geometry": {"format": "geoparquet", "primary_key": ["feature_id"]},
+    "population": {
+      "format": "parquet",
+      "primary_key": ["observation_id"],
+      "relations": {"feature_link": {"fields": ["feature_ref"], "target": "geometry", "nullable": true}}
+    }
+  }
+}

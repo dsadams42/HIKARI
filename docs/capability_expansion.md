@@ -66,6 +66,17 @@ The artifact store records project, package digest, task and run IDs, byte hash,
 | Sampling and uncertainty | Seeded simple-random, stratified, systematic, and targeted samples from a supplied frame. Exact two-operand interval arithmetic handles zero-containing denominators and incompatible additive units. | No population representativeness claim, automatic frame design, inferred uncertainty distributions, covariance method, or Monte Carlo operation. |
 | Visual evidence | Existing technical assets remain readable through the supported text/image route. | Model-backed visual interpretation requires a suitable authorized backend and benchmark. It remains unavailable as an artifact capability. |
 
+### Related Parquet publication
+
+The artifact runtime publishes bounded scientific tables as ordinary Parquet
+and CRS84 GeoJSON features as GeoParquet 1.1 with WKB. Typed separate ports
+preserve feature IDs, nullable references, and the original row grain.
+Geometry input validation rejects malformed raw positions, invalid rings,
+unsupported CRS and over-budget geometry before serialization. Review and
+content-addressed provenance follow the existing artifact lifecycle.
+The offline structural inspector checks keys and GeoParquet metadata.
+[Phase IV prospective assessment](phase_iv_prospective_assessment.md)
+
 ## Verification and experimental scope
 
 - The legacy observation path verifies the preservation of scientific observation creation. Existing synthetic tests cover adaptation, extraction, derivation, review, and provenance. The pinned OASIS baseline remains independently runnable.

@@ -294,3 +294,10 @@ contract, pre-pilot blockers and pilot-only restrictions. See the
 Packages may declare `extensions.artifact_workflow` version `1.0`. The extension describes named input artifact types, steps with registered capability IDs, typed policies and named input bindings, and named terminal deliverables. Step dependencies include the producers of bound artifacts and any explicitly declared prerequisites. The compiler rejects unknown ports, incompatible types, capability gaps and cycles. Task predicates use the existing condition contract. Store a revised package version when changing scientific rules or bindings.
 
 The [coverage example](../examples/artifact-workflows/coverage/package.json) uses `coverage_counts` as a workflow input name and binds it to the `coverage_summary` capability port. Its `ranked_for_review` deliverable binds to the `plan` output of `rank_gaps`. The [capability inventory](capability_inventory.json) exposes current policy schemas and versions. The [runbook](operator_runbook.md#artifact-workflows) describes selection, compiled inspection, execution, review, and export.
+
+The artifact registry includes `parquet_export` for bounded scientific tables
+and `geoparquet_export` for bounded CRS84 GeoJSON vector layers. These
+capabilities accept separately prepared input artifacts and can appear as
+distinct named deliverables in one artifact package. Existing artifact lineage,
+run scoping and human review govern export. Field and relationship semantics
+belong to the project and evaluator. [Prospective publication verification](phase_iv_prospective_assessment.md)

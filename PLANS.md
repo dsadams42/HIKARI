@@ -2,6 +2,18 @@
 
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
+## Phase IV prospective multi-project adaptation
+
+- [x] Verify the Phase III checkpoint and capture the unmodified displacement intake before engineering.
+- [x] Verify the source statements, inventory historical candidates and document adjudication.
+- [x] Publish Parquet and GeoParquet through the reviewed artifact path. Preserve declared object task inputs.
+- [x] Repeat prospective intake, capture an actual-model artifact graph, and exercise its frozen package on fictional cases.
+- [ ] Collect scientist-adjudicated task and related product examples, dated linkage and evidence custody.
+- [ ] Establish the observation-to-artifact and multi-product learning path when suitable supervision warrants it.
+- [ ] Freeze an independently reviewed scientific configuration and compare it on private independent task clusters.
+
+[Phase IV prospective assessment](docs/phase_iv_prospective_assessment.md)
+
 ## Stage II learning formalization
 
 - [x] Separate fresh-intake ablation from direct adaptation of a shared brief.

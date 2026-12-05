@@ -1,0 +1,298 @@
+{
+  "schema_version": 1,
+  "project_id": "displacement-population-collection",
+  "checked_on": "2026-12-04",
+  "purpose": "Source inventory and open review queue for development. This file is not a HIKARI training episode manifest or an evaluator reference.",
+  "custody": {
+    "source_bodies_archived": false,
+    "precise_humanitarian_locations_acquired": false,
+    "eligible_for_training": false,
+    "eligible_for_independent_evaluation": false,
+    "completed_input_output_episodes": 0,
+    "scientist_decisions": 0
+  },
+  "sources": [
+    {
+      "id": "hot-user-map",
+      "publisher": "Humanitarian OpenStreetMap Team",
+      "url": "https://chatmap.hotosm.org/#map/147b96ff-8b56-4c2e-bb30-67ee6fbdd5c4",
+      "locator": "Client-side shared-map route supplied with the scientific request",
+      "access": "publisher_link_target_verified_application_shell_only"
+    },
+    {
+      "id": "hot-activation",
+      "publisher": "Humanitarian OpenStreetMap Team",
+      "url": "https://website.hotosm.org/en/projects/2026-venezuela-earthquake-response/",
+      "locator": "Project overview and Data section, Tent Camps / Shelters in ChatMap; raw publisher anchor href exactly matches hot-user-map",
+      "access": "publisher_listing_observed"
+    },
+    {
+      "id": "unicef-sitrep-10",
+      "publisher": "UNICEF",
+      "url": "https://www.unicef.org/media/185376/file/Venezuela-Situation-Report-No.10-%28Earthquake-Response%29%2C-8-September-19-October-2026.pdf",
+      "publisher_listing": "https://www.unicef.org/documents/venezuela-situation-report-no10-earthquake-response-8-september-19-october-2026",
+      "published_on_document": "2026-11-02",
+      "reporting_start": "2026-09-08",
+      "reporting_end": "2026-10-19",
+      "locator": "PDF page 2, Situation Overview and Humanitarian Needs, paragraph beginning Authorities and humanitarian partners; PDF page 9, endnote 4",
+      "access": "supplied_and_canonical_pdf_bytes_verified",
+      "supplied_url": "https://www.unicef.org/media/185376/file/venezuela-situation-report-no.10-%28earthquake-response%29%2c-8-september-19-october-2026.pdf#page=2",
+      "retrieved_byte_size": 6520993,
+      "retrieved_sha256": "58c98ab6b106bddb2eafb3611f59bb7fa5e6fbc929b73d5ae482dade7e9ea6b7"
+    },
+    {
+      "id": "venezuela-rnv",
+      "publisher": "Government of the Bolivarian Republic of Venezuela via RNV",
+      "url": "https://rnv.gob.ve/avances-y-asistencia-en-campamentos-transitorios/",
+      "reported_publication_date": "2026-10-11",
+      "locator": "Original source cited in UNICEF Situation Report No. 10, endnote 4",
+      "access": "cited_target_unavailable_text_retrieval_direct_timeout"
+    },
+    {
+      "id": "venezuela-foreign-ministry",
+      "publisher": "Venezuela Ministry of Foreign Affairs and International Trade, presidential reporting",
+      "url": "https://mppre.gob.ve/publicacion/8463",
+      "published_on_document": "2026-10-11",
+      "locator": "Headline about over 16,000 families receiving credit and housing, paragraph reporting active camps and daily attention",
+      "access": "publisher_text_observed"
+    },
+    {
+      "id": "lombok-dtm-operation",
+      "publisher": "IOM Displacement Tracking Matrix",
+      "url": "https://dtm.iom.int/operations/lombok-earthquake",
+      "locator": "Round 1 and Round 2 site assessment listings and narratives",
+      "access": "publisher_listing_observed"
+    },
+    {
+      "id": "lombok-dtm-round-1",
+      "publisher": "Indonesia Ministry of Social Affairs and Nusa Tenggara Barat social affairs authorities with IOM support",
+      "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/20180919_ENG_Narative%20Report%20Site%20Assessment.pdf#page=1",
+      "published_on_document": "2018-09-19",
+      "locator": "Page 1, Highlights and Situation Overview",
+      "access": "publisher_pdf_text_observed"
+    },
+    {
+      "id": "lombok-dtm-round-2",
+      "publisher": "Indonesia Displacement and Protection Cluster with IOM support",
+      "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/20181030_Narative%20Report%20DTM%20Round%20II_Bahasa.pdf#page=2",
+      "published_on_document": "2018-11-07",
+      "locator": "Page 2, Shelter and Displacement Site Management findings",
+      "access": "publisher_pdf_text_observed"
+    },
+    {
+      "id": "haiti-dgpc-april",
+      "publisher": "Haiti Directorate-General for Civil Protection and IOM Displacement Tracking Matrix",
+      "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/IOM%20Displacement%20Sites%20Update%20202204.pdf#page=1",
+      "locator": "Page 1, earthquake population table and assessment-method paragraph",
+      "access": "publisher_pdf_text_observed"
+    },
+    {
+      "id": "haiti-dgpc-baseline",
+      "publisher": "Haiti Directorate-General for Civil Protection and IOM Displacement Tracking Matrix",
+      "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/IOM%20DTM_Displacement_Report_EN_20221012%20FINAL_0.pdf#page=1",
+      "published_on_document": "2022-10-10",
+      "locator": "Page 1, Methodology and earthquake summary",
+      "access": "publisher_pdf_text_observed"
+    },
+    {
+      "id": "ambae-dtm-operation",
+      "publisher": "IOM Displacement Tracking Matrix",
+      "url": "https://dtm.iom.int/operations/manaro-volcano-eruption-ambae",
+      "locator": "Returns Map (18 March 2019) and Returns Snapshot (14–18 March 2019) catalog entries",
+      "access": "publisher_listing_observed"
+    },
+    {
+      "id": "nepal-dtm-round-5",
+      "publisher": "IOM Displacement Tracking Matrix",
+      "url": "https://dtm.iom.int/reports/nepal-%E2%80%94-earthquake-displacement-report-5-15-september-%E2%80%94-20-november-2015",
+      "locator": "Assessment coverage and Round 5 aggregate summary",
+      "access": "publisher_text_observed"
+    },
+    {
+      "id": "nepal-dtm-profiles-5",
+      "publisher": "IOM Displacement Tracking Matrix",
+      "url": "https://dtm.iom.int/reports/nepal-%E2%80%94-earthquake-displacement-site-profiles-5-15-september-%E2%80%94-20-november-2015",
+      "locator": "Round 5 site profiles catalog entry",
+      "access": "publisher_listing_observed"
+    }
+  ],
+  "candidate_packets": [
+    {
+      "id": "venezuela-earthquake-2026",
+      "kind": "prospective_motivating_material",
+      "source_ids": [
+        "hot-user-map",
+        "hot-activation",
+        "unicef-sitrep-10",
+        "venezuela-rnv",
+        "venezuela-foreign-ministry"
+      ],
+      "candidate_reported_observations": [
+        {
+          "id": "venezuela-active-camp-group-count",
+          "source_ids": [
+            "unicef-sitrep-10",
+            "venezuela-foreign-ministry"
+          ],
+          "value": 18055,
+          "unit": "people",
+          "reference_date": "2026-10-11",
+          "reported_site_count": 86,
+          "scope": "Venezuela earthquake-response transitional camp group; exact geographic coverage and site membership unresolved",
+          "reported_definitions": [
+            "UNICEF describes people remaining in transitional camps",
+            "Presidential update describes people receiving daily assistance at active camps"
+          ],
+          "measurement_method": null,
+          "geometry_relationship": "unresolved"
+        }
+      ],
+      "open_review_ids": [
+        "VE-MAP",
+        "VE-COUNT",
+        "VE-LINK",
+        "RELEASE"
+      ]
+    },
+    {
+      "id": "lombok-sumbawa-earthquake-2018",
+      "kind": "historical_candidate",
+      "source_ids": [
+        "lombok-dtm-operation",
+        "lombok-dtm-round-1",
+        "lombok-dtm-round-2"
+      ],
+      "candidate_reported_observations": [
+        {
+          "id": "lombok-round-1-camp-group-count",
+          "source_ids": [
+            "lombok-dtm-round-1"
+          ],
+          "value": 432015,
+          "unit": "people",
+          "reference_start": "2018-09-12",
+          "reference_end": "2018-09-16",
+          "reported_site_count": 2700,
+          "scope": "IDPs in Round 1 assessed camps in six districts and one city in Nusa Tenggara Barat",
+          "geometry_relationship": "unresolved"
+        },
+        {
+          "id": "lombok-round-2-reported-count",
+          "source_ids": [
+            "lombok-dtm-operation"
+          ],
+          "value": 124144,
+          "unit": "people",
+          "reference_label": "Round 2 (source report dated 2018-11-07); exact observation window pending",
+          "scope": "Round 2 recorded displaced population",
+          "geometry_relationship": "unresolved"
+        }
+      ],
+      "open_review_ids": [
+        "LOMBOK-ROUNDS",
+        "RELEASE"
+      ]
+    },
+    {
+      "id": "haiti-earthquake-2021-aftercare",
+      "kind": "historical_candidate",
+      "source_ids": [
+        "haiti-dgpc-april",
+        "haiti-dgpc-baseline"
+      ],
+      "candidate_reported_observations": [
+        {
+          "id": "haiti-earthquake-gathering-sites-count",
+          "source_ids": [
+            "haiti-dgpc-april"
+          ],
+          "value": 22646,
+          "unit": "people",
+          "reference_date": "2022-04-22",
+          "reported_site_count": 80,
+          "scope": "Earthquake-related gathering sites in the April IOM/DGPC sheet",
+          "measurement_method": "Publisher reports registration and key-informant estimation for the wider assessment",
+          "geometry_relationship": "unresolved"
+        }
+      ],
+      "open_review_ids": [
+        "HAITI-SCOPE",
+        "RELEASE"
+      ]
+    },
+    {
+      "id": "ambae-manaro-evacuation-2018-2019",
+      "kind": "historical_candidate",
+      "source_ids": [
+        "ambae-dtm-operation"
+      ],
+      "candidate_reported_observations": [],
+      "open_review_ids": [
+        "AMBAE-MAP",
+        "RELEASE"
+      ]
+    },
+    {
+      "id": "nepal-earthquake-2015-round-5",
+      "kind": "historical_candidate",
+      "source_ids": [
+        "nepal-dtm-round-5",
+        "nepal-dtm-profiles-5"
+      ],
+      "candidate_reported_observations": [
+        {
+          "id": "nepal-round-5-active-site-count",
+          "source_ids": [
+            "nepal-dtm-round-5"
+          ],
+          "value": 40706,
+          "unit": "people",
+          "reference_start": "2015-09-15",
+          "reference_end": "2015-11-20",
+          "reported_site_count": 100,
+          "scope": "IOM estimated population of qualifying active sites assessed in Round 5",
+          "geometry_relationship": "unresolved"
+        }
+      ],
+      "open_review_ids": [
+        "NEPAL-SITES",
+        "RELEASE"
+      ]
+    }
+  ],
+  "open_review_items": [
+    {
+      "id": "VE-MAP",
+      "ask": "Obtain the steward's versioned metadata or access-approved extract for the exact supplied map, and confirm purpose, dates, coverage, identifiers, CRS, precision and access rights."
+    },
+    {
+      "id": "VE-COUNT",
+      "ask": "Recover underlying count methodology and determine whether remaining residents and people attended daily represent the same measured population. Verify scope, deduplication and collection method."
+    },
+    {
+      "id": "VE-LINK",
+      "ask": "Establish any map-to-camp associations using dated authoritative roster or crosswalk evidence, and distinguish partial coverage from complete membership."
+    },
+    {
+      "id": "LOMBOK-ROUNDS",
+      "ask": "Recover authorized round files, codebook, dated site statuses and identifier crosswalk. Adjudicate comparable assessment universes and transitions."
+    },
+    {
+      "id": "HAITI-SCOPE",
+      "ask": "Review cause, population definition, registration coverage, estimates and population-to-site scope across the source periods."
+    },
+    {
+      "id": "AMBAE-MAP",
+      "ask": "Obtain the approved map payload and legend. Resolve aggregate village counts, population class, time, precision and shelter relationships."
+    },
+    {
+      "id": "NEPAL-SITES",
+      "ask": "Obtain release-safe site rows, stable codes, population fields and geometries. Review date coverage, threshold exclusions, closures and correspondence."
+    },
+    {
+      "id": "RELEASE",
+      "ask": "Approve data-use permissions, reviewer and model access, and spatial precision or suppression before creating any reusable episode or output."
+    }
+  ],
+  "scientist_decisions": []
+}

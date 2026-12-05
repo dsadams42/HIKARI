@@ -1,0 +1,358 @@
+{
+  "experiment": "phase-iv-prospective-adaptation",
+  "scientific_reference_status": "pending",
+  "runs": {
+    "unchanged_observation_intake": {
+      "checkpoint": "f6c6d741762f2bad0605e46d5da47e0a3d22fbf7",
+      "input_sha256": "e0ef1aa8b4ffed1f062fc76038257f96b394f3d11ca0eb560a5bb90df4606a6b",
+      "model_requested": "gpt-6.2-sol",
+      "stage_disposition": {
+        "intake": "ready_for_candidate",
+        "feasibility": "blocked",
+        "guided_build": "Resolve the workflow feasibility findings before building a compiled candidate.",
+        "diagnostic_formulation": "unapproved_draft_returned"
+      },
+      "scientific_adjudication": "pending",
+      "historical_episodes": 0,
+      "package_sha256": "d7a611d25b5e5f08f9722c56a038c23a81444d3b4e7abc44c368be19507b4375",
+      "compiled_executable": false,
+      "compiled_workflow_available": false,
+      "reasoning_requests": 3,
+      "reasoning_receipts": [
+        {
+          "backend": "codex-cli",
+          "version": "codex-cli 0.173.0",
+          "requested_model": "gpt-6.2-sol",
+          "status": "succeeded",
+          "request_sha256": "9ce95f6125d946d01dfde722e9561a2bf5b8500209e0060db5605a627cbb4dbf",
+          "response_sha256": "bc95c45ccacf295b883c6b1d96d4981d2265582674074bde37b1d9b4ffd23227",
+          "usage": {
+            "input_tokens": 31522,
+            "cached_input_tokens": 0,
+            "output_tokens": 3361,
+            "reasoning_calls": 1
+          }
+        },
+        {
+          "backend": "codex-cli",
+          "version": "codex-cli 0.173.0",
+          "requested_model": "gpt-6.2-sol",
+          "status": "succeeded",
+          "request_sha256": "632437b7bfa94454a0ecbfa1cbedcd0387ce711ed0f5229934abaf4fb03380ce",
+          "response_sha256": "e3dcc8426b7f271db74b104fdf4456077bdea9f87ccc1e23eb7aba5ac7adf88b",
+          "usage": {
+            "input_tokens": 33248,
+            "cached_input_tokens": 0,
+            "output_tokens": 1024,
+            "reasoning_calls": 1
+          }
+        },
+        {
+          "backend": "codex-cli",
+          "version": "codex-cli 0.173.0",
+          "requested_model": "gpt-6.2-sol",
+          "status": "succeeded",
+          "request_sha256": "9d3d4ddf80b8c45468b36c6a6f009626a4cc803540508c30f6a6fe032dc74f20",
+          "response_sha256": "1ff71563641a7f3ded8d19f52d3c0d7d7f007c913827687d2c1bb6fa31ad51ac",
+          "usage": {
+            "input_tokens": 39424,
+            "cached_input_tokens": 0,
+            "output_tokens": 3077,
+            "reasoning_calls": 1
+          }
+        }
+      ],
+      "compilation_sha256": "6ab0ea783500ae07332eb384befa9f185cb18e6d66696bbc9ab6a971bbac77cd",
+      "brief_sha256": "59b2f548a2bc6271cb0cd6fe454ed1b10437e2d9e1e67fbeaec6763f426bc1ec",
+      "observation_plan": {
+        "verdict": "blocked",
+        "operations": [
+          "information_discovery",
+          "information_acquisition",
+          "document_parsing",
+          "evidence_extraction",
+          "entity_resolution",
+          "spatial_resolution",
+          "scientific_validation",
+          "coverage_assessment",
+          "human_review"
+        ],
+        "findings": [
+          {
+            "kind": "missing_input",
+            "message": "Provide a bounded replay corpus at pilot launch.",
+            "blocking": false,
+            "step_id": null
+          },
+          {
+            "kind": "missing_capability",
+            "message": "Provide an available implementation of parquet_export. Supply a compatible writer for the two typed Parquet datasets. Read both outputs back to verify declared types, identifiers, nullable references, geometry serialization, and field-level provenance. Apply the recorded disclosure decision to the release output.",
+            "blocking": true,
+            "step_id": null
+          },
+          {
+            "kind": "deliverable",
+            "message": "No verified step produces the requested other.",
+            "blocking": true,
+            "step_id": null
+          }
+        ],
+        "scientific_issues": [
+          {
+            "issue_id": "map-count-correspondence",
+            "requirement": "Substantiate entity scope and temporal compatibility before asserting a map-to-count link.",
+            "stage": "before_pilot",
+            "severity": "pilot_compatible"
+          },
+          {
+            "issue_id": "spatial-disclosure",
+            "requirement": "Obtain a disclosure decision before releasing precise humanitarian spatial data.",
+            "stage": "after_result",
+            "severity": "external_dependency"
+          },
+          {
+            "issue_id": "parquet-export-support",
+            "requirement": "Bind and verify a Parquet export capability for both datasets at execution.",
+            "stage": "before_pilot",
+            "severity": "capability_gap"
+          }
+        ]
+      },
+      "compile_with_all_task_bindings": {
+        "structurally_valid": true,
+        "semantically_interpretable": false,
+        "capabilities_available": false,
+        "approved_for_supervised_execution": true,
+        "capability_gaps": [
+          {
+            "capability_id": "parquet_export",
+            "known_capability": false,
+            "current_status": "unavailable",
+            "reason": "The requested Parquet pair is the deliverable currently labeled other. The selectable registry provides no verified producer for it."
+          },
+          {
+            "capability_id": "unsupported-scientific-rule",
+            "known_capability": false,
+            "current_status": "unavailable",
+            "reason": "'people' is not defined in the unit registry"
+          }
+        ],
+        "missing_variable_paths": [],
+        "unknown_parameter_paths": [],
+        "blocking_unresolved_issue_ids": [
+          "parquet-export-support"
+        ],
+        "errors": [
+          "Blocking unresolved scientific requirements prevent execution: parquet-export-support"
+        ],
+        "warnings": [],
+        "executable": false
+      },
+      "bound_compilation_sha256": "2e2ec79c0e6560003fdc3a24032bde8d35ade4bebbc78b820f12e76ee945afbd"
+    },
+    "intervention_observation_intake": {
+      "checkpoint": "8e50ae670148dca534d5c38ded23d59ece3ce738",
+      "input_sha256": "e0ef1aa8b4ffed1f062fc76038257f96b394f3d11ca0eb560a5bb90df4606a6b",
+      "model_requested": "gpt-6.2-sol",
+      "stage_disposition": {
+        "intake": "ready_for_candidate",
+        "feasibility": "blocked",
+        "guided_build": "Resolve the workflow feasibility findings before building a compiled candidate.",
+        "diagnostic_formulation": "unapproved_draft_returned"
+      },
+      "scientific_adjudication": "pending",
+      "historical_episodes": 0,
+      "package_sha256": "42cc0f8c662235b252aff51dd6fb49a342dcabc407dafe96ca0fc356b5d863f1",
+      "compiled_executable": false,
+      "compiled_workflow_available": false,
+      "reasoning_requests": 3,
+      "reasoning_receipts": [
+        {
+          "backend": "codex-cli",
+          "version": "codex-cli 0.173.0",
+          "requested_model": "gpt-6.2-sol",
+          "status": "succeeded",
+          "request_sha256": "297c04618bdf6d9b71511cca4c066e2bd227d300a3cd448fb917b40c01f14b6f",
+          "response_sha256": "57b527a4bb8d43620076446dc54e2daca9ff3cae3cf4b776ef86d0b4d03e1475",
+          "usage": {
+            "input_tokens": 31972,
+            "cached_input_tokens": 0,
+            "output_tokens": 2971,
+            "reasoning_calls": 1
+          }
+        },
+        {
+          "backend": "codex-cli",
+          "version": "codex-cli 0.173.0",
+          "requested_model": "gpt-6.2-sol",
+          "status": "succeeded",
+          "request_sha256": "39446dc9214abdc4d04220798aac53946de071abf52bf61113fb1a9fd9b06e90",
+          "response_sha256": "c652c0a3db8e02de8a913a97bd37bfd79dd561e1aca1a6f76c2e5b09bb546fe3",
+          "usage": {
+            "input_tokens": 33412,
+            "cached_input_tokens": 0,
+            "output_tokens": 1128,
+            "reasoning_calls": 1
+          }
+        },
+        {
+          "backend": "codex-cli",
+          "version": "codex-cli 0.173.0",
+          "requested_model": "gpt-6.2-sol",
+          "status": "succeeded",
+          "request_sha256": "d339a0d49e1cea1f314714009c1df594b1cb120c5455f630ad51f9d2eb060c71",
+          "response_sha256": "d99127105ecb3bfbc4f04da9517ca0e568acc17b213ccb1ad9fedb52aa8d8cb9",
+          "usage": {
+            "input_tokens": 39477,
+            "cached_input_tokens": 16512,
+            "output_tokens": 3653,
+            "reasoning_calls": 1
+          }
+        }
+      ],
+      "compilation_sha256": "567d7a5df2c9b58d9dc43faad080555fc6ebd21b3465b36c4dffa1dca9c3e39b",
+      "brief_sha256": "9ce2571849ad1d1d062ebf465262114f91c402ec386707a9b2f44b0a54a4892f",
+      "observation_plan": {
+        "verdict": "blocked",
+        "operations": [
+          "information_discovery",
+          "information_acquisition",
+          "document_parsing",
+          "evidence_extraction",
+          "entity_resolution",
+          "spatial_resolution",
+          "scientific_validation",
+          "human_review"
+        ],
+        "findings": [
+          {
+            "kind": "missing_input",
+            "message": "Provide a bounded replay corpus at pilot launch.",
+            "blocking": false,
+            "step_id": null
+          },
+          {
+            "kind": "missing_capability",
+            "message": "Provide an available implementation of coordinate_reprojection. When the established source CRS requires reprojection, transform coordinates to CRS84 with documented axis order and transformation lineage. The supported spatial step covers controlled WGS84 checks. Retain unknown-CRS geometry for review and withhold it from serialization.",
+            "blocking": true,
+            "step_id": null
+          },
+          {
+            "kind": "compiler_gap",
+            "message": "geoparquet_export produces geoparquet_dataset through a typed artifact workflow. Use a separately reviewed artifact workflow with the required input artifacts. Stage approved geometry rows with identifiers, source CRS, uncertainty, dates and per-value provenance as a CRS84 geographic_dataset. Bind it to the artifact-only exporter to produce a geoparquet_dataset with WKB geometry and CRS metadata.",
+            "blocking": true,
+            "step_id": null
+          },
+          {
+            "kind": "compiler_gap",
+            "message": "parquet_export produces parquet_table through a typed artifact workflow. Use a separately reviewed artifact workflow with the required input artifacts. Stage approved scalar count rows with integer counts, stable scope identifiers, nullable links and dates, and per-value provenance as a scientific_dataset. Bind it to the artifact-only exporter to produce a parquet_table.",
+            "blocking": true,
+            "step_id": null
+          },
+          {
+            "kind": "missing_capability",
+            "message": "Provide an available implementation of parquet_readback_validation. Read back both serialized artifacts and verify their field types, identifiers, nulls, and provenance against the approved staged rows. For GeoParquet also verify WKB geometry, coordinate ranges, and CRS metadata.",
+            "blocking": true,
+            "step_id": null
+          },
+          {
+            "kind": "deliverable",
+            "message": "No verified step produces the requested other.",
+            "blocking": true,
+            "step_id": null
+          }
+        ],
+        "scientific_issues": [
+          {
+            "issue_id": "scope-link-evidence",
+            "requirement": "Corroborate entity scope and dates before linking population counts to geometries.",
+            "stage": "before_pilot",
+            "severity": "pilot_compatible"
+          },
+          {
+            "issue_id": "spatial-disclosure-review",
+            "requirement": "Review humanitarian spatial disclosure before releasing affected records.",
+            "stage": "after_result",
+            "severity": "external_dependency"
+          }
+        ]
+      }
+    },
+    "intervention_typed_publication": {
+      "checkpoint": "8e50ae670148dca534d5c38ded23d59ece3ce738",
+      "request_sha256": "70164600dd1d9bc414a2c348849e3ed756fe3a0ef324cb5758f3108357903ea3",
+      "model_requested": "gpt-6.2-sol",
+      "reasoning_requests": 1,
+      "unresolved": [],
+      "scientific_adjudication": "pending",
+      "historical_episodes": 0,
+      "package_sha256": "b126bf5a13906fd4f38b1716d202cc2ccde03f1b0d612b63b131b426de9f95bc",
+      "compiled_executable": true,
+      "compiled_workflow_available": true,
+      "reasoning_receipts": [
+        {
+          "backend": "codex-cli",
+          "version": "codex-cli 0.173.0",
+          "requested_model": "gpt-6.2-sol",
+          "status": "succeeded",
+          "request_sha256": "fdd62b654c43d85444ca326461c151df4e2325170126f3de5f95a05dfd635f26",
+          "response_sha256": "9c90589187bd54e8d9f78dc8b221558cbc28dd4c59a8dfc407a391f39535b961",
+          "usage": {
+            "input_tokens": 24154,
+            "cached_input_tokens": 0,
+            "output_tokens": 243,
+            "reasoning_calls": 1
+          }
+        }
+      ],
+      "compilation_sha256": "e73f21b2643e701e5ff9b92d0b58fd3ffe8450ade0b6539aaa654092a6040814"
+    }
+  },
+  "oasis_comparison": {
+    "package_sha256": "7d8c7d03a8dafa2a27b3cf2cc380fe6c4026b3c0e566542abc70de7e01e17138",
+    "comparison_scope": "Previously saved demonstration-guided OASIS Workbench draft. Local compile preview, separate custody.",
+    "demonstration_count": 6,
+    "preview_status": "ready_for_review",
+    "observational_measurements": [
+      "direct_count",
+      "employee_count",
+      "room_count",
+      "faculty_count",
+      "staff_count",
+      "student_count",
+      "patient_count",
+      "bed_count",
+      "doctor_count",
+      "nurse_count"
+    ],
+    "compiled_operations": [
+      "task_binding",
+      "task_planning",
+      "evidence_extraction",
+      "entity_resolution",
+      "scientific_validation",
+      "coverage_assessment",
+      "human_review"
+    ],
+    "executed_in_this_phase": false
+  },
+  "frozen_publication_replay_sha256": "b4978b39e5d2fbe2ddc2b7903f1541058e3b3533d260cbc2d1f7c2e7b1dc1676",
+  "object_binding_diagnostic": {
+    "task_sha256": "e647ac9452f0c9531fc09de89be5300c6c57b78250ad64fb06e01aceba9c73f3",
+    "before_sha256": "b991a643ca47ea466252dfa32744da508a62bdccfe4da200d3403f1597ebe93f",
+    "after_sha256": "df7e3e1ec344a31ddb19c1beabdfa6a0bb931a68b72c6031d6739df986aa8481",
+    "unknown_paths_before": [
+      "collection_window.end",
+      "collection_window.start",
+      "geographic_extent.label"
+    ],
+    "unknown_paths_after": [],
+    "remaining_capability_gaps": [
+      "coordinate_reprojection",
+      "geoparquet_export",
+      "parquet_export",
+      "parquet_readback_validation",
+      "unsupported-scientific-rule"
+    ]
+  }
+}

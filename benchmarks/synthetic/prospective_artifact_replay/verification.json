@@ -1,0 +1,427 @@
+{
+  "partition": "synthetic_development",
+  "fixture_sha256": "9d9de47f91e33005b96ad6b41822b21bfffd70e2c567834928aaea171b2a8356",
+  "package_sha256": "b126bf5a13906fd4f38b1716d202cc2ccde03f1b0d612b63b131b426de9f95bc",
+  "recorded_at": "2026-12-05T02:26:01.691441+00:00",
+  "cases": [
+    {
+      "case_id": "fictional-cohort",
+      "byte_stable_repeats": true,
+      "attempts": [
+        {
+          "replicate": 1,
+          "state": "requires_human_input",
+          "wall_seconds": 0.4030897499760613,
+          "reasoning_calls": 0,
+          "tool_calls": 0,
+          "review_decision_recorded": false,
+          "deliverables": {
+            "geometry": {
+              "draft_path": "fictional-cohort-r1/geometry.parquet",
+              "sha256": "998d7c1305a753169c42a295a52b65ef86765a2b6e5d64e7e2d763b72b88c94f",
+              "artifact_type": "geoparquet_dataset",
+              "input_ids": [
+                "scientific-artifact-c4078c8c0827d13cc2ad81ecdd6452a6d58435be43ae1e5661d02cf590d86fb1"
+              ]
+            },
+            "population": {
+              "draft_path": "fictional-cohort-r1/population.parquet",
+              "sha256": "0697022d7b854c1e19bd1bf238012146927e2b27da72fd82e2506fac834c1e05",
+              "artifact_type": "parquet_table",
+              "input_ids": [
+                "scientific-artifact-18c4e83b3e8ce50fc53aa2a250400d259730fc9e39a4e1e5d320fb6bf938db8e"
+              ]
+            }
+          },
+          "structural_inspection": {
+            "valid": true,
+            "products": {
+              "geometry": {
+                "format": "geoparquet",
+                "row_count": 2,
+                "geoparquet_version": "1.1.0",
+                "geometry_column": "geometry",
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              },
+              "population": {
+                "format": "parquet",
+                "row_count": 1,
+                "geoparquet_version": null,
+                "geometry_column": null,
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              }
+            },
+            "relations": {
+              "population": {
+                "feature_link": {
+                  "target": "geometry",
+                  "resolved": 0,
+                  "unresolved_null": 1,
+                  "forbidden_null": 0,
+                  "partial_null": 0,
+                  "dangling": 0,
+                  "example_rows": {
+                    "unresolved_null": [
+                      1
+                    ]
+                  },
+                  "error": null
+                }
+              }
+            }
+          },
+          "input_values_and_shapes_preserved": true
+        },
+        {
+          "replicate": 2,
+          "state": "requires_human_input",
+          "wall_seconds": 0.03951016697101295,
+          "reasoning_calls": 0,
+          "tool_calls": 0,
+          "review_decision_recorded": false,
+          "deliverables": {
+            "geometry": {
+              "draft_path": "fictional-cohort-r2/geometry.parquet",
+              "sha256": "998d7c1305a753169c42a295a52b65ef86765a2b6e5d64e7e2d763b72b88c94f",
+              "artifact_type": "geoparquet_dataset",
+              "input_ids": [
+                "scientific-artifact-bc0cf5f72aaffc45186649e6b18bdd84bf1597ea6cc8d0d1bc42acb934e749e4"
+              ]
+            },
+            "population": {
+              "draft_path": "fictional-cohort-r2/population.parquet",
+              "sha256": "0697022d7b854c1e19bd1bf238012146927e2b27da72fd82e2506fac834c1e05",
+              "artifact_type": "parquet_table",
+              "input_ids": [
+                "scientific-artifact-00564e4832edb26482d7eb22e99bb8d0a806c59139b8c628017cab5779acca32"
+              ]
+            }
+          },
+          "structural_inspection": {
+            "valid": true,
+            "products": {
+              "geometry": {
+                "format": "geoparquet",
+                "row_count": 2,
+                "geoparquet_version": "1.1.0",
+                "geometry_column": "geometry",
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              },
+              "population": {
+                "format": "parquet",
+                "row_count": 1,
+                "geoparquet_version": null,
+                "geometry_column": null,
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              }
+            },
+            "relations": {
+              "population": {
+                "feature_link": {
+                  "target": "geometry",
+                  "resolved": 0,
+                  "unresolved_null": 1,
+                  "forbidden_null": 0,
+                  "partial_null": 0,
+                  "dangling": 0,
+                  "example_rows": {
+                    "unresolved_null": [
+                      1
+                    ]
+                  },
+                  "error": null
+                }
+              }
+            }
+          },
+          "input_values_and_shapes_preserved": true
+        }
+      ]
+    },
+    {
+      "case_id": "fictional-direct",
+      "byte_stable_repeats": true,
+      "attempts": [
+        {
+          "replicate": 1,
+          "state": "requires_human_input",
+          "wall_seconds": 0.042688499961514026,
+          "reasoning_calls": 0,
+          "tool_calls": 0,
+          "review_decision_recorded": false,
+          "deliverables": {
+            "geometry": {
+              "draft_path": "fictional-direct-r1/geometry.parquet",
+              "sha256": "27688a9df56cbb59deb8ecda6496df007f766077dec8820e79dcff1c60649846",
+              "artifact_type": "geoparquet_dataset",
+              "input_ids": [
+                "scientific-artifact-314f15ce4ad665667589b3d41558719f6f5e0555d50d1366d1cc35aba9d343fb"
+              ]
+            },
+            "population": {
+              "draft_path": "fictional-direct-r1/population.parquet",
+              "sha256": "6493dd272fa19071fa9cd329f873a33bdcb460b02695778a27ef7a409165bb3c",
+              "artifact_type": "parquet_table",
+              "input_ids": [
+                "scientific-artifact-04091c1561dc6a805b28276032fa68b905590fb50917c874301afa3f10d570d3"
+              ]
+            }
+          },
+          "structural_inspection": {
+            "valid": true,
+            "products": {
+              "geometry": {
+                "format": "geoparquet",
+                "row_count": 1,
+                "geoparquet_version": "1.1.0",
+                "geometry_column": "geometry",
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              },
+              "population": {
+                "format": "parquet",
+                "row_count": 2,
+                "geoparquet_version": null,
+                "geometry_column": null,
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              }
+            },
+            "relations": {
+              "population": {
+                "feature_link": {
+                  "target": "geometry",
+                  "resolved": 2,
+                  "unresolved_null": 0,
+                  "forbidden_null": 0,
+                  "partial_null": 0,
+                  "dangling": 0,
+                  "example_rows": {},
+                  "error": null
+                }
+              }
+            }
+          },
+          "input_values_and_shapes_preserved": true
+        },
+        {
+          "replicate": 2,
+          "state": "requires_human_input",
+          "wall_seconds": 0.03875520802102983,
+          "reasoning_calls": 0,
+          "tool_calls": 0,
+          "review_decision_recorded": false,
+          "deliverables": {
+            "geometry": {
+              "draft_path": "fictional-direct-r2/geometry.parquet",
+              "sha256": "27688a9df56cbb59deb8ecda6496df007f766077dec8820e79dcff1c60649846",
+              "artifact_type": "geoparquet_dataset",
+              "input_ids": [
+                "scientific-artifact-aa423da9bdf8b67512573d81e78c6e26079d292735b4b3c0d5d8f41494547dd5"
+              ]
+            },
+            "population": {
+              "draft_path": "fictional-direct-r2/population.parquet",
+              "sha256": "6493dd272fa19071fa9cd329f873a33bdcb460b02695778a27ef7a409165bb3c",
+              "artifact_type": "parquet_table",
+              "input_ids": [
+                "scientific-artifact-e7aff15fd7e149f0475644d7ab6c59dd905c79fb0f4a9d7961c8b9eba365e54b"
+              ]
+            }
+          },
+          "structural_inspection": {
+            "valid": true,
+            "products": {
+              "geometry": {
+                "format": "geoparquet",
+                "row_count": 1,
+                "geoparquet_version": "1.1.0",
+                "geometry_column": "geometry",
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              },
+              "population": {
+                "format": "parquet",
+                "row_count": 2,
+                "geoparquet_version": null,
+                "geometry_column": null,
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              }
+            },
+            "relations": {
+              "population": {
+                "feature_link": {
+                  "target": "geometry",
+                  "resolved": 2,
+                  "unresolved_null": 0,
+                  "forbidden_null": 0,
+                  "partial_null": 0,
+                  "dangling": 0,
+                  "example_rows": {},
+                  "error": null
+                }
+              }
+            }
+          },
+          "input_values_and_shapes_preserved": true
+        }
+      ]
+    },
+    {
+      "case_id": "fictional-unlinked",
+      "byte_stable_repeats": true,
+      "attempts": [
+        {
+          "replicate": 1,
+          "state": "requires_human_input",
+          "wall_seconds": 0.04104816698236391,
+          "reasoning_calls": 0,
+          "tool_calls": 0,
+          "review_decision_recorded": false,
+          "deliverables": {
+            "geometry": {
+              "draft_path": "fictional-unlinked-r1/geometry.parquet",
+              "sha256": "ef25bccab8811de174aa5c6142e97159c541b90cbf98a1c02365ce3e425a7da6",
+              "artifact_type": "geoparquet_dataset",
+              "input_ids": [
+                "scientific-artifact-19db90c1f932a16d3c98cad7b41c91c735eb10fa1c01bd1923a17acbb9cdccfc"
+              ]
+            },
+            "population": {
+              "draft_path": "fictional-unlinked-r1/population.parquet",
+              "sha256": "955f9eae695264f196f0b27ca5db6f2b9d579d91b7f6fe3e217d4bd0051b52fb",
+              "artifact_type": "parquet_table",
+              "input_ids": [
+                "scientific-artifact-2f86f2260619e31a4dcd068d8af21ed102d279f2e90fc25756aea4880a6e3577"
+              ]
+            }
+          },
+          "structural_inspection": {
+            "valid": true,
+            "products": {
+              "geometry": {
+                "format": "geoparquet",
+                "row_count": 1,
+                "geoparquet_version": "1.1.0",
+                "geometry_column": "geometry",
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              },
+              "population": {
+                "format": "parquet",
+                "row_count": 1,
+                "geoparquet_version": null,
+                "geometry_column": null,
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              }
+            },
+            "relations": {
+              "population": {
+                "feature_link": {
+                  "target": "geometry",
+                  "resolved": 0,
+                  "unresolved_null": 1,
+                  "forbidden_null": 0,
+                  "partial_null": 0,
+                  "dangling": 0,
+                  "example_rows": {
+                    "unresolved_null": [
+                      1
+                    ]
+                  },
+                  "error": null
+                }
+              }
+            }
+          },
+          "input_values_and_shapes_preserved": true
+        },
+        {
+          "replicate": 2,
+          "state": "requires_human_input",
+          "wall_seconds": 0.040252249978948385,
+          "reasoning_calls": 0,
+          "tool_calls": 0,
+          "review_decision_recorded": false,
+          "deliverables": {
+            "geometry": {
+              "draft_path": "fictional-unlinked-r2/geometry.parquet",
+              "sha256": "ef25bccab8811de174aa5c6142e97159c541b90cbf98a1c02365ce3e425a7da6",
+              "artifact_type": "geoparquet_dataset",
+              "input_ids": [
+                "scientific-artifact-958cf62f2caf705e74399d9e2f3aa067490ed4b8cab7da710ac0af4bab60c94e"
+              ]
+            },
+            "population": {
+              "draft_path": "fictional-unlinked-r2/population.parquet",
+              "sha256": "955f9eae695264f196f0b27ca5db6f2b9d579d91b7f6fe3e217d4bd0051b52fb",
+              "artifact_type": "parquet_table",
+              "input_ids": [
+                "scientific-artifact-937520f64d1b2b40436cd39400e9c3cf036616ef5253f9c062e8b866b95b4803"
+              ]
+            }
+          },
+          "structural_inspection": {
+            "valid": true,
+            "products": {
+              "geometry": {
+                "format": "geoparquet",
+                "row_count": 1,
+                "geoparquet_version": "1.1.0",
+                "geometry_column": "geometry",
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              },
+              "population": {
+                "format": "parquet",
+                "row_count": 1,
+                "geoparquet_version": null,
+                "geometry_column": null,
+                "null_primary_keys": 0,
+                "duplicate_primary_keys": 0,
+                "error": null
+              }
+            },
+            "relations": {
+              "population": {
+                "feature_link": {
+                  "target": "geometry",
+                  "resolved": 0,
+                  "unresolved_null": 1,
+                  "forbidden_null": 0,
+                  "partial_null": 0,
+                  "dangling": 0,
+                  "example_rows": {
+                    "unresolved_null": [
+                      1
+                    ]
+                  },
+                  "error": null
+                }
+              }
+            }
+          },
+          "input_values_and_shapes_preserved": true
+        }
+      ]
+    }
+  ],
+  "scope": "Synthetic preservation and runtime mechanics; no independent labels or review decisions."
+}

@@ -1,0 +1,67 @@
+{
+  "partition": "synthetic_development",
+  "cases": [
+    {
+      "case_id": "fictional-cohort",
+      "inputs": {
+        "vector_records": {
+          "media_type": "application/geo+json",
+          "document": {
+            "type": "FeatureCollection",
+            "features": [
+              {"type": "Feature", "id": "alpha", "geometry": {"type": "Point", "coordinates": [1, 2]}, "properties": {"group_id": "fictional-group"}},
+              {"type": "Feature", "id": "beta", "geometry": {"type": "Polygon", "coordinates": [[[1, 2], [2, 2], [2, 3], [1, 2]]]}, "properties": {"group_id": "fictional-group"}}
+            ]
+          }
+        },
+        "population_records": {
+          "media_type": "application/json",
+          "document": [
+            {"observation_id": "cohort-total", "scope": "group", "group_id": "fictional-group", "feature_ref": null, "count": 73, "reference_date": "2000-01-01"}
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "fictional-direct",
+      "inputs": {
+        "vector_records": {
+          "media_type": "application/geo+json",
+          "document": {
+            "type": "FeatureCollection",
+            "features": [
+              {"type": "Feature", "id": "gamma", "geometry": {"type": "MultiPolygon", "coordinates": [[[[10, 12], [11, 12], [11, 13], [10, 12]]]]}, "properties": {"group_id": null}}
+            ]
+          }
+        },
+        "population_records": {
+          "media_type": "application/json",
+          "document": [
+            {"observation_id": "direct", "scope": "feature", "group_id": null, "feature_ref": "gamma", "count": 25, "reference_date": "2000-02-01"},
+            {"observation_id": "earlier", "scope": "feature", "group_id": null, "feature_ref": "gamma", "count": 21, "reference_date": "2000-01-01"}
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "fictional-unlinked",
+      "inputs": {
+        "vector_records": {
+          "media_type": "application/geo+json",
+          "document": {
+            "type": "FeatureCollection",
+            "features": [
+              {"type": "Feature", "id": "delta", "geometry": {"type": "Point", "coordinates": [2, 3]}, "properties": {"group_id": null}}
+            ]
+          }
+        },
+        "population_records": {
+          "media_type": "application/json",
+          "document": [
+            {"observation_id": "unlinked", "scope": "undetermined", "group_id": null, "feature_ref": null, "count": 42, "reference_date": "2000-03-01"}
+          ]
+        }
+      }
+    }
+  ]
+}

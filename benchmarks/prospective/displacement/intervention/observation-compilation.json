@@ -1,0 +1,59 @@
+{
+  "report": {
+    "structurally_valid": false,
+    "semantically_interpretable": true,
+    "capabilities_available": false,
+    "approved_for_supervised_execution": true,
+    "capability_gaps": [
+      {
+        "capability_id": "coordinate_reprojection",
+        "known_capability": false,
+        "current_status": "unavailable",
+        "reason": "The available spatial step supports controlled WGS84 checks. The need for reprojection depends on the established source CRS of the replayed geometry."
+      },
+      {
+        "capability_id": "geoparquet_export",
+        "known_capability": true,
+        "current_status": "unavailable",
+        "reason": "The exporter is implemented for typed artifact workflows. The observation workflow lacks the required artifact binding."
+      },
+      {
+        "capability_id": "parquet_export",
+        "known_capability": true,
+        "current_status": "unavailable",
+        "reason": "The exporter is implemented for typed artifact workflows. The observation workflow lacks the required artifact binding."
+      },
+      {
+        "capability_id": "parquet_readback_validation",
+        "known_capability": false,
+        "current_status": "unavailable",
+        "reason": "The supplied capabilities provide no verified operation that reads back both serialized artifacts and validates them against the reviewed staged rows."
+      },
+      {
+        "capability_id": "unsupported-scientific-rule",
+        "known_capability": false,
+        "current_status": "unavailable",
+        "reason": "'people' is not defined in the unit registry"
+      }
+    ],
+    "missing_variable_paths": [
+      "event_id",
+      "geographic_extent",
+      "collection_window"
+    ],
+    "unknown_parameter_paths": [],
+    "blocking_unresolved_issue_ids": [],
+    "errors": [
+      "Missing required task variable: event_id",
+      "Missing required task variable: geographic_extent",
+      "Missing required task variable: collection_window"
+    ],
+    "warnings": [
+      "Non-blocking unresolved scientific requirements require human review."
+    ],
+    "executable": false
+  },
+  "workflow": null,
+  "bound_variables": {},
+  "active_requirement_ids": []
+}

@@ -1,0 +1,40 @@
+{
+  "report": {
+    "structurally_valid": true,
+    "semantically_interpretable": false,
+    "capabilities_available": false,
+    "approved_for_supervised_execution": true,
+    "capability_gaps": [
+      {
+        "capability_id": "parquet_export",
+        "known_capability": false,
+        "current_status": "unavailable",
+        "reason": "The requested Parquet pair is the deliverable currently labeled other. The selectable registry provides no verified producer for it."
+      },
+      {
+        "capability_id": "unsupported-scientific-rule",
+        "known_capability": false,
+        "current_status": "unavailable",
+        "reason": "'people' is not defined in the unit registry"
+      }
+    ],
+    "missing_variable_paths": [],
+    "unknown_parameter_paths": [],
+    "blocking_unresolved_issue_ids": [
+      "parquet-export-support"
+    ],
+    "errors": [
+      "Blocking unresolved scientific requirements prevent execution: parquet-export-support"
+    ],
+    "warnings": [],
+    "executable": false
+  },
+  "workflow": null,
+  "bound_variables": {
+    "event": "Venezuela earthquake response",
+    "study_area": "Venezuela",
+    "observation_window_start": "2026-10-11",
+    "observation_window_end": "2026-10-11"
+  },
+  "active_requirement_ids": []
+}
