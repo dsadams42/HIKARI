@@ -2,28 +2,50 @@
 
 from __future__ import annotations
 
+import json
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import Field, StringConstraints
 
 from hikari.acquisition.base import AcquisitionBudgetExceeded, AcquisitionProvider
-from hikari.compiler.artifact_composition import ARTIFACT_EXTENSION, INPUT_OPERATION, REVIEW_OPERATION, ArtifactWorkflow
+from hikari.compiler.artifact_composition import (
+    ARTIFACT_EXTENSION,
+    INPUT_OPERATION,
+    MATERIALIZATION_CAPABILITY,
+    OBSERVATION_HANDOFF,
+    REVIEW_OPERATION,
+    ArtifactWorkflow,
+)
 from hikari.compiler.compiler import ProjectExecutionCompiler
 from hikari.compiler.models import CompilerModel, ExecutionApproval, ScientificTask
-from hikari.core.contracts import ExecutionBudget, IDENTIFIER_PATTERN
+from hikari.core.contracts import IDENTIFIER_PATTERN, ExecutionBudget
 from hikari.datasets.access import DATASET_MEDIA_SUFFIX
 from hikari.datasets.raster import RASTER_MEDIA_SUFFIX
 from hikari.evidence.workflow_adapters import DOCUMENT_MEDIA_SUFFIX
-from hikari.inventory.workflow_adapters import ArtifactPayload, load_reviewed_run_reference
+from hikari.inventory.workflow_adapters import (
+    ArtifactPayload,
+    OperatorDefinition,
+    load_reviewed_run_reference,
+)
 from hikari.projects.models import ProjectPackage
-from hikari.workflow.models import OperationContext, OperationResult, WorkflowRun, WorkflowState
+from hikari.review.models import ReviewStatus
 from hikari.workflow.artifact_catalog import ARTIFACT_OPERATORS
+from hikari.workflow.models import (
+    OperationContext,
+    OperationResult,
+    WorkflowRun,
+    WorkflowState,
+)
 from hikari.workflow.scientific_artifacts import (
-    MAX_SCIENTIFIC_ARTIFACT_BYTES, ArtifactAccess, ArtifactRef, ArtifactScope, ScientificArtifactStore,
+    MAX_SCIENTIFIC_ARTIFACT_BYTES,
+    ArtifactAccess,
+    ArtifactRef,
+    ArtifactScope,
+    ScientificArtifactStore,
 )
 
 if TYPE_CHECKING:
@@ -58,6 +80,7 @@ class ArtifactWorkflowService:
         self._provider: ContextVar[AcquisitionProvider | None] = ContextVar("artifact_acquisition_provider", default=None)
         self._reasoning_allowed: ContextVar[bool] = ContextVar("artifact_reasoning_authorized", default=False)
         app.operation_registry.register(INPUT_OPERATION, self._prepare_inputs)
+        app.operation_registry.register(MATERIALIZATION_CAPABILITY, self._materialize)
         for capability in ARTIFACT_OPERATORS:
             app.operation_registry.register(capability, self._execute)
 
@@ -86,6 +109,8 @@ class ArtifactWorkflowService:
         approval, digest = self.app._authorize_package(package, approval)
         if ARTIFACT_EXTENSION not in package.extensions:
             raise ValueError("The package has no artifact workflow.")
+        if OBSERVATION_HANDOFF in package.extensions:
+            raise ValueError("Start this composition through the scientific evidence workflow.")
         graph = ArtifactWorkflow.model_validate(package.extensions[ARTIFACT_EXTENSION])
         if resources.keys() != graph.inputs.keys():
             raise ValueError("Supply a resource for each declared workflow input.")
@@ -151,6 +176,11 @@ class ArtifactWorkflowService:
         with self._supply_services(provider, reasoning_authorized):
             return self.app.runtime.resume(run_id, max_operations=max_operations)
 
+    def _materialize(self, context: OperationContext, inputs: dict[str, object]) -> OperationResult:
+        from hikari.application.observation_artifacts import materialize
+
+        return materialize(self.app, self.store, _scope(context.run_id, context.workflow), context, inputs)
+
     def _prepare_inputs(self, context: OperationContext, inputs: dict[str, object]) -> OperationResult:
         config = context.operation.configuration
         identifiers = config["artifact_ids"]
@@ -163,7 +193,7 @@ class ArtifactWorkflowService:
         return OperationResult.completed({"artifacts": identifiers})
 
     def _execute(self, context: OperationContext, inputs: dict[str, object]) -> OperationResult:
-        operator = ARTIFACT_OPERATORS[context.operation.capability_id]
+        operator: OperatorDefinition[Any] = ARTIFACT_OPERATORS[context.operation.capability_id]
         config = context.operation.configuration
         if config["version"] != operator.version:
             raise ValueError("The installed capability version differs from the compiled version.")
@@ -172,7 +202,10 @@ class ArtifactWorkflowService:
         references = {}
         for port, binding in config["bindings"].items():
             upstream = INPUT_OPERATION if binding["source"] == "input" else binding["source"]
-            identifier = inputs[upstream]["artifacts"][binding["port"]]
+            output = inputs[upstream]
+            if not isinstance(output, dict):
+                raise ValueError("The upstream operation did not return artifact outputs.")
+            identifier = output["artifacts"][binding["port"]]
             ref = self.store.resolve(identifier, scope=scope)
             if ref.artifact_type not in operator.inputs[port]:
                 raise ValueError("Stored artifact type does not match the compiled port.")
@@ -233,6 +266,8 @@ class ArtifactWorkflowService:
         for name, binding in review.configuration["deliverables"].items():
             operation = run.operations[binding["source"]]
             if operation.state is WorkflowState.COMPLETED:
+                if operation.output is None:
+                    raise ValueError("A completed artifact operation has no stored outputs.")
                 result[name] = self.store.resolve(operation.output["artifacts"][binding["port"]], scope=scope)
         return result
 
@@ -243,11 +278,40 @@ class ArtifactWorkflowService:
                 "deliverables": {name: ref.model_dump(mode="json") for name, ref in self._deliverables(run).items()},
                 "review": run.operations[REVIEW_OPERATION].output}
 
+    def _require_accepted_sources(self, run: WorkflowRun) -> None:
+        transfer = next((item for item in run.workflow.operations if item.capability_id == MATERIALIZATION_CAPABILITY), None)
+        if transfer is None:
+            return
+        output = run.operations[transfer.operation_id].output or {}
+        review_ids = output.get("required_review_observation_ids")
+        if review_ids is None or any(self.app.review.status(identifier) is not ReviewStatus.ACCEPTED for identifier in review_ids):
+            raise ValueError("Accept the source observations individually before accepting or exporting these artifacts.")
+        if any(self.app.review.status(identifier) in {ReviewStatus.REJECTED, ReviewStatus.CORRECTED}
+               for identifier in output["superseded_lineage_observation_ids"]):
+            raise ValueError("A precursor of a normalized source observation was rejected or corrected.")
+
+    def _require_passed_readback(self, run: WorkflowRun) -> None:
+        scope = _scope(run.run_id, run.workflow)
+        for operation in run.workflow.operations:
+            if operation.capability_id != "artifact_readback":
+                continue
+            result = run.operations[operation.operation_id]
+            if result.state is WorkflowState.SKIPPED:
+                continue
+            output = result.output or {}
+            identifier = output.get("artifacts", {}).get("report")
+            if (result.state is not WorkflowState.COMPLETED or identifier is None
+                    or json.loads(self.store.read(identifier, scope=scope)).get("valid") is not True):
+                raise ValueError(f"Review the failed structural readback for {operation.operation_id} before release.")
+
     def review(self, run_id: str, *, decision: ArtifactReview) -> WorkflowRun:
         run = self._run(run_id)
         if run.operations[REVIEW_OPERATION].state is not WorkflowState.REQUIRES_HUMAN_INPUT:
             raise ValueError("This artifact workflow is not awaiting review.")
         reviewed = {name: ref.artifact_id for name, ref in self._deliverables(run).items()}
+        if decision.accepted:
+            self._require_accepted_sources(run)
+            self._require_passed_readback(run)
         recorded = self.app.workflow_store.record_waiting_review(
             run_id, REVIEW_OPERATION, {**decision.model_dump(mode="json"), "deliverables": reviewed},
         )
@@ -262,6 +326,8 @@ class ArtifactWorkflowService:
         if (run.state is not WorkflowState.COMPLETED or decision.get("accepted") is not True or ref is None
                 or decision.get("deliverables", {}).get(deliverable) != ref.artifact_id):
             raise ValueError("Export requires an accepted, declared deliverable.")
+        self._require_accepted_sources(run)
+        self._require_passed_readback(run)
         return self.store.read(ref.artifact_id, scope=_scope(run_id, run.workflow)), ref
 
     def export(self, run_id: str, deliverable: str) -> bytes:

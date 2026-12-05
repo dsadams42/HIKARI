@@ -9,13 +9,18 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator, BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator,
+)
 
 from hikari.demonstrations.coverage import categorical_fields
 from hikari.demonstrations.models import (
     DatasetPartition,
     DemonstrationCollection,
     ProjectDemonstration,
+)
+from hikari.demonstrations.products import (
+    PRODUCT_BUNDLE_FILENAME, ProductFields, ProductFormat, ProductKind, ProductName, ProductRelationship,
 )
 from hikari.demonstrations.sources import EvidenceVerificationStatus, safe_snapshot_path
 from hikari.demonstrations.supervision import (
@@ -84,6 +89,15 @@ class EpisodeArtifact(EpisodeModel):
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+class EpisodeProduct(EpisodeArtifact):
+    name: ProductName
+    kind: ProductKind
+    file_format: ProductFormat | None = None
+    relative_path: str | None = None
+    primary_key: ProductFields = ()
+    record_count: int | None = Field(default=None, ge=0)
+
+
 class SupervisionArtifact(EpisodeArtifact, SupervisionDescriptor):
     relative_path: str | None = None
 
@@ -115,7 +129,10 @@ class TrainingEpisode(EpisodeModel):
     task: EpisodeArtifact
     task_group: str
     scientific_groups: tuple[str, ...] = ()
-    product: EpisodeArtifact
+    product: EpisodeArtifact | None = None
+    products: tuple[EpisodeProduct, ...] = Field(default=(), max_length=8)
+    relationships: tuple[ProductRelationship, ...] = Field(default=(), max_length=24)
+    bundle_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     product_authority: ProductAuthority = SupervisionAuthority.HISTORICAL_DRAFT
     record_count: int
     reference_semantics: ReferenceSemantics
@@ -127,13 +144,40 @@ class TrainingEpisode(EpisodeModel):
     unclassified_artifact_ids: tuple[str, ...] = ()
     supervision: EpisodeSupervision
 
+    @model_validator(mode="after")
+    def validate_product_contract(self) -> TrainingEpisode:
+        if bool(self.product) == bool(self.products) or bool(self.products) != bool(self.bundle_sha256):
+            raise ValueError("Training episodes require a legacy product or a fingerprinted named bundle.")
+        if not self.products and self.relationships:
+            raise ValueError("Legacy training episodes cannot declare product relationships.")
+        return self
+
+    @model_serializer(mode="wrap")
+    def serialize_products(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if not self.products:
+            for name in ("products", "relationships", "bundle_sha256"):
+                data.pop(name, None)
+        if self.product is None:
+            data.pop("product", None)
+        return data
+
+    @property
+    def named_products(self) -> tuple[EpisodeProduct, ...]:
+        if self.product is None:
+            return self.products
+        return (EpisodeProduct(
+            name="output", kind="table", artifact_id=self.product.artifact_id,
+            sha256=self.product.sha256, record_count=self.record_count,
+        ),)
+
     @property
     def supervision_artifacts(self) -> tuple[SupervisionArtifact, ...]:
         return tuple(ref for group in (self.methods, self.trajectory, self.feedback, self.criteria) for ref in group or ())
 
 
 class EpisodeManifest(EpisodeModel):
-    schema_version: Literal[1, 2] = 2
+    schema_version: Literal[1, 2, 3] = 2
     project_id: str
     collection_id: str
     partition: Literal["adaptation"] = "adaptation"
@@ -145,6 +189,12 @@ class EpisodeManifest(EpisodeModel):
     duplicate_pairs: int
     repeated_task_groups: int
     shared_source_count: int
+
+    @model_validator(mode="after")
+    def support_named_products(self) -> EpisodeManifest:
+        if self.schema_version < 3 and any(episode.products for episode in self.episodes):
+            raise ValueError("Named products require episode manifest schema version 3.")
+        return self
 
     @property
     def digest(self) -> str:
@@ -168,7 +218,7 @@ class EpisodeManifest(EpisodeModel):
             partition=DatasetPartition.ADAPTATION,
             group_ids=(episode.task_group, *episode.scientific_groups),
             artifact_hashes=(
-                episode.task.sha256, episode.product.sha256,
+                episode.task.sha256, *(product.sha256 for product in episode.named_products),
                 *(episode.evidence.snapshot_hashes if episode.evidence else ()),
                 *(ref.sha256 for ref in episode.supervision_artifacts),
             ),
@@ -209,6 +259,7 @@ def _inventory(item: ProjectDemonstration) -> EvidenceInventory | None:
 
 def _read_declarations(
     declaration: EpisodeDeclaration, root: Path | None, artifacts: ArtifactStore | None,
+    products: tuple[EpisodeProduct, ...] = Field(default=(), max_length=8),
 ) -> tuple[SupervisionArtifact, ...]:
     if not declaration.supervision:
         return ()
@@ -223,12 +274,15 @@ def _read_declarations(
         path = candidate.resolve(strict=True)
         if path != candidate or not path.is_relative_to(directory) or not path.is_file():
             raise ValueError("Supervision artifacts must be regular files within the named episode.")
-        if path.parent == directory and path.name in {"input.json", *PRODUCT_FILENAMES}:
+        if path.parent == directory and path.name in {"input.json", PRODUCT_BUNDLE_FILENAME, *PRODUCT_FILENAMES}:
             raise ValueError("Declare extra supervision separately from the task and historical product.")
         with path.open("rb") as stream:
             contents = stream.read(8 * 1024 * 1024 + 1)
         if len(contents) > 8 * 1024 * 1024:
             raise ValueError("Declared supervision artifact exceeds 8 MiB.")
+        digest = hashlib.sha256(contents).hexdigest()
+        if any(digest == product.sha256 for product in products):
+            raise ValueError("Declare extra supervision separately from each named historical product.")
         artifact = artifacts.put_bytes(
             contents, source_uri=path.as_uri(), artifact_type=ArtifactType.DOCUMENT,
             metadata={"supervision_kind": item.kind.value, "declared_origin": item.origin,
@@ -243,6 +297,7 @@ def _read_declarations(
 
 def _episode(
     item: ProjectDemonstration, declaration: EpisodeDeclaration, refs: tuple[SupervisionArtifact, ...],
+    products: tuple[EpisodeProduct, ...],
 ) -> TrainingEpisode:
     def of_kind(*kinds: SupervisionKind) -> tuple[SupervisionArtifact, ...] | None:
         return tuple(ref for ref in refs if ref.kind in kinds) or None
@@ -253,14 +308,18 @@ def _episode(
     feedback = of_kind(SupervisionKind.CORRECTION, SupervisionKind.CONTRAST)
     criteria = of_kind(SupervisionKind.CONSTRAINT, SupervisionKind.BEHAVIOR)
     product_eligible = declaration.product_authority.eligibility is not SupervisionEligibility.CONTRAST_ONLY
+    legacy = item.task_output
     return TrainingEpisode(
         episode_id=item.demonstration_id, origin=declaration.origin,
         task=EpisodeArtifact(artifact_id=item.task_input.artifact_id, sha256=item.task_input.content_hash),
         task_group="task-" + _fingerprint(item.task_input.parsed),
         scientific_groups=tuple(sorted(set(declaration.scientific_groups))),
-        product=EpisodeArtifact(artifact_id=item.task_output.artifact_id, sha256=item.task_output.content_hash),
+        product=EpisodeArtifact(artifact_id=legacy.artifact_id, sha256=legacy.content_hash) if legacy else None,
+        products=products, relationships=item.relationships,
+        bundle_sha256=item.product_fingerprint if products else None,
         product_authority=declaration.product_authority,
-        record_count=int((item.task_output.profile or {})["record_count"]),
+        record_count=(int((legacy.profile or {})["record_count"]) if legacy else
+                      sum(product.record_count or 0 for product in products)),
         reference_semantics=declaration.reference_semantics, evidence=evidence, trajectory=trajectory,
         feedback=feedback, criteria=criteria, methods=methods,
         unclassified_artifact_ids=tuple(sorted(set(item.evidence_artifact_ids + item.review_artifact_ids + item.trace_artifact_ids)
@@ -279,14 +338,14 @@ def prepare_episodes(
     artifact_store: ArtifactStore | None = None, origin: EpisodeOrigin = "historical",
     annotations_root: Path | None = None,
 ) -> EpisodeManifest:
-    """Bind one episode to each accepted task/product pair in the adaptation partition."""
+    """Bind episodes to accepted historical tasks in the adaptation partition."""
     if collection.partition is not DatasetPartition.ADAPTATION or any(
         item.partition is not DatasetPartition.ADAPTATION for item in collection.demonstrations
     ):
         raise ValueError("Training episodes require the adaptation partition.")
     supplied = annotations.episodes if annotations is not None else ()
     by_folder = {item.metadata.get("source_folder"): item for item in collection.demonstrations}
-    by_pair = {(item.task_input.content_hash, item.task_output.content_hash): item
+    by_pair = {(item.task_input.content_hash, item.product_fingerprint): item
                for item in collection.demonstrations}
     declarations: dict[str, EpisodeDeclaration] = {}
     if len({item.source_folder for item in supplied}) != len(supplied):
@@ -300,7 +359,7 @@ def prepare_episodes(
         else:
             matched = by_folder.get(declaration.source_folder)
         if (matched is None or (key[0] is not None and key != (matched.task_input.content_hash,
-                                                             matched.task_output.content_hash))):
+                                                             matched.product_fingerprint))):
             raise ValueError("The supervision declaration does not match an approved task/product pair.")
         if matched.demonstration_id in declarations:
             raise ValueError("Declare supervision at most once for each recognized episode.")
@@ -315,14 +374,20 @@ def prepare_episodes(
     for item in sorted(collection.demonstrations, key=lambda candidate: candidate.demonstration_id):
         name = str(item.metadata.get("source_folder") or item.demonstration_id)
         declaration = declarations.get(item.demonstration_id, EpisodeDeclaration(source_folder=name, origin=origin))
-        refs = _read_declarations(declaration, root, artifact_store)
-        episodes.append(_episode(item, declaration, refs))
+        products = tuple(EpisodeProduct(
+            name=product.name, kind=product.kind, file_format=product.file_format,
+            relative_path=product.relative_path, artifact_id=product.artifact_id, sha256=product.content_hash,
+            primary_key=product.primary_key, record_count=product.profile.record_count,
+        ) for product in item.products)
+        refs = _read_declarations(declaration, root, artifact_store, products)
+        episodes.append(_episode(item, declaration, refs, products))
         for parameter, value in categorical_fields(item.task_input.parsed).items():
             values.setdefault(parameter, set()).add(value)
     context = collection.supplementary_context
     cited = [fingerprint for episode in episodes if episode.evidence
              for fingerprint in episode.evidence.cited_source_fingerprints]
     return EpisodeManifest(
+        schema_version=3 if any(episode.products for episode in episodes) else 2,
         project_id=collection.project_id, collection_id=collection.collection_id, episodes=tuple(episodes),
         context=EpisodeArtifact(artifact_id=context.artifact_id, sha256=context.content_hash) if context else None,
         episode_count=len(episodes), record_count=sum(episode.record_count for episode in episodes),

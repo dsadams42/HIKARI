@@ -5,16 +5,17 @@ from __future__ import annotations
 from graphlib import CycleError, TopologicalSorter
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, JsonValue
+from pydantic import Field, JsonValue, model_validator
 
 from hikari.backends.validation import validate_structured_output
 from hikari.compiler.conditions import validate_task_condition
 from hikari.compiler.models import CompilerModel, OperationKind, WorkflowOperation
 from hikari.core.capability_registry import CapabilityRegistry, CapabilityStatus
-from hikari.core.contracts import ExecutionBudget, IDENTIFIER_PATTERN
-
+from hikari.core.contracts import IDENTIFIER_PATTERN, ExecutionBudget
 
 ARTIFACT_EXTENSION = "artifact_workflow"
+OBSERVATION_HANDOFF = "observation_handoff"
+MATERIALIZATION_CAPABILITY = "observation_materialization"
 INPUT_OPERATION = "artifact-inputs"
 REVIEW_OPERATION = "artifact-review"
 Name = Annotated[str, Field(pattern=IDENTIFIER_PATTERN, max_length=80)]
@@ -39,6 +40,36 @@ class ArtifactWorkflow(CompilerModel):
     inputs: dict[Name, Name] = Field(max_length=20)
     steps: tuple[ArtifactStep, ...] = Field(min_length=1, max_length=30)
     deliverables: dict[Name, ArtifactBinding] = Field(min_length=1, max_length=24)
+
+
+MATERIALIZED_COLUMNS = (
+    "observation_id", "entity_id", "entity_label", "attribute_id", "value", "value_json", "unit",
+    "reference_date", "evidence_json", "review_status", "validation_status", "derivation_json",
+    "geographic_context_json", "temporal_context_json", "scientific_context_json", "metadata_json",
+    "conflict_group", "missing_reason",
+)
+ContextPath = Annotated[str, Field(
+    pattern=r"^(scientific_context|temporal_context|geographic_context)(\.[A-Za-z0-9_-]+){1,4}$", max_length=160,
+)]
+
+
+class ObservationDataset(CompilerModel):
+    attributes: tuple[Name, ...] = Field(min_length=1, max_length=24)
+    fields: dict[Name, ContextPath] = Field(default_factory=dict, max_length=16)
+
+    @model_validator(mode="after")
+    def validate_columns(self) -> ObservationDataset:
+        if set(self.fields) & set(MATERIALIZED_COLUMNS):
+            raise ValueError("A context projection cannot overwrite a materialized observation column.")
+        if len(set(self.attributes)) != len(self.attributes):
+            raise ValueError("An observation dataset requires distinct selected attributes.")
+        return self
+
+
+class ObservationHandoff(CompilerModel):
+    version: Literal["1.0"]
+    datasets: dict[Name, ObservationDataset] = Field(min_length=1, max_length=12)
+
 
 
 def validate_artifact_graph(

@@ -59,6 +59,8 @@ def characterize_task(
         default_capability_registry(), local_evidence=proposal.evidence_mode == "local",
     ))
     examples = training_view.demonstrations if training_view else ()
+    formats = {product.file_format for item in examples for product in item.products}
+    formats.update(item.task_output.file_format for item in examples if item.task_output is not None)
     return TaskCharacterization(
         evidence_route=proposal.evidence_mode,
         reviewed_capabilities=tuple(dict.fromkeys(
@@ -69,7 +71,7 @@ def characterize_task(
         open_scientific_issue_ids=tuple(item.issue_id for item in brief.unresolved),
         complete_rows=brief.intent.require_complete_rows,
         example_ids=tuple(item.demonstration_id for item in examples),
-        output_formats=tuple(sorted({item.task_output.file_format for item in examples})),
+        output_formats=tuple(sorted(formats)),
         supervision_modalities=tuple(sorted({sidecar.kind.value for item in examples for sidecar in item.training_supervision})),
     )
 

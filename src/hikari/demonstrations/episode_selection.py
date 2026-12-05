@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from hikari.core.redaction import redact_text
 from hikari.demonstrations.episodes import (
@@ -23,6 +24,9 @@ from hikari.demonstrations.models import (
     DatasetPartition,
     DemonstrationCollection,
     ProjectDemonstration,
+)
+from hikari.demonstrations.products import (
+    PRODUCT_PROJECTION_SHA256, episode_product_context, projected_products, safe_product_input,
 )
 from hikari.demonstrations.profiling import TableProfile, is_source_column, profile_csv, profile_json
 from hikari.demonstrations.source_preparation import URL_PATTERN
@@ -76,6 +80,13 @@ class SupervisionExposureReceipt(EpisodeModel):
     omitted_characters: int | None = None
 
 
+class ProductExposureReceipt(EpisodeModel):
+    episode_id: str
+    product_names: tuple[str, ...]
+    projection_sha256: str
+    character_count: int = Field(ge=0)
+
+
 class TrainingExposure(EpisodeModel):
     dataset_sha256: str
     selection: TrainingSelection
@@ -84,6 +95,14 @@ class TrainingExposure(EpisodeModel):
     visible_episode_ids: tuple[str, ...] = ()
     excluded_episode_ids: tuple[str, ...] = ()
     supervision_characters: int = 0
+    product_exposures: tuple[ProductExposureReceipt, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def serialize_product_exposure(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if not self.product_exposures:
+            data.pop("product_exposures", None)
+        return data
 
 
 @dataclass(frozen=True)
@@ -131,6 +150,30 @@ def _project_product(
     item: ProjectDemonstration, store: ArtifactStore, *, isolated_intake: bool, hide_evidence: bool,
     product_fields: frozenset[str] | None, input_fields: tuple[str, ...],
 ) -> ProjectDemonstration:
+    if item.products:
+        products, relationships = projected_products(
+            item.products, item.relationships, product_fields=product_fields, hide_evidence=hide_evidence,
+        )
+        task_input = item.task_input
+        if isolated_intake or hide_evidence:
+            masked = safe_product_input(task_input.parsed)
+            if isolated_intake:
+                masked = _project_input(masked, input_fields)
+            if hide_evidence:
+                masked = _without_input_citations(masked)
+            task_input = task_input.model_copy(update={
+                "parsed": masked, "profile": profile_json(masked).model_dump(mode="json"), "original_content": "",
+            })
+        return item.model_copy(update={
+            "products": products, "relationships": relationships, "task_input": task_input,
+            **({
+                "evidence_artifact_ids": (), "review_artifact_ids": (), "trace_artifact_ids": (),
+                "source_packet": None, "training_supervision": (),
+                "metadata": {key: value for key, value in item.metadata.items() if key != "historical_evidence_readiness"},
+            } if hide_evidence else {}),
+        })
+    if item.task_output is None:
+        raise ValueError("Training exposure requires a historical product.")
     product = store.read_bytes(item.task_output.artifact_id)
     original = TableProfile.model_validate(item.task_output.profile)
     included = [
@@ -262,6 +305,15 @@ def select_training_episodes(
     by_id = {item.demonstration_id: item for item in collection.demonstrations}
     extra, references = _expose_supervision(selected_episodes, selection, store)
     selected = tuple(by_id[key] for key in chosen)
+    for item, episode in zip(selected, selected_episodes, strict=True):
+        if item.products and (
+            episode.bundle_sha256 != item.product_fingerprint
+            or episode.task.sha256 != item.task_input.content_hash
+            or episode.relationships != item.relationships
+            or {(product.name, product.sha256) for product in episode.products}
+            != {(product.name, product.content_hash) for product in item.products}
+        ):
+            raise ValueError("Training products differ from their prepared manifest fingerprints.")
     if isolated_intake and product_fields is None:
         raise ValueError("Isolated exposure needs a declared scientific product projection.")
     if selection.supervision == "products" or product_fields is not None:
@@ -276,20 +328,37 @@ def select_training_episodes(
     selected = tuple(item.model_copy(update={
         "training_supervision": extra.get(item.demonstration_id, ()),
         "training_product_authority": episode.product_authority,
+        **({"metadata": {**item.metadata, "reference_semantics": episode.reference_semantics.value}}
+           if item.products else {}),
     }) for item, episode in zip(selected, selected_episodes, strict=True))
     visible_ids: tuple[str, ...] = ()
     if isolated_intake:
         visible_ids = tuple(f"demo-study-{number:03d}" for number in range(1, len(selected) + 1))
         selected = tuple(item.model_copy(update={"demonstration_id": visible_id})
                          for item, visible_id in zip(selected, visible_ids, strict=True))
+    product_exposures = []
+    exposed = []
+    for key, item in zip(chosen, selected, strict=True):
+        product_context = episode_product_context(item)
+        if product_context:
+            projection_sha256 = _fingerprint(product_context)
+            product_exposures.append(ProductExposureReceipt(
+                episode_id=key, product_names=tuple(p["name"] for p in product_context["products"]),
+                projection_sha256=projection_sha256,
+                character_count=len(json.dumps(product_context, ensure_ascii=False, sort_keys=True, separators=(",", ":"))),
+            ))
+            item = item.model_copy(update={"metadata": {**item.metadata, PRODUCT_PROJECTION_SHA256: projection_sha256}})
+        exposed.append(item)
+    selected = tuple(exposed)
     receipt = TrainingExposure(
         dataset_sha256=manifest.digest, selection=selection, episode_ids=chosen, supervision_excerpts=references,
         visible_episode_ids=visible_ids, excluded_episode_ids=excluded,
-        supervision_characters=sum(ref.characters for ref in references),
+        supervision_characters=sum(ref.characters for ref in references), product_exposures=tuple(product_exposures),
     )
     identity = [
         collection.project_id, selection.supervision,
-        [(item.task_input.parsed, item.task_output.profile, item.training_product_authority,
+        [(item.task_input.parsed, item.task_output.profile if item.task_output else episode_product_context(item),
+          item.training_product_authority,
           [ref.model_dump(mode="json", exclude={"artifact_id"}) for ref in item.training_supervision])
          for item in selected],
     ] if isolated_intake else receipt.model_dump(mode="json", exclude={"visible_episode_ids"})

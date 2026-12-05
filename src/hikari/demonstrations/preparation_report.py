@@ -10,6 +10,7 @@ from tempfile import NamedTemporaryFile
 
 from hikari.demonstrations.episodes import EpisodeManifest
 from hikari.demonstrations.models import DemonstrationCollection
+from hikari.demonstrations.products import PRODUCT_BUNDLE_FILENAME, episode_product_context
 from hikari.demonstrations.supervision import SupervisionKind
 from hikari.evaluation.isolation import _is_link_or_reparse
 
@@ -91,22 +92,42 @@ def _render_report(collection: DemonstrationCollection, manifest: EpisodeManifes
     for episode in sorted(manifest.episodes, key=lambda item: demos[item.episode_id].metadata["source_folder"]):
         demo = demos[episode.episode_id]
         name = demo.metadata["source_folder"]
-        input_name, output_name = demo.task_input.original_name, demo.task_output.original_name
+        input_name = demo.task_input.original_name
         product_authority = episode.product_authority
         product_authorities[product_authority.value] += 1
         refs = episode.supervision_artifacts
         present = {ref.kind for ref in refs}
         coverage.update(present)
         groups[("identical parsed task", episode.task_group)].add(name)
-        groups[("identical product bytes", episode.product.sha256)].add(name)
+        for product in episode.named_products:
+            groups[("identical product bytes", product.sha256)].add(name)
         for group in episode.scientific_groups:
             groups[("shared declared scientific group", group)].add(name)
+        lines += ["", f"### {_label(name)}", ""]
+        if demo.task_output is not None and episode.product is not None:
+            output_name = demo.task_output.original_name
+            excluded_names = {input_name, output_name}
+            lines += [
+                f"- {_label(input_name)} paired with {_label(output_name)}. {episode.record_count} product records.",
+                f"- Task SHA-256 `{episode.task.sha256}` and product SHA-256 `{episode.product.sha256}`.",
+            ]
+        else:
+            excluded_names = {input_name, PRODUCT_BUNDLE_FILENAME, *(product.relative_path for product in demo.products)}
+            lines += [
+                f"- {_label(input_name)} paired with {len(episode.products)} named products "
+                f"containing {episode.record_count} nested records.",
+                f"- Task SHA-256 `{episode.task.sha256}` and bundle SHA-256 `{episode.bundle_sha256}`.",
+            ]
+            for product in episode.products:
+                count = f", {product.record_count} records" if product.record_count is not None else ""
+                lines.append(f"- Product {_label(product.name)} ({_label(product.file_format or product.kind)}"
+                             f"{count}). SHA-256 `{product.sha256}`.")
+            for relationship in episode_product_context(demo)["product_relationships"]:
+                label = _label(relationship["kind"])
+                cardinality = f" with {_label(relationship['cardinality'])} cardinality" if "cardinality" in relationship else ""
+                lines.append(f"- Declared {label} from {_label(relationship['source'])} to "
+                             f"{_label(relationship['target'])}{cardinality}.")
         lines += [
-            "",
-            f"### {_label(name)}",
-            "",
-            f"- {_label(input_name)} paired with {_label(output_name)}. {episode.record_count} product records.",
-            f"- Task SHA-256 `{episode.task.sha256}` and product SHA-256 `{episode.product.sha256}`.",
             f"- Manifest reference semantics `{episode.reference_semantics.value}`.",
             f"- Historical product authority `{product_authority.value}` with eligibility "
             f"`{product_authority.eligibility.value}`.",
@@ -128,7 +149,7 @@ def _render_report(collection: DemonstrationCollection, manifest: EpisodeManifes
                 groups[("shared cited source fingerprint", source)].add(name)
             for snapshot in evidence.snapshot_hashes:
                 groups[("shared source snapshot hash", snapshot)].add(name)
-        files = _sidecars(source_root / name, {input_name, output_name})
+        files = _sidecars(source_root / name, excluded_names)
         if files:
             declared = {ref.relative_path for ref in refs}
             lines.extend(f"- {_label(path.as_posix())} may supply {_roles(path)}." for path in files

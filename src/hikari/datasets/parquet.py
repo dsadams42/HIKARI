@@ -5,14 +5,18 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Annotated, Literal
 
 import pyarrow as pa
+from pydantic import Field
 from pyarrow import parquet
 from shapely import to_wkb
 from shapely.errors import GEOSException
 from shapely.geometry import shape
 
 from hikari.acquisition.base import AcquisitionProvider
+from hikari.datasets.geojson import MAX_COORDINATES as _MAX_COORDINATES
+from hikari.datasets.geojson import validate_crs84_geometry
 from hikari.datasets.profile import DatasetRead, read_dataset
 from hikari.inventory.tables import MAX_INPUT_BYTES, read_document
 from hikari.inventory.workflow_adapters import (
@@ -24,32 +28,50 @@ from hikari.inventory.workflow_adapters import (
 _MEDIA_TYPE = "application/vnd.apache.parquet"
 _GEOMETRY = "geometry"
 _FEATURE_ID = "feature_id"
-_MAX_COORDINATES = 150_000
-_COORDINATE_DEPTH = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineString": 2, "Polygon": 2, "MultiPolygon": 3}
 _SCALAR_TYPES = {str: pa.string(), int: pa.int64(), float: pa.float64(), bool: pa.bool_()}
+ScalarType = Literal["string", "integer", "number", "boolean"]
+_DECLARED_TYPES = {"string": str, "integer": int, "number": float, "boolean": bool}
+_FieldName = Annotated[str, Field(min_length=1, max_length=128)]
 
 
 class ParquetExportPolicy(OperatorConfig):
     """Serialize without modifying scientific values or deriving relationships."""
 
+    field_types: dict[_FieldName, ScalarType] = Field(default_factory=dict, max_length=128)
 
-def _scalar_array(values: list, field: str) -> pa.Array:
+
+def _scalar_array(values: list, field: str, declared: ScalarType | None = None) -> pa.Array:
     kinds = {type(value) for value in values if value is not None}
-    if len(kinds) > 1 or kinds - _SCALAR_TYPES.keys():
+    if declared is not None:
+        expected = _DECLARED_TYPES[declared]
+        allowed = {int, float} if declared == "number" else {expected}
+        if kinds - allowed:
+            raise ValueError(f"Field {field!r} disagrees with its declared scalar type {declared}.")
+        if declared == "number" and any(type(value) is int and abs(value) > 2**53 for value in values):
+            raise ValueError(f"Field {field!r} contains an integer outside the lossless floating-point range.")
+        data_type = _SCALAR_TYPES[expected]
+    elif len(kinds) > 1 or kinds - _SCALAR_TYPES.keys():
         raise ValueError(f"Field {field!r} needs one consistent supported scalar type before Parquet export.")
-    data_type = _SCALAR_TYPES[next(iter(kinds))] if kinds else pa.null()
+    else:
+        data_type = _SCALAR_TYPES[next(iter(kinds))] if kinds else pa.null()
     try:
         return pa.array(values, type=data_type, safe=True)
     except (OverflowError, pa.ArrowException) as exc:
         raise ValueError(f"Field {field!r} does not fit its Parquet type.") from exc
 
 
-def _columns(dataset: DatasetRead) -> dict[str, pa.Array]:
-    return {name: _scalar_array([row.get(name) for row in dataset.records], name)
-            for name in dataset.metadata.field_names}
+def _columns(dataset: DatasetRead, declarations: Mapping[str, ScalarType]) -> dict[str, pa.Array]:
+    fields = (*dataset.metadata.field_names, *sorted(declarations.keys() - set(dataset.metadata.field_names)))
+    return {name: _scalar_array([row.get(name) for row in dataset.records], name, declarations.get(name))
+            for name in fields}
 
 
-def _publish(table: pa.Table) -> dict[str, bytes | ArtifactPayload]:
+def empty_scalar_dataset(declarations: Mapping[str, ScalarType]) -> ArtifactPayload:
+    """Preserve declared tabular field types when a staged dataset has no rows."""
+    return _publish(pa.table({name: _scalar_array([], name, kind) for name, kind in declarations.items()}))
+
+
+def _publish(table: pa.Table) -> ArtifactPayload:
     if not table.num_columns:
         raise ValueError("A publishable Parquet table needs at least one column.")
     sink = pa.BufferOutputStream()
@@ -57,7 +79,7 @@ def _publish(table: pa.Table) -> dict[str, bytes | ArtifactPayload]:
     content = sink.getvalue()
     if content.size > MAX_INPUT_BYTES:
         raise ValueError("Published output exceeds the bounded artifact size.")
-    return {"dataset": ArtifactPayload(content.to_pybytes(), _MEDIA_TYPE)}
+    return ArtifactPayload(content.to_pybytes(), _MEDIA_TYPE)
 
 
 def _export_table(
@@ -68,44 +90,22 @@ def _export_table(
     if dataset.metadata.format == "geojson":
         raise ValueError("Use GeoParquet export to preserve geographic geometry.")
     if dataset.metadata.format == "parquet":
-        # The existing reader validates ordinary Parquet. Preserve its native types and metadata.
-        return {"dataset": ArtifactPayload(read_document(path)[0], _MEDIA_TYPE)}
-    return _publish(pa.table(_columns(dataset)))
-
-
-def _count_positions(positions: object, depth: int) -> int:
-    if not isinstance(positions, list) or not positions:
-        raise ValueError("Use nonempty GeoJSON coordinate arrays.")
-    if depth:
-        return sum(_count_positions(item, depth - 1) for item in positions)
-    if len(positions) != 2 or any(type(value) not in {int, float} for value in positions):
-        raise ValueError("Use two-dimensional numeric positions.")
-    longitude, latitude = positions
-    if not (-180 <= longitude <= 180 and -90 <= latitude <= 90):
-        raise ValueError("Coordinates must be valid longitude and latitude.")
-    return 1
-
-
-def _validate_source_geometry(value: object, depth: int = 0) -> int:
-    if depth > 16 or not isinstance(value, dict) or not isinstance(kind := value.get("type"), str):
-        raise ValueError("Use bounded typed GeoJSON geometries.")
-    if kind == "GeometryCollection":
-        geometries = value.get("geometries")
-        if not isinstance(geometries, list) or not geometries:
-            raise ValueError("Use nonempty GeoJSON geometry collections.")
-        return sum(_validate_source_geometry(member, depth + 1) for member in geometries)
-    if kind not in _COORDINATE_DEPTH:
-        raise ValueError("Use a supported GeoJSON geometry type.")
-    coordinates = value.get("coordinates")
-    if not isinstance(coordinates, list):
-        raise TypeError("Use GeoJSON coordinate arrays.")
-    count = _count_positions(coordinates, _COORDINATE_DEPTH[kind])
-    polygons = [coordinates] if kind == "Polygon" else coordinates if kind == "MultiPolygon" else []
-    for polygon in polygons:
-        for ring in polygon:
-            if len(ring) < 4 or ring[0] != ring[-1]:
-                raise ValueError("Polygon rings must be explicitly closed in the source.")
-    return count
+        content, _ = read_document(path)
+        if not config.field_types:
+            # The existing reader validates ordinary Parquet. Preserve its native types and metadata.
+            return {"dataset": ArtifactPayload(content, _MEDIA_TYPE)}
+        table = parquet.read_table(pa.BufferReader(content), use_threads=False)
+        for name, kind in sorted(config.field_types.items()):
+            if name in table.column_names:
+                index = table.schema.get_field_index(name)
+                if table[name].type == _SCALAR_TYPES[_DECLARED_TYPES[kind]]:
+                    continue
+                values = _scalar_array(table[name].to_pylist(), name, kind)
+                table = table.set_column(index, name, values)
+            else:
+                table = table.append_column(name, _scalar_array([None] * table.num_rows, name, kind))
+        return {"dataset": _publish(table)}
+    return {"dataset": _publish(pa.table(_columns(dataset, config.field_types)))}
 
 
 def _geometry_columns(dataset: DatasetRead) -> tuple[pa.Array, list[str]]:
@@ -117,7 +117,7 @@ def _geometry_columns(dataset: DatasetRead) -> tuple[pa.Array, list[str]]:
             geometries.append(None)
             continue
         try:
-            coordinates += _validate_source_geometry(value)
+            coordinates += validate_crs84_geometry(value)
             if coordinates > _MAX_COORDINATES:
                 raise ValueError("The layer exceeds the bounded geometry processing limit.")
             geometry = shape(value)
@@ -138,16 +138,18 @@ def _export_geography(
         raise ValueError("GeoParquet export requires an OGC:CRS84 GeoJSON FeatureCollection.")
     names = set(dataset.metadata.field_names)
     has_ids = any(value is not None for value in dataset.feature_ids)
-    if _GEOMETRY in names or (has_ids and _FEATURE_ID in names):
+    if _GEOMETRY in names or _GEOMETRY in config.field_types or (has_ids and _FEATURE_ID in names):
         raise ValueError("An input property collides with a GeoParquet output column.")
-    columns = _columns(dataset)
+    declarations = {key: value for key, value in config.field_types.items() if key != _FEATURE_ID or not has_ids}
+    columns = _columns(dataset, declarations)
     if has_ids:
-        columns[_FEATURE_ID] = _scalar_array(list(dataset.feature_ids), _FEATURE_ID)
+        columns[_FEATURE_ID] = _scalar_array(list(dataset.feature_ids), _FEATURE_ID, config.field_types.get(_FEATURE_ID))
     columns[_GEOMETRY], types = _geometry_columns(dataset)
     # GeoParquet 1.1 defines absent CRS metadata as OGC:CRS84.
     metadata = {"version": "1.1.0", "primary_column": _GEOMETRY,
                 "columns": {_GEOMETRY: {"encoding": "WKB", "geometry_types": types}}}
-    return _publish(pa.table(columns).replace_schema_metadata({b"geo": json.dumps(metadata, sort_keys=True).encode()}))
+    table = pa.table(columns).replace_schema_metadata({b"geo": json.dumps(metadata, sort_keys=True).encode()})
+    return {"dataset": _publish(table)}
 
 
 PARQUET_OPERATORS = {

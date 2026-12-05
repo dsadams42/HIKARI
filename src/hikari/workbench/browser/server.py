@@ -10,7 +10,7 @@ import re
 from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
 from http.client import HTTPConnection, HTTPException
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
@@ -82,6 +82,7 @@ from hikari.projects.output_design import OutputDesign
 from hikari.workbench.browser.jobs import Jobs
 from hikari.workbench.browser.materials import (
     MAX_FILE_BYTES,
+    MAX_HISTORICAL_EPISODE_FILES,
     MAX_FILES,
     MAX_REQUEST_BYTES,
     Upload,
@@ -145,6 +146,13 @@ class RunRequest(WireModel):
 class ArtifactProposalRequest(ArtifactFormulationRequest):
     request_id: UUID
     authorized: Literal[True]
+    compose_observations: bool = False
+    historical_episode_id: UUID | None = None
+    historical_products_authorized: bool = False
+
+
+class HistoricalEpisodeUpload(WireModel):
+    paths: list[str] = Field(min_length=3, max_length=MAX_HISTORICAL_EPISODE_FILES)
 
 
 class SavePilotRequest(WireModel):
@@ -155,6 +163,7 @@ class ArtifactRunRequest(WireModel):
     request_id: UUID
     digest: str = Field(pattern=r"^[a-f0-9]{64}$")
     reasoning_authorized: bool = Field(default=False, strict=True)
+    task_parameters: dict[str, Any] | None = None
 
 
 class RevisionRequest(WireModel):
@@ -340,7 +349,7 @@ class LoopbackGuard(BaseHTTPMiddleware):
             if jobs is not None and jobs.stopping and path != "/api/app/quit":
                 return JSONResponse({"error": "HIKARI is shutting down."}, status_code=503)
             limit = 64_000
-            if path == "/api/projects" or path.endswith("/runs"):
+            if path == "/api/projects" or path.endswith(("/runs", "/artifacts/historical-episode")):
                 limit = MAX_REQUEST_BYTES
             elif re.fullmatch(r"/api/projects/[^/]+/intakes/[^/]+/(?:attach|explore|replace)", path):
                 # One bounded file plus the multipart metadata and envelope.
@@ -636,6 +645,11 @@ def create_app(
     async def approved_workflows(_: Request) -> Response:
         return JSONResponse(await run_in_threadpool(workspace.approved_workflows))
 
+    def require_current_artifact_intake(project_id: str, package: ProjectPackage) -> None:
+        if package.extensions.get("scientific_intent"):
+            require_current_scope(project_id, package)
+            require_current_intake_for_approval(workspace.intake(project_id), package)
+
     async def artifact_details(request: Request) -> Response:
         project_id = request.path_params["project_id"]
         return JSONResponse({
@@ -643,16 +657,52 @@ def create_app(
             "jobs": job_store(request).for_project(artifact_job_scope(request)),
         })
 
+    async def artifact_historical_episode(request: Request) -> Response:
+        project_id = request.path_params["project_id"]
+        target = scoped(request, project_id)
+        ensure_artifact_idle(request)
+        uploads = []
+        async with request.form(max_files=MAX_HISTORICAL_EPISODE_FILES, max_fields=1, max_part_size=64_000) as form:
+            metadata = form.getlist("metadata")
+            if len(metadata) != 1 or not isinstance(metadata[0], str):
+                raise ValueError("List the paths of the uploaded historical episode files.")
+            paths = HistoricalEpisodeUpload.model_validate_json(metadata[0]).paths
+            files = form.getlist("files")
+            if len(paths) != len(files) or set(form.keys()) != {"metadata", "files"}:
+                raise ValueError("Supply one file for every declared upload path.")
+            for path, file in zip(paths, files, strict=True):
+                if not isinstance(file, UploadFile) or file.filename != PurePosixPath(path).name:
+                    raise ValueError("Historical upload paths must match their file names.")
+                uploads.append((path, await file.read(MAX_FILE_BYTES + 1)))
+        preview = await run_in_threadpool(target.stage_historical_episode, project_id, tuple(uploads))
+        return JSONResponse(preview, status_code=201)
+
     async def artifact_propose(request: Request) -> Response:
         project_id = request.path_params["project_id"]
         target = scoped(request, project_id)
         target.project(project_id)
         payload = ArtifactProposalRequest.model_validate_json(await request.body())
-        brief = ArtifactFormulationRequest.model_validate(payload.model_dump(exclude={"request_id", "authorized"}))
+        if payload.historical_episode_id is not None and not (payload.compose_observations and payload.historical_products_authorized):
+            raise ValueError("Authorize using the historical product profiles in a composed workflow.")
+        brief = ArtifactFormulationRequest.model_validate(
+            payload.model_dump(exclude={
+                "request_id", "authorized", "compose_observations", "historical_episode_id", "historical_products_authorized",
+            }),
+        )
 
         def execute(progress: Any) -> dict[str, Any]:
             progress("Planning and compiling artifact operations")
-            return target.propose_artifact(project_id, brief, authorized=payload.authorized)
+            source = target.observation_candidate(project_id) if payload.compose_observations else None
+            if payload.compose_observations and source is None:
+                return {"unresolved": ["Prepare an observation workflow draft for this project first."]}
+            if source is not None:
+                require_current_artifact_intake(project_id, source)
+            return target.propose_artifact(
+                project_id, brief, authorized=payload.authorized, compose_observations=payload.compose_observations,
+                source_package=source,
+                historical_episode_id=str(payload.historical_episode_id) if payload.historical_episode_id else None,
+                historical_products_authorized=payload.historical_products_authorized,
+            )
 
         job = job_store(request).submit(artifact_job_scope(request), f"artifact-propose-{payload.request_id.hex}",
                                         "artifact-propose", execute)
@@ -665,8 +715,9 @@ def create_app(
         project_id = request.path_params["project_id"]
         payload = ApprovalRequest.model_validate(await request.json())
         ensure_artifact_idle(request)
-        scoped(request, project_id).approve_artifact(project_id, payload.digest, actor=payload.actor,
-                                                     rationale=payload.rationale, pilot=payload.pilot)
+        target = scoped(request, project_id)
+        require_current_artifact_intake(project_id, target.load_artifact_package(project_id, payload.digest))
+        target.approve_artifact(project_id, payload.digest, actor=payload.actor, rationale=payload.rationale, pilot=payload.pilot)
         return JSONResponse({"digest": payload.digest})
 
     async def artifact_run(request: Request) -> Response:
@@ -678,7 +729,14 @@ def create_app(
 
         def execute(progress: Any) -> dict[str, Any]:
             progress("Running the approved artifact workflow")
-            return target.run_artifact(project_id, run_id, payload.digest, resources, reasoning_authorized=payload.reasoning_authorized)
+            package = target.load_artifact_package(project_id, payload.digest)
+            require_current_artifact_intake(project_id, package)
+            if errors := scope_errors(package.extensions, payload.task_parameters or {}):
+                raise ValueError(" ".join(errors))
+            return target.run_artifact(
+                project_id, run_id, payload.digest, resources, reasoning_authorized=payload.reasoning_authorized,
+                task_parameters=payload.task_parameters,
+            )
 
         return JSONResponse(job_store(request).submit(artifact_job_scope(request), run_id, "artifact-run", execute), status_code=202)
 
@@ -1373,6 +1431,7 @@ def create_app(
             Route(project + "/pilots/{job_id}", pilot_result),
             Route(project + "/pilots/{job_id}/save", pilot_result, methods=["POST"]),
             Route(artifacts, artifact_details),
+            Route(artifacts + "/historical-episode", artifact_historical_episode, methods=["POST"]),
             Route(artifacts + "/propose", artifact_propose, methods=["POST"]),
             Route(artifacts + "/approve", artifact_approve, methods=["POST"]),
             Route(artifacts + "/jobs/{job_id}", artifact_job),

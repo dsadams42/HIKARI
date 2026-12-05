@@ -8,7 +8,14 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from hikari.compiler.artifact_composition import ARTIFACT_EXTENSION, ArtifactWorkflow, compile_artifact_graph
+from hikari.compiler.artifact_composition import (
+    ARTIFACT_EXTENSION,
+    MATERIALIZATION_CAPABILITY,
+    OBSERVATION_HANDOFF,
+    ArtifactWorkflow,
+    ObservationHandoff,
+    compile_artifact_graph,
+)
 from hikari.compiler.conditions import (
     ConditionEvaluationError,
     evaluate_condition,
@@ -26,6 +33,7 @@ from hikari.compiler.models import (
     WorkflowOperation,
 )
 from hikari.core.capability_registry import CapabilityGapDefinition, CapabilityRegistry, CapabilityStatus
+from hikari.core.capabilities import ARTIFACT_CAPABILITIES
 from hikari.core.contracts import ExecutionBudget
 from hikari.coverage.models import CoverageObjective, SpatialPolicyStatus
 from hikari.demonstrations.coverage import scope_errors
@@ -253,7 +261,45 @@ class ProjectExecutionCompiler:
             or approval is ExecutionApproval.EXPERIMENTAL
         )
         artifact_operations = None
-        if ARTIFACT_EXTENSION in package.extensions:
+        if OBSERVATION_HANDOFF in package.extensions:
+            steps, step_errors = _workflow_steps(
+                package, self.capabilities, externally_satisfied_capabilities=externally_satisfied_capabilities,
+                requires_review=False, artifact_capabilities=ARTIFACT_CAPABILITIES,
+            )
+            steps = tuple(step for step in steps if step != "human_review")
+            try:
+                if artifact_inputs is not None or package.collection_policy is not None:
+                    raise ValueError("Composed workflows take a single evidence scope with generated artifact inputs.")
+                if not {"evidence_extraction", "scientific_validation"} <= set(steps):
+                    raise ValueError("Observation handoff requires extraction and scientific validation before materialization.")
+                graph = ArtifactWorkflow.model_validate(package.extensions.get(ARTIFACT_EXTENSION))
+                handoff = ObservationHandoff.model_validate(package.extensions[OBSERVATION_HANDOFF])
+                if graph.inputs != dict.fromkeys(handoff.datasets, "scientific_dataset"):
+                    raise ValueError("Artifact inputs must match the declared observation datasets and their types.")
+                expected_attributes = set(package.output_schema.get("properties", {}))
+                selected_attributes = {attribute for view in handoff.datasets.values() for attribute in view.attributes}
+                if not selected_attributes <= expected_attributes:
+                    raise ValueError("Observation datasets must select fields from the declared scientific output schema.")
+                actual_budget = budget or _scientific_budget(package, steps)
+                tail = compile_artifact_graph(
+                    graph, registry=self.capabilities, project_capabilities=tuple(
+                        capability for capability in package.required_capabilities if capability in ARTIFACT_CAPABILITIES
+                    ), task_parameters=task.parameters, variable_types=variable_types, budget=actual_budget,
+                )
+                if any(step.expected_reasoning_calls or step.expected_tool_calls for step in tail):
+                    raise ValueError("The composed artifact stage supports deterministic operations only.")
+                observations = _build_operations(package, steps, actual_budget, task_coverage)
+                if {item.operation_id for item in observations} & {item.operation_id for item in tail}:
+                    raise ValueError("Artifact operation identifiers overlap scientific operation identifiers.")
+                transfer = tail[0].model_copy(update={
+                    "capability_id": MATERIALIZATION_CAPABILITY,
+                    "dependencies": (observations[-1].operation_id,),
+                    "configuration": handoff.model_dump(mode="json"),
+                })
+                artifact_operations = (*observations, transfer, *tail[1:])
+            except ValueError as exc:
+                step_errors.append(str(exc))
+        elif ARTIFACT_EXTENSION in package.extensions:
             steps, step_errors = (), []
             requires_review = True
             try:
@@ -302,19 +348,8 @@ class ProjectExecutionCompiler:
                 active_requirement_ids=tuple(active),
             )
 
-        expected_reasoning_calls = sum(
-            _expected_reasoning_calls(package, step) for step in steps
-        )
-        actual_budget = budget or ExecutionBudget(
-            max_reasoning_calls=max(1, expected_reasoning_calls),
-            max_tool_calls=(
-                package.location_resolution_policy.max_lookups
-                if package.location_resolution_policy is not None else 0
-            ),
-            max_retries=0,
-        )
-        if artifact_operations is not None:
-            actual_budget = artifact_operations[0].budget
+        standalone_artifacts = ARTIFACT_EXTENSION in package.extensions and OBSERVATION_HANDOFF not in package.extensions
+        actual_budget = budget or (ExecutionBudget() if standalone_artifacts else _scientific_budget(package, steps))
         operations = artifact_operations or _build_operations(package, steps, actual_budget, task_coverage)
         completion = tuple(
             dict.fromkeys(
@@ -347,6 +382,15 @@ class ProjectExecutionCompiler:
             bound_variables=bound,
             active_requirement_ids=tuple(active),
         )
+
+
+def _scientific_budget(package: ProjectPackage, steps: tuple[str, ...]) -> ExecutionBudget:
+    return ExecutionBudget(
+        max_reasoning_calls=max(1, sum(_expected_reasoning_calls(package, step) for step in steps)),
+        max_tool_calls=package.location_resolution_policy.max_lookups if package.location_resolution_policy else 0,
+        max_retries=0,
+    )
+
 
 
 def _bind_variables(
@@ -393,6 +437,7 @@ def _workflow_steps(
     *,
     externally_satisfied_capabilities: tuple[str, ...],
     requires_review: bool,
+    artifact_capabilities: frozenset[str] = frozenset(),
 ) -> tuple[tuple[str, ...], list[str]]:
     configured = package.workflow.get("steps", [])
     if not isinstance(configured, list) or not all(
@@ -436,7 +481,7 @@ def _workflow_steps(
             "Required pre-workflow capabilities were not satisfied: "
             + ", ".join(sorted(missing_external))
         )
-    required_runtime_steps = set(package.required_capabilities) - _PRE_WORKFLOW_STEPS
+    required_runtime_steps = set(package.required_capabilities) - _PRE_WORKFLOW_STEPS - artifact_capabilities
     selected_runtime_steps = requested_runtime_steps | required_runtime_steps
     unknown_runtime_order = selected_runtime_steps - set(_RUNTIME_CAPABILITY_ORDER)
     if unknown_runtime_order:

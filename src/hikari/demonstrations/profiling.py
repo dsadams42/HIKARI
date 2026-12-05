@@ -46,6 +46,11 @@ class ColumnProfile(ProfileModel):
     candidate_roles: tuple[str, ...] = ()
 
 
+def is_source_field(name: str) -> bool:
+    words = set(re.findall(r"[A-Z]+(?=[A-Z][a-z]|[^a-zA-Z]|$)|[A-Z]?[a-z]+", name))
+    return bool({word.casefold() for word in words} & {"url", "uri", "urls", "uris", "excerpt", "quote", "quotation", "citation"})
+
+
 def is_source_column(column: ColumnProfile) -> bool:
     parts = set(column.name.lower().replace("-", "_").split("_"))
     return "source_url" in column.candidate_roles or bool(parts & {"excerpt", "quote", "quotation", "citation"})

@@ -616,6 +616,8 @@ class ResearchApplication:
     ) -> WorkflowRun:
         self._resources(run_id)
         current = self.workflow_store.get_run(run_id)
+        if human_input and "artifact-review" in human_input:
+            raise ValueError("Use the scientific artifact review interface to review composed deliverables.")
         review_gate = current.operations.get("human-review")
         if human_input is not None and "human-review" in human_input and (
             review_gate is None or review_gate.state is not WorkflowState.COMPLETED

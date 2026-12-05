@@ -5,9 +5,10 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.demonstrations.products import HistoricalProduct, ProductRelationship
 from hikari.demonstrations.sources import HistoricalSourcePacket
 from hikari.demonstrations.supervision import SupervisionAuthority, SupervisionExcerpt
 
@@ -71,7 +72,9 @@ class ProjectDemonstration(DemonstrationModel):
     demonstration_id: str = Field(pattern=IDENTIFIER_PATTERN)
     project_id: str = Field(pattern=IDENTIFIER_PATTERN)
     task_input: TaskInputArtifact
-    task_output: TaskOutputArtifact
+    task_output: TaskOutputArtifact | None = None
+    products: tuple[HistoricalProduct, ...] = Field(default=(), max_length=8)
+    relationships: tuple[ProductRelationship, ...] = Field(default=(), max_length=24)
     evidence_artifact_ids: tuple[str, ...] = ()
     trace_artifact_ids: tuple[str, ...] = ()
     review_artifact_ids: tuple[str, ...] = ()
@@ -81,6 +84,35 @@ class ProjectDemonstration(DemonstrationModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
     partition: DatasetPartition = DatasetPartition.ADAPTATION
     ingestion_status: IngestionStatus = IngestionStatus.ACCEPTED
+
+    @model_validator(mode="after")
+    def distinct_product_contracts(self) -> ProjectDemonstration:
+        if bool(self.task_output) == bool(self.products):
+            raise ValueError("Supply a legacy paired output or named products.")
+        if not self.products and self.relationships:
+            raise ValueError("Product relationships require named products.")
+        if len({product.name for product in self.products}) != len(self.products):
+            raise ValueError("Historical product names must be distinct.")
+        names = {product.name for product in self.products}
+        if any(link.source not in names or link.target not in names for link in self.relationships):
+            raise ValueError("Relationships must name declared products.")
+        return self
+
+    @model_serializer(mode="wrap")
+    def serialize_products(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if not self.products:
+            data.pop("products", None)
+            data.pop("relationships", None)
+        if self.task_output is None:
+            data.pop("task_output", None)
+        return data
+
+    @property
+    def product_fingerprint(self) -> str:
+        if self.task_output is not None:
+            return self.task_output.content_hash
+        return self.metadata["product_bundle_sha256"]
 
 
 class DemonstrationCollection(DemonstrationModel):

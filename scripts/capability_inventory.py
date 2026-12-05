@@ -16,6 +16,7 @@ ARTIFACT_TESTS = "tests/integration/test_artifact_workflows.py"
 DATASET_WORKFLOW_TEST = f"{ARTIFACT_TESTS}::test_dataset_discovery_stages_a_bounded_harmonized_sample"
 DATASET_ASSESSMENT_TEST = f"{ARTIFACT_TESTS}::test_release_comparison_and_fitness_on_a_bounded_profile"
 METHODS_TEST = f"{ARTIFACT_TESTS}::test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts"
+RELATED_PRODUCTS_TEST = f"{ARTIFACT_TESTS}::test_constructed_geography_and_tabular_products_can_be_read_back"
 CLAIMS_TEST = ("tests/integration/test_scientific_assessment_workflows.py"
                "::test_persisted_documentary_assessments_preserve_conflict_and_review_scope")
 REVIEWED_INTEGRATION = {
@@ -48,7 +49,8 @@ REVIEWED_INTEGRATION = {
                             "Flagged competing measurements, duplicate keys, and unmatched rows."),
     "dataset_comparison": (DATASET_ASSESSMENT_TEST, "Compared two local dataset snapshots with explicit record correspondence."),
     "fitness_for_use_assessment": (DATASET_ASSESSMENT_TEST, "Kept sample completeness and scientific judgment unresolved."),
-    "scientific_aggregation": (DATASET_ASSESSMENT_TEST, "Executed an approved mean and abstained for incomplete evidence."),
+    "scientific_aggregation": (DATASET_ASSESSMENT_TEST,
+                               "Published a mean and an abstention as a composable dataset with exact values and operands."),
     "source_relationship_assessment": (CLAIMS_TEST, "Preserved typed documentary relationships and reviewed evidence references."),
     "claim_reconciliation": (CLAIMS_TEST, "Preserved conflicting values across pause, resume, review and export."),
     "document_structure_assessment": (METHODS_TEST, "Routed a local scientific note through the registered document adapter."),
@@ -56,6 +58,10 @@ REVIEWED_INTEGRATION = {
                        "Published and reopened a separate typed table, preserving unresolved scope and review."),
     "geoparquet_export": (f"{ARTIFACT_TESTS}::test_related_parquet_deliverables_preserve_separate_scope_and_review",
                           "Published and reopened a CRS84 layer with WKB geometries, feature IDs and lineage."),
+    "geographic_dataset_construction": (RELATED_PRODUCTS_TEST,
+                                        "Constructed CRS84 features from coordinates and WKT while preserving string IDs."),
+    "artifact_readback": (RELATED_PRODUCTS_TEST,
+                          "Read related Parquet and GeoParquet graph outputs and reported matched and unresolved links."),
     "vector_spatial_analysis": (METHODS_TEST, "Verified a point correspondence, missing geometry, and an unmatched feature."),
     "raster_spatial_analysis": (METHODS_TEST, "Verified same-CRS point sampling and ASCII-grid artifact round trip."),
     "sampling_design": (METHODS_TEST, "Reproduced a seeded stratified sample for the same input frame."),
@@ -97,6 +103,10 @@ ROADMAP = {
         "uncertainty_propagation": "Propagate or characterize uncertainty with explicit assumptions.",
         "visual_evidence_extraction": "Use an approved multimodal route for visual evidence.",
     },
+    "V": {
+        "geographic_dataset_construction": "Construct reviewable vector features from declared source fields.",
+        "artifact_readback": "Validate declared structure and relationships across published products.",
+    },
 }
 
 LIMITATIONS = {
@@ -104,7 +114,7 @@ LIMITATIONS = {
     "dataset_access_assessment": ["Requires approved explicit endpoint. Live sample access was not exercised."],
     "dataset_semantic_assessment": ["Proposal only. Explicit bounded-context transfer and scientific review required."],
     "schema_mapping": ["Exact names and documented matching definitions give tentative candidates."],
-    "dataset_harmonization": ["Approved tabular policy required. No direct promotion or CRS rewrite."],
+    "dataset_harmonization": ["Explicit tabular policy required. Filter predicates are typed scalar equalities."],
     "dataset_integration": ["Exact-key one-to-one or many-to-one left joins and bounded append."],
     "source_relationship_assessment": ["Uses declared links and citations. Source independence remains unverified."],
     "claim_reconciliation": ["Reports compatible scope and competing claims; does not change the existing observation store."],
@@ -114,11 +124,14 @@ LIMITATIONS = {
     "vector_spatial_analysis": ["Polygon intersection and point membership in supported projected CRS."],
     "sampling_design": ["Probability statements concern the declared supplied frame."],
     "uncertainty_propagation": ["Two-operand exact intervals. No probabilistic or covariance models."],
+    "geographic_dataset_construction": ["Bounded two-dimensional CRS84 only. Explicit source fields and any feature identifier required."],
+    "artifact_readback": ["Structural verification of one or two WKB GeoParquet or Parquet products. Scientific approval is separate."],
 }
 
 FAMILIES = {
     "I": "scientific_artifact_adapters", "II": "dataset_intelligence",
     "III": "scientific_synthesis_and_assessment", "IV": "extended_scientific_operators",
+    "V": "compositional_scientific_products",
 }
 REHEARSALS = (
     {

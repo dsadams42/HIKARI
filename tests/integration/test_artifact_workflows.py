@@ -252,6 +252,8 @@ def test_dataset_join_preserves_competing_and_unmatched_values(tmp_path):
 
 
 def test_release_comparison_and_fitness_on_a_bounded_profile(tmp_path):
+    from pyarrow import BufferReader, parquet
+
     graph = package([
         step("compare", "dataset_comparison", {"baseline": binding("input", "baseline"),
              "candidate": binding("input", "candidate")}, {"key_fields": ["id"]}),
@@ -263,6 +265,7 @@ def test_release_comparison_and_fitness_on_a_bounded_profile(tmp_path):
                         "unit_field": "unit", "unit": "C", "definition_field": "meaning",
                         "definition": "Measured water temperature"},
         }),
+        step("publish_aggregates", "parquet_export", {"dataset": binding("aggregate", "dataset")}),
         step("fit", "fitness_for_use_assessment", {"profile": binding("profile", "profile")}, {
             "intended_use": "Use a compatible archive.", "criteria": [
                 {"kind": "required_fields", "fields": ["id", "measurement"]},
@@ -272,7 +275,7 @@ def test_release_comparison_and_fitness_on_a_bounded_profile(tmp_path):
         }),
     ], {"baseline": "scientific_dataset", "candidate": "scientific_dataset"}, {
         "comparison": binding("compare", "report"), "fitness": binding("fit", "assessment"),
-        "aggregates": binding("aggregate", "report"),
+        "aggregates": binding("aggregate", "report"), "aggregate_table": binding("publish_aggregates", "dataset"),
     })
     resources = {"baseline": json_resource([{"id": 1, "measurement": 1.5}]),
                  "candidate": json_resource([
@@ -298,6 +301,14 @@ def test_release_comparison_and_fitness_on_a_bounded_profile(tmp_path):
     groups = {item["group"]["watershed"]: item for item in json.loads(service.export("fit", "aggregates"))["groups"]}
     assert groups["west"]["value"] == "2" and groups["west"]["included_record_numbers"] == [1, 2]
     assert groups["east"]["status"] == "abstained"
+    aggregate_table = parquet.read_table(BufferReader(service.export("fit", "aggregate_table")))
+    records = {row["group.watershed"]: row for row in aggregate_table.to_pylist()}
+    assert records["west"]["value"] == records["west"]["exact_result"] == "2"
+    assert records["west"]["unit"] == "C"
+    assert records["west"]["definition"] == "Measured water temperature"
+    assert records["west"]["included_record_numbers_json"] == "[1,2]"
+    assert records["east"]["status"] == "abstained"
+    assert records["east"]["value"] is None
 
 
 def test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts(tmp_path):
@@ -483,3 +494,236 @@ def test_geoparquet_rejects_an_over_budget_feature_before_geometry_processing(tm
         publication.PARQUET_OPERATORS["geoparquet_export"].execute(
             publication.ParquetExportPolicy(), {"dataset": source}, workspace=tmp_path, provider=None,
         )
+
+
+@pytest.mark.parametrize("geometry_config,geometry_field", [
+    ({"longitude_field": "x", "latitude_field": "y"}, {"x": 0, "y": 45}),
+    ({"geometry_field": "source_wkt"}, {"source_wkt": "POINT (0 45)"}),
+])
+def test_constructed_geography_and_tabular_products_can_be_read_back(tmp_path, geometry_config, geometry_field):
+    from pyarrow import BufferReader, parquet
+    from shapely import from_wkb
+
+    pkg = package([
+        step("construct", "geographic_dataset_construction", {"dataset": binding("input", "coordinates")},
+             {"crs": "OGC:CRS84", "feature_id_field": "id", "geometry_types": ["Point"], **geometry_config}),
+        step("geography", "geoparquet_export", {"dataset": binding("construct", "dataset")}),
+        step("values", "parquet_export", {"dataset": binding("input", "observations")}),
+        step("check", "artifact_readback", {"dataset": binding("values", "dataset"),
+             "related_dataset": binding("geography", "dataset")}, {"products": {
+                 "dataset": {"format": "parquet", "primary_key": ["record_id"], "relations": {
+                     "scope": {"fields": ["scope_id"], "target": "related_dataset", "nullable": True},
+                 }},
+                 "related_dataset": {"format": "geoparquet", "primary_key": ["id"]},
+             }}),
+    ], {"coordinates": "scientific_dataset", "observations": "scientific_dataset"}, {
+        "geometry": binding("geography", "dataset"), "report": binding("check", "report"),
+    })
+    service = app(tmp_path).artifact_workflows
+    run = service.start(pkg, TASK, {
+        "coordinates": json_resource([{"id": "007", **geometry_field}]),
+        "observations": json_resource([{"record_id": "a", "scope_id": "007"}, {"record_id": "b", "scope_id": None}]),
+    }, run_id="read-back", approval=PILOT)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT, {key: item.error for key, item in run.operations.items()}
+    service.review("read-back", decision=REVIEW)
+    table = parquet.read_table(BufferReader(service.export("read-back", "geometry")))
+    assert table["id"].to_pylist() == table["feature_id"].to_pylist() == ["007"]
+    assert from_wkb(table["geometry"][0].as_py()).wkt == "POINT (0 45)"
+    report = json.loads(service.export("read-back", "report"))
+    assert report["valid"]
+    assert report["verification_scope"] == "structural"
+    assert report["relations"]["dataset"]["scope"]["resolved"] == 1
+    assert report["relations"]["dataset"]["scope"]["unresolved_null"] == 1
+
+
+def test_empty_geo_branch_keeps_declared_publication_schema(tmp_path):
+    from pyarrow import BufferReader, parquet
+
+    pkg = package([
+        step("construct", "geographic_dataset_construction", {"dataset": binding("input", "source")},
+             {"crs": "OGC:CRS84", "geometry_field": "source_wkt", "feature_id_field": "id"}),
+        step("write", "geoparquet_export", {"dataset": binding("construct", "dataset")},
+             {"field_types": {"id": "string", "reference_date": "string", "feature_id": "string"}}),
+        step("check", "artifact_readback", {"dataset": binding("write", "dataset")}, {"products": {
+            "dataset": {"format": "geoparquet", "primary_key": ["id"]},
+        }}),
+    ], {"source": "scientific_dataset"}, {
+        "geometry": binding("write", "dataset"), "report": binding("check", "report"),
+    })
+    service = app(tmp_path).artifact_workflows
+    run = service.start(pkg, TASK, {"source": json_resource([])}, run_id="empty-layer", approval=PILOT)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT, {key: item.error for key, item in run.operations.items()}
+    service.review("empty-layer", decision=REVIEW)
+    table = parquet.read_table(BufferReader(service.export("empty-layer", "geometry")))
+    assert table.num_rows == 0
+    assert {name: str(table[name].type) for name in table.column_names} == {
+        "id": "string", "reference_date": "string", "feature_id": "string", "geometry": "binary",
+    }
+    assert json.loads(service.export("empty-layer", "report"))["valid"]
+
+
+@pytest.mark.parametrize("data,geometry_config,reason", [
+    ([{"id": "a", "x": 0, "y": 91}], {"longitude_field": "x", "latitude_field": "y"}, "longitude and latitude"),
+    ([{"id": "a", "x": "0", "y": 20}], {"longitude_field": "x", "latitude_field": "y"}, "numeric positions"),
+    ([{"id": "a", "x": 0, "y": 20}, {"id": "a", "x": 0, "y": 10}],
+     {"longitude_field": "x", "latitude_field": "y"}, "duplicate feature ID"),
+    ([{"id": "a", "wkt": "POLYGON ((0 0, 1 0, 1 1, 0 1))"}], {"geometry_field": "wkt"}, "Unable to construct"),
+    ([{"id": "a", "wkt": "POINT (0 20) POINT (1 1)"}], {"geometry_field": "wkt"}, "Unable to construct"),
+    ([{"id": "a", "source_geometry": {"type": "Point", "coordinates": [0, 20], "crs": "EPSG:3857"}}],
+     {"geometry_field": "source_geometry", "geometry_encoding": "geojson"}, "nested CRS"),
+])
+def test_geographic_construction_rejects_invalid_rows_without_repair(tmp_path, data, geometry_config, reason):
+    from hikari.workflow.artifact_catalog import ARTIFACT_OPERATORS
+
+    source = tmp_path / "records.json"
+    source.write_text(json.dumps(data))
+    operator = ARTIFACT_OPERATORS.get("geographic_dataset_construction")
+    assert operator is not None
+    policy = operator.config_model.model_validate({"crs": "OGC:CRS84", "feature_id_field": "id", **geometry_config})
+    with pytest.raises(ValueError, match=reason):
+        operator.execute(policy, {"dataset": source}, workspace=tmp_path, provider=None)
+
+
+def test_harmonization_selects_exact_scope_and_reports_excluded_source_rows(tmp_path):
+    from hikari.datasets.harmonization import DATASET_HARMONIZATION_OPERATORS
+
+    source = tmp_path / "records.json"
+    source.write_text(json.dumps([
+        {"scope": True, "number": 1},
+        {"scope": 1, "number": 0},
+        {"scope": "temperature", "number": 25},
+        {"number": 9},
+    ]))
+    operator = DATASET_HARMONIZATION_OPERATORS["dataset_harmonization"]
+    policy = operator.config_model.model_validate({
+        "row_filter": {"scope": 1},
+        "target_schema": {"fields": [{"field": "count", "data_type": "integer", "definition": "Count"}]},
+        "mappings": [{"source": "number", "target": "count", "scientific_basis": "Declared count scope"}],
+    })
+    result = operator.execute(policy, {"dataset": source}, workspace=tmp_path, provider=None)
+    assert json.loads(result["dataset"]) == [{"count": 0}]
+    report = json.loads(result["report"])
+    assert report["lineage"] == [{"output_row": 1, "source_row": 2}]
+    assert report["excluded_source_rows"] == [1, 3, 4]
+
+
+def test_harmonization_preserves_identifiers_and_flags_invalid_dates_and_duplicate_keys(tmp_path):
+    from hikari.datasets.harmonization import DATASET_HARMONIZATION_OPERATORS
+
+    source = tmp_path / "records.json"
+    source.write_text(json.dumps([
+        {"id": "007", "start": "2026-01-01", "end": None},
+        {"id": "008", "start": "2026-02-30", "end": None},
+        {"id": "009", "start": "2026-01-02", "end": "2026-01-01"},
+        {"id": "010", "start": "2026-01-01", "end": "2026-02-01"},
+        {"id": "010", "start": "2026-01-01", "end": "2026-03-01"},
+        {"id": "011", "start": "2026-01-01"},
+    ]))
+    operator = DATASET_HARMONIZATION_OPERATORS["dataset_harmonization"]
+    policy = operator.config_model.model_validate({
+        "target_schema": {
+            "fields": [{"field": "id", "data_type": "string", "definition": "Identifier"},
+                       {"field": "start", "data_type": "date", "definition": "Start date"},
+                       {"field": "end", "data_type": "date", "definition": "End date", "nullable": True}],
+            "primary_key": ["id"], "date_intervals": [["start", "end"]],
+        },
+        "mappings": [{"source": key, "target": key, "scientific_basis": "Declared source field"}
+                     for key in ("id", "start", "end")],
+    })
+    result = operator.execute(policy, {"dataset": source}, workspace=tmp_path, provider=None)
+    assert json.loads(result["dataset"]) == [{"id": "007", "start": "2026-01-01", "end": None}]
+    report = json.loads(result["report"])
+    assert {item["source_row"] for item in report["unresolved"]} == {2, 3, 4, 5, 6}
+    assert report["lineage"] == [{"output_row": 1, "source_row": 1}]
+
+
+def test_harmonization_does_not_truncate_fractional_values_during_a_type_conversion(tmp_path):
+    from hikari.datasets.harmonization import DATASET_HARMONIZATION_OPERATORS
+
+    source = tmp_path / "records.json"
+    source.write_text('[{"measure": 1.5}, {"measure": 2.0}]')
+    operator = DATASET_HARMONIZATION_OPERATORS["dataset_harmonization"]
+    policy = operator.config_model.model_validate({
+        "target_schema": {"fields": [{"field": "value", "data_type": "integer", "definition": "Quantity"}]},
+        "mappings": [{"source": "measure", "target": "value", "scientific_basis": "Exact integer count",
+                      "transform": "type_conversion"}],
+    })
+    result = operator.execute(policy, {"dataset": source}, workspace=tmp_path, provider=None)
+    assert json.loads(result["dataset"]) == [{"value": 2}]
+    report = json.loads(result["report"])
+    assert [item["source_row"] for item in report["unresolved"]] == [1]
+
+
+@pytest.mark.parametrize("semantic_validation", [False, True])
+def test_validated_observations_flow_to_a_reviewed_parquet_workflow(tmp_path, semantic_validation):
+    from pyarrow import BufferReader, parquet
+
+    def extract(request):
+        if "observation" in request.context:
+            return {"supported": True, "outcome": "supported", "reasons": ["The source states 18 C."],
+                    "qualifiers_preserved": True, "misleading": False}
+        return {"observations": [{
+            "observation_id": "reading-1", "entity_id": "sensor-1", "entity_type": "sensor",
+            "entity_label": "Sensor 1", "attribute_id": "reading", "value_json": "18", "unit": "C",
+            "evidence_fragment_ids": [request.context["evidence_fragments"][0]["fragment_id"]],
+            "missing_reason": "", "conflict_group": "", "geographic_context_json": "{}",
+            "temporal_context_json": '{"reference_date":"2001-02-03"}',
+        }]}
+
+    base = package([step("publish", "parquet_export", {"dataset": binding("input", "observations")})],
+                   {"observations": "scientific_dataset"}, {"table": binding("publish", "dataset")})
+    pkg = ProjectPackage.model_validate({
+        **base.model_dump(), "required_capabilities": ["evidence_extraction", "scientific_validation", "parquet_export"],
+        "output_schema": {"type": "object", "properties": {"reading": {"type": "integer"}}},
+        "validation_policy": {"policy_id": "verify", "version": "1.0.0", "semantic_validation_required": semantic_validation},
+        "extensions": {**base.extensions, "observation_handoff": {
+            "version": "1.0", "datasets": {"observations": {"attributes": ["reading"]}},
+        }},
+    })
+    root = tmp_path / "research"
+    application = app(root, extract)
+    result = application.execute_local(pkg, TASK, (EvidenceInput(
+        source_uri="https://public.example/sensor", media_type="text/plain", content=b"Sensor 1 recorded 18 C.",
+    ),), run_id="composed", approval=PILOT, max_operations=2,
+        budget=ExecutionBudget(max_reasoning_calls=12, max_tool_calls=2))
+    assert result.workflow.workflow.budget.max_tool_calls == 2
+    assert result.workflow.workflow.budget.max_reasoning_calls == 12
+    assert result.workflow.state is WorkflowState.PARTIALLY_COMPLETED
+    application = app(root, extract)
+    run = application.resume("composed")
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert run.reasoning_calls == (2 if semantic_validation else 1)
+    detail = application.artifact_workflows.inspect("composed")
+    assert detail["deliverables"]["table"]["input_ids"] == [run.operations["artifact-inputs"].output["artifacts"]["observations"]]
+    with pytest.raises(ValueError, match="scientific artifact review"):
+        application.resume("composed", human_input={"artifact-review": {"accepted": True}})
+    with pytest.raises(ValueError, match="source observations"):
+        application.artifact_workflows.review("composed", decision=REVIEW)
+    observation_id = application.observations()[0].observation_id
+    application.review.accept(observation_id, reviewer_id="synthetic-reviewer", rationale="Checked fixture evidence.")
+    application.artifact_workflows.review("composed", decision=REVIEW)
+    data = parquet.read_table(BufferReader(application.artifact_workflows.export("composed", "table"))).to_pylist()
+    assert data[0]["value"] == 18
+    assert data[0]["observation_id"] == observation_id
+    assert data[0]["review_status"] == "draft"
+    assert json.loads(data[0]["evidence_json"])[0]["source_uri"] == "https://public.example/sensor"
+
+
+
+def test_failed_structural_readback_keeps_artifact_draft_inspectable(tmp_path):
+    pkg = package([
+        step("publish", "parquet_export", {"dataset": binding("input", "data")}),
+        step("verify", "artifact_readback", {"dataset": binding("publish", "dataset")}, {
+            "products": {"dataset": {"format": "parquet", "primary_key": ["id"], "expected_row_count": 2}},
+        }),
+    ], {"data": "scientific_dataset"}, {"table": binding("publish", "dataset")})
+    service = app(tmp_path).artifact_workflows
+    run = service.start(pkg, TASK, {"data": json_resource([{"id": "only-row"}])}, run_id="readback-blocked", approval=PILOT)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    report_id = run.operations["verify"].output["artifacts"]["report"]
+    assert any(item["artifact_id"] == report_id for item in service.inspect(run.run_id)["artifacts"])
+    with pytest.raises(ValueError, match="failed structural readback"):
+        service.review(run.run_id, decision=REVIEW)
+    with pytest.raises(ValueError, match="accepted"):
+        service.export(run.run_id, "table")
+    assert service.review(run.run_id, decision=REVIEW.model_copy(update={"accepted": False})).state is WorkflowState.COMPLETED

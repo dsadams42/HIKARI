@@ -296,14 +296,28 @@ def _aggregate_operator(
     dataset = read_dataset(inputs["dataset"], sheet_name=config.sheet_name)
     report = aggregate_dataset(dataset, config)
     encoded = _canonical(report.model_dump(mode="json")).encode("utf-8")
-    if len(encoded) > MAX_INPUT_BYTES:
-        raise ValueError("Aggregation lineage exceeds 8 MiB. Supply a bounded extract.")
-    return {"report": encoded}
+    records = [{
+        **{f"group.{field}": value for field, value in group.group.items()},
+        "status": group.status,
+        "value": group.value,
+        "exact_result": group.exact_result,
+        "unit": group.unit,
+        "quantity": config.measure.quantity,
+        "definition": config.measure.definition,
+        "operation": config.operation,
+        "source_sha256": dataset.metadata.source_sha256,
+        "included_record_numbers_json": _canonical(list(group.included_record_numbers)),
+    } for group in report.groups]
+    staged = _canonical(records).encode("utf-8")
+    if max(len(encoded), len(staged)) > MAX_INPUT_BYTES:
+        raise ValueError("Aggregation outputs exceed 8 MiB. Supply a bounded extract.")
+    return {"report": encoded, "dataset": staged}
 
 
 SCIENTIFIC_AGGREGATION_OPERATORS = MappingProxyType({
     "scientific_aggregation": OperatorDefinition(
         "scientific_aggregation", "1.0.0", ScientificAggregationConfig,
-        {"dataset": ("scientific_dataset",)}, {"report": "scientific_aggregation_report"}, _aggregate_operator,
+        {"dataset": ("scientific_dataset",)},
+        {"report": "scientific_aggregation_report", "dataset": "scientific_dataset"}, _aggregate_operator,
     ),
 })

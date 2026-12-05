@@ -227,10 +227,11 @@ def build_guided_workflow(
     elif learning_view is not None:
         (output / "training-exposure.json").write_text(learning_view.exposure.model_dump_json(indent=2) + "\n", encoding="utf-8")
     # Both upload halves identify the pair only after preflight and successful ingestion.
+    examples = collection.demonstrations if collection is not None else ()
     demonstrations = {
         (item.task_input.content_hash, item.task_output.content_hash): item.demonstration_id
-        for item in collection.demonstrations
-    } if collection is not None else {}
+        for item in examples if item.task_output is not None
+    }
     historical_uploads = {}
     for pair in pairs:
         canonical = demonstrations.get((pair.task_input.sha256, pair.task_output.sha256))
@@ -238,7 +239,7 @@ def build_guided_workflow(
             historical_uploads[pair.task_input.resource_id] = canonical
             historical_uploads[pair.task_output.resource_id] = canonical
     induction_sources = InductionSources(
-        demonstration_ids=frozenset(demonstrations.values()), historical_uploads=historical_uploads,
+        demonstration_ids=frozenset(item.demonstration_id for item in examples), historical_uploads=historical_uploads,
         context_artifact_ids=frozenset(item["artifact_id"] for item in supporting),
     )
     if collection is not None:

@@ -513,3 +513,27 @@ def test_runtime_visible_configuration_text_prevents_deduplication(tmp_path, mon
     first, second = [family["attempts"][0] for family in result["families"]]
     assert first["behavior_digest"] != second["behavior_digest"]
     assert result["active_elicitation"] == {"status": "no_typed_disagreement", "questions": []}
+
+
+def test_characterization_recognizes_every_named_product_format(tmp_path):
+    from hikari.demonstrations.ingestion import ingest_collection
+    from hikari.initialization.elicitation_models import ScientificTaskBrief
+    from hikari.initialization.hypothesis_generation import characterize_task
+
+    reviewed_case(tmp_path, premature_clearance=True, methods_require_collection=False)
+    brief = ScientificTaskBrief.model_validate_json((tmp_path / "candidate" / "scientific-task-brief.json").read_bytes())
+    corpus = tmp_path / "bundle"
+    example = corpus / "one"
+    example.mkdir(parents=True)
+    (example / "input.json").write_text("{}", encoding="utf-8")
+    (example / "table.csv").write_text("value\n1\n", encoding="utf-8")
+    (example / "report.md").write_text("Historical report.", encoding="utf-8")
+    (example / "products.json").write_text(json.dumps({"products": [
+        {"name": "table", "path": "table.csv", "kind": "table"},
+        {"name": "report", "path": "report.md", "kind": "report"},
+    ]}), encoding="utf-8")
+    collection = ingest_collection(corpus, tmp_path / "ingestion")
+
+    result = characterize_task(brief, collection)
+    assert result.output_formats == ("csv", "md")
+    assert len(result.example_ids) == 1

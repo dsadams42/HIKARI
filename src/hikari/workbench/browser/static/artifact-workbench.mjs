@@ -45,18 +45,88 @@ export function artifactWorkbench({base, api, scopeUrl, element, field, select, 
     }};
   }
 
+  function historicalEpisode(preview) {
+    const form = element("form", "", {className: "form"});
+    const folder = field("Episode folder", {type: "file", multiple: true, required: true,
+      help: "Choose one folder containing input.json, products.json, and the declared product files."});
+    folder.input.setAttribute("webkitdirectory", "");
+    form.append(folder.wrapper, begin("Inspect historical episode"));
+    submit(form, async () => {
+      const files = Array.from(folder.input.files);
+      const root = files[0].webkitRelativePath.split("/")[0];
+      const paths = files.map((file) => file.webkitRelativePath.slice(root.length + 1));
+      const upload = new FormData();
+      upload.append("metadata", JSON.stringify({paths}));
+      for (const file of files) upload.append("files", file, file.name);
+      await api(base + "/historical-episode", upload);
+      await load();
+    });
+    const section = panel("Historical episode", form);
+    if (!preview) return section;
+
+    section.append(element("p", `${preview.products.length} products · ${preview.record_count} nested records · ${label(preview.authority)} · ${label(preview.reference_semantics)} reference`));
+    for (const product of preview.products) {
+      const fields = product.columns.map(({name, type}) => `${name} · ${label(type)}`);
+      const details = [];
+      if (product.primary_key.length) details.push(element("p", "Primary key " + product.primary_key.join(", ")));
+      if (product.geometry_types.length) details.push(element("p", "Geometry " + product.geometry_types.join(", ")));
+      if (fields.length) details.push(list(fields));
+      section.append(disclosure(`${product.name} · ${label(product.kind)}`, ...details));
+    }
+    if (preview.relationships.length) {
+      section.append(disclosure("Declared relationships", list(preview.relationships.map((link) => {
+        const source = link.source_keys.length ? `${link.source} (${link.source_keys.join(", ")})` : link.source;
+        const target = link.target_keys.length ? `${link.target} (${link.target_keys.join(", ")})` : link.target;
+        return `${source} → ${target} · ${label(link.kind)}${link.cardinality ? " · " + label(link.cardinality) : ""}`;
+      }))));
+    }
+    if (!preview.can_include) {
+      section.append(element("p", "This episode can be inspected locally. Its profile is outside the formulation transfer limits."));
+    }
+    return section;
+  }
+
   function proposal(snapshot) {
     const form = element("form", "", {className: "form"});
     const objective = field("Scientific objective", {tag: "textarea", rows: 3, required: true, maxLength: 1600,
       help: "Describe the intended result using scientific concepts and input names. Supply the actual files when running the workflow."});
     const inputs = portEditor("Input", snapshot.input_types, 20);
+    const composition = snapshot.observation_candidate_available && check("Use this project's observation draft");
     const outputs = portEditor("Deliverable", snapshot.output_types, 24);
     const transfer = check("I authorize Codex to process this objective and the selected artifact types.");
-    form.append(objective.wrapper, inputs.group, outputs.group, transfer.wrapper, begin("Propose artifact workflow"));
+    const history = composition && snapshot.historical_episode?.can_include &&
+      check("I authorize Codex to use the inspected historical product schemas and declared relationships.");
+    form.append(objective.wrapper);
+    if (composition) {
+      composition.input.required = false;
+      composition.input.onchange = () => {
+        inputs.group.hidden = inputs.group.disabled = composition.input.checked;
+        if (history) {
+          history.wrapper.hidden = !composition.input.checked;
+          if (!composition.input.checked) history.input.checked = false;
+        }
+        transfer.wrapper.lastChild.textContent = composition.input.checked
+          ? "I authorize Codex to process this objective, the observation schema, and the selected artifact types."
+          : "I authorize Codex to process this objective and the selected artifact types.";
+      };
+      form.append(composition.wrapper);
+    }
+    form.append(inputs.group, outputs.group, transfer.wrapper);
+    if (history) {
+      history.input.required = false;
+      history.wrapper.hidden = true;
+      form.append(history.wrapper);
+    }
+    form.append(begin("Propose artifact workflow"));
     submit(form, async () => {
+      const composed = Boolean(composition && composition.input.checked);
       await api(base + "/propose", {
-        request_id: crypto.randomUUID(), objective: objective.input.value, inputs: inputs.values(), deliverables: outputs.values(),
-        authorized: transfer.input.checked,
+        request_id: crypto.randomUUID(), objective: objective.input.value,
+        inputs: composed ? {} : inputs.values(), deliverables: outputs.values(),
+        authorized: transfer.input.checked, compose_observations: composed,
+        ...(composed && history?.input.checked ? {
+          historical_episode_id: snapshot.historical_episode.id, historical_products_authorized: true,
+        } : {}),
       });
       await load();
     });
@@ -81,11 +151,19 @@ export function artifactWorkbench({base, api, scopeUrl, element, field, select, 
     const section = panel(active.pilot ? "Run bounded artifact pilot" : "Run approved artifact workflow",
       element("p", "Package " + active.package_version));
     if (active.requires_provider) {
-      section.append(element("p", "This workflow requires an authorized acquisition provider. This view can run workflows on supplied datasets only."));
+      section.append(element("p", "Run this workflow through its approved scientific evidence route with an authorized acquisition provider."));
       return section;
     }
     const form = element("form", "", {className: "form"});
-    const fields = Object.entries(active.workflow.inputs).map(([name, type]) => {
+    const composed = Boolean(active.observation_handoff);
+    const source = composed && field("Source evidence", {type: "file", accept: formats.join(","), multiple: true, required: true});
+    const parameters = composed && active.required_parameters.length && field("Task parameters (JSON)", {
+      tag: "textarea", rows: 3, required: true, maxLength: 16000,
+      help: "Required fields: " + active.required_parameters.join(", "),
+    });
+    if (source) form.append(source.wrapper);
+    if (parameters) form.append(parameters.wrapper);
+    const fields = (composed ? [] : Object.entries(active.workflow.inputs)).map(([name, type]) => {
       const accept = type === "geographic_dataset" ? ".geojson,.json" :
         ["scientific_dataset", "source_document"].includes(type) ? formats.join(",") :
           ["data_dictionary", "scientific_document"].includes(type) ? ".txt,.md" :
@@ -95,19 +173,70 @@ export function artifactWorkbench({base, api, scopeUrl, element, field, select, 
       form.append(input.wrapper);
       return [name, input.input];
     });
-    const transfer = active.requires_reasoning && check("I authorize sending bounded context from the supplied artifacts to Codex for the compiled assessment.");
+    const transfer = active.requires_reasoning && check(composed
+      ? "I authorize sending bounded excerpts of the supplied evidence to Codex for extraction and validation."
+      : "I authorize sending bounded context from the supplied artifacts to Codex for the compiled assessment.");
     if (transfer) form.append(transfer.wrapper);
-    form.append(begin("Run with supplied datasets"));
+    form.append(begin(composed ? "Run with supplied evidence" : "Run with supplied datasets"));
     submit(form, async () => {
       const data = new FormData();
       data.append("metadata", JSON.stringify({request_id: crypto.randomUUID(), digest: active.digest,
-        ...(transfer ? {reasoning_authorized: transfer.input.checked} : {})}));
-      for (const [name, input] of fields) data.append(name, input.files[0]);
+        ...(transfer ? {reasoning_authorized: transfer.input.checked} : {}),
+        ...(parameters ? {task_parameters: JSON.parse(parameters.input.value)} : {})}));
+      if (source) {
+        Array.from(source.input.files).forEach((file, index) => data.append(`source-${index + 1}`, file));
+      } else {
+        for (const [name, input] of fields) data.append(name, input.files[0]);
+      }
       const job = await api(base + "/runs", data);
       selectedRun = job.id;
       await load();
     });
     section.append(form);
+    return section;
+  }
+
+  function sourceReview(runId, transfer) {
+    const counts = Object.entries(transfer.row_counts).map(([name, count]) => `${label(name)} · ${count} rows`);
+    const excluded = Object.entries(transfer.omitted_by_disposition)
+      .map(([reason, count]) => `${label(reason)} · ${count}`);
+    const section = disclosure("Scientific observations and intermediate datasets", list([...counts, ...excluded]));
+    if (transfer.excluded_observations?.length) {
+      section.append(disclosure("Observations omitted from the datasets", code(transfer.excluded_observations)));
+    }
+    const reviewIds = transfer.required_review_observation_ids || transfer.observation_ids;
+    if (!reviewIds.length) return section;
+    const picker = select("Source observation", [
+      ["", "Select an observation"], ...reviewIds.map((id) => [id, id]),
+    ]);
+    const record = element("div", "", {className: "stack", ariaLive: "polite"});
+    const route = base.replace(/\/artifacts$/, "") + "/runs/" + encodeURIComponent(runId) + "/observations/";
+    picker.input.onchange = async () => {
+      const id = picker.input.value;
+      record.replaceChildren();
+      if (!id) return;
+      const url = route + encodeURIComponent(id);
+      const render = (detail) => {
+        if (picker.input.value !== id) return;
+        const {observation, status, evidence, validation, lineage} = detail;
+        record.replaceChildren(element("p", `${label(observation.attribute_id)} · ${label(status)}`),
+          code({value: observation.value, unit: observation.unit}),
+          disclosure("Evidence, validation, and lineage", code({evidence, validation, lineage})));
+        if (!["draft", "deferred"].includes(status)) return;
+        const form = element("form", "", {className: "form"});
+        const actor = field("Reviewer", {required: true, maxLength: 100});
+        const rationale = field("Source review rationale", {tag: "textarea", rows: 2, required: true, maxLength: 2000});
+        const decision = select("Source review decision", [["accept", "Accept observation"], ["reject", "Reject observation"]]);
+        form.append(actor.wrapper, rationale.wrapper, decision.wrapper, begin("Record source review"));
+        submit(form, async () => render(await api(url, {
+          actor: actor.input.value, rationale: rationale.input.value, action: decision.input.value,
+        })));
+        record.append(form);
+      };
+      try { render(await api(url)); }
+      catch (error) { if (picker.input.value === id) record.replaceChildren(element("p", error.message)); }
+    };
+    section.append(picker.wrapper, record);
     return section;
   }
 
@@ -117,6 +246,7 @@ export function artifactWorkbench({base, api, scopeUrl, element, field, select, 
     const section = panel("Artifact run", element("p", label(run.state)),
       disclosure("Operation states", list(run.workflow.operations.map((operation) =>
         `${label(operation.operation_id)} · ${label(run.operations[operation.operation_id].state)}`))));
+    if (details.observation_materialization) section.append(sourceReview(runId, details.observation_materialization));
     const outputs = details.artifacts.filter((artifact) => artifact.producing_operation);
     if (outputs.length) section.append(element("h3", "Generated artifacts"));
     for (const artifact of outputs) {
@@ -177,12 +307,18 @@ export function artifactWorkbench({base, api, scopeUrl, element, field, select, 
         sections.push(panel("Unresolved requirements", list(latestProposal.result.unresolved)));
       }
       if (snapshot.jobs[0]?.error) sections.push(panel("Operation needs attention", element("p", snapshot.jobs[0].error)));
-      if (!current) sections.push(panel("Plan an artifact workflow", proposal(snapshot)));
+      if (!current) {
+        sections.push(historicalEpisode(snapshot.historical_episode));
+        sections.push(panel("Plan an artifact workflow", proposal(snapshot)));
+      }
       if (snapshot.draft) {
         const draft = snapshot.draft;
         const diagram = compiledWorkflowDiagram({operations: draft.operations, evidence_mode: "local"});
         const review = panel("Compiled artifact workflow", element("p", draft.objective));
         if (diagram) review.append(diagram);
+        if (draft.observation_handoff) {
+          review.append(disclosure("Observation dataset views", code(draft.observation_handoff.datasets)));
+        }
         review.append(disclosure("Bindings and scientific configuration", code(draft.workflow)));
         if (draft.blocking.length) review.append(list(draft.blocking));
         if ((draft.digest !== snapshot.active?.digest || snapshot.active?.pilot) && !current && !draft.blocking.length) {

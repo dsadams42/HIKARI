@@ -28,8 +28,10 @@ from hikari.core.redaction import is_sensitive_key
 from hikari.core.redaction import redact_text as _redact_text
 from hikari.demonstrations.coverage import SCOPE_KEY, DemonstrationScope, categorical_fields, scope_from_examples
 from hikari.demonstrations.models import DatasetPartition, DemonstrationCollection
+from hikari.demonstrations.products import PRODUCT_PROJECTION_SHA256, episode_product_context, safe_product_input
 from hikari.demonstrations.profiling import JsonProfile, TableProfile, compare_json_profiles, profile_json
-from hikari.projects.loader import package_digest
+from hikari.demonstrations.supervision import SupervisionAuthority, SupervisionEligibility
+from hikari.projects.loader import package_content_digest, package_digest
 from hikari.projects.output_design import OUTPUT_DESIGN_KEY, OutputDesign
 from hikari.projects.models import CapabilityGap, ConditionalRequirement, KnowledgeRule, KnowledgeStatus, LanguagePolicy, ProjectPackage, TaskVariable, UnresolvedKnowledge
 from hikari.multilingual.models import LanguageTag
@@ -315,8 +317,13 @@ def _json_type(column_type: str) -> dict[str, Any]:
 
 
 def _output_schema(collection: DemonstrationCollection) -> dict[str, Any]:
-    profiles = [TableProfile.model_validate(item.task_output.profile) for item in collection.demonstrations if item.task_output.profile]
+    profiles = [
+        TableProfile.model_validate(item.task_output.profile) for item in collection.demonstrations
+        if item.task_output is not None and item.task_output.profile
+    ]
     if not profiles:
+        if any(item.products for item in collection.demonstrations):
+            raise AdaptationError("Multi-product history requires a confirmed observation output design for this adapter.")
         raise AdaptationError("demonstrations require deterministic output profiles")
     occurrences: dict[str, int] = {}
     missing: dict[str, int] = {}
@@ -358,31 +365,41 @@ def _project_historical_output(table: dict[str, Any], design: OutputDesign) -> d
 def _context(collection: DemonstrationCollection, output_design: OutputDesign | None = None) -> dict[str, Any]:
     demonstrations: list[dict[str, Any]] = []
     json_profiles: list[JsonProfile] = []
+    if collection.partition is not DatasetPartition.ADAPTATION or any(
+        item.partition is not DatasetPartition.ADAPTATION for item in collection.demonstrations
+    ):
+        raise AdaptationError("Demonstration context requires the adaptation partition.")
     verified_only = collection.metadata.get("isolated_supervision") is True
     for item in collection.demonstrations:
-        input_profile = _safe_input_profile(item.task_input.parsed)
-        table = TableProfile.model_validate(item.task_output.profile)
+        parsed = safe_product_input(item.task_input.parsed) if item.products else item.task_input.parsed
+        input_profile = _safe_input_profile(parsed)
         field_names = _historical_field_names(output_design) if output_design else None
-        if verified_only:
-            field_names = {column.name: (field_names or {}).get(column.name, column.name) for column in table.columns
-                           if field_names is None or column.name in field_names}
-        safe_table = _safe_table_profile(table)
-        if output_design:
-            safe_table = _project_historical_output(safe_table, output_design)
         authority = item.training_product_authority
+        historical_context: dict[str, Any]
+        if item.task_output is not None:
+            table = TableProfile.model_validate(item.task_output.profile)
+            if verified_only:
+                field_names = {column.name: (field_names or {}).get(column.name, column.name) for column in table.columns
+                               if field_names is None or column.name in field_names}
+            safe_table = _safe_table_profile(table)
+            if output_design:
+                safe_table = _project_historical_output(safe_table, output_design)
+            historical_context = {
+                "output_profile": {key: value for key, value in safe_table.items() if key != "representative_records"},
+                "representative_output_records": safe_table["representative_records"],
+            }
+        else:
+            historical_context = episode_product_context(item)
+            authority = authority or SupervisionAuthority.HISTORICAL_DRAFT
         json_profiles.append(input_profile)
         demonstrations.append({
             "demonstration_id": item.demonstration_id,
-            "input": _redact(item.task_input.parsed),
+            "input": _redact(parsed),
             "input_profile": input_profile.model_dump(mode="json"),
-            "output_profile": {
-                key: value
-                for key, value in safe_table.items()
-                if key != "representative_records"
-            },
-            "representative_output_records": safe_table["representative_records"],
+            **historical_context,
             **({"historical_product_supervision": {
                 "authority": authority.value, "eligibility": authority.eligibility.value,
+                **({"reference_semantics": item.metadata.get("reference_semantics", "partial")} if item.products else {}),
             }} if authority is not None else {}),
             "optional_evidence_artifact_ids": list(item.evidence_artifact_ids),
             "historical_source_evidence": (
@@ -437,6 +454,18 @@ class SinglePassAdapter:
             raise AdaptationError(
                 "all demonstration partitions must be adaptation before project learning"
             )
+        for item in collection.demonstrations:
+            if item.products and (
+                item.training_product_authority is None
+                or item.training_product_authority.eligibility in {
+                    SupervisionEligibility.EVALUATION_ONLY, SupervisionEligibility.CONTRAST_ONLY,
+                }
+                or item.metadata.get(PRODUCT_PROJECTION_SHA256) != package_content_digest(episode_product_context(item))
+            ):
+                raise AdaptationError(
+                    "Named historical products require a reviewed episode selection before reasoning. "
+                    "Use the Historical episode panel in Artifacts for a composed proposal."
+                )
         if induction_sources is None:
             induction_sources = InductionSources(
                 demonstration_ids=frozenset(item.demonstration_id for item in collection.demonstrations),
@@ -503,6 +532,17 @@ class SinglePassAdapter:
             ),
             budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0, timeout_seconds=120),
         )
+        if output_directory is not None and any(item.products for item in collection.demonstrations):
+            _write_json(output_directory / "historical-product-exposure.json", {
+                "request_id": request.request_id,
+                "demonstrations": [
+                    {name: demo[name] for name in (
+                        "demonstration_id", "products", "product_relationships", "historical_product_supervision",
+                        "omitted_product_relationship_count",
+                    ) if name in demo}
+                    for demo in request.context["demonstrations"] if "products" in demo
+                ],
+            })
         result = self.backend.reason(request)
         if result.status is not ReasoningStatus.SUCCEEDED or result.structured_output is None:
             if output_directory is not None:

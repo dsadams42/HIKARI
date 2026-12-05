@@ -1,4 +1,4 @@
-"""Automatic paired-folder ingestion without a user-authored manifest."""
+"""Ingest paired historical tasks and explicitly grouped scientific products."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,8 @@ from hikari.demonstrations.models import (
     TaskInputArtifact,
     TaskOutputArtifact,
 )
+from hikari.demonstrations.product_intake import PreparedProduct, load_product_bundle
+from hikari.demonstrations.products import PRODUCT_BUNDLE_FILENAME, ProductBundleDeclaration, ProductRelationship
 from hikari.demonstrations.profiling import (
     JsonProfile,
     TableProfile,
@@ -34,6 +37,7 @@ from hikari.demonstrations.sources import (
     source_snapshot_path,
 )
 from hikari.demonstrations.tabular_products import PRODUCT_FILENAMES, profile_structured_product
+from hikari.evaluation.isolation import _is_link_or_reparse
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.store import ArtifactStore
 
@@ -132,26 +136,61 @@ def _put_file(store: ArtifactStore, path: Path, artifact_type: ArtifactType, con
     )
 
 
+def _require_local(path: Path, root: Path) -> None:
+    if _is_link_or_reparse(path):
+        raise ValueError(f"A training episode input contains a symbolic link or junction: {path.relative_to(root)}")
+
+
+def _check_optional_evidence_paths(folder: Path, root: Path) -> None:
+    for name in ("evidence", "reviews"):
+        directory = folder / name
+        _require_local(directory, root)
+        for member in directory.rglob("*"):
+            _require_local(member, root)
+
+
 def _check_episode_paths(root: Path, *, include_optional_evidence: bool) -> None:
     """Reject links in the declared training inputs before any content is read."""
-    from hikari.evaluation.isolation import _is_link_or_reparse
-
-    def require_local(path: Path) -> None:
-        if _is_link_or_reparse(path):
-            raise ValueError(f"A training episode input contains a symbolic link or junction: {path.relative_to(root)}")
-
     for path in root.iterdir():
-        require_local(path)
+        _require_local(path, root)
         if not path.is_dir():
             continue
-        for name in ("input.json", *PRODUCT_FILENAMES):
-            require_local(path / name)
+        for name in ("input.json", PRODUCT_BUNDLE_FILENAME, *PRODUCT_FILENAMES):
+            _require_local(path / name, root)
         if include_optional_evidence:
-            for name in ("evidence", "reviews"):
-                folder = path / name
-                require_local(folder)
-                for member in folder.rglob("*"):
-                    require_local(member)
+            _check_optional_evidence_paths(path, root)
+
+
+def _missing_pair_file(folder: Path, required: Path) -> IngestionIssue:
+    return IngestionIssue(
+        code="missing_pair_file", severity=IssueSeverity.ERROR, path=str(folder),
+        message=f"missing required {required.name} in {folder}",
+    )
+
+
+@dataclass(frozen=True)
+class _Candidate:
+    folder: Path
+    task_content: bytes
+    task: dict[str, Any]
+    task_profile: JsonProfile
+    source_packet: HistoricalSourcePacket | None
+    legacy_output: tuple[Path, bytes, TableProfile] | None = None
+    bundle: tuple[PreparedProduct, ...] = ()
+    declaration: ProductBundleDeclaration | None = None
+
+    @property
+    def relationships(self) -> tuple[ProductRelationship, ...]:
+        return tuple(sorted(self.declaration.relationships, key=lambda link: link.model_dump_json())) if self.declaration else ()
+
+    def product_fingerprint(self) -> str:
+        if self.legacy_output is not None:
+            return _digest(self.legacy_output[1])
+        return _digest(json.dumps({
+            "products": [(item.declaration.name, item.declaration.kind, item.file_format, _digest(item.content),
+                          item.declaration.primary_key, sorted(item.declaration.sensitive_fields)) for item in self.bundle],
+            "relationships": [link.model_dump(mode="json") for link in self.relationships],
+        }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode())
 
 
 def ingest_collection(
@@ -163,7 +202,7 @@ def ingest_collection(
     include_optional_evidence: bool = True,
     strict_paths: bool = False,
 ) -> DemonstrationCollection:
-    """Discover paired folders, preserve originals, and generate a manifest."""
+    """Discover legacy pairs and named product bundles, and preserve their originals."""
 
     if strict_paths and root.is_symlink():
         raise ValueError("The declared training episode root is a symbolic link.")
@@ -173,80 +212,67 @@ def ingest_collection(
     project_id = project_id or _default_project_id(root.name)
     store_root.mkdir(parents=True, exist_ok=True)
     issues: list[IngestionIssue] = []
-    candidates: list[
-        tuple[
-            Path,
-            Path,
-            bytes,
-            dict[str, Any],
-            JsonProfile,
-            bytes,
-            TableProfile,
-            HistoricalSourcePacket | None,
-        ]
-    ] = []
+    candidates: list[_Candidate] = []
 
     for folder in sorted(path for path in root.iterdir() if path.is_dir()):
         input_path = folder / "input.json"
-        products = [folder / name for name in PRODUCT_FILENAMES if (folder / name).is_file()]
-        output_path = products[0] if products else folder / "output.csv"
-        json_candidates = set(folder.glob("*.json")) - {folder / "output.json"}
-        if len(products) > 1 or len(json_candidates) > 1 or any(
-            len(list(folder.glob(pattern))) > 1 for pattern in ("*.csv", "*.parquet")
-        ):
-            issues.append(
-                IngestionIssue(
-                    code="multiple_pair_candidates",
-                    severity=IssueSeverity.ERROR,
-                    path=str(folder),
-                    message=(
-                        "pair folder must contain exactly one root JSON input and "
-                        f"one named root CSV, JSON or Parquet output: {folder}"
-                    ),
-                )
-            )
-        for required in (input_path, output_path):
-            if not required.is_file():
-                issues.append(
-                    IngestionIssue(
-                        code="missing_pair_file",
-                        severity=IssueSeverity.ERROR,
-                        path=str(folder),
-                        message=f"missing required {required.name} in {folder}",
-                    )
-                )
-        if not input_path.is_file() or not output_path.is_file():
+        manifest_path = folder / PRODUCT_BUNDLE_FILENAME
+        bundled = manifest_path.exists() or manifest_path.is_symlink()
+        decl = None
+        bundle = ()
+        legacy_output = None
+        if bundled:
+            try:
+                # Validate both boundaries before reading task or product content.
+                _require_local(folder, root)
+                _require_local(input_path, root)
+                if include_optional_evidence and not strict_paths:
+                    _check_optional_evidence_paths(folder, root)
+                decl, bundle = load_product_bundle(folder, validate_historical_output)
+            except (ValueError, OSError, RecursionError, OverflowError, csv.Error) as exc:
+                issues.extend(_material_error("invalid_product_bundle", manifest_path, str(exc)).issues)
+                continue
+        else:
+            products = [folder / name for name in PRODUCT_FILENAMES if (folder / name).is_file()]
+            output_path = products[0] if products else folder / "output.csv"
+            json_candidates = set(folder.glob("*.json")) - {folder / "output.json"}
+            if len(products) > 1 or len(json_candidates) > 1 or any(
+                len(list(folder.glob(pattern))) > 1 for pattern in ("*.csv", "*.parquet")
+            ):
+                issues.append(IngestionIssue(
+                    code="multiple_pair_candidates", severity=IssueSeverity.ERROR, path=str(folder),
+                    message=("pair folder must contain exactly one root JSON input and "
+                             f"one named root CSV, JSON or Parquet output: {folder}"),
+                ))
+            if not output_path.is_file():
+                issues.append(_missing_pair_file(folder, output_path))
+            else:
+                output_bytes = output_path.read_bytes()
+                try:
+                    legacy_output = (output_path, output_bytes, validate_historical_output(output_path, output_bytes))
+                except DemonstrationIngestionError as exc:
+                    issues.extend(exc.issues)
+        if not input_path.is_file():
+            issues.append(_missing_pair_file(folder, input_path))
             continue
         input_bytes = input_path.read_bytes()
-        output_bytes = output_path.read_bytes()
-        parsed_input = None
-        output_profile = None
-        source_packet: HistoricalSourcePacket | None = None
-        source_packet_valid = True
         try:
-            parsed_input = validate_historical_input(input_path, input_bytes)
+            parsed_input, input_profile = validate_historical_input(input_path, input_bytes)
         except DemonstrationIngestionError as exc:
             issues.extend(exc.issues)
-        try:
-            output_profile = validate_historical_output(output_path, output_bytes)
-        except DemonstrationIngestionError as exc:
-            issues.extend(exc.issues)
+            continue
         try:
             source_packet = load_source_packet(folder) if include_optional_evidence else None
         except ValueError as exc:
-            source_packet_valid = False
-            issues.append(
-                IngestionIssue(
-                    code="invalid_source_packet",
-                    severity=IssueSeverity.ERROR,
-                    path=str(folder / "evidence"),
-                    message=str(exc),
-                )
-            )
-        if parsed_input is not None and output_profile is not None and source_packet_valid:
-            candidates.append(
-                (folder, output_path, input_bytes, *parsed_input, output_bytes, output_profile, source_packet)
-            )
+            issues.append(IngestionIssue(
+                code="invalid_source_packet", severity=IssueSeverity.ERROR,
+                path=str(folder / "evidence"), message=str(exc),
+            ))
+            continue
+        if legacy_output is not None or bundle:
+            candidates.append(_Candidate(
+                folder, input_bytes, parsed_input, input_profile, source_packet, legacy_output, bundle, decl,
+            ))
 
     fatal = [issue for issue in issues if issue.severity is IssueSeverity.ERROR]
     if fatal:
@@ -266,18 +292,11 @@ def ingest_collection(
     store = ArtifactStore(store_root / "artifacts")
     demonstrations: list[ProjectDemonstration] = []
     pair_keys: dict[str, str] = {}
-    for (
-        folder,
-        output_path,
-        input_bytes,
-        parsed_input,
-        input_profile,
-        output_bytes,
-        output_profile,
-        source_packet,
-    ) in candidates:
-        input_hash = _digest(input_bytes)
-        output_hash = _digest(output_bytes)
+    for candidate in candidates:
+        folder = candidate.folder
+        source_packet = candidate.source_packet
+        input_hash = _digest(candidate.task_content)
+        output_hash = candidate.product_fingerprint()
         pair_key = f"{input_hash}:{output_hash}"
         if pair_key in pair_keys:
             issues.append(
@@ -294,8 +313,17 @@ def ingest_collection(
             continue
         pair_keys[pair_key] = folder.name
         input_path = folder / "input.json"
-        input_artifact = _put_file(store, input_path, ArtifactType.DOCUMENT, input_bytes)
-        output_artifact = _put_file(store, output_path, ArtifactType.DATASET, output_bytes)
+        input_artifact = _put_file(store, input_path, ArtifactType.DOCUMENT, candidate.task_content)
+        output = None
+        if candidate.legacy_output is not None:
+            output_path, output_bytes, output_profile = candidate.legacy_output
+            output_artifact = _put_file(store, output_path, ArtifactType.DATASET, output_bytes)
+            output = TaskOutputArtifact(
+                artifact_id=output_artifact.artifact_id, original_name=output_path.name,
+                file_format=output_path.suffix[1:], content_hash=output_hash,
+                profile=output_profile.model_dump(mode="json"),
+            )
+        products = tuple(product.archive(store) for product in candidate.bundle)
         if source_packet is not None:
             archived_sources = []
             for source in source_packet.sources:
@@ -340,6 +368,8 @@ def ingest_collection(
         )
         readiness = load_evidence_readiness(folder, source_packet) if include_optional_evidence else None
         metadata: dict[str, Any] = {"source_folder": folder.name}
+        if products:
+            metadata["product_bundle_sha256"] = output_hash
         if readiness is not None:
             metadata["historical_evidence_readiness"] = readiness.model_dump(
                 mode="json"
@@ -353,17 +383,13 @@ def ingest_collection(
                     original_name=input_path.name,
                     file_format="json",
                     content_hash=input_hash,
-                    original_content=input_bytes.decode("utf-8-sig"),
-                    parsed=parsed_input,
-                    profile=input_profile.model_dump(mode="json"),
+                    original_content=candidate.task_content.decode("utf-8-sig"),
+                    parsed=candidate.task,
+                    profile=candidate.task_profile.model_dump(mode="json"),
                 ),
-                task_output=TaskOutputArtifact(
-                    artifact_id=output_artifact.artifact_id,
-                    original_name=output_path.name,
-                    file_format=output_path.suffix[1:],
-                    content_hash=output_hash,
-                    profile=output_profile.model_dump(mode="json"),
-                ),
+                task_output=output,
+                products=products,
+                relationships=candidate.relationships,
                 evidence_artifact_ids=evidence_ids,
                 review_artifact_ids=review_ids,
                 source_packet=source_packet,

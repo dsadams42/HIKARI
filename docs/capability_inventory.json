@@ -3,6 +3,304 @@
     {
       "artifact_contract": {
         "configuration_schema": {
+          "$defs": {
+            "ProductContract": {
+              "additionalProperties": false,
+              "properties": {
+                "allow_extra_fields": {
+                  "default": true,
+                  "title": "Allow Extra Fields",
+                  "type": "boolean"
+                },
+                "crs": {
+                  "anyOf": [
+                    {
+                      "const": "OGC:CRS84",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Crs"
+                },
+                "expected_row_count": {
+                  "anyOf": [
+                    {
+                      "maximum": 100000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Expected Row Count"
+                },
+                "expected_sha256": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Expected Sha256"
+                },
+                "fields": {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/ProductFieldContract"
+                  },
+                  "maxProperties": 256,
+                  "propertyNames": {
+                    "maxLength": 128,
+                    "minLength": 1
+                  },
+                  "title": "Fields",
+                  "type": "object"
+                },
+                "format": {
+                  "enum": [
+                    "parquet",
+                    "geoparquet"
+                  ],
+                  "title": "Format",
+                  "type": "string"
+                },
+                "primary_key": {
+                  "items": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 16,
+                  "minItems": 1,
+                  "title": "Primary Key",
+                  "type": "array"
+                },
+                "relations": {
+                  "maxProperties": 16,
+                  "patternProperties": {
+                    "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$": {
+                      "$ref": "#/$defs/RelationContract"
+                    }
+                  },
+                  "propertyNames": {
+                    "maxLength": 64
+                  },
+                  "title": "Relations",
+                  "type": "object"
+                },
+                "value_checks": {
+                  "default": [],
+                  "items": {
+                    "$ref": "#/$defs/ValueCheck"
+                  },
+                  "maxItems": 20,
+                  "title": "Value Checks",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "format",
+                "primary_key"
+              ],
+              "title": "ProductContract",
+              "type": "object"
+            },
+            "ProductFieldContract": {
+              "additionalProperties": false,
+              "properties": {
+                "nullable": {
+                  "default": true,
+                  "title": "Nullable",
+                  "type": "boolean"
+                },
+                "type": {
+                  "description": "Arrow field type, such as string, int64 or bool.",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "title": "Type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "title": "ProductFieldContract",
+              "type": "object"
+            },
+            "RelationContract": {
+              "additionalProperties": false,
+              "properties": {
+                "cardinality": {
+                  "default": "many_to_one",
+                  "enum": [
+                    "many_to_one",
+                    "one_to_one"
+                  ],
+                  "title": "Cardinality",
+                  "type": "string"
+                },
+                "fields": {
+                  "items": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 16,
+                  "minItems": 1,
+                  "title": "Fields",
+                  "type": "array"
+                },
+                "nullable": {
+                  "default": false,
+                  "title": "Nullable",
+                  "type": "boolean"
+                },
+                "target": {
+                  "maxLength": 64,
+                  "pattern": "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$",
+                  "title": "Target",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "fields",
+                "target"
+              ],
+              "title": "RelationContract",
+              "type": "object"
+            },
+            "ValueCheck": {
+              "additionalProperties": false,
+              "properties": {
+                "row": {
+                  "description": "One-based physical row number.",
+                  "maximum": 100000,
+                  "minimum": 1,
+                  "title": "Row",
+                  "type": "integer"
+                },
+                "values": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxProperties": 16,
+                  "minProperties": 1,
+                  "propertyNames": {
+                    "maxLength": 128,
+                    "minLength": 1
+                  },
+                  "title": "Values",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "row",
+                "values"
+              ],
+              "title": "ValueCheck",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "products": {
+              "maxProperties": 8,
+              "minProperties": 1,
+              "patternProperties": {
+                "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$": {
+                  "$ref": "#/$defs/ProductContract"
+                }
+              },
+              "propertyNames": {
+                "maxLength": 64
+              },
+              "title": "Products",
+              "type": "object"
+            }
+          },
+          "required": [
+            "products"
+          ],
+          "title": "ArtifactReadbackPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "dataset": [
+            "parquet_table",
+            "geoparquet_dataset"
+          ],
+          "related_dataset": [
+            "parquet_table",
+            "geoparquet_dataset"
+          ]
+        },
+        "optional_inputs": [
+          "related_dataset"
+        ],
+        "outputs": {
+          "report": "artifact_readback_report"
+        }
+      },
+      "capability_family": "compositional_scientific_products",
+      "capability_id": "artifact_readback",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "V",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Structural verification of one or two WKB GeoParquet or Parquet products. Scientific approval is separate."
+      ],
+      "purpose": "Inspect related Parquet and GeoParquet products against a declared structural contract",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "check primary keys and declared cross-product relationships"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Read related Parquet and GeoParquet graph outputs and reported matched and unresolved links.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_constructed_geography_and_tabular_products_can_be_read_back"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
           "additionalProperties": false,
           "description": "Explicit release identities, output field mappings, and overlap thresholds.",
           "properties": {
@@ -575,7 +873,8 @@
                     "string",
                     "integer",
                     "number",
-                    "boolean"
+                    "boolean",
+                    "date"
                   ],
                   "title": "Data Type",
                   "type": "string"
@@ -591,6 +890,18 @@
                   "minLength": 1,
                   "title": "Field",
                   "type": "string"
+                },
+                "nullable": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Nullable"
                 },
                 "required": {
                   "default": true,
@@ -623,6 +934,29 @@
             "ScientificSchema": {
               "additionalProperties": false,
               "properties": {
+                "date_intervals": {
+                  "default": [],
+                  "items": {
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "maxLength": 120,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "maxLength": 120,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "maxItems": 16,
+                  "title": "Date Intervals",
+                  "type": "array"
+                },
                 "fields": {
                   "items": {
                     "$ref": "#/$defs/ScientificField"
@@ -630,6 +964,17 @@
                   "maxItems": 80,
                   "minItems": 1,
                   "title": "Fields",
+                  "type": "array"
+                },
+                "primary_key": {
+                  "default": [],
+                  "items": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 16,
+                  "title": "Primary Key",
                   "type": "array"
                 }
               },
@@ -650,6 +995,31 @@
               "minItems": 1,
               "title": "Mappings",
               "type": "array"
+            },
+            "row_filter": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "maxProperties": 16,
+              "propertyNames": {
+                "maxLength": 120,
+                "minLength": 1
+              },
+              "title": "Row Filter",
+              "type": "object"
             },
             "target_schema": {
               "$ref": "#/$defs/ScientificSchema"
@@ -683,7 +1053,7 @@
       "integration_status": "artifact_graph",
       "limitations": [
         "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
-        "Approved tabular policy required. No direct promotion or CRS rewrite."
+        "Explicit tabular policy required. Filter predicates are typed scalar equalities."
       ],
       "purpose": "Apply explicit transformations to produce a staged dataset",
       "requires_provider": false,
@@ -1672,8 +2042,176 @@
       "artifact_contract": {
         "configuration_schema": {
           "additionalProperties": false,
+          "properties": {
+            "allow_null_geometry": {
+              "default": false,
+              "title": "Allow Null Geometry",
+              "type": "boolean"
+            },
+            "crs": {
+              "const": "OGC:CRS84",
+              "title": "Crs",
+              "type": "string"
+            },
+            "feature_id_field": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Feature Id Field"
+            },
+            "geometry_encoding": {
+              "default": "wkt",
+              "enum": [
+                "wkt",
+                "geojson"
+              ],
+              "title": "Geometry Encoding",
+              "type": "string"
+            },
+            "geometry_field": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Geometry Field"
+            },
+            "geometry_types": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "Point",
+                  "MultiPoint",
+                  "LineString",
+                  "MultiLineString",
+                  "Polygon",
+                  "MultiPolygon",
+                  "GeometryCollection"
+                ],
+                "type": "string"
+              },
+              "maxItems": 7,
+              "title": "Geometry Types",
+              "type": "array"
+            },
+            "latitude_field": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Latitude Field"
+            },
+            "longitude_field": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Longitude Field"
+            }
+          },
+          "required": [
+            "crs"
+          ],
+          "title": "GeographicConstructionPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "dataset": [
+            "scientific_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "dataset": "geographic_dataset",
+          "report": "geographic_construction_report"
+        }
+      },
+      "capability_family": "compositional_scientific_products",
+      "capability_id": "geographic_dataset_construction",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "V",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Bounded two-dimensional CRS84 only. Explicit source fields and any feature identifier required."
+      ],
+      "purpose": "Construct reviewable CRS84 vector features from explicitly declared tabular fields",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "construct geometry from coordinates, WKT, or GeoJSON"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Constructed CRS84 features from coordinates and WKT while preserving string IDs.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_constructed_geography_and_tabular_products_can_be_read_back"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
           "description": "Serialize without modifying scientific values or deriving relationships.",
-          "properties": {},
+          "properties": {
+            "field_types": {
+              "additionalProperties": {
+                "enum": [
+                  "string",
+                  "integer",
+                  "number",
+                  "boolean"
+                ],
+                "type": "string"
+              },
+              "maxProperties": 128,
+              "propertyNames": {
+                "maxLength": 128,
+                "minLength": 1
+              },
+              "title": "Field Types",
+              "type": "object"
+            }
+          },
           "title": "ParquetExportPolicy",
           "type": "object"
         },
@@ -2105,7 +2643,26 @@
         "configuration_schema": {
           "additionalProperties": false,
           "description": "Serialize without modifying scientific values or deriving relationships.",
-          "properties": {},
+          "properties": {
+            "field_types": {
+              "additionalProperties": {
+                "enum": [
+                  "string",
+                  "integer",
+                  "number",
+                  "boolean"
+                ],
+                "type": "string"
+              },
+              "maxProperties": 128,
+              "propertyNames": {
+                "maxLength": 128,
+                "minLength": 1
+              },
+              "title": "Field Types",
+              "type": "object"
+            }
+          },
           "title": "ParquetExportPolicy",
           "type": "object"
         },
@@ -2636,6 +3193,7 @@
         },
         "optional_inputs": [],
         "outputs": {
+          "dataset": "scientific_dataset",
           "report": "scientific_aggregation_report"
         }
       },
@@ -2664,7 +3222,7 @@
       "verification_evidence": [
         {
           "level": "deterministic_integration",
-          "observation": "Executed an approved mean and abstained for incomplete evidence.",
+          "observation": "Published a mean and an abstention as a composable dataset with exact values and operands.",
           "reference": "tests/integration/test_artifact_workflows.py::test_release_comparison_and_fitness_on_a_bounded_profile"
         }
       ],

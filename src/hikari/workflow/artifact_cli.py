@@ -17,7 +17,7 @@ from hikari.application.artifact_runs import ARTIFACT_MEDIA_SUFFIX
 from hikari.application.services import ResearchApplication
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.mock import MockReasoningBackend
-from hikari.compiler.artifact_composition import ARTIFACT_EXTENSION
+from hikari.compiler.artifact_composition import ARTIFACT_EXTENSION, OBSERVATION_HANDOFF
 from hikari.compiler.compiler import ProjectExecutionCompiler
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
@@ -51,6 +51,8 @@ def add_artifact_commands(parser: argparse.ArgumentParser) -> None:
         command.add_argument("--package", required=True, type=Path)
         command.add_argument("--task", required=True, type=Path)
         command.add_argument("--pilot", action="store_true", help="use bounded pilot approval")
+        command.add_argument("--fixed-evidence", action="store_true",
+                             help="preview a composed scientific workflow against explicitly supplied frozen evidence")
     approve.add_argument("--workspace", required=True, type=Path)
     approve.add_argument("--graph-digest", required=True)
     approve.add_argument("--actor", required=True)
@@ -188,13 +190,21 @@ def _review_package(args: argparse.Namespace) -> dict[str, Any]:
     task = ScientificTask.model_validate_json(content)
     compiler = ProjectExecutionCompiler(default_capability_registry())
     approval = ExecutionApproval.EXPERIMENTAL if args.pilot else ExecutionApproval.APPROVED
-    result = compiler.compile(package, task, approval=approval)
+    composed = OBSERVATION_HANDOFF in package.extensions
+    if args.fixed_evidence and not composed:
+        raise ValueError("Frozen source evidence applies to composed observation workflows.")
+    evidence_stages = ("information_acquisition", "document_parsing") if composed else ()
+    if args.fixed_evidence:
+        evidence_stages = ("information_discovery", *evidence_stages)
+    result = compiler.compile(package, task, approval=approval, externally_satisfied_capabilities=evidence_stages)
     if result.workflow is None:
         raise ValueError("Artifact workflow cannot be compiled. " + " ".join(
             (*result.report.errors, *(gap.reason for gap in result.report.capability_gaps))))
     operations = [item.model_dump(mode="json", exclude={"budget"}) for item in result.workflow.operations]
     receipt = {"package_digest": package_digest(package), "task": task.model_dump(mode="json"),
                "approval": approval.value, "operations": operations}
+    if composed:
+        receipt["evidence_route"] = "fixed" if args.fixed_evidence else "local"
     receipt["graph_digest"] = hashlib.sha256(json.dumps(receipt, sort_keys=True).encode()).hexdigest()
     if args.artifacts_command == "approve":
         if receipt["graph_digest"] != args.graph_digest:
@@ -211,6 +221,6 @@ def _review_package(args: argparse.Namespace) -> dict[str, Any]:
             (registry.approve_pilot if args.pilot else registry.approve)(digest, **review)
         elif state is PackageState.APPROVED_PILOT and not args.pilot:
             registry.approve(digest, **review)
-        registry.select_for_execution(digest, **review)
+        registry.select_for_execution(digest, actor=review["actor"], rationale=review["rationale"])
         receipt["approved"] = True
     return receipt

@@ -9,6 +9,7 @@ import pytest
 
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
+from hikari.application.artifact_runs import ArtifactReview
 from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
 from hikari.compiler.models import ExecutionApproval, ScientificTask
@@ -1387,3 +1388,32 @@ def test_replay_discovery_acquires_evidence_before_controlled_execution(
     assert outcome.discovery.selected[0].uri.endswith("north-nitrogen")
     assert outcome.execution.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
     assert app.observations()[0].value == 4.0
+
+
+
+def test_composed_derivation_requires_reviews_of_unprojected_inputs(tmp_path):
+    base = _package()
+    package = ProjectPackage.model_validate({
+        **base.model_dump(), "required_capabilities": (*base.required_capabilities, "parquet_export"),
+        "extensions": {
+            "observation_handoff": {"version": "1.0", "datasets": {"generation": {"attributes": ["generation"]}}},
+            "artifact_workflow": {"version": "1.0", "inputs": {"generation": "scientific_dataset"}, "steps": [{
+                "operation_id": "publish", "capability_id": "parquet_export",
+                "bindings": {"dataset": {"source": "input", "port": "generation"}},
+            }], "deliverables": {"table": {"source": "publish", "port": "dataset"}}},
+        },
+    })
+    application = ResearchApplication(tmp_path, extraction_backend=_backend(), allow_unregistered_experimental=True)
+    task = ScientificTask(task_id="generation", objective=package.objective, parameters={})
+    run = application.execute_local(
+        package, task, _evidence(), run_id="generation", approval=ExecutionApproval.EXPERIMENTAL,
+    ).workflow
+    identifiers = {item.attribute_id: item.observation_id for item in application.observations()}
+    transfer = run.operations["artifact-inputs"].output
+    assert transfer["observation_ids"] == [identifiers["generation"]]
+    assert set(transfer["required_review_observation_ids"]) == set(identifiers.values())
+    application.review.accept(identifiers["generation"], reviewer_id="scientist", rationale="Checked the calculation.")
+    application.review.reject(identifiers["capacity"], reviewer_id="scientist", rationale="Capacity does not qualify.")
+    decision = ArtifactReview(accepted=True, actor="scientist", rationale="Review draft output.")
+    with pytest.raises(ValueError, match="source observations individually"):
+        application.artifact_workflows.review(run.run_id, decision=decision)

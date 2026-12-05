@@ -146,3 +146,86 @@ def test_nanosecond_time_of_day_keeps_exact_keys(tmp_path):
     assert report["products"]["anchors"]["duplicate_primary_keys"] == 0
     assert report["relations"]["records"]["instant"]["resolved"] == 1
     assert report["relations"]["records"]["instant"]["dangling"] == 1
+
+
+def test_readback_rejects_invalid_wkb_despite_valid_metadata(tmp_path):
+    files = _products(tmp_path, scopes=[("e", "a")])
+    table = pq.read_table(files["geometry"])
+    table = table.set_column(table.schema.get_field_index("geometry"), "geometry", pa.array([b"bad", b"wkb"]))
+    pq.write_table(table, files["geometry"])
+    result = _run(tmp_path, _contract(), files)
+    assert result.returncode == 1, result.stdout
+    report = json.loads(result.stdout)
+    assert "WKB" in report["products"]["geometry"]["error"]
+
+
+def test_readback_distinguishes_default_crs84_from_unknown_crs(tmp_path):
+    files = _products(tmp_path, scopes=[("e", "a")])
+    contract = _contract()
+    contract["products"]["geometry"]["crs"] = "OGC:CRS84"
+    result = _run(tmp_path, contract, files)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["products"]["geometry"]["crs"] == "OGC:CRS84"
+
+    table = pq.read_table(files["geometry"])
+    metadata = json.loads(table.schema.metadata[b"geo"])
+    metadata["columns"]["geometry"]["crs"] = None
+    pq.write_table(table.replace_schema_metadata({b"geo": json.dumps(metadata).encode()}), files["geometry"])
+    result = _run(tmp_path, contract, files)
+    assert result.returncode == 1, result.stdout
+    assert "CRS" in json.loads(result.stdout)["products"]["geometry"]["error"]
+
+
+def test_readback_checks_declared_field_integrity_and_row_values(tmp_path):
+    files = _products(tmp_path, scopes=[("e", "a"), (None, None)])
+    contract = _contract()
+    population = contract["products"]["population"]
+    population.update({
+        "expected_row_count": 2, "allow_extra_fields": False,
+        "fields": {"observation_id": {"type": "int64", "nullable": False}, "scope_event": {"type": "string"},
+                   "scope_id": {"type": "string"}},
+        "value_checks": [{"row": 1, "values": {"observation_id": 0, "scope_id": "a"}}],
+    })
+    result = _run(tmp_path, contract, files)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["products"]["population"]["value_checks"] == 1
+
+    population["value_checks"][0]["values"]["observation_id"] = False
+    result = _run(tmp_path, contract, files)
+    assert result.returncode == 1, result.stdout
+    assert "value" in json.loads(result.stdout)["products"]["population"]["error"]
+
+    population["value_checks"][0]["values"]["observation_id"] = 0
+    population["fields"]["scope_id"]["nullable"] = False
+    result = _run(tmp_path, contract, files)
+    assert result.returncode == 1, result.stdout
+    assert "null" in json.loads(result.stdout)["products"]["population"]["error"]
+
+
+def test_readback_rejects_duplicate_matches_for_one_to_one_relationship(tmp_path):
+    files = _products(tmp_path, scopes=[("e", "a"), ("e", "a"), (None, None)])
+    contract = _contract()
+    contract["products"]["population"]["relations"]["scope"]["cardinality"] = "one_to_one"
+    result = _run(tmp_path, contract, files)
+    assert result.returncode == 1, result.stdout
+    relation = json.loads(result.stdout)["relations"]["population"]["scope"]
+    assert relation["resolved"] == 2
+    assert relation["unresolved_null"] == 1
+    assert relation["cardinality_violations"] == 1
+
+
+def test_readback_can_verify_pinned_product_bytes(tmp_path):
+    from hashlib import sha256
+
+    files = _products(tmp_path, scopes=[("e", "a")])
+    contract = _contract()
+    product = contract["products"]["population"]
+    product["expected_sha256"] = sha256(files["population"].read_bytes()).hexdigest()
+    result = _run(tmp_path, contract, files)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["products"]["population"]["sha256"] == product["expected_sha256"]
+
+    product["expected_sha256"] = "0" * 64
+    result = _run(tmp_path, contract, files)
+    assert result.returncode == 1, result.stdout
+    assert "SHA-256" in json.loads(result.stdout)["products"]["population"]["error"]

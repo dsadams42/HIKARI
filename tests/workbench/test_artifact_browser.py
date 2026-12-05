@@ -3,7 +3,12 @@ from uuid import uuid4
 import pytest
 import test_browser_workspace
 
+from hikari.adaptation.ledger import KnowledgeLedger
 from hikari.backends.mock import MockReasoningBackend
+from hikari.initialization.models import OnboardingMode
+from hikari.initialization.service import InitializationOutcome
+from hikari.projects.models import ProjectPackage
+from hikari.workbench.browser.workspace import Workspace
 from test_browser_workspace import _finished, browser_api
 
 
@@ -73,3 +78,73 @@ def test_browser_artifact_draft_approval_run_review_and_export(artifact_browser_
     assert send("POST", base + "/approve", data=approval)[0] == 200
     assert send("GET", base)[1]["active"]["pilot"] is False
     assert send("GET", f"/api/projects/{project}")[1]["active_package"] is None
+
+
+
+def test_composed_browser_run_reviews_source_observations_before_export(tmp_path, request, monkeypatch):
+    def respond(reasoning):
+        if "observation_handoff" in reasoning.context:
+            assert "reading" in reasoning.context["observation_handoff"]["attributes"]
+            return {"unresolved": [], "observation_views": [{"name": "readings", "attributes": ["reading"], "fields": []}],
+                    "workflow": {"version": "1.0", "steps": [{
+                        "operation_id": "publish", "capability_id": "parquet_export", "configuration_json": "{}",
+                        "bindings": [{"name": "dataset", "source": "input", "port": "readings"}], "depends_on": [],
+                    }], "deliverables": [{"name": "table", "source": "publish", "port": "dataset"}]}}
+        fragment = reasoning.context["evidence_fragments"][0]["fragment_id"]
+        return {"observations": [{
+            "observation_id": "reading-one", "entity_id": "sensor-one", "entity_type": "sensor",
+            "entity_label": "Sensor 1", "attribute_id": "reading", "value_json": "18", "unit": "C",
+            "evidence_fragment_ids": [fragment], "missing_reason": "", "conflict_group": "", "geographic_context_json": "{}",
+        }]}
+
+    monkeypatch.setattr(test_browser_workspace, "synthetic_backend", lambda *_args, **_kwargs: MockReasoningBackend(respond))
+    send, _ = request.getfixturevalue("browser_api")
+    status, intake = send("POST", "/api/intake-projects", data={
+        "name": "Readings", "request_id": str(uuid4()),
+        "intent": {"project_id": "pending", "workflow_id": "initial", "objective": "Read station temperatures."},
+    })
+    assert status == 201
+    project = intake["intent"]["project_id"]
+    workspace = Workspace(tmp_path)
+    package = ProjectPackage.model_validate({
+        "project_id": project, "package_version": "1.0.0", "name": "Readings", "objective": "Read station temperatures.",
+        "required_capabilities": ["evidence_extraction", "scientific_validation"], "ontology": {},
+        "output_schema": {"type": "object", "properties": {"reading": {"type": "integer"}}},
+        "agents": [{"agent_id": "read", "purpose": "Read station values", "instructions": "Cite actual evidence.",
+                    "capabilities": ["evidence_extraction"], "completion_criteria": ["Review output."]}],
+        "validation_policy": {"policy_id": "check", "version": "1.0.0", "semantic_validation_required": False},
+    })
+    workspace._save_candidate(workspace.project(project), InitializationOutcome(
+        mode=OnboardingMode.OBJECTIVE_DRIVEN, package=package, ledger=KnowledgeLedger(project_id=project, assertions=()),
+    ))
+    base = f"/api/projects/{project}/artifacts"
+    assert send("GET", base)[1]["observation_candidate_available"]
+    status, draft = send("POST", base + "/propose", data={
+        "request_id": str(uuid4()), "objective": "Publish supported readings.", "inputs": {},
+        "deliverables": {"table": "parquet_table"}, "compose_observations": True, "authorized": True,
+    })
+    assert status == 202, draft
+    preview = _finished(send, base + "/jobs/" + draft["id"])["result"]
+    assert preview["observation_handoff"]["datasets"]["readings"]["attributes"] == ["reading"]
+    assert "artifact-inputs" in [operation["operation_id"] for operation in preview["operations"]]
+    assert send("POST", base + "/approve", data={
+        "digest": preview["digest"], "actor": "Scientist", "rationale": "Checked the dataset view.", "pilot": True,
+    })[0] == 200
+    status, start = send("POST", base + "/runs", data={
+        "request_id": str(uuid4()), "digest": preview["digest"], "reasoning_authorized": True,
+    }, files=[("source-1", "source.txt", b"Sensor 1 recorded 18 C.")])
+    assert status == 202, start
+    run_id = _finished(send, base + "/jobs/" + start["id"])["result"]["run_id"]
+    run = base + "/runs/" + run_id
+    transfer = send("GET", run)[1]["observation_materialization"]
+    assert transfer["row_counts"] == {"readings": 1}
+    observation_id, = transfer["observation_ids"]
+    observation = f"/api/projects/{project}/runs/{run_id}/observations/{observation_id}"
+    assert send("GET", observation)[1]["evidence"][0]["source_uri"] == "supplied-evidence:source-1"
+    decision = {"actor": "Scientist", "rationale": "Checked the cited source."}
+    assert send("POST", run + "/review", data={**decision, "accepted": True})[0] == 400
+    assert send("POST", observation, data={**decision, "action": "accept"})[1]["status"] == "accepted"
+    assert send("POST", run + "/review", data={**decision, "accepted": True})[0] == 200
+    status, data = send("GET", run + "/export/table")
+    assert status == 200
+    assert data.startswith(b"PAR1")

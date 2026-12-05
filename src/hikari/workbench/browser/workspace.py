@@ -26,15 +26,19 @@ from hikari.collection.pilot import assess_pilot_runs
 from hikari.collection.service import CollectionCoordinator
 from hikari.collection.store import CollectionStore
 from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, ProjectExecutionCompiler
-from hikari.compiler.artifact_composition import ARTIFACT_EXTENSION
+from hikari.compiler.artifact_composition import ARTIFACT_EXTENSION, MATERIALIZATION_CAPABILITY, OBSERVATION_HANDOFF
 from hikari.compiler.models import ExecutionApproval, ScientificTask, WorkflowDefinition
 from hikari.core.capability_registry import CapabilityRegistry, CapabilityStatus, default_capability_registry
 from hikari.core.contracts import ExecutionBudget
 from hikari.coverage.pilot import PilotCountingUnit
+from hikari.demonstrations.products import episode_product_context
 from hikari.discovery.service import DiscoveryObjective
 from hikari.evidence.models import Observation
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
-from hikari.initialization.artifact_formulation import ArtifactFormulationRequest, build_artifact_candidate, propose_artifact_workflow
+from hikari.initialization.artifact_formulation import (
+    ArtifactFormulationRequest, _related_training_profiles, build_artifact_candidate, build_composed_candidate, propose_artifact_workflow,
+    propose_composed_workflow,
+)
 from hikari.initialization.counterexamples import DevelopmentSuite
 from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.elicitation_models import IntakeInput, IntakeSession
@@ -54,11 +58,13 @@ from hikari.projects.models import ProjectPackage
 from hikari.review.models import ReviewStatus
 from hikari.workbench.shared import codex_backend, offline_backend
 from hikari.workflow.models import WorkflowRun, WorkflowState
-from hikari.workflow.scientific_artifacts import ArtifactScope
+from hikari.workflow.scientific_artifacts import ArtifactAccess, ArtifactScope
 from hikari.workflow.store import WorkflowStore
 from hikari.workbench.browser.learning_review import build_learning_review
 
-from hikari.workbench.browser.materials import Upload, UploadRole, prepare_materials, upload_media_type
+from hikari.workbench.browser.materials import (
+    Upload, UploadRole, load_historical_episode_upload, prepare_historical_episode_upload, prepare_materials, upload_media_type,
+)
 
 
 BackendFactory = Callable[[Path], ReasoningBackend]
@@ -489,21 +495,81 @@ class Workspace:
             lifecycle_registry=self._artifact_registry(root),
         )
 
+    def load_artifact_package(self, project_id: str, digest: str) -> ProjectPackage:
+        return self._artifact_registry(self.project(project_id)).load(digest)
+
+    def observation_candidate(self, project_id: str) -> ProjectPackage | None:
+        outcome = self._current(self.project(project_id))
+        if outcome is None or outcome.package.project_id != project_id:
+            return None
+        return outcome.package
+
     @staticmethod
     def _artifact_preview(package: ProjectPackage) -> dict[str, Any]:
         registry = default_capability_registry()
-        task = ScientificTask(task_id="artifact-preview", objective=package.objective, parameters={})
-        compilation = ProjectExecutionCompiler(registry).compile(package, task, approval=ExecutionApproval.APPROVED)
+        handoff = package.extensions.get(OBSERVATION_HANDOFF)
+        parameters, _ = workflow_preview_parameters(package) if handoff else ({}, ())
+        task = ScientificTask(task_id="artifact-preview", objective=package.objective, parameters=parameters)
+        compilation = ProjectExecutionCompiler(registry).compile(
+            package, task, approval=ExecutionApproval.APPROVED,
+            externally_satisfied_capabilities=PRE_WORKFLOW_CAPABILITY_ORDER if handoff else (),
+        )
+        evidence_modes = package.extensions.get("scientific_intent", {}).get("evidence_modes", ("local", "replay"))
         return {
             "digest": package_digest(package), "package_version": package.package_version,
             "objective": package.objective, "workflow": package.extensions[ARTIFACT_EXTENSION],
             "operations": _operation_graph(compilation.workflow) if compilation.workflow else [],
             "blocking": [*compilation.report.errors, *(item.reason for item in compilation.report.capability_gaps)],
-            "requires_provider": any(registry.get(item).requires_provider for item in package.required_capabilities),
+            "observation_handoff": handoff,
+            "required_parameters": [item.input_path for item in package.task_variables if item.required] if handoff else [],
+            "requires_provider": (
+                "local" not in evidence_modes or "information_discovery" in package.required_capabilities
+                if handoff else any(registry.get(item).requires_provider for item in package.required_capabilities)
+            ),
             "requires_reasoning": bool(compilation.workflow and any(
                 item.expected_reasoning_calls for item in compilation.workflow.operations
             )),
         }
+
+    @staticmethod
+    def _historical_episode_preview(root: Path) -> dict[str, Any] | None:
+        path = root / "browser-historical-episode.json"
+        if path.resolve() != path:
+            raise ValueError("The historical episode review leaves its managed workspace.")
+        return _read_json(path) if path.is_file() else None
+
+    def stage_historical_episode(self, project_id: str, files: tuple[tuple[str, bytes], ...]) -> dict[str, Any]:
+        root = self.project(project_id)
+        episode_id = str(uuid4())
+        staging = root / "historical-episode-uploads" / episode_id
+        if staging.resolve() != staging:
+            raise ValueError("The historical episode upload leaves its managed workspace.")
+        staging.mkdir(parents=True)
+        try:
+            manifest, view = prepare_historical_episode_upload(staging, files, project_id=project_id)
+            profiles = _related_training_profiles(view, project_id)
+            assert view.collection is not None
+            demonstration, = view.collection.demonstrations
+            local = episode_product_context(demonstration)
+            profile = profiles[0] if profiles else {
+                "products": [{
+                    "name": product["name"], "kind": product["kind"], "primary_key": product["primary_key"],
+                    "columns": [{"name": column["name"], "type": column["inferred_type"]}
+                                for column in product["profile"]["columns"]],
+                    "geometry_types": product["profile"].get("geometry_types", []),
+                } for product in local["products"]],
+                "relationships": local["product_relationships"],
+                "authority": "historical_draft", "reference_semantics": "partial",
+            }
+            preview = {
+                "id": episode_id, "dataset_sha256": manifest.digest, "record_count": manifest.record_count,
+                "can_include": bool(profiles), **profile,
+            }
+            _write_json(root / "browser-historical-episode.json", preview)
+        except (ValueError, OSError):
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+        return preview
 
     def artifact_details(self, project_id: str) -> dict[str, Any]:
         root = self.project(project_id)
@@ -512,8 +578,13 @@ class Workspace:
             "input_types": sorted({kind for item in definitions for types in item.artifact_inputs.values() for kind in types}),
             "output_types": sorted({kind for item in definitions for kind in item.artifact_outputs.values()}),
             "supported_formats": sorted(ARTIFACT_MEDIA_SUFFIX.values()),
-            "draft": None, "active": None,
+            "draft": None, "active": None, "historical_episode": self._historical_episode_preview(root),
         }
+        source = self._current(root)
+        if source and source.package.collection_policy is None:
+            result["observation_candidate_available"] = (
+                {"evidence_extraction", "scientific_validation"} <= set(source.package.required_capabilities)
+            )
         pointer = root / "browser-artifact-draft.json"
         if pointer.is_file():
             registry = self._artifact_registry(root)
@@ -526,17 +597,46 @@ class Workspace:
                                 "pilot": active.state is PackageState.APPROVED_PILOT}
         return result
 
-    def propose_artifact(self, project_id: str, request: ArtifactFormulationRequest, *, authorized: bool) -> dict[str, Any]:
+    def propose_artifact(
+        self, project_id: str, request: ArtifactFormulationRequest, *, authorized: bool, compose_observations: bool = False,
+        source_package: ProjectPackage | None = None, historical_episode_id: str | None = None,
+        historical_products_authorized: bool = False,
+    ) -> dict[str, Any]:
         if not authorized:
             raise ValueError("Authorize processing the reviewed artifact brief first.")
+        if historical_episode_id is not None and not (compose_observations and historical_products_authorized):
+            raise ValueError("Authorize using the historical product profiles in a composed workflow.")
         root = self.project(project_id)
-        result = propose_artifact_workflow(request, backend=self.backend_factory(root), external_transfer_authorized=True)
-        if result.workflow is None:
-            return {"unresolved": result.unresolved}
-        package = build_artifact_candidate(
-            request, result, project_id=project_id, name=_read_json(root / "browser-project.json")["name"],
-            package_version=f"1.0.{time_ns()}",
-        )
+        training_view = None
+        if historical_episode_id is not None:
+            staged = self._historical_episode_preview(root)
+            if staged is None or staged["id"] != historical_episode_id or not staged["can_include"]:
+                raise ValueError("Inspect the current historical episode before authorizing its profiles.")
+            training_view = load_historical_episode_upload(root / "historical-episode-uploads" / historical_episode_id, project_id)
+            if staged["dataset_sha256"] != training_view.exposure.dataset_sha256:
+                raise ValueError("The staged historical episode changed. Inspect it again.")
+        package_version = f"1.0.{time_ns()}"
+        if compose_observations:
+            source = source_package or self.observation_candidate(project_id)
+            if source is None or source.project_id != project_id:
+                return {"unresolved": ["Prepare an observation workflow draft for this project first."]}
+            result = propose_composed_workflow(
+                source, request, backend=self.backend_factory(root), external_transfer_authorized=True,
+                training_view=training_view,
+            )
+            if result.workflow is None:
+                return {"unresolved": result.unresolved}
+            package = build_composed_candidate(source, result, package_version=package_version)
+        else:
+            artifact_result = propose_artifact_workflow(
+                request, backend=self.backend_factory(root), external_transfer_authorized=True,
+            )
+            if artifact_result.workflow is None:
+                return {"unresolved": artifact_result.unresolved}
+            package = build_artifact_candidate(
+                request, artifact_result, project_id=project_id, name=_read_json(root / "browser-project.json")["name"],
+                package_version=package_version,
+            )
         preview = self._artifact_preview(package)
         if preview["blocking"]:
             return {"unresolved": preview["blocking"]}
@@ -569,7 +669,7 @@ class Workspace:
 
     def run_artifact(
         self, project_id: str, run_id: str, digest: str, resources: dict[str, ArtifactResource],
-        *, reasoning_authorized: bool = False,
+        *, reasoning_authorized: bool = False, task_parameters: dict[str, Any] | None = None,
     ) -> dict[str, str]:
         root = self.project(project_id)
         registry = self._artifact_registry(root)
@@ -579,20 +679,37 @@ class Workspace:
         package = registry.load(digest)
         preview = self._artifact_preview(package)
         if preview["requires_provider"]:
-            raise ValueError("This workbench run needs a configured acquisition provider. Use a local artifact workflow here.")
+            raise ValueError("Use the approved scientific evidence route with its configured acquisition provider.")
         live = preview["requires_reasoning"]
         if live and not reasoning_authorized:
             raise ValueError("Authorize sending bounded context from the inputs to Codex before running this workflow.")
-        task = ScientificTask(task_id=run_id, objective=package.objective, parameters={})
-        result = self._artifact_application(project_id, live=live).artifact_workflows.start(
-            package, task, resources, run_id=run_id,
-            approval=ExecutionApproval.EXPERIMENTAL if active.state is PackageState.APPROVED_PILOT else ExecutionApproval.APPROVED,
-            reasoning_authorized=reasoning_authorized,
-        )
+        application = self._artifact_application(project_id, live=live)
+        approval = ExecutionApproval.EXPERIMENTAL if active.state is PackageState.APPROVED_PILOT else ExecutionApproval.APPROVED
+        if preview["observation_handoff"]:
+            if any(item.access is not ArtifactAccess.RUNTIME for item in resources.values()):
+                raise ValueError("Supply only authorized runtime evidence.")
+            task = ScientificTask(task_id=run_id, objective=package.objective, parameters=task_parameters or {})
+            evidence = tuple(
+                EvidenceInput(source_uri=f"supplied-evidence:{key}", media_type=item.media_type, content=item.content)
+                for key, item in sorted(resources.items())
+            )
+            result = application.execute_local(package, task, evidence, run_id=run_id, approval=approval).workflow
+        else:
+            if task_parameters:
+                raise ValueError("This artifact workflow accepts the declared resources as its inputs.")
+            task = ScientificTask(task_id=run_id, objective=package.objective, parameters={})
+            result = application.artifact_workflows.start(
+                package, task, resources, run_id=run_id, approval=approval, reasoning_authorized=reasoning_authorized,
+            )
         return {"run_id": result.run_id, "state": result.state.value}
 
     def artifact_run_details(self, project_id: str, run_id: str) -> dict[str, Any]:
-        return self._artifact_application(project_id).artifact_workflows.inspect(identifier(run_id))
+        details = self._artifact_application(project_id).artifact_workflows.inspect(identifier(run_id))
+        transfer = next((item for item in details["run"]["workflow"]["operations"]
+                         if item["capability_id"] == MATERIALIZATION_CAPABILITY), None)
+        if transfer:
+            details["observation_materialization"] = details["run"]["operations"][transfer["operation_id"]]["output"]
+        return details
 
     def artifact_content(self, project_id: str, run_id: str, artifact_id: str) -> Any:
         service = self._artifact_application(project_id).artifact_workflows

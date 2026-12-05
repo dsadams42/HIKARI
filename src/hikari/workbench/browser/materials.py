@@ -6,9 +6,15 @@ import csv
 import io
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
+from hikari.demonstrations.episode_selection import (
+    PreparedLearningView, TrainingExposure, TrainingSelection, select_training_episodes, write_episode_receipts,
+)
+from hikari.demonstrations.episodes import EpisodeManifest, prepare_episodes
+from hikari.demonstrations.products import PRODUCT_BUNDLE_FILENAME, ProductBundleDeclaration
+from hikari.demonstrations.sources import safe_snapshot_path
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.demonstrations.models import DemonstrationCollection
 from hikari.evidence.ingestion import DocumentIngestor
@@ -48,6 +54,7 @@ MEDIA_TYPES = {
 MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_REQUEST_BYTES = 25 * 1024 * 1024
 MAX_FILES = 30
+MAX_HISTORICAL_EPISODE_FILES = 10
 
 
 def safe_upload_name(name: str) -> str:
@@ -139,3 +146,75 @@ def prepare_materials(
             (source / "project_context.md").write_text(text, encoding="utf-8")
         collection = ingest_collection(source, root / "ingestion", project_id=project_id)
     return PreparedMaterials(collection, tuple(documents))
+
+
+def prepare_historical_episode_upload(
+    workspace: Path, files: tuple[tuple[str, bytes], ...], *, project_id: str,
+) -> tuple[EpisodeManifest, PreparedLearningView]:
+    """Store only the files declared for one locally inspected adaptation episode."""
+    if not 3 <= len(files) <= MAX_HISTORICAL_EPISODE_FILES:
+        raise ValueError("Upload one input, one product declaration, and up to eight declared products.")
+    names = set()
+    for path, content in files:
+        components = PurePosixPath(path).parts
+        if (not path.isprintable() or len(path) > 255 or safe_snapshot_path(path) != path or path.casefold() in names
+                or any(part.endswith((".", " ")) or PureWindowsPath(part).is_reserved() for part in components)
+                or any(character in path for character in ':<>"|?*')):
+            raise ValueError("Use distinct portable paths within one historical episode folder.")
+        if not 0 < len(content) <= MAX_FILE_BYTES:
+            raise ValueError("Each historical episode file must be between 1 byte and 8 MiB.")
+        names.add(path.casefold())
+    if sum(len(content) for _, content in files) > MAX_REQUEST_BYTES:
+        raise ValueError("The historical episode exceeds the Workbench upload limit.")
+    by_path = dict(files)
+    manifest_content = by_path.get(PRODUCT_BUNDLE_FILENAME)
+    if not manifest_content or len(manifest_content) > 64 * 1024:
+        raise ValueError("Include a products.json declaration of up to 64 KiB at the episode root.")
+    declaration = ProductBundleDeclaration.model_validate_json(manifest_content)
+    required = {"input.json", PRODUCT_BUNDLE_FILENAME, *(item.path for item in declaration.products)}
+    if set(by_path) != required or len(required) != len(declaration.products) + 2:
+        raise ValueError("Upload input.json, products.json, and only the declared historical product files.")
+    if any(str(parent) in names for path in names for parent in PurePosixPath(path).parents):
+        raise ValueError("Historical episode paths cannot overlap a file and a directory.")
+
+    source = workspace / "source"
+    episode = source / "uploaded-episode"
+    for path, content in files:
+        destination = episode / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+    collection = ingest_collection(source, workspace, project_id=project_id, include_optional_evidence=False, strict_paths=True)
+    manifest = prepare_episodes(collection)
+    view = _select_uploaded_episode(workspace, collection, manifest)
+    write_episode_receipts(manifest, workspace, view.exposure)
+    return manifest, view
+
+
+def _select_uploaded_episode(
+    workspace: Path, collection: DemonstrationCollection, manifest: EpisodeManifest,
+) -> PreparedLearningView:
+    selected, receipt = select_training_episodes(
+        collection, manifest, TrainingSelection(supervision="products"), ArtifactStore(workspace / "artifacts"),
+    )
+    return PreparedLearningView(selected, receipt)
+
+
+def load_historical_episode_upload(workspace: Path, project_id: str) -> PreparedLearningView:
+    """Reproduce the same bounded exposure before an authorized reasoning request."""
+    collection_path = workspace / "collection-manifest.json"
+    manifest_path = workspace / "training-episodes.json"
+    exposure_path = workspace / "training-exposure.json"
+    if any(path.resolve() != path for path in (collection_path, manifest_path, exposure_path)):
+        raise ValueError("The staged historical episode leaves its managed storage.")
+    try:
+        collection = DemonstrationCollection.model_validate_json(collection_path.read_bytes())
+        manifest = EpisodeManifest.model_validate_json(manifest_path.read_bytes())
+        saved_exposure = TrainingExposure.model_validate_json(exposure_path.read_bytes())
+    except OSError as exc:
+        raise ValueError("The staged historical episode is unavailable.") from exc
+    if collection.project_id != project_id or manifest.project_id != project_id or len(manifest.episodes) != 1:
+        raise ValueError("The staged historical episode belongs to another project.")
+    selected = _select_uploaded_episode(workspace, collection, manifest)
+    if selected.exposure != saved_exposure:
+        raise ValueError("The staged historical exposure changed. Inspect the episode again.")
+    return selected

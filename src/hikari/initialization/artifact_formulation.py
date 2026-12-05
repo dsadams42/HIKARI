@@ -6,24 +6,44 @@ import hashlib
 import json
 import re
 from collections import Counter
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from hikari.backends.base import ReasoningBackend
 from hikari.compiler.artifact_composition import (
     ARTIFACT_EXTENSION,
+    MATERIALIZED_COLUMNS,
+    OBSERVATION_HANDOFF,
     ArtifactWorkflow,
+    ContextPath,
     Name,
+    ObservationHandoff,
     validate_artifact_graph,
 )
-from hikari.core.capability_registry import CapabilityRegistry, CapabilityStatus, default_capability_registry
-from hikari.core.contracts import AgentDefinition, ExecutionBudget, ReasoningRequest, ReasoningStatus, ReasoningUsage
+from hikari.core.capability_registry import (
+    CapabilityRegistry,
+    CapabilityStatus,
+    default_capability_registry,
+)
+from hikari.core.contracts import (
+    AgentDefinition,
+    ExecutionBudget,
+    ReasoningRequest,
+    ReasoningStatus,
+    ReasoningUsage,
+)
+from hikari.demonstrations.episode_selection import PreparedLearningView
+from hikari.demonstrations.models import DatasetPartition, IngestionStatus
+from hikari.demonstrations.products import episode_product_context, projected_products
+from hikari.demonstrations.supervision import SupervisionEligibility
 from hikari.initialization.brief import validate_task_brief
-from hikari.initialization.elicitation_models import HISTORICAL_ROLES, ScientificTaskBrief
-from hikari.projects.loader import package_content_digest
+from hikari.initialization.elicitation_models import (
+    HISTORICAL_ROLES,
+    ScientificTaskBrief,
+)
+from hikari.projects.loader import package_content_digest, package_digest
 from hikari.projects.models import ProjectPackage
-
 
 _LOCATOR = re.compile(
     r"\b(?:[a-z][a-z0-9+.-]*://|[a-z]:[\\/])|"
@@ -40,6 +60,13 @@ _CREDENTIAL = re.compile(
 _MAX_CONTEXT_BYTES = 80_000
 _MAX_CONFIGURATION_BYTES = 30_000
 _Question = Annotated[str, Field(min_length=1, max_length=400)]
+
+
+class _ReasoningReceipt(TypedDict):
+    request_digest: str
+    backend_name: str
+    backend_version: str | None
+    usage: ReasoningUsage | None
 
 
 class _FormulationModel(BaseModel):
@@ -73,6 +100,11 @@ class ArtifactFormulationResult(_FormulationModel):
     reviewed_brief: ReviewedArtifactBrief | None = None
 
 
+class ComposedFormulationResult(ArtifactFormulationResult):
+    observation_handoff: ObservationHandoff | None = None
+    observation_package_sha256: str | None = None
+
+
 class _NamedBinding(_FormulationModel):
     name: Name
     source: Name
@@ -96,6 +128,36 @@ class _ProposedGraph(_FormulationModel):
 class _Proposal(_FormulationModel):
     workflow: _ProposedGraph | None
     unresolved: list[_Question] = Field(max_length=12)
+
+
+class _ContextProjection(_FormulationModel):
+    name: Name
+    path: ContextPath
+
+
+class _ObservationView(_FormulationModel):
+    name: Name
+    attributes: list[Name] = Field(min_length=1, max_length=24)
+    fields: list[_ContextProjection] = Field(max_length=16)
+
+
+class _ComposedProposal(_Proposal):
+    observation_views: list[_ObservationView] = Field(max_length=12)
+
+
+def _handoff(proposal: _ComposedProposal, package: ProjectPackage) -> ObservationHandoff:
+    datasets = {}
+    for view in proposal.observation_views:
+        fields = {projection.name: projection.path for projection in view.fields}
+        if view.name in datasets or len(fields) != len(view.fields):
+            raise ValueError("Observation view and projection names must be distinct.")
+        datasets[view.name] = {"attributes": view.attributes, "fields": fields}
+    handoff = ObservationHandoff.model_validate({"version": "1.0", "datasets": datasets})
+    allowed = set(package.output_schema.get("properties", {}))
+    selected = {name for view in handoff.datasets.values() for name in view.attributes}
+    if not selected <= allowed:
+        raise ValueError("The handoff selected attributes outside the observation package's declared schema.")
+    return handoff
 
 
 def _contains_source_details(text: str) -> bool:
@@ -174,10 +236,110 @@ def propose_artifact_workflow(
     )
 
 
-def _reviewed_metadata(brief: ScientificTaskBrief) -> dict[str, JsonValue]:
+def _related_training_profiles(view: PreparedLearningView, project_id: str) -> list[dict[str, Any]]:
+    collection = view.collection
+    if (collection is None or collection.partition is not DatasetPartition.ADAPTATION
+            or collection.project_id != project_id):
+        raise ValueError("Supply the selected adaptation examples for this project.")
+    exposure = view.exposure
+    if tuple(item.demonstration_id for item in collection.demonstrations) != (
+        exposure.visible_episode_ids or exposure.episode_ids
+    ):
+        raise ValueError("The training examples do not match the selected exposure.")
+    receipts = {item.episode_id: item for item in exposure.product_exposures}
+    profiles: list[dict[str, Any]] = []
+    for item, episode_id in zip(collection.demonstrations, exposure.episode_ids, strict=True):
+        if (item.project_id != project_id or item.ingestion_status is not IngestionStatus.ACCEPTED
+                or not item.products or item.partition is not DatasetPartition.ADAPTATION):
+            continue
+        authority = item.training_product_authority
+        receipt = receipts.get(episode_id)
+        context = episode_product_context(item)
+        if (authority is None or receipt is None or receipt.projection_sha256 != package_content_digest(context)):
+            raise ValueError("The related training products do not match the selected exposure receipt.")
+        if authority.eligibility in {SupervisionEligibility.EVALUATION_ONLY, SupervisionEligibility.CONTRAST_ONLY}:
+            continue
+        safe_products, _ = projected_products(item.products, item.relationships, hide_evidence=True)
+        safe_fields = {product.name: {column.name for column in product.profile.columns} for product in safe_products}
+        schema = []
+        visible = {}
+        for product in context["products"]:
+            name = product["name"]
+            details = product["profile"]
+            fields = [column for column in details["columns"] if column["name"] in safe_fields[name]]
+            visible[name] = {column["name"] for column in fields}
+            key = product["primary_key"]
+            schema.append({
+                "name": name, "kind": product["kind"], "primary_key": key if set(key) <= visible[name] else [],
+                "columns": [{"name": column["name"], "type": column["inferred_type"]} for column in fields],
+                "geometry_types": details.get("geometry_types", []),
+            })
+        profile = {
+            "authority": authority.value, "reference_semantics": item.metadata.get("reference_semantics", "partial"),
+            "products": schema,
+            "relationships": [
+                link for link in context["product_relationships"]
+                if set(link.get("source_keys", ())) <= visible[link["source"]]
+                and set(link.get("target_keys", ())) <= visible[link["target"]]
+            ],
+        }
+        encoded = json.dumps([*profiles, profile], ensure_ascii=False)
+        if len(encoded.encode("utf-8")) <= 8_000 and not _contains_source_details(encoded):
+            profiles.append(profile)
+        if len(profiles) >= 4:
+            break
+    return profiles
+
+
+def propose_composed_workflow(
+    package: ProjectPackage, request: ArtifactFormulationRequest, *, backend: ReasoningBackend,
+    external_transfer_authorized: bool = False, registry: CapabilityRegistry | None = None,
+    training_view: PreparedLearningView | None = None,
+) -> ComposedFormulationResult:
+    """Propose named views and a deterministic artifact tail for an existing observation draft."""
+    if request.inputs or ARTIFACT_EXTENSION in package.extensions or package.collection_policy is not None:
+        return ComposedFormulationResult(unresolved=(
+            "Use an observation-stage package and leave typed inputs empty so the learner can propose dataset views.",
+        ))
+    if not {"evidence_extraction", "scientific_validation"} <= set(package.required_capabilities):
+        return ComposedFormulationResult(unresolved=("The source package requires extraction and scientific validation.",))
+    metadata = None
+    exposure_digest = None
+    if external_transfer_authorized and training_view is not None:
+        try:
+            profiles = _related_training_profiles(training_view, package.project_id)
+        except ValueError as exc:
+            return ComposedFormulationResult(unresolved=(str(exc),))
+        metadata = {"related_training_products": profiles}
+        exposure_digest = package_content_digest(training_view.exposure.model_dump(mode="json"))
+    result = _propose(
+        request, backend=backend, external_transfer_authorized=external_transfer_authorized, registry=registry,
+        reviewed_metadata=metadata, observation_package=package, training_exposure_sha256=exposure_digest,
+    )
+    return ComposedFormulationResult.model_validate(result.model_dump())
+
+
+def build_composed_candidate(
+    package: ProjectPackage, result: ComposedFormulationResult, *, package_version: str,
+) -> ProjectPackage:
+    """Attach the checked tail to its exact scientific draft without granting authority."""
+    workflow = _require_workflow(result)
+    if result.observation_handoff is None or result.observation_package_sha256 != package_digest(package):
+        raise ValueError("The composed proposal belongs to a different observation package.")
+    return ProjectPackage.model_validate({
+        **package.model_dump(), "package_version": package_version,
+        "required_capabilities": tuple(dict.fromkeys((*package.required_capabilities, *_capabilities(workflow)))),
+        "extensions": {
+            **package.extensions, ARTIFACT_EXTENSION: workflow.model_dump(mode="json"),
+            OBSERVATION_HANDOFF: result.observation_handoff.model_dump(mode="json"),
+        },
+    })
+
+
+def _reviewed_metadata(brief: ScientificTaskBrief) -> dict[str, Any]:
     eligible = {item.resource_id: item for item in brief.resources if item.eligible_for_reasoning}
     latest = {answer.issue_id: answer for answer in brief.responses}
-    confirmed = []
+    confirmed: list[str] = []
     for answer in latest.values():
         if answer.disposition not in {"confirm", "correct"}:
             continue
@@ -254,7 +416,9 @@ def _propose(
     backend: ReasoningBackend,
     external_transfer_authorized: bool,
     registry: CapabilityRegistry | None,
-    reviewed_metadata: dict[str, JsonValue] | None = None,
+    reviewed_metadata: dict[str, Any] | None = None,
+    observation_package: ProjectPackage | None = None,
+    training_exposure_sha256: str | None = None,
 ) -> ArtifactFormulationResult:
     if external_transfer_authorized is not True:
         return ArtifactFormulationResult(unresolved=("Authorize transfer of the reviewed artifact workflow brief before formulation.",))
@@ -264,6 +428,7 @@ def _propose(
     catalog = tuple(
         definition for definition in registry.definitions()
         if definition.status is CapabilityStatus.IMPLEMENTED and definition.artifact_outputs
+        and (observation_package is None or not (definition.requires_provider or definition.requires_reasoning))
     )
     available_types = {item for definition in catalog for item in definition.artifact_outputs.values()}
     missing_types = sorted(set(request.deliverables.values()) - available_types)
@@ -271,9 +436,12 @@ def _propose(
         return ArtifactFormulationResult(unresolved=("No supported operation produces " + ", ".join(missing_types) + ".",))
 
     reviewed_request = request.model_dump(mode="json")
-    digest = package_content_digest(reviewed_request if reviewed_metadata is None else {
-        "request": reviewed_request, "reviewed_scientific_metadata": reviewed_metadata,
-    })
+    binding = {"request": reviewed_request, "reviewed_scientific_metadata": reviewed_metadata}
+    if observation_package is not None:
+        binding["observation_package_sha256"] = package_digest(observation_package)
+    if training_exposure_sha256 is not None:
+        binding["training_exposure_sha256"] = training_exposure_sha256
+    digest = package_content_digest(reviewed_request if reviewed_metadata is None and observation_package is None else binding)
     context = {
         "scientific_objective": reviewed_request["objective"],
         "available_inputs": reviewed_request["inputs"],
@@ -303,6 +471,13 @@ def _propose(
     }
     if reviewed_metadata is not None:
         context["reviewed_scientific_metadata"] = reviewed_metadata
+    if observation_package is not None:
+        context["observation_handoff"] = {
+            "attributes": observation_package.output_schema.get("properties", {}),
+            "materialized_columns": MATERIALIZED_COLUMNS,
+            "view_artifact_type": "scientific_dataset",
+            "approval": "Only supported observations are staged. Each artifact remains a draft pending explicit review.",
+        }
     if len(json.dumps(context, ensure_ascii=False).encode("utf-8")) > _MAX_CONTEXT_BYTES:
         return ArtifactFormulationResult(unresolved=("The reviewed artifact catalog exceeds the formulation size limit.",))
     request_to_backend = ReasoningRequest(
@@ -318,8 +493,18 @@ def _propose(
             "When the graph can be proposed, return the graph with an empty unresolved list. Return a null workflow "
             "and focused questions only when a missing scientific decision or unavailable operation blocks the draft. "
             "Human approval and provider authorization are separate launch checks. Omit launch authorization questions from the draft."
+            + (" First propose observation_views from the declared attributes. Each view is a named scientific_dataset "
+               "available at source input with that view's name as the port. Choose separate views for distinct measurement "
+               "grains. Each optional projection maps a column name to a source-stated scalar path under scientific_context, "
+               "temporal_context or geographic_context. A foreign key is structural, not scientific identity. Preserve "
+               "nullable links and group-level measurements. Keep observations and downstream product validation distinct. "
+               "Related training products, when supplied, describe example schemas and declared relationships. "
+               "Carry over constraints only within the stated scientific scope and authority, and use no example as "
+               "evidence for a new row or for an unconfirmed relationship. Do not invent an aggregate allocation, "
+               "inferred match, coordinate system, or precision."
+               if observation_package is not None else "")
         ),
-        output_schema=_Proposal.model_json_schema(),
+        output_schema=(_ComposedProposal if observation_package is not None else _Proposal).model_json_schema(),
         context=context,
         available_tools=(),
         budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0, max_retries=0),
@@ -336,14 +521,14 @@ def _propose(
         return ArtifactFormulationResult(
             unresolved=("The artifact formulation backend did not complete the request.",), request_digest=digest,
         )
-    receipt = {
+    receipt: _ReasoningReceipt = {
         "request_digest": digest, "backend_name": result.backend_name,
         "backend_version": result.backend_version, "usage": result.usage,
     }
     if result.status is not ReasoningStatus.SUCCEEDED or result.structured_output is None:
         return ArtifactFormulationResult(unresolved=("The backend did not return a valid artifact workflow proposal.",), **receipt)
     try:
-        proposal = _Proposal.model_validate(result.structured_output)
+        proposal = (_ComposedProposal if observation_package is not None else _Proposal).model_validate(result.structured_output)
     except ValueError:
         return ArtifactFormulationResult(unresolved=("The artifact workflow proposal does not match the response contract.",), **receipt)
     if proposal.unresolved or proposal.workflow is None:
@@ -356,13 +541,29 @@ def _propose(
             **receipt,
         )
     try:
+        handoff = None
+        if isinstance(proposal, _ComposedProposal):
+            assert observation_package is not None
+            handoff = _handoff(proposal, observation_package)
+            request = request.model_copy(update={"inputs": dict.fromkeys(handoff.datasets, "scientific_dataset")})
         workflow = _validated_workflow(proposal.workflow, request, registry)
+        if handoff is not None and any(
+            registry.get(step.capability_id).requires_provider or registry.get(step.capability_id).requires_reasoning
+            for step in workflow.steps
+        ):
+            raise ValueError("The composed artifact stage supports deterministic operations only.")
     except (ValueError, RecursionError) as exc:
         reasons = str(exc).splitlines()[0][:400]
         message = "The proposed artifact workflow failed validation."
         if not _contains_source_details(reasons):
             message = f"{message} {reasons}"
         return ArtifactFormulationResult(unresolved=(message,), **receipt)
+    if handoff is not None:
+        assert observation_package is not None
+        return ComposedFormulationResult(
+            workflow=workflow, observation_handoff=handoff, observation_package_sha256=package_digest(observation_package),
+            **receipt,
+        )
     return ArtifactFormulationResult(workflow=workflow, **receipt)
 
 

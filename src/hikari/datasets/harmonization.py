@@ -5,16 +5,19 @@ from __future__ import annotations
 import json
 import math
 from collections import Counter
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Annotated, Literal, Mapping
 
-from pydantic import Field, JsonValue, StringConstraints, model_validator
+from pydantic import Field, JsonValue, StrictBool, StrictFloat, StrictInt, StrictStr, StringConstraints, model_validator
 
 from hikari.acquisition.base import AcquisitionProvider
+from hikari.datasets.parquet import empty_scalar_dataset
 from hikari.datasets.profile import read_dataset
 from hikari.evidence.models import Observation
 from hikari.inventory.tables import read_json
-from hikari.inventory.workflow_adapters import OperatorConfig, OperatorDefinition
+from hikari.inventory.workflow_adapters import ArtifactPayload, OperatorConfig, OperatorDefinition
 from hikari.transformations.engine import ScientificRuleEngine
 from hikari.transformations.models import DeclarativeRule, RuleOperator
 
@@ -24,19 +27,31 @@ Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 
 class ScientificField(OperatorConfig):
     field: Label
-    data_type: Literal["string", "integer", "number", "boolean"]
+    data_type: Literal["string", "integer", "number", "boolean", "date"]
     definition: Label
     required: bool = True
+    nullable: bool | None = None
     unit: Label | None = None
 
 
 class ScientificSchema(OperatorConfig):
     fields: tuple[ScientificField, ...] = Field(min_length=1, max_length=80)
+    primary_key: tuple[Label, ...] = Field(default=(), max_length=16)
+    date_intervals: tuple[tuple[Label, Label], ...] = Field(default=(), max_length=16)
 
     @model_validator(mode="after")
     def unique_fields(self):
-        if len({item.field for item in self.fields}) != len(self.fields):
+        fields = {item.field: item for item in self.fields}
+        if len(fields) != len(self.fields):
             raise ValueError("Target field names must be unique.")
+        if len(self.primary_key) != len(set(self.primary_key)) or set(self.primary_key) - fields.keys():
+            raise ValueError("Primary key fields must be distinct and declared.")
+        if any(not fields[name].required or fields[name].nullable or fields[name].data_type not in {"string", "integer"}
+               for name in self.primary_key):
+            raise ValueError("Primary key fields must be required, nonnullable strings or integers.")
+        for start, end in self.date_intervals:
+            if start == end or any(name not in fields or fields[name].data_type != "date" for name in (start, end)):
+                raise ValueError("Date intervals need distinct declared date fields.")
         return self
 
 
@@ -65,6 +80,7 @@ class FieldMapping(OperatorConfig):
 class HarmonizationPolicy(OperatorConfig):
     target_schema: ScientificSchema
     mappings: tuple[FieldMapping, ...] = Field(min_length=1, max_length=80)
+    row_filter: dict[Label, StrictStr | StrictInt | StrictFloat | StrictBool] = Field(default_factory=dict, max_length=16)
 
     @model_validator(mode="after")
     def validate_mappings(self):
@@ -140,14 +156,34 @@ def _mapping(config: MappingPolicy, inputs: Mapping[str, Path], *, workspace: Pa
 def _matches(value, data_type: str) -> bool:
     if data_type == "number":
         return type(value) in {int, float} and math.isfinite(value)
+    if data_type == "date":
+        try:
+            return isinstance(value, str) and date.fromisoformat(value).isoformat() == value
+        except ValueError:
+            return False
     return type(value) is {"string": str, "integer": int, "boolean": bool}[data_type]
 
 
+def _validate_conversion(source: JsonValue, result: JsonValue, target: ScientificField, *, primary: bool) -> None:
+    if target.data_type not in {"integer", "number"}:
+        return
+    if primary and isinstance(source, str) and source != str(result):
+        raise ValueError("numeric conversion would change the spelling of a primary identifier")
+    try:
+        if Decimal(str(source)) == Decimal(str(result)):
+            return
+    except InvalidOperation:
+        pass
+    raise ValueError("type conversion would change the numeric value")
+
+
 def _harmonize(config: HarmonizationPolicy, inputs: Mapping[str, Path], *, workspace: Path,
-               provider: AcquisitionProvider | None) -> dict[str, bytes]:
+               provider: AcquisitionProvider | None) -> dict[str, bytes | ArtifactPayload]:
     dataset = read_dataset(inputs["dataset"])
     if dataset.metadata.format == "geojson":
         raise ValueError("Use a geographic workflow when geometries must be preserved.")
+    if dataset.metadata.field_names and config.row_filter.keys() - set(dataset.metadata.field_names):
+        raise ValueError("One or more declared row filter fields are absent from the source dataset.")
     targets = {item.field: item for item in config.target_schema.fields}
     engine = ScientificRuleEngine()
     rules = {}
@@ -160,14 +196,23 @@ def _harmonize(config: HarmonizationPolicy, inputs: Mapping[str, Path], *, works
             input_observation_ids=("source",), output_attribute_id=mapping.target, output_unit=schema.unit,
             parameters={"target_type": schema.data_type, "mapping": mapping.categories}, assumptions=(mapping.scientific_basis,),
         )
-    rows, lineage, unresolved = [], [], []
+    candidates, unresolved, excluded = [], [], []
     for index, source in enumerate(dataset.records, start=1):
+        if any(type(source.get(field)) is not type(value) or source[field] != value
+               for field, value in config.row_filter.items()):
+            excluded.append(index)
+            continue
         record, problems = {}, []
         for mapping in config.mappings:
             value = source.get(mapping.source)
             target = targets[mapping.target]
+            if mapping.source in source and value is None and target.nullable is True:
+                record[target.field] = None
+                continue
             if value is None or value == "":
-                if target.required:
+                if mapping.source in source and value is None and target.nullable is False:
+                    problems.append({"field": target.field, "reason": "source value is null in a nonnullable field"})
+                elif target.required:
                     problems.append({"field": target.field, "reason": "required source value missing"})
                 continue
             try:
@@ -179,22 +224,43 @@ def _harmonize(config: HarmonizationPolicy, inputs: Mapping[str, Path], *, works
                                       value=raw, unit=mapping.source_unit)
                     result = engine.execute(rule, {"source": inp}, output_observation_id="target")
                     value = result.output_observation.value if result.output_observation is not None else None
+                    if mapping.transform == "type_conversion":
+                        _validate_conversion(raw, value, target, primary=target.field in config.target_schema.primary_key)
                 if not _matches(value, target.data_type):
                     raise ValueError("transformed value disagrees with the target type")
+                if target.field in config.target_schema.primary_key and isinstance(value, str) and not value.strip():
+                    raise ValueError("a primary identifier cannot consist of whitespace")
             except (ValueError, OverflowError) as exc:
                 problems.append({"field": target.field, "reason": str(exc)})
                 continue
             record[target.field] = value
+        for start, end in config.target_schema.date_intervals:
+            if record.get(start) is not None and record.get(end) is not None and record[start] > record[end]:
+                problems.append({"field": end, "reason": f"interval end date precedes {start}"})
         if problems:
             unresolved.append({"source_row": index, "problems": problems})
         else:
+            key = tuple(record[name] for name in config.target_schema.primary_key) or None
+            candidates.append((index, record, key))
+    counts = Counter(key for _, _, key in candidates if key is not None)
+    rows, lineage = [], []
+    for index, record, key in candidates:
+        if key is not None and counts[key] > 1:
+            unresolved.append({"source_row": index, "problems": [{"reason": "duplicate primary key"}]})
+        else:
             lineage.append({"output_row": len(rows) + 1, "source_row": index})
             rows.append(record)
-    return {"dataset": _bytes(rows), "report": _bytes({
+    staged = _bytes(rows) if rows else empty_scalar_dataset({
+        name: "string" if item.data_type == "date" else item.data_type for name, item in targets.items()
+    })
+    report = {
         "input_sha256": dataset.metadata.source_sha256, "input_rows": len(dataset.records), "staged_rows": len(rows),
         "unmapped_source_fields": sorted(set(dataset.metadata.field_names) - {item.source for item in config.mappings}),
-        "lineage": lineage, "unresolved": unresolved, "review_required": True,
-    })}
+        "lineage": lineage, "unresolved": sorted(unresolved, key=lambda issue: issue["source_row"]), "review_required": True,
+    }
+    if config.row_filter:
+        report["excluded_source_rows"] = excluded
+    return {"dataset": staged, "report": _bytes(report)}
 
 
 def _integrate(config: IntegrationPolicy, inputs: Mapping[str, Path], *, workspace: Path,
