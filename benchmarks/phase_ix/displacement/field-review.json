@@ -1,0 +1,769 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "e626fd58241bb9ecedf16a7b750a6eb664b0cef1",
+  "assessment_scope": "development_receipt_audit_only",
+  "independent_scientific_adjudication": null,
+  "new_external_reasoning_calls": 0,
+  "census_cycle09": {
+    "review_receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json",
+    "frozen_case": "benchmarks/phase_vii/displacement/development/census-hps-cycle09.json",
+    "frozen_manifest": "benchmarks/phase_vii/displacement/development/census-hps-cycle09-frozen-evidence.json",
+    "continuity_receipt": "benchmarks/phase_viii/displacement/census-continuity-summary.json",
+    "publisher_fingerprints": "benchmarks/phase_vii/displacement/source-fingerprints.json",
+    "rows_verified": 22,
+    "original_disposition_counts": {
+      "requires_human_review": 16,
+      "insufficient_evidence": 2,
+      "supported_draft": 4
+    },
+    "observations_admitted": 4,
+    "partial_records": 1,
+    "complete_records": 0,
+    "relationship_rows": 0,
+    "geometry_features": 0,
+    "runtime_diagnosis": {
+      "basis": "inferred_from_versioned_replay_call_counts_and_baseline_validation_loop",
+      "archived_reasoning_responses": 5,
+      "extraction_responses": 1,
+      "semantic_validation_responses": 4,
+      "per_held_field_original_validation_rationale_available": false,
+      "review_boundary": "No held non-null field is treated as a demonstrated semantic failure or a supported draft here.",
+      "phase_ix_prospective_diagnostic": {
+        "validation_details_field": "semantic_validation_deferred_reason",
+        "value": "reasoning_budget_exhausted",
+        "scientific_disposition": "requires_human_review",
+        "baseline_treatment": "Original validation reasons are inferred from the versioned call counts and code. The new diagnostic applies to newly persisted validation records."
+      }
+    },
+    "source_observations": [
+      {
+        "observation_id": "observation-92808dc6e3d89cc3834bb8330a6006245ef88885af8d0c6232f817a7724fdd3a",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "count_recall",
+        "value": "prior_year_relative_to_survey_response",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcription states the year before the response. The respondent-relative recall code has no independent field decision.",
+        "source_and_review_needed_for_independent_assignment": "The worksheet C5 heading and exact Cycle 09 questionnaire wording or main survey methodology establishing the respondent-relative recall basis."
+      },
+      {
+        "observation_id": "observation-c23b67aa134ad1dddc5c5f2f7a490120b4ef1c7810195055890dcfe465cf9e61",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "geographic_reference_link",
+        "value": null,
+        "unit": null,
+        "original_disposition": "insufficient_evidence",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": "The supplied evidence identifies the publisher reporting area but contains no compatible public geographic reference for verifying a link.",
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The original observations are null. The interpretation treatment did not supply a compatible reference for the extraction-stage link, and continuity emitted no link.",
+        "source_and_review_needed_for_independent_assignment": "Validated state identity and reporting interval, exact feature and identifier in a qualified publisher reference, reviewed temporal authority and state reporting correspondence."
+      },
+      {
+        "observation_id": "observation-49e18e8e1428d512b7494917e1c8259533ed2cd58b6ba891d578a385f0a5ad8d",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "measure_kind",
+        "value": "weighted_survey_estimate",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions describe a weighted survey estimate. Independent review of the code's interpretation as an experimental weighted population estimate is open.",
+        "source_and_review_needed_for_independent_assignment": "Estimate table with Cycle 09 source-and-accuracy passage describing weighting and experimental estimates, plus the reviewed mapping to weighted_survey_estimate."
+      },
+      {
+        "observation_id": "observation-c964ff52356d3242aedc54f414ba86682a500c796f45efcd401c06c966a9d93d",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "population_count",
+        "value": 15975,
+        "unit": "person",
+        "original_disposition": "supported_draft",
+        "admitted_to_continuity_handoff": true,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The publisher transcription gives the proposed person estimate. Independent review of the exact estimate cell, population, and unit is open.",
+        "source_and_review_needed_for_independent_assignment": "Estimate workbook for the same state, C9 plus worksheet headings, and Cycle 09 methods passage on weighted estimates and units."
+      },
+      {
+        "observation_id": "observation-4ea455ca23aa621dfb1cab925cda3f78f48199d065135d3025361f54fad20aef",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "population_definition",
+        "value": "Adults age 18 and older who reported displacement from home because of a natural disaster of any type in the year before response",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions contain age, displacement from home, disaster-type scope, and prior-year qualifiers. The full definition has no independent field decision.",
+        "source_and_review_needed_for_independent_assignment": "State estimate worksheet A4, C5 through C7, A9 and C9 in context, and questionnaire or methods citation that substantiates the count population and recall."
+      },
+      {
+        "observation_id": "observation-09b1112cc47886c0ad3772581747fdaefe86ed4126ba76521230aa2178027436",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "reference_end",
+        "value": "2024-09-16",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions carry the proposed 2024-09-16 date. That date is inserted from preparation constants, and has no independently retained field citation.",
+        "source_and_review_needed_for_independent_assignment": "Dated publisher Cycle 09 field-collection notice for its end, linked to the workbook release and distinguished from publication and recall dates."
+      },
+      {
+        "observation_id": "observation-96f3b0e333f346e70db5fa1df2569649a684615157829d79a4be0326236c2420",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "reference_start",
+        "value": "2024-08-20",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions carry the proposed 2024-08-20 date. That date is inserted from preparation constants, and has no independently retained field citation.",
+        "source_and_review_needed_for_independent_assignment": "Dated publisher Cycle 09 field-collection notice for its start, linked to the release identity on the workbook."
+      },
+      {
+        "observation_id": "observation-47fe32554ab9151156d41b745e4d1aba1a4ae6c22b149363c7449c555d7543aa",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "reporting_scope",
+        "value": "state_survey_reporting_area",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions identify state reporting areas. The normalized grain has no independent review at that scope.",
+        "source_and_review_needed_for_independent_assignment": "Publisher state worksheet and release table scope, and reviewed mapping to state_survey_reporting_area."
+      },
+      {
+        "observation_id": "observation-1fb37fd91e06e882b1cc3a218e3d44035ce4e230449746399b38143a2ebfff17",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "standard_error",
+        "value": 7822.19,
+        "unit": "person",
+        "original_disposition": "supported_draft",
+        "admitted_to_continuity_handoff": true,
+        "original_source_fragment_ids": [
+          "fragment-d33f3bdba9380075ff16"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_se_cycle09.xlsx",
+          "locator": "Cycle 09, Standard Error Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "1385967e92946318a67ca07ebbcaa4ddb58c7a766e12b852e351b4f86036d660",
+          "registered_publisher_workbook_sha256": "8a6498db92d0aeaf7633a73005f023224b78fa05fa44800da5b3de475723fbb1"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The companion transcription gives the proposed sampling standard error. Independent review of the exact uncertainty cell and its correspondence to the estimate is open.",
+        "source_and_review_needed_for_independent_assignment": "Standard-error workbook for the same state, C9 plus headings, estimate workbook cell and common state, release, population and measurement context."
+      },
+      {
+        "observation_id": "observation-deeeba6f1ba5212d8373a05a2e97029ee46fbf22915ce603b9a1cc1486275309",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "state_name",
+        "value": "Colorado",
+        "unit": null,
+        "original_disposition": "supported_draft",
+        "admitted_to_continuity_handoff": true,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcription supplies the state name. Publisher-authenticated worksheet identity and spelling remain open for independent assignment.",
+        "source_and_review_needed_for_independent_assignment": "Estimate workbook worksheet tab and A1 title matching the state reporting record."
+      },
+      {
+        "observation_id": "observation-04ebf6fc53e2584ef0780790f84d605ca02cef54f9ca9c078ba0b530023ac399",
+        "entity_id": "hps-cycle09-co",
+        "attribute_id": "state_postal_code",
+        "value": "CO",
+        "unit": null,
+        "original_disposition": "supported_draft",
+        "admitted_to_continuity_handoff": true,
+        "original_source_fragment_ids": [
+          "fragment-6fb2d89b7efd30deae6a"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcription supplies the sheet code. Independent review of the exact code and compatible namespace is open.",
+        "source_and_review_needed_for_independent_assignment": "Estimate workbook worksheet identity and publisher state postal identifier crosswalk for the intended namespace."
+      },
+      {
+        "observation_id": "observation-5b826b4e218de39b5c8721ea7a34f251f30dc61680dcad521ffd5aa7a9f04b0f",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "count_recall",
+        "value": "prior_year_relative_to_survey_response",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcription states the year before the response. The respondent-relative recall code has no independent field decision.",
+        "source_and_review_needed_for_independent_assignment": "The worksheet C5 heading and exact Cycle 09 questionnaire wording or main survey methodology establishing the respondent-relative recall basis."
+      },
+      {
+        "observation_id": "observation-61d07f91e82d1815d6d37ed83082bd01452a3dda06698872014480e3ac31821e",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "geographic_reference_link",
+        "value": null,
+        "unit": null,
+        "original_disposition": "insufficient_evidence",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": "The supplied evidence identifies the publisher reporting area but contains no compatible public geographic reference for verifying a link.",
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The original observations are null. The interpretation treatment did not supply a compatible reference for the extraction-stage link, and continuity emitted no link.",
+        "source_and_review_needed_for_independent_assignment": "Validated state identity and reporting interval, exact feature and identifier in a qualified publisher reference, reviewed temporal authority and state reporting correspondence."
+      },
+      {
+        "observation_id": "observation-5cf2579746ddb3a66643fa56a5482319bbb136b57137fad9d756be05a33a796c",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "measure_kind",
+        "value": "weighted_survey_estimate",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions describe a weighted survey estimate. Independent review of the code's interpretation as an experimental weighted population estimate is open.",
+        "source_and_review_needed_for_independent_assignment": "Estimate table with Cycle 09 source-and-accuracy passage describing weighting and experimental estimates, plus the reviewed mapping to weighted_survey_estimate."
+      },
+      {
+        "observation_id": "observation-d07854c7aae2dedf4152ec8049375f7838965e1255c7f6f760c66a07fd3c7377",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "population_count",
+        "value": 8949,
+        "unit": "person",
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The publisher transcription gives the proposed person estimate. Independent review of the exact estimate cell, population, and unit is open.",
+        "source_and_review_needed_for_independent_assignment": "Estimate workbook for the same state, C9 plus worksheet headings, and Cycle 09 methods passage on weighted estimates and units."
+      },
+      {
+        "observation_id": "observation-e89b8b224636f61323840a75488cd670241df47a2d458023657e73e2271bd424",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "population_definition",
+        "value": "Adults age 18 and older who reported displacement from home because of a natural disaster of any type in the year before response",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions contain age, displacement from home, disaster-type scope, and prior-year qualifiers. The full definition has no independent field decision.",
+        "source_and_review_needed_for_independent_assignment": "State estimate worksheet A4, C5 through C7, A9 and C9 in context, and questionnaire or methods citation that substantiates the count population and recall."
+      },
+      {
+        "observation_id": "observation-2405a0fb2356aee0408bb6ca3101a4ad99be302654e15835a41aed5bb6c80a8e",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "reference_end",
+        "value": "2024-09-16",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions carry the proposed 2024-09-16 date. That date is inserted from preparation constants, and has no independently retained field citation.",
+        "source_and_review_needed_for_independent_assignment": "Dated publisher Cycle 09 field-collection notice for its end, linked to the workbook release and distinguished from publication and recall dates."
+      },
+      {
+        "observation_id": "observation-9212404502f78bb48ff0117d683b0c264ff1ac985ca9067049042db7a2abacc6",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "reference_start",
+        "value": "2024-08-20",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions carry the proposed 2024-08-20 date. That date is inserted from preparation constants, and has no independently retained field citation.",
+        "source_and_review_needed_for_independent_assignment": "Dated publisher Cycle 09 field-collection notice for its start, linked to the release identity on the workbook."
+      },
+      {
+        "observation_id": "observation-fc226fbcdab3837db1ab02eacc116dbf0b731e5a9fefc6b91bf808171aa553b2",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "reporting_scope",
+        "value": "state_survey_reporting_area",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcriptions identify state reporting areas. The normalized grain has no independent review at that scope.",
+        "source_and_review_needed_for_independent_assignment": "Publisher state worksheet and release table scope, and reviewed mapping to state_survey_reporting_area."
+      },
+      {
+        "observation_id": "observation-73777dd61158abc4b9d50005b28a733fcd2961cd9aa09e8bedd9d50585425386",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "standard_error",
+        "value": 4636.125,
+        "unit": "person",
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-43ccf0cb902eb4d5f63b"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_se_cycle09.xlsx",
+          "locator": "Cycle 09, Standard Error Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "f843366d0e200334c17bf408923478a4cce51387e62cc11cb50b7e49bf82d2f6",
+          "registered_publisher_workbook_sha256": "8a6498db92d0aeaf7633a73005f023224b78fa05fa44800da5b3de475723fbb1"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The companion transcription gives the proposed sampling standard error. Independent review of the exact uncertainty cell and its correspondence to the estimate is open.",
+        "source_and_review_needed_for_independent_assignment": "Standard-error workbook for the same state, C9 plus headings, estimate workbook cell and common state, release, population and measurement context."
+      },
+      {
+        "observation_id": "observation-b4163a7a3302b36e3a8d637a1bb158ce27a23101d9b34858f95d88c1f6e42010",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "state_name",
+        "value": "New Mexico",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcription supplies the state name. Publisher-authenticated worksheet identity and spelling remain open for independent assignment.",
+        "source_and_review_needed_for_independent_assignment": "Estimate workbook worksheet tab and A1 title matching the state reporting record."
+      },
+      {
+        "observation_id": "observation-5dd5adc3bf2d097f70a445f310e342a4c977108c521bbdb6f19125a3e493feb4",
+        "entity_id": "hps-cycle09-nm",
+        "attribute_id": "state_postal_code",
+        "value": "NM",
+        "unit": null,
+        "original_disposition": "requires_human_review",
+        "admitted_to_continuity_handoff": false,
+        "original_source_fragment_ids": [
+          "fragment-27f043edb5b30723213c"
+        ],
+        "original_missing_reason": null,
+        "original_source": {
+          "representation": "bounded_public_publisher_transcription",
+          "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+          "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+          "transcription_sha256": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+          "registered_publisher_workbook_sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+        },
+        "independent_disposition": null,
+        "independent_assignment_open_reason": "The transcription supplies the sheet code. Independent review of the exact code and compatible namespace is open.",
+        "source_and_review_needed_for_independent_assignment": "Estimate workbook worksheet identity and publisher state postal identifier crosswalk for the intended namespace."
+      }
+    ]
+  },
+  "houston_harvey_2017": {
+    "original_execution_receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json",
+    "exact_publisher_receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json",
+    "product_requirements": "benchmarks/phase_viii/displacement/historical/artifact-brief-v2.json",
+    "source": {
+      "publisher_uri": "https://preflight.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1",
+      "pdf_sha256": "9bddf9bc8c969d627b4ab2710b716d7afbe8ecdc22646aae0c4d5cb09c9a4746",
+      "page_1_sha256": "db5db8430a2063acb131be6c05ab599864c2caf636c122c6030e334c9b26aaa8",
+      "bounded_evidence_sha256": "fd5e0e015ce51963b4df4c6e5e91ecc0f5f436300e5540f414c22c7b7094f331",
+      "selected_byte_range": [
+        0,
+        2540
+      ],
+      "excerpt_fragment_anchors": {
+        "address": [
+          "fragment-harvey-fd5e0e015ce51963-10"
+        ],
+        "date": [
+          "fragment-harvey-fd5e0e015ce51963-8"
+        ],
+        "full_venue": [
+          "fragment-harvey-fd5e0e015ce51963-9"
+        ],
+        "reported_count": [
+          "fragment-harvey-fd5e0e015ce51963-29",
+          "fragment-harvey-fd5e0e015ce51963-30"
+        ],
+        "venue_alias": [
+          "fragment-harvey-fd5e0e015ce51963-29"
+        ]
+      }
+    },
+    "original_execution": {
+      "source_observations": 7,
+      "materialized_rows": 0,
+      "complete_records": 0,
+      "draft_rows": {
+        "geography": 0,
+        "population": 0,
+        "relationships": 0
+      }
+    },
+    "exact_publisher_first_attempt": {
+      "state": "partially_completed",
+      "error": "bounded evidence extraction failed: Codex reasoning call timed out",
+      "source_observation_count": 0
+    },
+    "exact_publisher_retry": {
+      "source_observations": [
+        {
+          "attribute": "measure_kind",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-e903cb2ee8577a7ad35440707163c75a22061b2fafc7b74e2df46151d022360b",
+          "observation_id": "normalized-entity-4a79b3bfbab677dcfab6",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29",
+            "fragment-harvey-fd5e0e015ce51963-30"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "operational_update"
+        },
+        {
+          "attribute": "population_count",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-dc9ad7de47c4e748aeab0c79cf6a4751b5498c5fc6a9ec033fb6bbcd2b57688a",
+          "observation_id": "normalized-entity-32c713ed759c1695ec1d",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29",
+            "fragment-harvey-fd5e0e015ce51963-30"
+          ],
+          "technical_valid": true,
+          "unit": "person",
+          "validation_disposition": "unresolved_interpretation",
+          "value": 10000
+        },
+        {
+          "attribute": "population_definition",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-4d658eb586aaf07fa20b21d6aad7df42b2df1dd2cb3998a3561525459b06aecf",
+          "observation_id": "normalized-entity-2961554b1848d792f204",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29",
+            "fragment-harvey-fd5e0e015ce51963-30"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "Individuals at the George R. Brown Convention Center shelter as reported at the August 30 briefing"
+        },
+        {
+          "attribute": "reference_end",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-1abd0ef407655f8dabf9dd6bf073232c056406378cbe0ca4c4b03422eb4c14dc",
+          "observation_id": "normalized-entity-6c727a63e58bef6ad9be",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "2017-08-30"
+        },
+        {
+          "attribute": "reference_start",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-bc6efc0065d70cef79e8402f7083b3aa75e53f03c62a9f8dfd45b5898aaf9a93",
+          "observation_id": "normalized-entity-723e81a32a338f0634eb",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "2017-08-30"
+        },
+        {
+          "attribute": "reporting_scope",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-6cb43a834b3dc1db1072ec6669132476ce967bbc5ac567fe518f53697881485b",
+          "observation_id": "normalized-entity-a1959e70a976208b2e87",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-9",
+            "fragment-harvey-fd5e0e015ce51963-29"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "individual_shelter"
+        },
+        {
+          "attribute": "shelter_name",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-b47e8d82f9a866311a15ab51dbe6b3e7d2783cb0359208075bccf1d2f9514006",
+          "observation_id": "normalized-entity-aa6cf20878b9a0a51250",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-9",
+            "fragment-harvey-fd5e0e015ce51963-29"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "George R. Brown Convention Center"
+        }
+      ],
+      "materialized_rows": 6,
+      "partial_records": 1,
+      "complete_records": 0,
+      "population_citation_shortfall": {
+        "available_speaker_fragment_id": "fragment-fa75dd267a80441efff5",
+        "review_status": "draft",
+        "supported_literal_and_reporting_context": "The cited fragments support the reported 10,000 individuals at George R. Brown by the August 30, 2017 briefing.",
+        "uncited_qualifier": "The extracted observation also attributed the report to Mayor Turner. Its cited fragments did not identify the speaker."
+      },
+      "qualified_historical_reference_features": 0,
+      "current_venue_diagnostic": {
+        "geometry_types": [
+          "Point"
+        ],
+        "normalized_source_sha256": "7d5599c07252cb5618d64bfbc6011f8b2bba3bc23ddc9245c23ca6baa6a65966",
+        "record_count": 1
+      },
+      "structural_readback_valid": true,
+      "products": {
+        "population": {
+          "type": "parquet_table",
+          "sha256": "fb909cd2374455b030b5c2b0fb51c5e401ba88b5fac63afec16e9562782b2bde",
+          "rows": 0
+        },
+        "relationships": {
+          "type": "parquet_table",
+          "sha256": "9e8c594822e15966fa74393296531ee58bb089ab98ff3f4443197fa108173f2a",
+          "rows": 0
+        },
+        "geography": {
+          "type": "geoparquet_dataset",
+          "sha256": "cfca1bbf49fa3b7adb86fa555ca58d946075ca3eb49b014232756f4d452ba102",
+          "rows": 0
+        },
+        "readback": {
+          "type": "artifact_readback_report",
+          "sha256": "2d600033dba0c24d136e2fc10b992e233f24fc1c2bddb8c7193c9c49c8a05f1d"
+        },
+        "assembly": {
+          "type": "scientific_record_assembly_report",
+          "sha256": "886e972c48542b955c0a68d9f7e0dda7da17dd4eba9efe9c360d92b7c3906c39"
+        },
+        "resolution": {
+          "type": "geographic_resolution_report",
+          "sha256": "99ef82eaaf13ad831b0fc99cbaaffcc96c53e07437bcbf7757e0fa6e8d5370f9"
+        },
+        "venue_profile": {
+          "type": "dataset_profile",
+          "sha256": "ac23f5f0de21d1145641b60c62b504857500c11a9a569e339c82b07dff21b4c7"
+        }
+      },
+      "release": "blocked_pending_scientific_review"
+    },
+    "product_requirements_status": {
+      "source_report_claim": "Source-reported 10000 persons at George R. Brown Convention Center shelter as reported at the 2017-08-30 briefing. Exact counting interval, tally method and distinct-person basis are unresolved.",
+      "speaker": "Verify the reported same-page speaker fragment and link it to a versioned count proposal that preserves the dated count and venue citations. No new interpretation or independent decision was produced here.",
+      "population": "All seven validated fields must agree in entity and reporting date. This route depends on assembled source observations and can produce a reviewable population draft independently of geography.",
+      "relationships": "A complete source record may retain an unresolved or no-match relationship with null reference_id. Claimed links need qualified unique identity, reported grain, compatible validity and reference evidence.",
+      "geography": "Existing resolver requires eligible historical CRS84 polygons and effective dates. Any operational footprint claim requires evidence of the historically used shelter space. Current address-range Point remains diagnostic.",
+      "release": "Independent scientific and disclosure review and affirmative authorization remain open."
+    }
+  }
+}

@@ -60,6 +60,12 @@ class EntityDiscoveryTarget(DiscoveryModel):
 class DiscoveryObjective(DiscoveryModel):
     scientific_need: str = Field(min_length=1)
     terminology: tuple[str, ...] = Field(min_length=1)
+    initial_terminology: tuple[Annotated[str, Field(min_length=1, max_length=160)], ...] = Field(
+        default=(), max_length=12, description="Reviewed public search seed for the first collection round only.",
+    )
+    reviewed_entity_labels: dict[str, Annotated[str, Field(min_length=1, max_length=160)]] = Field(
+        default_factory=dict, max_length=30, description="Public names for entities already in the approved coverage roster.",
+    )
     geographic_constraints: tuple[str, ...] = ()
     temporal_constraints: tuple[str, ...] = ()
     preferred_source_categories: tuple[str, ...] = ()

@@ -1,5 +1,20 @@
 # HIKARI Development Log
 
+## 2026-12-05 — Phase IX scientific yield and reliability
+
+- Started Phase IX from the inspected Phase VIII feature checkout and preserved
+  the tracked Phase VII and VIII experiments. Generated a reproducible
+  receipt-based audit of six cases and a separate Census and Houston field review.
+- Isolated the repeated Hamburg search contamination by the first entity and
+  added reviewed roster routing. Controlled replay reached both archived public
+  passages. A separate synthetic task checked open quota, duplicates, limits,
+  and evidence exhaustion.
+- Composed public discovery with authorized publisher-byte retrieval and added
+  a persisted diagnostic for semantic validation work deferred by budget.
+  Retained exact evidence, scientific completeness, and release boundaries.
+- Pinned the scoped study inputs and recorded the remaining research decisions.
+  See the [Phase IX assessment](phase_ix_scientific_assessment.md).
+
 ## 2026-12-05 — Phase VIII formula binding
 
 - Added versioned scientific method specifications with separately learned

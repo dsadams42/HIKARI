@@ -1,0 +1,77 @@
+{
+  "classification": "developer_authored_synthetic_software_verification",
+  "evidence_scope": "offline_fake_search_transport_and_extraction",
+  "external_transfers": 0,
+  "paid_reasoning_calls": 0,
+  "published_scientific_products": 0,
+  "reproduce": "python -m pytest -q tests/acquisition/test_publisher_web.py",
+  "fixture": {
+    "source_uri": "https://publisher.example/report",
+    "proposed_value": 50,
+    "supporting_quote": "The team counted 50 participants."
+  },
+  "collection_comparison": {
+    "codex-web": {
+      "source_provider": "codex-web",
+      "snapshot_fidelity": "model_mediated_provisional",
+      "content_sha256": "a4e27af03c655751f72cc42adf33a14a7326144af43b5e4cfca596c53b3c5b99",
+      "acquisition_requests": 2,
+      "search_requests": 1,
+      "retrieval_requests": 1,
+      "acquisition_bytes": 33,
+      "technical_valid": false,
+      "literal_value_found": false,
+      "scientific_outcome": "rejected_technical",
+      "coverage_satisfied": false,
+      "collection_state": "requires_human_input",
+      "stop_reason": "follow_up_objective_budget_exhausted",
+      "observation_review_status": "draft"
+    },
+    "codex-web-direct-http": {
+      "source_provider": "direct-http",
+      "snapshot_fidelity": "publisher_original_bytes",
+      "content_sha256": "02720f4cc3156c7bbf0bd0405804dae8dd0caad42a91619a6422ec8cccc9a081",
+      "acquisition_requests": 2,
+      "search_requests": 1,
+      "retrieval_requests": 1,
+      "acquisition_bytes": 70,
+      "technical_valid": true,
+      "literal_value_found": true,
+      "scientific_outcome": "supported_draft",
+      "coverage_satisfied": true,
+      "collection_state": "completed",
+      "stop_reason": "objective_satisfied",
+      "observation_review_status": "draft"
+    }
+  },
+  "byte_preserving_parser_checks": {
+    "html": {
+      "media_type": "text/html; charset=iso-8859-1",
+      "bytes": 70,
+      "content_sha256": "02720f4cc3156c7bbf0bd0405804dae8dd0caad42a91619a6422ec8cccc9a081",
+      "locator": {"section": "html-document", "character_start": 22, "character_end": 55},
+      "literal_value_found": true
+    },
+    "csv": {
+      "media_type": "text/csv; charset=utf-8",
+      "bytes": 83,
+      "content_sha256": "e8277cf346320323b4a4438ecbdf27ef9fcab21d8c24d2a8a3afcd045e3b4e24",
+      "locator": {"table": "delimited", "row": 2, "column": "reported_count"},
+      "literal_value_found": true
+    }
+  },
+  "policy_checks": {
+    "codex_only_package": "composed_route_rejected_before_acquisition",
+    "both_transfer_permissions": "required",
+    "different_resume_route": "rejected_before_acquisition_with_original_checkpoint_intact",
+    "publisher_byte_resume_of_legacy_run": "rejected_before_acquisition_with_original_checkpoint_intact",
+    "same_resume_route": "reused_saved_search_and_performed_one_direct_retrieval",
+    "robots_denial": "failed_and_debited_without_provisional_fallback"
+  },
+  "phase_viii_reference": {
+    "historical_receipt": "../../phase_viii/acquisition/publisher-byte-checks.json",
+    "historical_status": "standalone_publisher_byte_controls",
+    "public_cases_reexecuted": 0,
+    "remaining_evidence": "Run an authorized public collection with a byte budget large enough for publisher originals. The recorded Ismaning and Hilton documents were 137401 and 408571 bytes respectively, each longer than the Phase VIII 100000-byte collection allowance. Scientific review remains open."
+  }
+}

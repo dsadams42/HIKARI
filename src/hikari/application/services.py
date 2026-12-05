@@ -2033,6 +2033,11 @@ class ResearchApplication:
         fallback_service = ScientificValidationService()
         dispositions: dict[str, str] = {}
         formula_rule_ids = {binding.rule_id for binding in resources.package.formula_bindings}
+        semantic_budget = (
+            context.operation.budget.max_reasoning_calls
+            if context.remaining_reasoning_calls is None
+            else context.remaining_reasoning_calls
+        )
         semantic_calls = 0
         for identifier in state["observation_ids"]:
             observation = self.repository.get_observation(identifier)
@@ -2055,15 +2060,13 @@ class ResearchApplication:
                     input_id for input_id in derivation.input_observation_ids
                     if input_id in dispositions and dispositions[input_id] != ValidationDisposition.SUPPORTED_DRAFT.value
                 ]
-            service = (
-                fallback_service
-                if formula_output or unvalidated_inputs or (policy.semantic_validation_required
-                and semantic_calls >= (
-                    context.operation.budget.max_reasoning_calls if context.remaining_reasoning_calls is None
-                    else context.remaining_reasoning_calls
-                ))
-                else semantic_service
+            budget_deferred = (
+                policy.semantic_validation_required
+                and semantic_calls >= semantic_budget
+                and not formula_output
+                and not unvalidated_inputs
             )
+            service = fallback_service if formula_output or unvalidated_inputs or budget_deferred else semantic_service
             fragments, artifacts = self._supporting_evidence(resources, observation)
             active_policy = policy.model_copy(update={"semantic_validation_required": False}) if formula_output else policy
             result = service.validate(
@@ -2073,6 +2076,11 @@ class ResearchApplication:
             )
             scientific_outcome = result.scientific.disposition.value
             details = result.model_dump(mode="json")
+            if budget_deferred and result.scientific.disposition is ValidationDisposition.REQUIRES_HUMAN_REVIEW:
+                details["semantic_validation_deferred_reason"] = "reasoning_budget_exhausted"
+                details["scientific"]["reasons"] = [
+                    "Required semantic validation was deferred because the reasoning call budget was exhausted."
+                ]
             if formula_output and derivation is not None:
                 details["deterministic_formula_derivation_id"] = derivation.derivation_id
             if unvalidated_inputs:

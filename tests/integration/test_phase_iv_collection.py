@@ -888,7 +888,7 @@ def test_composed_collection_reviews_geocoding_and_can_finalize_offline(tmp_path
     assert offline.workflow_store.get_run(completed.artifact_run_id).state is WorkflowState.REQUIRES_HUMAN_INPUT
 
 
-@pytest.mark.parametrize("review_route", ["local", "fixed", "different-task", "different-provider"])
+@pytest.mark.parametrize("review_route", ["local", "fixed", "different-task", "codex-web", "codex-web-direct-http"])
 def test_collection_cli_requires_review_of_the_exact_collection(tmp_path, capsys, review_route):
     from hikari.cli import main
 
@@ -899,11 +899,14 @@ def test_collection_cli_requires_review_of_the_exact_collection(tmp_path, capsys
     review_task = tmp_path / "review-task.json"
     task = _task().model_copy(update={"task_id": "different-task"}) if review_route == "different-task" else _task()
     review_task.write_text(task.model_dump_json(), encoding="utf-8")
-    review_flags = {"local": [], "fixed": ["--fixed-evidence"], "different-task": ["--collection"],
-                    "different-provider": ["--collection", "--collection-evidence-route", "codex-web"]}[review_route]
+    review_flags = {
+        "local": [], "fixed": ["--fixed-evidence"], "different-task": ["--collection"],
+    }.get(review_route, ["--collection", "--collection-evidence-route", review_route])
     review_args = ["--package", str(package_path), "--task", str(review_task), *review_flags]
     assert main(["artifacts", "preview", *review_args]) == 0
     receipt = json.loads(capsys.readouterr().out)
+    if review_route.startswith("codex-web"):
+        assert receipt["acquisition_route"] == review_route
     workspace = tmp_path / "workspace"
     assert main(["artifacts", "approve", *review_args, "--workspace", str(workspace),
                  "--graph-digest", receipt["graph_digest"], "--actor", "reviewer",

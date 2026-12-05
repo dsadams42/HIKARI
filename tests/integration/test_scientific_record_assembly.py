@@ -137,6 +137,31 @@ def test_conflicting_and_flagged_observations_remain_visible_in_partial_records(
     }
 
 
+def test_optional_context_changes_product_completeness_without_relaxing_measurement_evidence(tmp_path):
+    fields = {
+        "measure": {"attributes": ["count"], "unit": "person"},
+        "location": {"attributes": ["venue"]},
+        "speaker": {"attributes": ["speaker"]},
+    }
+    inputs = [
+        observation("count-one", "count", 15, entity="venue-one", unit="person"),
+        observation("venue-one", "venue", "documented venue", entity="venue-one"),
+        observation("count-two", "count", 30, entity="venue-two", unit="person"),
+        observation("invalid-count", "count", 99, entity="venue-three", unit="person", evidence=False),
+    ]
+    policy = {"group_keys": ["scope"], "fields": fields, "include_partial": True}
+    baseline, baseline_report = assemble(tmp_path, policy, inputs)
+    amended_fields = {**fields, "speaker": {**fields["speaker"], "required": False}}
+    revised, revised_report = assemble(tmp_path, {**policy, "fields": amended_fields}, inputs)
+    assert baseline_report["complete_record_count"] == 0
+    assert revised_report["complete_record_count"] == 1
+    assert {row["entity_id"]: row["record_status"] for row in revised} == {
+        "venue-one": "complete", "venue-two": "partial",
+    }
+    assert sorted(row["measure"] for row in baseline) == sorted(row["measure"] for row in revised) == [15, 30]
+    assert {row["observation_id"] for row in revised_report["unresolved_observations"]} == {"invalid-count"}
+
+
 def test_empty_assembly_keeps_schema_and_reports_ineligible_observations(tmp_path):
     operator = ARTIFACT_OPERATORS[CAPABILITY]
     config = operator.config_model.model_validate({

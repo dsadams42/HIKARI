@@ -1,0 +1,115 @@
+{
+  "classification": "scoped_development_preflight",
+  "hikari_main_pulled": "e0cef8a7a14ac83e360034c72d80cd47220624a6",
+  "phase_vii_implementation": "e7183191c8833bf7c283e88a34682a13840f24fa",
+  "phase_viii_implementation": "e626fd58241bb9ecedf16a7b750a6eb664b0cef1",
+  "native_oasis_implementation": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "held_candidate": {
+    "path": "benchmarks/phase_vii/oasis/frozen-observation-candidate.json",
+    "sha256": "0918fba9765f1ead42aab9d7bf01c01ea470d957292b1380196a2a63555c4ef8",
+    "package_digest": "45d039be9c7d669e00f318bcc9d4cd7eb286903ebce814d276dea7206388262b"
+  },
+  "development_tasks": {
+    "path": "benchmarks/phase_vii/oasis/development/cases.json",
+    "sha256": "920d6ed79e3f891fb7a6596e73e1ae9ee8acb063f345cb1e0bc5531a1e29fffc"
+  },
+  "development_compilation": [
+    {
+      "task_id": "oasis-p7-direct-ismaning",
+      "task_sha256": "a151a4f2faa7344270018d0041afb1324fab599bbc7d66c70368dc268d259769",
+      "projected_outside_observation_package": [
+        "country",
+        "locality",
+        "reference_end",
+        "reference_start",
+        "target_accepted_observations"
+      ],
+      "executable": true,
+      "errors": [],
+      "gaps": [],
+      "operations": [
+        "task_binding",
+        "evidence_extraction",
+        "entity_resolution",
+        "scientific_validation",
+        "coverage_assessment",
+        "human_review"
+      ]
+    },
+    {
+      "task_id": "oasis-p7-component-scenario-hamburg",
+      "task_sha256": "352389dd23fba0e5cfc8e21359667c3cc93b79dca16452c29be55e0b90e2f00f",
+      "projected_outside_observation_package": [
+        "country",
+        "locality",
+        "reference_end",
+        "reference_start",
+        "scenario_authority",
+        "scenario_empPerRoom",
+        "scenario_guestsPerRoom",
+        "scenario_id",
+        "scenario_percentEmpNight",
+        "scenario_percentOccupancy",
+        "target_accepted_observations"
+      ],
+      "executable": true,
+      "errors": [],
+      "gaps": [],
+      "operations": [
+        "task_binding",
+        "evidence_extraction",
+        "entity_resolution",
+        "scientific_validation",
+        "coverage_assessment",
+        "human_review"
+      ]
+    },
+    {
+      "task_id": "oasis-p7-component-shortfall-sindelfingen",
+      "task_sha256": "ecb6801a1b15fa4368e6812836fccaaeb9910539d18c615801902a443c227322",
+      "projected_outside_observation_package": [
+        "country",
+        "locality",
+        "reference_end",
+        "reference_start",
+        "target_accepted_observations"
+      ],
+      "executable": true,
+      "errors": [],
+      "gaps": [],
+      "operations": [
+        "task_binding",
+        "evidence_extraction",
+        "entity_resolution",
+        "scientific_validation",
+        "coverage_assessment",
+        "human_review"
+      ]
+    },
+    {
+      "task_id": "oasis-p7-repeated-hamburg",
+      "task_sha256": "e5b0ccdb51b79a1b080a717856973b48feff9b1f619fcec26f23f86d2bc0f8ce",
+      "projected_outside_observation_package": [
+        "country",
+        "locality",
+        "reference_end",
+        "reference_start",
+        "target_accepted_observations"
+      ],
+      "executable": true,
+      "errors": [],
+      "gaps": [],
+      "operations": [
+        "task_binding",
+        "evidence_extraction",
+        "entity_resolution",
+        "scientific_validation",
+        "coverage_assessment",
+        "human_review"
+      ]
+    }
+  ],
+  "phase_viii_full_assisted_candidate_digest": "8f1d9b56b24c9f2142fb411b59dd14b7c30fbeceb225aa1d4a8414e6626dba65",
+  "phase_viii_hamburg_development_package_digest": "0ef8de0af2a0c2f6dcf75ae124dabe642b29355705697f66605e35425dd5772a",
+  "independent_freeze_authorized": false
+}

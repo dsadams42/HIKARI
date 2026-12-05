@@ -173,9 +173,9 @@ class AcquisitionProvider(ABC):
     evidence_route: str | None = None
     supports_targeted_retrieval = False
 
-    def __init__(self, *, cache_root: Path, budget: AcquisitionBudget) -> None:
+    def __init__(self, *, cache_root: Path, budget: AcquisitionBudget | BudgetTracker) -> None:
         self.cache = AcquisitionCache(cache_root)
-        self.budget = BudgetTracker(budget)
+        self.budget = budget if isinstance(budget, BudgetTracker) else BudgetTracker(budget)
 
     @abstractmethod
     def search(self, request: SearchRequest) -> SearchResponse:

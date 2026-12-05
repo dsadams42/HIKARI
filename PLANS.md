@@ -411,3 +411,16 @@ See the [Phase VIII assessment](docs/phase_viii_scientific_assessment.md) and
   artifact workflow on a separate historic shelter case.
 - [ ] Resolve unassisted configuration closure, qualify the historical
   geographic reference and obtain independent scientific adjudication.
+
+## Phase IX scientific yield and reliability
+
+Baseline `e626fd58241bb9ecedf16a7b750a6eb664b0cef1` preserves Phase VIII.
+See the [Phase IX assessment](docs/phase_ix_scientific_assessment.md) and
+[acceptance ledger](docs/phase_ix_acceptance_ledger.json).
+
+- [x] Audit the six preserved cases and preserve field-level evidence and disposition.
+- [x] Exercise corrected scoped and open-quota routing and original-source fidelity.
+- [x] Document requirement and validation deferral boundaries and run scoped study preflight.
+- [ ] Verify original-byte collection and revised scientific yield with authorized public live runs.
+- [ ] Adjudicate the Census and historical shelter fields and historical geography.
+- [ ] Freeze and execute an investigator-approved independent OASIS comparison.

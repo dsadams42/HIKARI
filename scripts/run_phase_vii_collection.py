@@ -14,7 +14,9 @@ from run_phase_vi_development import EvidenceRecorder
 
 from hikari.acquisition.base import AcquisitionError, AcquisitionProvider
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
+from hikari.acquisition.direct import DirectHttpConfig
 from hikari.acquisition.models import AcquisitionBudget
+from hikari.acquisition.publisher_web import CodexWebDirectHttpProvider
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.services import ResearchApplication
 from hikari.collection.models import CollectionBudget
@@ -36,13 +38,18 @@ def _provider(args: argparse.Namespace, root: Path, objective: DiscoveryObjectiv
     executable = shutil.which("codex")
     if not executable or not objective.preferred_domains:
         raise ValueError("Live development requires Codex CLI and an explicit public publisher allowlist.")
-    return CodexWebSearchProvider(
-        CodexWebConfig(
-            executable=executable, scratch_root=root / "web-scratch", timeout_seconds=90,
-            external_transfer_authorized=True, model=args.model, allowed_domains=objective.preferred_domains,
-        ),
-        cache_root=root / "acquisition", budget=budget,
+    search_config = CodexWebConfig(
+        executable=executable, scratch_root=root / "web-scratch", timeout_seconds=90,
+        external_transfer_authorized=args.authorize_public_web or args.authorize_public_web_with_publisher_bytes,
+        model=args.model, allowed_domains=objective.preferred_domains,
     )
+    cache_root = root / "acquisition"
+    if args.authorize_public_web_with_publisher_bytes:
+        retrieval_config = DirectHttpConfig(
+            external_transfer_authorized=True, allowed_domains=objective.preferred_domains,
+        )
+        return CodexWebDirectHttpProvider(search_config, retrieval_config, cache_root=cache_root, budget=budget)
+    return CodexWebSearchProvider(search_config, cache_root=cache_root, budget=budget)
 
 
 def draft_observations(app: ResearchApplication, run_ids: tuple[str, ...]) -> list[dict]:
@@ -165,6 +172,8 @@ def main() -> None:
     route = parser.add_mutually_exclusive_group(required=True)
     route.add_argument("--replay-corpus", type=Path)
     route.add_argument("--authorize-public-web", action="store_true")
+    route.add_argument("--authorize-public-web-with-publisher-bytes", action="store_true",
+                       help="authorize Codex public search and direct HTTP retrieval of publisher originals")
     print(json.dumps(run(parser.parse_args()), indent=2))
 
 

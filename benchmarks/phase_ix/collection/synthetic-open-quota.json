@@ -1,0 +1,69 @@
+{
+  "treatment": "reviewed_scope",
+  "reasoning": "injected_extraction",
+  "evidence_provider": "replay",
+  "corpus_sha256": "21f9b4f963b9d91042d9964d5629efe902eced334fd27226c98abcbf6822e9ea",
+  "task_sha256": "2b619a4c872beccb87b1bfd4ed191464460ac8efd11abc182385dc17c51e2671",
+  "package_sha256": "a9fec519a9f15656a5dddfd39f801f3f8fd9abd788b7d8daa289aa70254c9d0e",
+  "approved_coverage": {
+    "required_entities": [],
+    "required_attributes": [
+      "water_level"
+    ],
+    "minimum_evidence_fragments": 1,
+    "minimum_source_families_per_attribute": 1,
+    "required_geographic_units": [],
+    "required_temporal_periods": [],
+    "derivation_components": {},
+    "minimum_supported_observations": 0,
+    "spatial_policy": null,
+    "entity_evidence_alternatives": []
+  },
+  "budget": {
+    "max_rounds": 3,
+    "max_follow_up_objectives": 2,
+    "max_reasoning_calls": 6,
+    "max_tool_calls": 0,
+    "max_acquisition_requests": 4,
+    "max_acquisition_results": 9,
+    "max_acquisition_bytes": 100000
+  },
+  "state": "completed",
+  "stop_reason": "row_quota_reached",
+  "reasoning_calls": 2,
+  "reported_model_tokens": null,
+  "acquisition_requests": 4,
+  "wall_seconds": 1.397,
+  "concrete_numeric_values": [
+    15,
+    22
+  ],
+  "coverage_satisfied": true,
+  "scientist_accepted_records": null,
+  "rounds": [
+    {
+      "queries": [
+        "Pine gauge publisher report reviewed locality official report"
+      ],
+      "sources": [
+        "https://example.org/pine"
+      ],
+      "target_entity": null,
+      "new_entity_search": false,
+      "duplicates": []
+    },
+    {
+      "queries": [
+        "water level reviewed locality reviewed period official report"
+      ],
+      "sources": [
+        "https://example.org/cedar"
+      ],
+      "target_entity": null,
+      "new_entity_search": true,
+      "duplicates": [
+        "https://example.org/pine"
+      ]
+    }
+  ]
+}

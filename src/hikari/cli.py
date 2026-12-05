@@ -15,6 +15,7 @@ from hikari.acquisition.base import AcquisitionProvider
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.direct import DirectHttpAcquisitionProvider, DirectHttpConfig
 from hikari.acquisition.models import AcquisitionBudget, RetrievalRequest
+from hikari.acquisition.publisher_web import CodexWebDirectHttpProvider
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.single_pass import SinglePassAdapter
 from hikari.application.services import (
@@ -339,6 +340,10 @@ def _collection_arguments(
         parser.add_argument("--artifact-input", action="append", default=[], metavar="PORT=PATH",
                             help="bind a declared reference resource for artifact finalization")
         parser.add_argument("--terminology", action="append", required=True)
+        parser.add_argument("--initial-terminology", action="append", default=[],
+                            help="reviewed public search terms for the first collection round only")
+        parser.add_argument("--reviewed-entity-labels", type=Path, metavar="ROSTER.json",
+                            help="JSON mapping of approved required entity IDs to public names")
         parser.add_argument("--preferred-category", action="append", default=[])
         parser.add_argument("--preferred-domain", action="append", default=[])
         parser.add_argument("--geography", action="append", default=[])
@@ -352,7 +357,7 @@ def _collection_arguments(
             default=CollectionStrategy.DETERMINISTIC,
             help="use deterministic follow-ups or allow bounded reasoning on consequential gaps",
         )
-    _acquisition_arguments(parser, max_requests=30, max_results=100)
+    _acquisition_arguments(parser, max_requests=30, max_results=100, publisher_bytes=True)
     parser.add_argument("--collection-id", required=True)
     parser.add_argument("--max-rounds", type=int, default=3)
     parser.add_argument("--max-rounds-per-call", type=int)
@@ -366,8 +371,15 @@ def _collection_arguments(
     _workflow_geocoding_arguments(parser)
 
 
-def _acquisition_arguments(parser: argparse.ArgumentParser, *, max_requests: int, max_results: int) -> None:
-    parser.add_argument("--provider", choices=("replay", "codex-web"), default="replay")
+def _acquisition_arguments(
+    parser: argparse.ArgumentParser, *, max_requests: int, max_results: int, publisher_bytes: bool = False,
+) -> None:
+    routes = ("replay", "codex-web")
+    if publisher_bytes:
+        routes = (*routes, CodexWebDirectHttpProvider.evidence_route)
+        parser.add_argument("--authorize-publisher-http", action="store_true",
+                            help="allow direct HTTP retrieval of selected public publisher originals")
+    parser.add_argument("--provider", choices=routes, default="replay")
     parser.add_argument("--replay-corpus", type=Path)
     parser.add_argument("--authorize-codex-web", action="store_true")
     parser.add_argument("--codex-web-allowed-domain", action="append", default=[])
@@ -462,18 +474,22 @@ def _collection_provider(
     executable = shutil.which("codex")
     if executable is None:
         raise ValueError("Codex CLI is not on PATH")
-    return CodexWebSearchProvider(
-        CodexWebConfig(
-            executable=executable,
-            scratch_root=workspace / "codex-web-scratch",
-            timeout_seconds=arguments.timeout_seconds,
-            external_transfer_authorized=arguments.authorize_codex_web,
-            model=arguments.model,
-            allowed_domains=tuple(arguments.codex_web_allowed_domain),
-        ),
-        cache_root=workspace / "acquisition-cache" / "codex-web",
-        budget=budget,
+    domains = tuple(arguments.codex_web_allowed_domain)
+    search_config = CodexWebConfig(
+        executable=executable,
+        scratch_root=workspace / "codex-web-scratch",
+        timeout_seconds=arguments.timeout_seconds,
+        external_transfer_authorized=arguments.authorize_codex_web,
+        model=arguments.model,
+        allowed_domains=domains,
     )
+    cache_root = workspace / "acquisition-cache" / arguments.provider
+    if arguments.provider == CodexWebDirectHttpProvider.evidence_route:
+        retrieval_config = DirectHttpConfig(
+            external_transfer_authorized=arguments.authorize_publisher_http, allowed_domains=domains,
+        )
+        return CodexWebDirectHttpProvider(search_config, retrieval_config, cache_root=cache_root, budget=budget)
+    return CodexWebSearchProvider(search_config, cache_root=cache_root, budget=budget)
 
 
 def _source_review_provider(
@@ -1137,13 +1153,18 @@ def main(
                 required_attributes = (
                     coverage.required_attributes if coverage is not None else ()
                 )
+                task = _task(arguments.task)
+                labels = (json.loads(arguments.reviewed_entity_labels.read_bytes())
+                          if arguments.reviewed_entity_labels is not None else {})
                 collection_result = coordinator.start(
                     package,
-                    _task(arguments.task),
+                    task,
                     provider=_collection_provider(arguments, workspace),
                     objective=DiscoveryObjective(
-                        scientific_need=_task(arguments.task).objective,
+                        scientific_need=task.objective,
                         terminology=tuple(arguments.terminology),
+                        initial_terminology=tuple(arguments.initial_terminology),
+                        reviewed_entity_labels=labels,
                         geographic_constraints=tuple(arguments.geography),
                         temporal_constraints=tuple(arguments.period),
                         preferred_source_categories=tuple(

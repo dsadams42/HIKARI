@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "phase": "IX",
+  "phase_viii_checkpoint": "e626fd58241bb9ecedf16a7b750a6eb664b0cef1",
+  "native_oasis_checkpoint": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "scientific_release_authorized": false,
+  "software_verification": {
+    "focused_python_passed": 48,
+    "javascript_passed": 43,
+    "windows_python_failures_reproduced_on_phase_viii": 16,
+    "failure_audit_regenerates": true,
+    "fresh_live_scientific_run": false
+  },
+  "gates": [
+    {
+      "id": "A",
+      "status": "development_audit_verified",
+      "implementation": "Receipt-based case and record audit and prospective semantic validation deferral diagnosis.",
+      "controlled_verification": "Audit regenerates from preserved public receipts. New execution distinguishes budget deferral from backend failure.",
+      "actual_model_and_scientific_evidence": "Preserved Phase VII and VIII receipts, including failures and incomplete products.",
+      "independent_assessment": null,
+      "remaining": "Some original model traces and per-field reviewer judgments are unavailable in this workspace.",
+      "deliverable": "../benchmarks/phase_ix/failure-accounting.json"
+    },
+    {
+      "id": "B",
+      "status": "controlled_execution_verified",
+      "implementation": "Separate first-round seed, reviewed roster targeting, broader quota discovery, and evidence-scoped refinement.",
+      "controlled_verification": "One to two scoped Hamburg room measurements on the same fixture with injected extraction. Additional open-quota and exhausted-roster tests.",
+      "actual_model_and_scientific_evidence": "Preserved public passages and historical actual-model baseline.",
+      "independent_assessment": null,
+      "remaining": "Exact Phase VIII full candidate replay and fresh model-backed multi-entity evaluation.",
+      "deliverable": "../benchmarks/phase_ix/collection/hamburg-reviewed-routing.json"
+    },
+    {
+      "id": "C",
+      "status": "controlled_execution_verified",
+      "implementation": "Opt-in Codex discovery composed with direct source retrieval under one permission-scoped budget.",
+      "controlled_verification": "Original HTML passed exact-quote checks, provisional control failed, CSV retained an exact cell locator. Exercised denial and resume.",
+      "actual_model_and_scientific_evidence": "Phase VIII actual discovery and original publisher-byte controls remain preserved as separate arms.",
+      "independent_assessment": null,
+      "remaining": "Live composition requires transfer authorization and approved byte, request, and reasoning budgets.",
+      "deliverable": "../benchmarks/phase_ix/acquisition/publisher-byte-composition.json"
+    },
+    {
+      "id": "D",
+      "status": "contracts_and_control_verified_scientific_policy_pending",
+      "implementation": "Existing validity, formula, completion, assembly and review contracts distinguish separate requirements. New persisted validation budget diagnostic preserves scientific authority.",
+      "controlled_verification": "An optional enrichment field allowed one previously partial eligible record to complete. A missing product field and an uncited count remained withheld where applicable.",
+      "actual_model_and_scientific_evidence": "Preserved supported fields, abstentions, and partial records from Census and Houston.",
+      "independent_assessment": null,
+      "remaining": "New real-case enrichment or attribution policy requires investigator confirmation and fresh evaluation.",
+      "deliverable": "phase_ix_scientific_assessment.md"
+    },
+    {
+      "id": "E",
+      "status": "controlled_improvement_observed",
+      "implementation": "Paired, versioned routing and exact-source controls.",
+      "controlled_verification": "Hamburg gained one whole-property measurement under the scoped control with one extra provider request and one extra injected call. Fidelity control gained one technically supported draft.",
+      "actual_model_and_scientific_evidence": "Archived model and provider usage reported by treatment.",
+      "independent_assessment": null,
+      "remaining": "Actual model verification for the new treatments, review effort, independently accepted yield, and comparison of unsupported assertions.",
+      "deliverable": "phase_ix_study_readiness.md"
+    },
+    {
+      "id": "F",
+      "status": "reviewable_partial_result_produced_previously",
+      "implementation": "Census and Houston original field dispositions and candidate products are reviewable with lineage.",
+      "controlled_verification": "Cross-checked 22 archived Census fields and seven Houston exact-retry fields. Population, geographic correspondence, and publication have separate gates.",
+      "actual_model_and_scientific_evidence": "Preserved actual Houston count and cited official PDF. Historical geography and the count's full attribution remain unadjudicated.",
+      "independent_assessment": null,
+      "remaining": "Resolve speaker citation, measurement semantics and time, historical geographic authority, and disclosure review.",
+      "deliverable": "phase_ix_displacement_review.md"
+    },
+    {
+      "id": "G",
+      "status": "scoped_preflight_verified_independent_freeze_pending",
+      "implementation": "Tracked Phase VII observation package and matched development roster pinned. Native OASIS checkpoint and original-objective package digests preserved.",
+      "controlled_verification": "Compiled four declared scoped tasks against the pinned development package.",
+      "actual_model_and_scientific_evidence": "Preserved paired native/HIKARI development receipts, including different acquisition and exposure routes.",
+      "independent_assessment": null,
+      "remaining": "Verify the candidate, native implementation, source archive, model settings and exact route for each arm. Obtain investigator-approved roster and evaluator inputs.",
+      "deliverable": "../benchmarks/phase_ix/study-preflight.json"
+    },
+    {
+      "id": "H",
+      "status": "review_ready_independent_assessment_pending",
+      "implementation": "Review inputs and decision criteria preserved with explicit resource denominators and stage distinctions.",
+      "controlled_verification": "Offline audit and review evidence traced to immutable receipt paths.",
+      "actual_model_and_scientific_evidence": "Prior scientific draft outputs retained with their original quality flags.",
+      "independent_assessment": null,
+      "remaining": "Independent reviewer decisions and evidence custody. No cost-per-accepted-record denominator.",
+      "deliverable": "phase_ix_study_readiness.md"
+    }
+  ],
+  "deliverables": [
+    {"id": 1, "status": "pinned_public_checkpoint", "path": "../benchmarks/phase_ix/study-preflight.json"},
+    {"id": 2, "status": "reproducible_receipt_audit", "path": "../benchmarks/phase_ix/failure-accounting.json"},
+    {"id": 3, "status": "record_level_where_preserved", "path": "../benchmarks/phase_ix/displacement/field-review.json"},
+    {"id": 4, "status": "contract_audit_and_control", "path": "phase_ix_scientific_assessment.md"},
+    {"id": 5, "status": "diagnosed_and_reconstructed", "path": "../benchmarks/phase_ix/collection/hamburg-legacy-routing.json"},
+    {"id": 6, "status": "publisher_fidelity_controlled_verification", "path": "../benchmarks/phase_ix/acquisition/publisher-byte-composition.json"},
+    {"id": 7, "status": "implemented_and_verified", "path": "phase_ix_scientific_assessment.md"},
+    {"id": 8, "status": "paired_control_and_historical_actual_baseline", "path": "../benchmarks/phase_ix/collection/hamburg-reviewed-routing.json"},
+    {"id": 9, "status": "controlled_comparison_independent_quality_pending", "path": "phase_ix_scientific_assessment.md"},
+    {"id": 10, "status": "measured_machine_costs_human_effort_unavailable", "path": "phase_ix_study_readiness.md"},
+    {"id": 11, "status": "field_level_census_review_prepared", "path": "../benchmarks/phase_ix/displacement/field-review.json"},
+    {"id": 12, "status": "historical_review_prepared", "path": "phase_ix_displacement_review.md"},
+    {"id": 13, "status": "preserved_partial_products_historical_authority_pending", "path": "phase_ix_displacement_review.md"},
+    {"id": 14, "status": "scoped_candidate_pinned_full_scientific_freeze_pending", "path": "../benchmarks/phase_ix/study-preflight.json"},
+    {"id": 15, "status": "review_ready_development_inputs", "path": "phase_ix_study_readiness.md"},
+    {"id": 16, "status": "readiness_and_remaining_review_decisions_recorded", "path": "phase_ix_study_readiness.md"},
+    {"id": 17, "status": "acceptance_ledger", "path": "phase_ix_acceptance_ledger.json"},
+    {"id": 18, "status": "implementation_and_scientific_limitations_recorded", "path": "phase_ix_scientific_assessment.md"}
+  ]
+}

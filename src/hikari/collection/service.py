@@ -14,6 +14,7 @@ from hikari.acquisition.base import (
     AcquisitionError,
     AcquisitionProvider,
 )
+from hikari.acquisition.models import PublicRetrievalIntent
 from hikari.application.services import ResearchApplication
 from hikari.backends.base import ReasoningBackend
 from hikari.collection.models import (
@@ -31,7 +32,7 @@ from hikari.collection.models import (
 )
 from hikari.collection.pilot import assess_pilot_runs
 from hikari.collection.planning import PlanningObservation, plan_follow_up
-from hikari.collection.search_table import SearchTable, build_search_table, target_table_gap
+from hikari.collection.search_table import SearchTable, build_search_table, public_search_text, target_table_gap
 from hikari.collection.store import CollectionStore
 from hikari.collection.working_state import WorkingObservationSet
 from hikari.compiler.artifact_composition import OBSERVATION_HANDOFF
@@ -48,6 +49,7 @@ from hikari.discovery.service import (
     DiscoveryNoSources,
     DiscoveryObjective,
     DiscoveryResult,
+    EntityDiscoveryTarget,
     ScientificDiscoveryService,
     SpatialDiscoveryTarget,
     spatial_bounds_label,
@@ -102,6 +104,12 @@ class CollectionCoordinator:
         coverage = package.coverage_for_task(task.parameters)
         if coverage is None:
             raise ValueError("repeated collection requires a project coverage objective")
+        if objective.reviewed_entity_labels and objective.reviewed_entity_labels.keys() != set(coverage.required_entities):
+            raise ValueError("Reviewed entity search labels must match the approved coverage roster.")
+        for label in objective.reviewed_entity_labels.values():
+            if not public_search_text(label):
+                raise ValueError("Use a reviewed public entity name for search targeting.")
+            PublicRetrievalIntent(objective="Locate a reviewed entity.", target_entity=label)
         if policy := package.collection_policy:
             if not 2 <= budget.max_rounds <= policy.max_rounds or budget.max_acquisition_requests > policy.max_requests:
                 raise ValueError("Use the reviewed complete-row collection round and request limits.")
@@ -132,7 +140,7 @@ class CollectionCoordinator:
         content = package_document(package)
         digest = package_content_digest(content)
         requires_review = self.application.lifecycle_registry is not None and OBSERVATION_HANDOFF in package.extensions
-        collection_route = provider.evidence_route if requires_review else None
+        collection_route = provider.evidence_route if requires_review or provider.evidence_route == "codex-web-direct-http" else None
         review_digest = None
         if requires_review:
             review_digest = self.application.authorize_collection(
@@ -189,10 +197,14 @@ class CollectionCoordinator:
                 return self._finalize(run)
             if provider is None:
                 raise ValueError("An active collection needs its authorized acquisition provider to resume discovery.")
+            if provider.evidence_route == "codex-web-direct-http" and run.collection_evidence_route is None:
+                raise ValueError("Start a new collection to select the publisher-byte acquisition route.")
+            if run.collection_evidence_route is not None and provider.evidence_route is None:
+                raise ValueError("Resume collection with its original acquisition route.")
             if run.table_as_search and run.table_search_evidence_route != provider.evidence_route:
                 raise ValueError("Resume Table-as-Search with the original evidence route.")
             package = ProjectPackage.model_validate(run.package_content)
-            if OBSERVATION_HANDOFF in package.extensions:
+            if run.collection_evidence_route is not None or OBSERVATION_HANDOFF in package.extensions:
                 self.application.authorize_saved_collection(package, run, evidence_route=provider.evidence_route)
             self._validate_location_provider(package)
             self._validate_spatial_objective(package, run.discovery_objective)
@@ -451,7 +463,8 @@ class CollectionCoordinator:
                         retained_discovery=retained_discovery,
                         staged_retrievals=staged,
                         allow_live_pilot=current.reviewed_pilot is not None,
-                        avoid_repeat_discovery=current.reviewed_pilot is not None,
+                        avoid_repeat_discovery=(current.reviewed_pilot is not None
+                                                or bool(current.discovery_objective.reviewed_entity_labels)),
                     )
                     discovery = outcome.discovery
                     workflow = outcome.execution.workflow
@@ -572,7 +585,10 @@ class CollectionCoordinator:
                     searchable_gaps = self._select_table_gaps(search_table, acquisition_report, stalled)
                     next_gaps = searchable_gaps[:1] if remaining > 0 else ()
                 else:
-                    next_gaps = self._select_follow_up_gaps(acquisition_report, remaining)
+                    next_gaps = self._select_follow_up_gaps(
+                        acquisition_report, remaining, base=current.discovery_objective,
+                        rounds=(*current.rounds, collection_round),
+                    )
                 next_gap_ids = tuple(item.gap_id for item in next_gaps)
             updated = {
                 "rounds": current.rounds + (collection_round,),
@@ -610,6 +626,8 @@ class CollectionCoordinator:
             if continue_probing:
                 continue
             if search_table is not None and next_gap_ids:
+                continue
+            if current.discovery_objective.reviewed_entity_labels and next_gap_ids:
                 continue
             if search_table is not None and searchable_gaps and remaining <= 0:
                 return self._stop(current, CollectionRunState.BUDGET_EXHAUSTED, "follow_up_objective_budget_exhausted")
@@ -694,7 +712,8 @@ class CollectionCoordinator:
         objective: DiscoveryObjective, provider: AcquisitionProvider,
     ) -> DiscoveryResult | None:
         intent = objective.public_retrieval_intent
-        if not run.rounds or not gaps or intent is None or not provider.supports_targeted_retrieval:
+        if (not run.rounds or not gaps or intent is None or not provider.supports_targeted_retrieval
+                or objective.expand_entity_discovery):
             return None
         attribute_gaps = {
             CoverageGapKind.MISSING_ENTITY_ATTRIBUTE, CoverageGapKind.MISSING_ENTITY_EVIDENCE,
@@ -708,8 +727,19 @@ class CollectionCoordinator:
         if not targets:
             return None
         last = run.rounds[-1]
+        target = objective.entity_target
+        relevant_artifacts = None
+        if target is not None:
+            relevant_artifacts = {
+                self.application.repository.get_fragment(fragment).artifact_id
+                for identifier in last.observation_ids
+                if (observation := self.application.repository.get_observation(identifier)).entity_id == target.entity_id
+                for fragment in observation.evidence_fragment_ids
+            }
         already_revisited = {uri for item in run.rounds for uri in item.reacquired_source_uris}
         for identifier in last.artifact_ids:
+            if relevant_artifacts is not None and identifier not in relevant_artifacts:
+                continue
             artifact = self.application.repository.get_artifact(identifier)
             if artifact.source_uri in last.acquired_source_uris and artifact.source_uri not in already_revisited:
                 return ScientificDiscoveryService(provider).targeted_reacquisition(
@@ -719,20 +749,53 @@ class CollectionCoordinator:
 
     def _collection_objective(self, run: CollectionRun, gaps: tuple[CoverageGap, ...]) -> DiscoveryObjective:
         base = run.discovery_objective
+        if not run.rounds and base.initial_terminology:
+            return base.model_copy(update={"terminology": base.initial_terminology})
         known = self._component_context(run, gaps)
         objective = self._round_objective(base, gaps, known_context=known)
         quota_kinds = {CoverageGapKind.INSUFFICIENT_COMPLETE_ROWS}
         if run.reviewed_pilot:
             quota_kinds.add(CoverageGapKind.INSUFFICIENT_SUPPORTED_OBSERVATIONS)
         if gaps and gaps[0].kind in quota_kinds:
-            return objective.model_copy(update={"expand_entity_discovery": True})
+            objective = objective.model_copy(update={"expand_entity_discovery": True, "entity_target": None})
+            return self._redirect_retrieval_intent(objective, None)
         table = run.rounds[-1].search_table if run.rounds else None
-        if table is None or not gaps or gaps[0].entity_id is None:
+        if not gaps or gaps[0].entity_id is None:
             return objective
         gap = gaps[0]
+        label = base.reviewed_entity_labels.get(gap.entity_id)
+        if table is None:
+            if label is None:
+                return objective
+            attrs = gap.missing_attribute_ids or ((gap.attribute_id,) if gap.attribute_id else ())
+            objective = objective.model_copy(update={
+                "entity_target": EntityDiscoveryTarget(entity_id=gap.entity_id, label=label),
+                "terminology": tuple(dict.fromkeys((*base.terminology, *(field.replace("_", " ") for field in attrs)))),
+                "required_attributes": attrs,
+            })
+            return self._redirect_retrieval_intent(objective, label)
         target = next(row.identity for row in table.rows if row.entity_id == gap.entity_id)
         assert target is not None
-        return target_table_gap(objective, target, gap)
+        return self._redirect_retrieval_intent(target_table_gap(objective, target, gap), target.label)
+
+    @staticmethod
+    def _redirect_retrieval_intent(objective: DiscoveryObjective, label: str | None) -> DiscoveryObjective:
+        intent = objective.public_retrieval_intent
+        if intent is None or (label is not None and intent.target_entity == label):
+            return objective
+        try:
+            if label is not None and not public_search_text(label):
+                raise ValueError("Use a reviewed public target.")
+            intent = PublicRetrievalIntent.model_validate({
+                **intent.model_dump(),
+                "objective": "Locate passages supporting the reviewed scientific measurements.",
+                "target_entity": label, "search_intent": None,
+                "period": tuple(value for value in intent.period if value in objective.temporal_constraints),
+                "local_terms": (), "evidence_locators": (), "sections": (), "unresolved_attributes": (),
+            })
+        except ValueError:
+            return objective.model_copy(update={"public_retrieval_intent": None})
+        return objective.model_copy(update={"public_retrieval_intent": intent})
 
     @staticmethod
     def _select_table_gaps(table: SearchTable, report: CoverageReport, stalled: set[str]) -> tuple[CoverageGap, ...]:
@@ -813,9 +876,9 @@ class CollectionCoordinator:
             self.store.save(run)
         return run, decision
 
-    @staticmethod
     def _select_follow_up_gaps(
-        report: CoverageReport, remaining: int
+        self, report: CoverageReport, remaining: int, *, base: DiscoveryObjective,
+        rounds: tuple[CollectionRound, ...],
     ) -> tuple[CoverageGap, ...]:
         if remaining <= 0:
             return ()
@@ -823,7 +886,21 @@ class CollectionCoordinator:
         spatial = next(
             (item for item in selected if item.spatial_target is not None), None
         )
-        return (spatial,) if spatial is not None else selected
+        if spatial is not None:
+            return (spatial,)
+        if base.reviewed_entity_labels:
+            tried = {gap_id for item in rounds if item.queries or item.reacquired_source_uris
+                     for gap_id in item.targeted_gap_ids}
+            candidates = [gap for gap in report.gaps if gap.gap_id not in tried
+                          and gap.entity_id in base.reviewed_entity_labels]
+            if candidates:
+                seen = {observation.entity_id for item in rounds for identifier in item.observation_ids
+                        if (observation := self.application.repository.get_observation(identifier)).value is not None
+                        and observation.evidence_fragment_ids}
+                return (min(candidates, key=lambda gap: (gap.entity_id in seen, -gap.priority, gap.gap_id)),)
+            return tuple(gap for gap in report.gaps
+                         if gap.entity_id is None and gap.gap_id not in tried)[:remaining]
+        return selected
 
     @staticmethod
     def _round_objective(

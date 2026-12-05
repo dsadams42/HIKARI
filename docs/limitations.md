@@ -2,6 +2,24 @@
 
 ## Implemented but intentionally narrow
 
+- Phase IX publisher-byte collection requires the explicitly authorized
+  `codex-web-direct-http` route and publisher allowlist. A checkpoint binds
+  its acquisition route. The controlled HTML and CSV checks establish evidence
+  handling under injected transport. Live publisher availability, appropriate
+  byte budgets, and scientific acceptance remain separate measurements.
+
+- Reviewed repeated collection routes by exact approved entity IDs and public
+  names when a roster is supplied. An explicitly separate first search seed
+  lets later quota searches use the recurring terminology. The public-excerpt
+  routing comparison uses a narrowly configured inventory package and injected
+  extraction. It does not resolve the actual Phase VIII entity adjudication.
+
+- The preserved Census and Houston handoffs depend on field-level scientific
+  validation and historical authority. The new validation-budget diagnosis
+  leaves the scientific disposition unchanged. Scientific reuse and release of
+  the historical products require the decisions listed in the
+  [displacement review](phase_ix_displacement_review.md).
+
 - Authoritative scientific formulas support bounded arithmetic over named
   quantities. Source observations and deterministic derivations anchor the
   result to an entity. Optional inputs can record additional qualifications

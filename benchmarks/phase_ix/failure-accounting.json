@@ -1,0 +1,1906 @@
+{
+  "baseline_checkpoint": "e626fd58241bb9ecedf16a7b750a6eb664b0cef1",
+  "cases": [
+    {
+      "case_id": "ismaning-attendance",
+      "findings": [
+        {
+          "basis": "observed",
+          "detail": "The Phase VII live excerpt lacked the target count.",
+          "evidence": [
+            {
+              "pointer": "/live/0/numeric_or_abstention_drafts",
+              "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+            }
+          ],
+          "stage": "acquisition"
+        },
+        {
+          "basis": "observed",
+          "detail": "The first Phase VIII live launch failed in host initialization.",
+          "evidence": [
+            {
+              "pointer": "/initial_launches/0",
+              "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+            }
+          ],
+          "stage": "infrastructure"
+        },
+        {
+          "basis": "observed",
+          "detail": "Phase VIII live retrieval recovered the 50-person statement. Both projected numeric attempts carry technical rejection.",
+          "evidence": [
+            {
+              "pointer": "/public_web_reruns/0",
+              "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+            },
+            {
+              "pointer": "",
+              "receipt": "benchmarks/phase_viii/acquisition/publisher-byte-checks.json"
+            }
+          ],
+          "stage": "validation"
+        },
+        {
+          "basis": "observed",
+          "detail": "The exact German evidence supports 50 members and partners combined on 2024-12-10. The broader draft assertion remains ambiguous because the tally method and source of the number are unspecified.",
+          "evidence": [
+            {
+              "pointer": "/target_validation",
+              "receipt": "benchmarks/phase_viii/oasis/direct-exact-development.json"
+            }
+          ],
+          "stage": "scientific_review"
+        },
+        {
+          "basis": "unavailable",
+          "detail": "Phase VII acquisition CLI token usage was not fully preserved.",
+          "evidence": [
+            {
+              "pointer": "/phase_vii_baseline",
+              "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+            }
+          ],
+          "stage": "accounting"
+        }
+      ],
+      "study_cluster": "ismaning-organizer-2024",
+      "treatments": [
+        {
+          "additional_receipts": [],
+          "counts": {
+            "numeric_target_drafts": 1
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/initial_frozen/0",
+            "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+          },
+          "records": [
+            {
+              "disposition": "requires_human_review",
+              "entity": "gasthof-zur-muehle-ismaning",
+              "field": "measure_value",
+              "observation_id": "observation-edadf82f5e24ce1d3f549916122821e40e40be5415704beda799e329426969c4",
+              "receipt_record": {
+                "pointer": "/initial_frozen/0/numeric_or_abstention_drafts/0",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+              },
+              "unit": "persons",
+              "value": 50
+            }
+          ],
+          "reported_state": "budget_exhausted",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 2,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 7,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 109909,
+            "wall_seconds": 65.86
+          },
+          "stop_reason": "execution_budget_exhausted",
+          "treatment_id": "vii-hikari-initial-frozen"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "numeric_target_drafts": 0
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/live/0",
+            "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+          },
+          "records": [
+            {
+              "disposition": "insufficient_evidence",
+              "entity": "ismaning-christmas-gathering",
+              "field": "measure_value",
+              "observation_id": "observation-e016543b1f490e73a22971d890d323900dbe315f6b820231e2496fea04cc9c30",
+              "receipt_record": {
+                "pointer": "/live/0/numeric_or_abstention_drafts/0",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+              },
+              "unit": "persons",
+              "value": null
+            }
+          ],
+          "reported_state": "budget_exhausted",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 3,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 2,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 39077,
+            "wall_seconds": 69.73
+          },
+          "stop_reason": "maximum_rounds_reached",
+          "treatment_id": "vii-hikari-live"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "native_harvest_records": 1,
+            "native_harvest_target": 1
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/cases/0",
+            "receipt": "benchmarks/phase_vii/oasis/receipts/native-frozen-public-excerpts.json"
+          },
+          "records": [
+            {
+              "disposition": "native_harvest_draft",
+              "entity": "Gasthof zur Mühle",
+              "field": "attendee_count",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/cases/0/native_result/public_case_candidate_drafts/0",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/native-frozen-public-excerpts.json"
+              },
+              "unit": "persons",
+              "value": 50
+            }
+          ],
+          "reported_state": "completed",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 2,
+            "native_cli_reported_tokens": 29237,
+            "native_cli_web_events": 0,
+            "runtime_reported_tokens": null,
+            "wall_seconds": 31.36
+          },
+          "stop_reason": "target_met",
+          "treatment_id": "vii-native-frozen"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "native_harvest_records": 1,
+            "native_harvest_target": 1
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/cases/0",
+            "receipt": "benchmarks/phase_vii/oasis/receipts/native-public-live-search.json"
+          },
+          "records": [
+            {
+              "disposition": "native_harvest_draft",
+              "entity": "Gasthof zur Mühle",
+              "field": "attendee_count",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/cases/0/native_result/public_case_candidate_drafts/0",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/native-public-live-search.json"
+              },
+              "unit": "persons",
+              "value": 50
+            }
+          ],
+          "reported_state": "completed",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 2,
+            "native_cli_reported_tokens": 106801,
+            "native_cli_web_events": 3,
+            "runtime_reported_tokens": null,
+            "wall_seconds": 47.77
+          },
+          "stop_reason": "target_met",
+          "treatment_id": "vii-native-live"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "runtime_observations": 0
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/initial_launches/0",
+            "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+          },
+          "records": [],
+          "reported_state": "failed",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 1,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 0,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 0,
+            "wall_seconds": 0.13
+          },
+          "stop_reason": "acquisition_provider_failure",
+          "treatment_id": "viii-live-launch-failure"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "projected_target_attempts": 2,
+            "rounds": 2
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/public_web_reruns/0",
+            "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+          },
+          "records": [
+            {
+              "disposition": "rejected_technical",
+              "entity": "gasthof-zur-muehle-ismaning",
+              "field": "measure_value",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/public_web_reruns/0/scientific_drafts/4",
+                "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+              },
+              "unit": "persons",
+              "unit_basis": "case_measurement_scope",
+              "value": 50
+            },
+            {
+              "disposition": "rejected_technical",
+              "entity": "gasthof-zur-muehle-ismaning",
+              "field": "measure_value",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/public_web_reruns/0/scientific_drafts/5",
+                "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+              },
+              "unit": "persons",
+              "unit_basis": "case_measurement_scope",
+              "value": 50
+            }
+          ],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": 107444,
+            "acquisition_requests": 3,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 2,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 42979,
+            "wall_seconds": 118.38
+          },
+          "stop_reason": "follow_up_objective_budget_exhausted",
+          "treatment_id": "viii-live-retrieval"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "formula_outputs": 0
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "",
+            "receipt": "benchmarks/phase_viii/oasis/direct-exact-development.json"
+          },
+          "records": [
+            {
+              "disposition": "unresolved_interpretation",
+              "entity": "gasthof-zur-muehle-ismaning",
+              "field": "measure_value",
+              "observation_id": "normalized-entity-4d143d5a0ddc75e704d7",
+              "receipt_record": {
+                "pointer": "/target_draft",
+                "receipt": "benchmarks/phase_viii/oasis/direct-exact-development.json"
+              },
+              "unit": "persons",
+              "value": 50
+            }
+          ],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 8,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 128134,
+            "wall_seconds": 81.32
+          },
+          "stop_reason": null,
+          "treatment_id": "viii-exact-publisher"
+        }
+      ]
+    },
+    {
+      "case_id": "conrad-complete-scenario",
+      "findings": [
+        {
+          "basis": "observed",
+          "detail": "Live search reached the publisher's inventory statement. Both projected numeric room attempts carry technical rejection.",
+          "evidence": [
+            {
+              "pointer": "/public_web_reruns/1",
+              "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+            }
+          ],
+          "stage": "validation"
+        },
+        {
+          "basis": "observed",
+          "detail": "The fixed English excerpt and scoped identity anchor support the 283-room operand. The learned binding applies the governed formula to that operand and four developer-supplied parameters for 350.92 expected persons under the hypothetical night scenario.",
+          "evidence": [
+            {
+              "pointer": "/complete/formula_output",
+              "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+            },
+            {
+              "pointer": "/scoped_entity_reference",
+              "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+            }
+          ],
+          "stage": "derivation"
+        },
+        {
+          "basis": "unavailable",
+          "detail": "The native component route supplied no equivalent conditional scenario output. The matched endpoint is the room operand.",
+          "evidence": [
+            {
+              "pointer": "/phase_viii_treatments/1",
+              "receipt": "benchmarks/phase_viii/oasis/comparison-review-inputs.json"
+            }
+          ],
+          "stage": "comparison"
+        }
+      ],
+      "study_cluster": "hamburg-conrad-opening-2025",
+      "treatments": [
+        {
+          "additional_receipts": [],
+          "counts": {
+            "numeric_target_drafts": 1
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/initial_frozen/1",
+            "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+          },
+          "records": [
+            {
+              "disposition": "insufficient_evidence",
+              "entity": "conrad-hamburg",
+              "field": "conditional_expected_persons",
+              "observation_id": "observation-6160b5d03177e858b5accd0e6565affdbb4f2e5fc6c475e99e7e00ebce7cd688",
+              "receipt_record": {
+                "pointer": "/initial_frozen/1/numeric_or_abstention_drafts/0",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+              },
+              "unit": "persons",
+              "value": null
+            },
+            {
+              "disposition": "unresolved_interpretation",
+              "entity": "conrad-hamburg",
+              "field": "measure_value",
+              "observation_id": "observation-9c3b3db07cc5c0ae9261711b71ba3930ca9c2ff03215659943ccde5ff0f34483",
+              "receipt_record": {
+                "pointer": "/initial_frozen/1/numeric_or_abstention_drafts/1",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+              },
+              "unit": "rooms",
+              "value": 283
+            }
+          ],
+          "reported_state": "budget_exhausted",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 3,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 4,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 64811,
+            "wall_seconds": 41.59
+          },
+          "stop_reason": "maximum_rounds_reached",
+          "treatment_id": "vii-hikari-initial-frozen"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "native_harvest_records": 1,
+            "native_harvest_target": 1
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/cases/1",
+            "receipt": "benchmarks/phase_vii/oasis/receipts/native-frozen-public-excerpts.json"
+          },
+          "records": [
+            {
+              "disposition": "native_harvest_draft",
+              "entity": "Conrad Hamburg",
+              "field": "guestroom_inventory_component",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/cases/1/native_result/public_case_candidate_drafts/0",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/native-frozen-public-excerpts.json"
+              },
+              "unit": "guest rooms and suites",
+              "value": 283.0
+            }
+          ],
+          "reported_state": "completed",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 2,
+            "native_cli_reported_tokens": 29886,
+            "native_cli_web_events": 0,
+            "runtime_reported_tokens": null,
+            "wall_seconds": 53.77
+          },
+          "stop_reason": "target_met",
+          "treatment_id": "vii-native-frozen"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "runtime_observations": 0
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/initial_launches/1",
+            "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+          },
+          "records": [],
+          "reported_state": "failed",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 1,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 0,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 0,
+            "wall_seconds": 0.13
+          },
+          "stop_reason": "acquisition_provider_failure",
+          "treatment_id": "viii-live-launch-failure"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "projected_target_attempts": 4,
+            "rounds": 2
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/public_web_reruns/1",
+            "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+          },
+          "records": [
+            {
+              "disposition": "insufficient_evidence",
+              "entity": "conrad-hamburg",
+              "field": "conditional_expected_persons",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/public_web_reruns/1/scientific_drafts/2",
+                "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+              },
+              "unit": null,
+              "value": null
+            },
+            {
+              "disposition": "rejected_technical",
+              "entity": "conrad-hamburg",
+              "field": "measure_value",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/public_web_reruns/1/scientific_drafts/4",
+                "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+              },
+              "unit": "rooms",
+              "unit_basis": "case_measurement_scope",
+              "value": 283
+            },
+            {
+              "disposition": "insufficient_evidence",
+              "entity": "conrad-hamburg",
+              "field": "conditional_expected_persons",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/public_web_reruns/1/scientific_drafts/6",
+                "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+              },
+              "unit": null,
+              "value": null
+            },
+            {
+              "disposition": "rejected_technical",
+              "entity": "conrad-hamburg",
+              "field": "measure_value",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/public_web_reruns/1/scientific_drafts/7",
+                "receipt": "benchmarks/phase_viii/acquisition/public-web-diagnostics.json"
+              },
+              "unit": "rooms",
+              "unit_basis": "case_measurement_scope",
+              "value": 283
+            }
+          ],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": 124131,
+            "acquisition_requests": 3,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 3,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 56730,
+            "wall_seconds": 129.44
+          },
+          "stop_reason": "follow_up_objective_budget_exhausted",
+          "treatment_id": "viii-live-retrieval"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "formula_outputs": 1
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/complete",
+            "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+          },
+          "records": [
+            {
+              "disposition": "source_operand_draft",
+              "entity": "conrad-hamburg",
+              "field": "measure_value",
+              "observation_id": "normalized-entity-97a6efd74e8a380cadc7",
+              "receipt_record": {
+                "pointer": "/complete/source_observation",
+                "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+              },
+              "unit": "rooms",
+              "value": 283
+            },
+            {
+              "disposition": "supported_draft",
+              "entity": "conrad-hamburg",
+              "field": "conditional_expected_persons",
+              "observation_id": "oasis-p7-component-scenario-hamburg-formula-bbb28ce3a2763908cac3-2f1f058b27-output",
+              "receipt_record": {
+                "pointer": "/complete/formula_output",
+                "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+              },
+              "unit": "person",
+              "value": 350.92
+            }
+          ],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 6,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 97921,
+            "wall_seconds": 55.76
+          },
+          "stop_reason": null,
+          "treatment_id": "viii-fixed-evidence-formula"
+        }
+      ]
+    },
+    {
+      "case_id": "conrad-missing-analyst-input",
+      "findings": [
+        {
+          "basis": "observed",
+          "detail": "The first replay mismatched one request because separate workspaces produced different citation IDs. The verified replay reused the fixed-source workspace with a distinct run ID.",
+          "evidence": [
+            {
+              "pointer": "/replay_diagnostic",
+              "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+            }
+          ],
+          "stage": "runtime_replay"
+        },
+        {
+          "basis": "observed",
+          "detail": "Withholding guestsPerRoom produced an explicit formula abstention and retained the room operand.",
+          "evidence": [
+            {
+              "pointer": "/missing_analyst",
+              "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+            }
+          ],
+          "stage": "derivation"
+        },
+        {
+          "basis": "unavailable",
+          "detail": "Independent adjudication of abstention is pending. The same source episode is shared with the complete scenario.",
+          "evidence": [
+            {
+              "pointer": "/independent_decisions",
+              "receipt": "benchmarks/phase_viii/oasis/comparison-review-inputs.json"
+            }
+          ],
+          "stage": "scientific_review"
+        }
+      ],
+      "study_cluster": "hamburg-conrad-opening-2025",
+      "treatments": [
+        {
+          "additional_receipts": [],
+          "counts": {
+            "abstentions": 1,
+            "formula_outputs": 0
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/missing_analyst",
+            "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+          },
+          "records": [
+            {
+              "disposition": "source_operand_draft",
+              "entity": "conrad-hamburg",
+              "field": "measure_value",
+              "observation_id": "normalized-entity-6a41d0487063649e486f",
+              "receipt_record": {
+                "pointer": "/missing_analyst/room_component",
+                "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+              },
+              "unit": "rooms",
+              "value": 283
+            },
+            {
+              "disposition": "explicit_abstention",
+              "entity": "conrad-hamburg",
+              "field": "conditional_expected_persons",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/missing_analyst/abstentions/0",
+                "receipt": "benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+              },
+              "unit": "person",
+              "value": null
+            }
+          ],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": 6,
+            "fresh_reasoning_calls": 0,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": null,
+            "wall_seconds": 0.69
+          },
+          "stop_reason": null,
+          "treatment_id": "viii-replay-withheld-parameter"
+        }
+      ]
+    },
+    {
+      "case_id": "hamburg-repeat",
+      "findings": [
+        {
+          "basis": "observed",
+          "detail": "Phase VII discarded the 94-room Nikolai proposal. The same proposal passed the updated identity stage in a differential replay.",
+          "evidence": [
+            {
+              "pointer": "/initial_frozen/3/unretained_round_one_proposal",
+              "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+            }
+          ],
+          "stage": "identity"
+        },
+        {
+          "basis": "observed",
+          "detail": "The Phase VII retry retained both counts, but only one of two rows met the complete-row rule.",
+          "evidence": [
+            {
+              "pointer": "/post_fix_frozen/1/collection_projection",
+              "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+            }
+          ],
+          "stage": "coverage"
+        },
+        {
+          "basis": "observed",
+          "detail": "The Phase VIII replay reached Leonardo in round one. Its next two rounds yielded no evidence and Zleep retained an explicit missing-value draft. The native arm received three excerpts and produced two room-component drafts.",
+          "evidence": [
+            {
+              "pointer": "/rounds",
+              "receipt": "benchmarks/phase_viii/oasis/repeated-collection.json"
+            },
+            {
+              "pointer": "/receipt",
+              "receipt": "benchmarks/phase_viii/oasis/native-repeated-collection.json"
+            }
+          ],
+          "stage": "acquisition"
+        },
+        {
+          "basis": "inferred",
+          "detail": "Nikolai terms persisted in both follow-up queries. They are a plausible contributor to the Zleep miss. An otherwise identical replay with clean entity terms would isolate their effect.",
+          "evidence": [
+            {
+              "pointer": "/rounds/1/queries",
+              "receipt": "benchmarks/phase_viii/oasis/repeated-collection.json"
+            },
+            {
+              "pointer": "/rounds/2/queries",
+              "receipt": "benchmarks/phase_viii/oasis/repeated-collection.json"
+            }
+          ],
+          "stage": "acquisition"
+        },
+        {
+          "basis": "unavailable",
+          "detail": "The latest receipt does not state a complete-row count under the Phase VII retry's complete-row rule. Native harvest target attainment uses a different endpoint.",
+          "evidence": [
+            {
+              "pointer": "/summary",
+              "receipt": "benchmarks/phase_viii/oasis/repeated-collection.json"
+            },
+            {
+              "pointer": "/post_fix_frozen/1/collection_projection",
+              "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+            }
+          ],
+          "stage": "coverage"
+        }
+      ],
+      "study_cluster": "hamburg-lodging-repeated-2024-2025",
+      "treatments": [
+        {
+          "additional_receipts": [],
+          "counts": {
+            "numeric_target_drafts": 1
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/initial_frozen/3",
+            "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+          },
+          "records": [
+            {
+              "disposition": "supported_draft",
+              "entity": "Zleep Hotel Hamburg Volkspark",
+              "field": "measure_value",
+              "observation_id": "observation-ff3ee2fdd1e46617a4cd16cd0dd0cd709152fddcef3c36917728b2ffea93ce72",
+              "receipt_record": {
+                "pointer": "/initial_frozen/3/numeric_or_abstention_drafts/0",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+              },
+              "unit": "rooms",
+              "value": 204
+            }
+          ],
+          "reported_state": "budget_exhausted",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 4,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 7,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 116090,
+            "wall_seconds": 72.43
+          },
+          "stop_reason": "maximum_rounds_reached",
+          "treatment_id": "vii-hikari-initial-frozen"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "complete_required_rows": 1,
+            "covered_field_pairs": 9,
+            "numeric_target_drafts": 2,
+            "required_field_pairs": 12,
+            "roster_targets": 2
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/post_fix_frozen/1",
+            "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+          },
+          "records": [
+            {
+              "disposition": "supported_draft",
+              "entity": "The Nikolai Hotel Hamburg – Leonardo Limited Edition",
+              "field": "measure_value",
+              "observation_id": "observation-aa8c7567d20e1e30e417fcfef9569414bb49d6dfcaaf8c24c053b279b90fdd81",
+              "receipt_record": {
+                "pointer": "/post_fix_frozen/1/numeric_or_abstention_drafts/0",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+              },
+              "unit": "rooms",
+              "value": 94
+            },
+            {
+              "disposition": "supported_draft",
+              "entity": "Zleep Hotel Hamburg Volkspark",
+              "field": "measure_value",
+              "observation_id": "observation-b489f1c00742444ef355ac2fe1e26e3218fb36a0411f08e8f503d80179f8baf5",
+              "receipt_record": {
+                "pointer": "/post_fix_frozen/1/numeric_or_abstention_drafts/1",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+              },
+              "unit": "rooms",
+              "value": 204
+            }
+          ],
+          "reported_state": "budget_exhausted",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 5,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 12,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 190200,
+            "wall_seconds": 101.52
+          },
+          "stop_reason": "maximum_rounds_reached",
+          "treatment_id": "vii-hikari-post-fix-frozen"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "native_harvest_records": 2,
+            "native_harvest_target": 2
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/cases/3",
+            "receipt": "benchmarks/phase_vii/oasis/receipts/native-frozen-public-excerpts.json"
+          },
+          "records": [
+            {
+              "disposition": "native_harvest_draft",
+              "entity": "The Nikolai Hotel Hamburg",
+              "field": "guestroom_inventory_component",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/cases/3/native_result/public_case_candidate_drafts/0",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/native-frozen-public-excerpts.json"
+              },
+              "unit": "rooms",
+              "value": 94.0
+            },
+            {
+              "disposition": "native_harvest_draft",
+              "entity": "Zleep Hotel Hamburg Volkspark",
+              "field": "guestroom_inventory_component",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/cases/3/native_result/public_case_candidate_drafts/1",
+                "receipt": "benchmarks/phase_vii/oasis/receipts/native-frozen-public-excerpts.json"
+              },
+              "unit": "rooms",
+              "value": 204.0
+            }
+          ],
+          "reported_state": "completed",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 2,
+            "native_cli_reported_tokens": 30907,
+            "native_cli_web_events": 0,
+            "runtime_reported_tokens": null,
+            "wall_seconds": 69.68
+          },
+          "stop_reason": "target_met",
+          "treatment_id": "vii-native-frozen"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "complete_required_rows": null,
+            "numeric_target_drafts": 1,
+            "roster_targets": 2,
+            "rounds": 3
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "",
+            "receipt": "benchmarks/phase_viii/oasis/repeated-collection.json"
+          },
+          "records": [
+            {
+              "disposition": "requires_human_review",
+              "entity": "nikolai-hotel-hamburg",
+              "field": "measure_value",
+              "observation_id": "observation-aa8c7567d20e1e30e417fcfef9569414bb49d6dfcaaf8c24c053b279b90fdd81",
+              "receipt_record": {
+                "pointer": "/numeric_and_missing_measure_drafts/0",
+                "receipt": "benchmarks/phase_viii/oasis/repeated-collection.json"
+              },
+              "unit": "rooms",
+              "value": 94
+            },
+            {
+              "disposition": "insufficient_evidence",
+              "entity": "zleep-hotel-hamburg-volkspark",
+              "field": "measure_value",
+              "observation_id": "observation-c66eaf92768461e13312e0b4cbb5d0ee03e1519f8933c71451e1ee8c894168e5",
+              "receipt_record": {
+                "pointer": "/numeric_and_missing_measure_drafts/1",
+                "receipt": "benchmarks/phase_viii/oasis/repeated-collection.json"
+              },
+              "unit": "rooms",
+              "value": null
+            }
+          ],
+          "reported_state": "no_new_information",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 4,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 6,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 94534,
+            "wall_seconds": 56.42
+          },
+          "stop_reason": "no_new_information",
+          "treatment_id": "viii-hikari-replay"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "native_harvest_records": 2,
+            "native_harvest_target": 2,
+            "native_supplied_excerpts": 3
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "",
+            "receipt": "benchmarks/phase_viii/oasis/native-repeated-collection.json"
+          },
+          "records": [
+            {
+              "disposition": "native_harvest_draft",
+              "entity": "The Nikolai Hotel Hamburg – Leonardo Limited Edition",
+              "field": "guestroom_inventory_component",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/public_component_drafts/0",
+                "receipt": "benchmarks/phase_viii/oasis/native-repeated-collection.json"
+              },
+              "unit": "rooms",
+              "value": 94.0
+            },
+            {
+              "disposition": "native_harvest_draft",
+              "entity": "Zleep Hotel Hamburg Volkspark",
+              "field": "guestroom_inventory_component",
+              "observation_id": null,
+              "receipt_record": {
+                "pointer": "/public_component_drafts/1",
+                "receipt": "benchmarks/phase_viii/oasis/native-repeated-collection.json"
+              },
+              "unit": "rooms",
+              "value": 204.0
+            }
+          ],
+          "reported_state": "completed",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 2,
+            "native_cli_reported_tokens": 30751,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": null,
+            "wall_seconds": 67.31
+          },
+          "stop_reason": null,
+          "treatment_id": "viii-native-frozen"
+        }
+      ]
+    },
+    {
+      "case_id": "census-cycle09",
+      "findings": [
+        {
+          "basis": "observed",
+          "detail": "The replay reproduced all original IDs and dispositions. Four Colorado fields entered assembly, sixteen observations were held for review, and two geography fields remained explicit nulls.",
+          "evidence": [
+            {
+              "pointer": "/treatments/phase_viii_acquired_reference",
+              "receipt": "benchmarks/phase_viii/displacement/census-continuity-summary.json"
+            },
+            {
+              "pointer": "/observations",
+              "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+            }
+          ],
+          "stage": "validation"
+        },
+        {
+          "basis": "inferred",
+          "detail": "The distribution is consistent with the archived validation budget serving the first four fields. The held fields need individual revalidation or review before a source-content verdict can be assigned.",
+          "evidence": [
+            {
+              "pointer": "/treatments/phase_viii_acquired_reference",
+              "receipt": "benchmarks/phase_viii/displacement/census-continuity-summary.json"
+            },
+            {
+              "pointer": "/observations",
+              "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+            }
+          ],
+          "stage": "validation"
+        },
+        {
+          "basis": "observed",
+          "detail": "One Colorado record remained partial with six required fields missing from handoff. No scientific geographic links were emitted, although four reference candidates passed preparation. The publisher-table control used prestructured population input.",
+          "evidence": [
+            {
+              "pointer": "/treatments/phase_viii_acquired_reference/missing_fields_in_partial_records",
+              "receipt": "benchmarks/phase_viii/displacement/census-continuity-summary.json"
+            },
+            {
+              "pointer": "/treatments/phase_viii_acquired_reference/reference_candidate_features",
+              "receipt": "benchmarks/phase_viii/displacement/census-continuity-summary.json"
+            },
+            {
+              "pointer": "/inputs",
+              "receipt": "benchmarks/phase_vii/displacement/receipts/geographic-publisher-input.json"
+            }
+          ],
+          "stage": "assembly"
+        },
+        {
+          "basis": "unavailable",
+          "detail": "Independent verification of observation definitions, weighted estimates, uncertainties, and dated state reporting-area correspondence is pending.",
+          "evidence": [
+            {
+              "pointer": "/treatments/phase_viii_acquired_reference/release",
+              "receipt": "benchmarks/phase_viii/displacement/census-continuity-summary.json"
+            }
+          ],
+          "stage": "scientific_review"
+        }
+      ],
+      "study_cluster": "census-hps-cycle09-2024",
+      "treatments": [
+        {
+          "additional_receipts": [
+            {
+              "pointer": "",
+              "receipt": "benchmarks/phase_vii/displacement/development-drafts/readback.json"
+            }
+          ],
+          "counts": {
+            "structurally_resolved_reporting_area_links": 2
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "",
+            "receipt": "benchmarks/phase_vii/displacement/receipts/geographic-publisher-input.json"
+          },
+          "records": [],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 0,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 0,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": null,
+            "wall_seconds": 0.51
+          },
+          "stop_reason": null,
+          "treatment_id": "vii-publisher-table-control"
+        },
+        {
+          "additional_receipts": [
+            {
+              "pointer": "/treatments/phase_viii_acquired_reference/reference_candidate_features",
+              "receipt": "benchmarks/phase_viii/displacement/census-continuity-summary.json"
+            }
+          ],
+          "counts": {
+            "qualified_reference_features": 4
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "",
+            "receipt": "benchmarks/phase_viii/geography/census-acquisition/run-receipt.json"
+          },
+          "records": [],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": 1,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": null,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": null,
+            "wall_seconds": null
+          },
+          "stop_reason": null,
+          "treatment_id": "viii-reference-acquisition"
+        },
+        {
+          "additional_receipts": [],
+          "counts": {
+            "archived_observations_verified": 22,
+            "assembly_input_rows": 4,
+            "complete_records": 0,
+            "geographic_link_abstentions": 2,
+            "partial_records": 1,
+            "qualified_reference_features": 4,
+            "scientific_geographic_links": 0,
+            "withheld_for_human_review": 16
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/treatments/phase_viii_acquired_reference",
+            "receipt": "benchmarks/phase_viii/displacement/census-continuity-summary.json"
+          },
+          "records": [
+            {
+              "disposition": "supported_draft",
+              "entered_assembly": true,
+              "entity": "hps-cycle09-co",
+              "field": "state_postal_code",
+              "observation_id": "observation-04ebf6fc53e2584ef0780790f84d605ca02cef54f9ca9c078ba0b530023ac399",
+              "receipt_record": {
+                "pointer": "/observations/0",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "CO"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-co",
+              "field": "reference_end",
+              "observation_id": "observation-09b1112cc47886c0ad3772581747fdaefe86ed4126ba76521230aa2178027436",
+              "receipt_record": {
+                "pointer": "/observations/1",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "2024-09-16"
+            },
+            {
+              "disposition": "supported_draft",
+              "entered_assembly": true,
+              "entity": "hps-cycle09-co",
+              "field": "standard_error",
+              "observation_id": "observation-1fb37fd91e06e882b1cc3a218e3d44035ce4e230449746399b38143a2ebfff17",
+              "receipt_record": {
+                "pointer": "/observations/2",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": "person",
+              "value": 7822.19
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "reference_end",
+              "observation_id": "observation-2405a0fb2356aee0408bb6ca3101a4ad99be302654e15835a41aed5bb6c80a8e",
+              "receipt_record": {
+                "pointer": "/observations/3",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "2024-09-16"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-co",
+              "field": "reporting_scope",
+              "observation_id": "observation-47fe32554ab9151156d41b745e4d1aba1a4ae6c22b149363c7449c555d7543aa",
+              "receipt_record": {
+                "pointer": "/observations/4",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "state_survey_reporting_area"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-co",
+              "field": "measure_kind",
+              "observation_id": "observation-49e18e8e1428d512b7494917e1c8259533ed2cd58b6ba891d578a385f0a5ad8d",
+              "receipt_record": {
+                "pointer": "/observations/5",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "weighted_survey_estimate"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-co",
+              "field": "population_definition",
+              "observation_id": "observation-4ea455ca23aa621dfb1cab925cda3f78f48199d065135d3025361f54fad20aef",
+              "receipt_record": {
+                "pointer": "/observations/6",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "Adults age 18 and older who reported displacement from home because of a natural disaster of any type in the year before response"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "count_recall",
+              "observation_id": "observation-5b826b4e218de39b5c8721ea7a34f251f30dc61680dcad521ffd5aa7a9f04b0f",
+              "receipt_record": {
+                "pointer": "/observations/7",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "prior_year_relative_to_survey_response"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "measure_kind",
+              "observation_id": "observation-5cf2579746ddb3a66643fa56a5482319bbb136b57137fad9d756be05a33a796c",
+              "receipt_record": {
+                "pointer": "/observations/8",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "weighted_survey_estimate"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "state_postal_code",
+              "observation_id": "observation-5dd5adc3bf2d097f70a445f310e342a4c977108c521bbdb6f19125a3e493feb4",
+              "receipt_record": {
+                "pointer": "/observations/9",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "NM"
+            },
+            {
+              "disposition": "insufficient_evidence",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "geographic_reference_link",
+              "observation_id": "observation-61d07f91e82d1815d6d37ed83082bd01452a3dda06698872014480e3ac31821e",
+              "receipt_record": {
+                "pointer": "/observations/10",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": null
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "standard_error",
+              "observation_id": "observation-73777dd61158abc4b9d50005b28a733fcd2961cd9aa09e8bedd9d50585425386",
+              "receipt_record": {
+                "pointer": "/observations/11",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": "person",
+              "value": 4636.125
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "reference_start",
+              "observation_id": "observation-9212404502f78bb48ff0117d683b0c264ff1ac985ca9067049042db7a2abacc6",
+              "receipt_record": {
+                "pointer": "/observations/12",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "2024-08-20"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-co",
+              "field": "count_recall",
+              "observation_id": "observation-92808dc6e3d89cc3834bb8330a6006245ef88885af8d0c6232f817a7724fdd3a",
+              "receipt_record": {
+                "pointer": "/observations/13",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "prior_year_relative_to_survey_response"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-co",
+              "field": "reference_start",
+              "observation_id": "observation-96f3b0e333f346e70db5fa1df2569649a684615157829d79a4be0326236c2420",
+              "receipt_record": {
+                "pointer": "/observations/14",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "2024-08-20"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "state_name",
+              "observation_id": "observation-b4163a7a3302b36e3a8d637a1bb158ce27a23101d9b34858f95d88c1f6e42010",
+              "receipt_record": {
+                "pointer": "/observations/15",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "New Mexico"
+            },
+            {
+              "disposition": "insufficient_evidence",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-co",
+              "field": "geographic_reference_link",
+              "observation_id": "observation-c23b67aa134ad1dddc5c5f2f7a490120b4ef1c7810195055890dcfe465cf9e61",
+              "receipt_record": {
+                "pointer": "/observations/16",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": null
+            },
+            {
+              "disposition": "supported_draft",
+              "entered_assembly": true,
+              "entity": "hps-cycle09-co",
+              "field": "population_count",
+              "observation_id": "observation-c964ff52356d3242aedc54f414ba86682a500c796f45efcd401c06c966a9d93d",
+              "receipt_record": {
+                "pointer": "/observations/17",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": "person",
+              "value": 15975
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "population_count",
+              "observation_id": "observation-d07854c7aae2dedf4152ec8049375f7838965e1255c7f6f760c66a07fd3c7377",
+              "receipt_record": {
+                "pointer": "/observations/18",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": "person",
+              "value": 8949
+            },
+            {
+              "disposition": "supported_draft",
+              "entered_assembly": true,
+              "entity": "hps-cycle09-co",
+              "field": "state_name",
+              "observation_id": "observation-deeeba6f1ba5212d8373a05a2e97029ee46fbf22915ce603b9a1cc1486275309",
+              "receipt_record": {
+                "pointer": "/observations/19",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "Colorado"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "population_definition",
+              "observation_id": "observation-e89b8b224636f61323840a75488cd670241df47a2d458023657e73e2271bd424",
+              "receipt_record": {
+                "pointer": "/observations/20",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "Adults age 18 and older who reported displacement from home because of a natural disaster of any type in the year before response"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entered_assembly": false,
+              "entity": "hps-cycle09-nm",
+              "field": "reporting_scope",
+              "observation_id": "observation-fc226fbcdab3837db1ab02eacc116dbf0b731e5a9fefc6b91bf808171aa553b2",
+              "receipt_record": {
+                "pointer": "/observations/21",
+                "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+              },
+              "unit": null,
+              "value": "state_survey_reporting_area"
+            }
+          ],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": 5,
+            "fresh_reasoning_calls": 0,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": null,
+            "wall_seconds": null
+          },
+          "stop_reason": null,
+          "treatment_id": "viii-acquired-reference-replay"
+        }
+      ]
+    },
+    {
+      "case_id": "houston-harvey",
+      "findings": [
+        {
+          "basis": "observed",
+          "detail": "The initial 10,000-person proposition lacked supported dates and retained uncertain identity. The exact page independently anchors the reported number, briefing date and venue label.",
+          "evidence": [
+            {
+              "pointer": "/execution/source_observations",
+              "receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json"
+            },
+            {
+              "pointer": "/preparation",
+              "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+            }
+          ],
+          "stage": "evidence"
+        },
+        {
+          "basis": "observed",
+          "detail": "The first exact-page call timed out after one attempted extraction and emitted no artifacts. Its token usage is unavailable.",
+          "evidence": [
+            {
+              "pointer": "/execution_attempts/0",
+              "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+            },
+            {
+              "pointer": "/runs/phase_viii_shelter_exact_initial_timeout/reported_usage",
+              "receipt": "benchmarks/phase_viii/reasoning-accounting.json"
+            }
+          ],
+          "stage": "infrastructure"
+        },
+        {
+          "basis": "observed",
+          "detail": "The retry still omitted the 10,000-person row from handoff. Its references support number and reporting context, but missed the separately available speaker fragment for the attributed claim.",
+          "evidence": [
+            {
+              "pointer": "/execution_attempts/1/population_citation_shortfall",
+              "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+            }
+          ],
+          "stage": "provenance"
+        },
+        {
+          "basis": "unavailable",
+          "detail": "The current geocode candidate supplies no historically qualified shelter geometry. Scientific linkage and release authority remain pending.",
+          "evidence": [
+            {
+              "pointer": "/authoritative_identity",
+              "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+            },
+            {
+              "pointer": "/execution_attempts/1/release",
+              "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+            }
+          ],
+          "stage": "geography"
+        }
+      ],
+      "study_cluster": "houston-council-harvey-2017",
+      "treatments": [
+        {
+          "additional_receipts": [
+            {
+              "pointer": "/runs/phase_viii_shelter_initial_execution/reported_usage",
+              "receipt": "benchmarks/phase_viii/reasoning-accounting.json"
+            }
+          ],
+          "counts": {
+            "assembly_input_rows": 0,
+            "complete_records": 0,
+            "draft_product_rows": {
+              "geography": 0,
+              "population": 0,
+              "relationships": 0
+            },
+            "published_product_rows": 0
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/execution",
+            "receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json"
+          },
+          "records": [
+            {
+              "disposition": "requires_human_review",
+              "entity": "george-r-brown-harvey-shelter",
+              "field": "measure_kind",
+              "observation_id": "observation-7ff811f934f4fa1bc39d475f0aa73e96e887ac564469cee436b3209baee23513",
+              "receipt_record": {
+                "pointer": "/execution/source_observations/0",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json"
+              },
+              "unit": null,
+              "value": "operational update"
+            },
+            {
+              "disposition": "unresolved_interpretation",
+              "entity": "george-r-brown-harvey-shelter",
+              "field": "population_count",
+              "observation_id": "observation-4c367d1db115d3ed8eb0b3600fdee6b1eb6706af532700ef5aaea4b7c0807152",
+              "receipt_record": {
+                "pointer": "/execution/source_observations/1",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json"
+              },
+              "unit": "person",
+              "value": 10000
+            },
+            {
+              "disposition": "unresolved_interpretation",
+              "entity": "george-r-brown-harvey-shelter",
+              "field": "population_definition",
+              "observation_id": "observation-a0a1e06e340c57a5f3c189e0e362a78f0d429ebddbdc3a9b847ad125d72ef246",
+              "receipt_record": {
+                "pointer": "/execution/source_observations/2",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json"
+              },
+              "unit": null,
+              "value": "People sheltered at the George R. Brown at the time of the update"
+            },
+            {
+              "disposition": "insufficient_evidence",
+              "entity": "george-r-brown-harvey-shelter",
+              "field": "reference_end",
+              "observation_id": "observation-ff378f3ee33c591af3adfc87c143e602d8ecd617be9af21d8f036aef5b1c7cbe",
+              "receipt_record": {
+                "pointer": "/execution/source_observations/3",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json"
+              },
+              "unit": null,
+              "value": null
+            },
+            {
+              "disposition": "insufficient_evidence",
+              "entity": "george-r-brown-harvey-shelter",
+              "field": "reference_start",
+              "observation_id": "observation-6f640f795a908378d4fda36764f78e10d6abe29c4f7b295ff2c4741d75326d6d",
+              "receipt_record": {
+                "pointer": "/execution/source_observations/4",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json"
+              },
+              "unit": null,
+              "value": null
+            },
+            {
+              "disposition": "requires_human_review",
+              "entity": "george-r-brown-harvey-shelter",
+              "field": "reporting_scope",
+              "observation_id": "observation-ebcee1664260a0d03c99d125b38608cc29d710a57c443f0522099445194bef1b",
+              "receipt_record": {
+                "pointer": "/execution/source_observations/5",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json"
+              },
+              "unit": null,
+              "value": "individual_shelter"
+            },
+            {
+              "disposition": "requires_human_review",
+              "entity": "george-r-brown-harvey-shelter",
+              "field": "shelter_name",
+              "observation_id": "observation-e3cae61e48bc120de77ee62f7c7880af4a00b5487fd77bc4f99175fd46b41cc6",
+              "receipt_record": {
+                "pointer": "/execution/source_observations/6",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-continuity-summary.json"
+              },
+              "unit": null,
+              "value": "George R. Brown"
+            }
+          ],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 6,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 92744,
+            "wall_seconds": null
+          },
+          "stop_reason": null,
+          "treatment_id": "viii-initial-excerpt"
+        },
+        {
+          "additional_receipts": [
+            {
+              "pointer": "/runs/phase_viii_shelter_exact_initial_timeout/reported_usage",
+              "receipt": "benchmarks/phase_viii/reasoning-accounting.json"
+            }
+          ],
+          "counts": {
+            "artifact_deliverables": 0
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/execution_attempts/0",
+            "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+          },
+          "records": [],
+          "reported_state": "partially_completed",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 1,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": null,
+            "wall_seconds": null
+          },
+          "stop_reason": null,
+          "treatment_id": "viii-exact-timeout"
+        },
+        {
+          "additional_receipts": [
+            {
+              "pointer": "/runs/phase_viii_shelter_exact_retry/reported_usage",
+              "receipt": "benchmarks/phase_viii/reasoning-accounting.json"
+            }
+          ],
+          "counts": {
+            "assembly_input_rows": 6,
+            "complete_records": 0,
+            "draft_product_rows": {
+              "geography": 0,
+              "population": 0,
+              "relationships": 0
+            },
+            "partial_records": 1,
+            "published_product_rows": 0,
+            "qualified_historical_reference_features": 0
+          },
+          "independently_accepted_records": null,
+          "receipt": {
+            "pointer": "/execution_attempts/1",
+            "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+          },
+          "records": [
+            {
+              "disposition": "supported_draft",
+              "entity": "houston-grb-harvey-shelter-reference",
+              "field": "measure_kind",
+              "observation_id": "normalized-entity-4a79b3bfbab677dcfab6",
+              "receipt_record": {
+                "pointer": "/execution_attempts/1/source_observations/0",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+              },
+              "unit": null,
+              "value": "operational_update"
+            },
+            {
+              "disposition": "unresolved_interpretation",
+              "entity": "houston-grb-harvey-shelter-reference",
+              "field": "population_count",
+              "observation_id": "normalized-entity-32c713ed759c1695ec1d",
+              "receipt_record": {
+                "pointer": "/execution_attempts/1/source_observations/1",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+              },
+              "unit": "person",
+              "value": 10000
+            },
+            {
+              "disposition": "supported_draft",
+              "entity": "houston-grb-harvey-shelter-reference",
+              "field": "population_definition",
+              "observation_id": "normalized-entity-2961554b1848d792f204",
+              "receipt_record": {
+                "pointer": "/execution_attempts/1/source_observations/2",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+              },
+              "unit": null,
+              "value": "Individuals at the George R. Brown Convention Center shelter as reported at the August 30 briefing"
+            },
+            {
+              "disposition": "supported_draft",
+              "entity": "houston-grb-harvey-shelter-reference",
+              "field": "reference_end",
+              "observation_id": "normalized-entity-6c727a63e58bef6ad9be",
+              "receipt_record": {
+                "pointer": "/execution_attempts/1/source_observations/3",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+              },
+              "unit": null,
+              "value": "2017-08-30"
+            },
+            {
+              "disposition": "supported_draft",
+              "entity": "houston-grb-harvey-shelter-reference",
+              "field": "reference_start",
+              "observation_id": "normalized-entity-723e81a32a338f0634eb",
+              "receipt_record": {
+                "pointer": "/execution_attempts/1/source_observations/4",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+              },
+              "unit": null,
+              "value": "2017-08-30"
+            },
+            {
+              "disposition": "supported_draft",
+              "entity": "houston-grb-harvey-shelter-reference",
+              "field": "reporting_scope",
+              "observation_id": "normalized-entity-a1959e70a976208b2e87",
+              "receipt_record": {
+                "pointer": "/execution_attempts/1/source_observations/5",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+              },
+              "unit": null,
+              "value": "individual_shelter"
+            },
+            {
+              "disposition": "supported_draft",
+              "entity": "houston-grb-harvey-shelter-reference",
+              "field": "shelter_name",
+              "observation_id": "normalized-entity-aa6cf20878b9a0a51250",
+              "receipt_record": {
+                "pointer": "/execution_attempts/1/source_observations/6",
+                "receipt": "benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+              },
+              "unit": null,
+              "value": "George R. Brown Convention Center"
+            }
+          ],
+          "reported_state": "requires_human_input",
+          "resources": {
+            "acquisition_cli_reported_tokens": null,
+            "acquisition_requests": null,
+            "archived_responses_replayed": null,
+            "fresh_reasoning_calls": 8,
+            "native_cli_reported_tokens": null,
+            "native_cli_web_events": null,
+            "runtime_reported_tokens": 134117,
+            "wall_seconds": null
+          },
+          "stop_reason": null,
+          "treatment_id": "viii-exact-retry"
+        }
+      ]
+    }
+  ],
+  "classification": "development_receipt_diagnostics",
+  "counting_conventions": [
+    "Records show preserved outcome fields or proposed target values. A row in this report does not establish a complete scientific record.",
+    "Rejected or duplicated numeric attempts remain visible and contribute no accepted yield. HIKARI complete-row coverage and native harvest targets use different criteria.",
+    "Fresh reasoning, archived responses, acquisition requests, native web events and token streams have separate denominators. Token counts sum reported input and output; cached input is already included when the backend records it that way.",
+    "A null metric means the measure is unavailable or inapplicable for that treatment. Zero is used for quantities established by the receipt or the documented treatment design.",
+    "Wall time describes the receipt's own invocation window. Elapsed timeout limits are not measured wall time; replay does not inherit archived model token charges."
+  ],
+  "cross_case_context": [
+    {
+      "basis": "observed",
+      "detail": "The full Phase VII package failed compilation in all four original OASIS cases. Both conditional errors referenced undeclared country. The Phase VIII operator-assisted compile is a distinct development treatment.",
+      "evidence": [
+        {
+          "pointer": "",
+          "receipt": "benchmarks/phase_viii/oasis/phase-vii-failure-reproduction.json"
+        },
+        {
+          "pointer": "",
+          "receipt": "benchmarks/phase_viii/oasis/operator-assisted-compilation.json"
+        }
+      ],
+      "stage": "compilation"
+    },
+    {
+      "basis": "observed",
+      "detail": "The Phase VII Sindelfingen shortfall is a separate source episode from the Conrad withheld-authority replay. Its post-fix run retained a room draft with unsupported validation.",
+      "evidence": [
+        {
+          "pointer": "/post_fix_frozen/0",
+          "receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json"
+        }
+      ],
+      "stage": "scope"
+    }
+  ],
+  "schema_version": 1,
+  "scope": "Preserved public Phase VII and VIII receipt projection. No new treatments, scoring, review decisions or transfers.",
+  "study_readiness": {
+    "available_review_inputs": [
+      {
+        "pointer": "",
+        "receipt": "benchmarks/phase_vii/oasis/development/comparison-inputs.json"
+      },
+      {
+        "pointer": "",
+        "receipt": "benchmarks/phase_viii/oasis/comparison-review-inputs.json"
+      },
+      {
+        "pointer": "",
+        "receipt": "benchmarks/phase_vii/displacement/receipts/observations-for-review.json"
+      },
+      {
+        "pointer": "",
+        "receipt": "benchmarks/phase_viii/displacement/historical/review-packet.json"
+      }
+    ],
+    "independent_decisions": [],
+    "required_before_independent_execution": [
+      "Name an independent benchmark custodian and scientific adjudicators. Freeze and hash the framework, treatments, registries, routes, evidence and evaluator matching rules.",
+      "Preregister task clusters, replicates, treatment pairs, analysis criteria, budgets and stopping endpoints. Keep the two Conrad diagnostics in the same source cluster.",
+      "Declare common eligible evidence, task and scientific scoring endpoints. Record achieved field exposure for each arm and separate replay, fixed evidence, verified publisher captures and live access.",
+      "Keep evaluator-only references physically isolated with a verified canary boundary. Blind treatment labels where feasible and document permitted disclosures.",
+      "Obtain independent criteria for approved actual counts, weighted estimates, conditional scenario inputs, appropriate abstention, partial records and historically valid geographic links.",
+      "Record all scheduled outcomes, independent decisions and human effort. Define accepted-record denominators before computing scientific yield or cost per accepted record."
+    ],
+    "status": "development_review_packet_ready_independent_study_blocked"
+  },
+  "unavailable_study_metrics": {
+    "comparative_scientific_error": null,
+    "cost_per_independently_accepted_record": null,
+    "independently_accepted_yield": null,
+    "monetary_cost": null,
+    "native_historical_development_effort": null,
+    "scientist_preparation_and_review_seconds": null
+  }
+}

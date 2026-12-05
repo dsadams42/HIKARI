@@ -19,6 +19,7 @@ from hikari.acquisition.base import (
     AcquisitionDenied,
     AcquisitionProvider,
     AcquisitionProviderError,
+    BudgetTracker,
 )
 from hikari.acquisition.firecrawl import _require_public_http_uri
 from hikari.acquisition.models import (
@@ -129,7 +130,7 @@ class CodexWebSearchProvider(AcquisitionProvider):
         config: CodexWebConfig,
         *,
         cache_root: Path,
-        budget: AcquisitionBudget,
+        budget: AcquisitionBudget | BudgetTracker,
         runner: Runner | None = None,
     ) -> None:
         super().__init__(cache_root=cache_root, budget=budget)

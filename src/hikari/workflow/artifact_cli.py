@@ -12,6 +12,7 @@ from tempfile import mkstemp
 from typing import TYPE_CHECKING, Any
 
 from hikari.acquisition.models import AcquisitionBudget
+from hikari.acquisition.publisher_web import CodexWebDirectHttpProvider
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.application.artifact_runs import ARTIFACT_MEDIA_SUFFIX
 from hikari.application.services import ResearchApplication
@@ -57,7 +58,8 @@ def add_artifact_commands(parser: argparse.ArgumentParser) -> None:
                             help="preview a composed scientific workflow against explicitly supplied frozen evidence")
         source.add_argument("--collection", action="store_true",
                             help="review the repeated observation graph and its deterministic artifact finalization")
-        command.add_argument("--collection-evidence-route", choices=("replay", "codex-web"),
+        command.add_argument("--collection-evidence-route",
+                             choices=("replay", "codex-web", CodexWebDirectHttpProvider.evidence_route),
                              help="bind collection review to this acquisition route (default replay)")
     approve.add_argument("--workspace", required=True, type=Path)
     approve.add_argument("--graph-digest", required=True)

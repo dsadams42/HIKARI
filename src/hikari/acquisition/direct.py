@@ -28,6 +28,7 @@ from hikari.acquisition.base import (
     AcquisitionNotFound,
     AcquisitionProvider,
     AcquisitionProviderError,
+    BudgetTracker,
 )
 from hikari.acquisition.models import (
     AcquisitionBudget,
@@ -98,7 +99,7 @@ class DirectHttpAcquisitionProvider(AcquisitionProvider):
         config: DirectHttpConfig,
         *,
         cache_root: Path,
-        budget: AcquisitionBudget,
+        budget: AcquisitionBudget | BudgetTracker,
         transport: DirectHttpTransport | None = None,
     ) -> None:
         super().__init__(cache_root=cache_root, budget=budget)
@@ -129,7 +130,7 @@ class DirectHttpAcquisitionProvider(AcquisitionProvider):
             url = self._url(request.uri)
             parsed = urlsplit(url)
             request_parameters["uri"] = parsed._replace(query="").geturl()
-            self.budget.begin_request()
+            self.budget.begin_request("retrieval")
             cache_key = self.cache.key(
                 "direct-http-retrieve",
                 {**request.cache_parameters(), "user_agent": self.config.user_agent},
@@ -261,7 +262,11 @@ class DirectHttpAcquisitionProvider(AcquisitionProvider):
         media_type = media_type.strip().lower() or "application/octet-stream"
         if separator and parameters.strip():
             media_type = f"{media_type}; {parameters.strip()}"
-        metadata = {"final_url": url, "status_code": response.status_code}
+        metadata = {
+            "final_url": url,
+            "status_code": response.status_code,
+            "snapshot_fidelity": "publisher_original_bytes",
+        }
         if encoding := response.headers.get("content-encoding"):
             metadata["content_encoding"] = encoding
         return RetrievedArtifact(

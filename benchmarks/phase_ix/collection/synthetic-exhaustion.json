@@ -1,0 +1,76 @@
+{
+  "treatment": "reviewed_scope",
+  "reasoning": "injected_extraction",
+  "evidence_provider": "replay",
+  "corpus_sha256": "c3885fd6696c3eb3dda67b72c0e34745bd1982b5acfa6f7bbb03ab015e5b9e83",
+  "task_sha256": "2b619a4c872beccb87b1bfd4ed191464460ac8efd11abc182385dc17c51e2671",
+  "package_sha256": "f2a90ebb69184c817d40760f8aa8ca3efd2488307be0047abe05df17547d37ac",
+  "approved_coverage": {
+    "required_entities": [
+      "pine",
+      "cedar"
+    ],
+    "required_attributes": [
+      "water_level"
+    ],
+    "minimum_evidence_fragments": 1,
+    "minimum_source_families_per_attribute": 1,
+    "required_geographic_units": [],
+    "required_temporal_periods": [],
+    "derivation_components": {},
+    "minimum_supported_observations": 0,
+    "spatial_policy": null,
+    "entity_evidence_alternatives": []
+  },
+  "budget": {
+    "max_rounds": 3,
+    "max_follow_up_objectives": 2,
+    "max_reasoning_calls": 6,
+    "max_tool_calls": 0,
+    "max_acquisition_requests": 5,
+    "max_acquisition_results": 9,
+    "max_acquisition_bytes": 100000
+  },
+  "state": "no_new_information",
+  "stop_reason": "no_new_information",
+  "reasoning_calls": 1,
+  "reported_model_tokens": null,
+  "acquisition_requests": 4,
+  "wall_seconds": 0.749,
+  "concrete_numeric_values": [
+    15
+  ],
+  "coverage_satisfied": false,
+  "scientist_accepted_records": null,
+  "rounds": [
+    {
+      "queries": [
+        "Pine gauge publisher report reviewed locality official report"
+      ],
+      "sources": [
+        "https://example.org/pine"
+      ],
+      "target_entity": null,
+      "new_entity_search": false,
+      "duplicates": []
+    },
+    {
+      "queries": [
+        "Cedar gauge water level reviewed locality reviewed period official report"
+      ],
+      "sources": [],
+      "target_entity": "cedar",
+      "new_entity_search": false,
+      "duplicates": []
+    },
+    {
+      "queries": [
+        "Cedar gauge water level reviewed locality reviewed period"
+      ],
+      "sources": [],
+      "target_entity": "cedar",
+      "new_entity_search": false,
+      "duplicates": []
+    }
+  ]
+}

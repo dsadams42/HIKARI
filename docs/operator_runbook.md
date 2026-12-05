@@ -1,5 +1,30 @@
 # HIKARI v0.1 Local Operator Runbook
 
+## Phase IX scientific collection diagnostics
+
+Use the [Phase IX acceptance ledger](phase_ix_acceptance_ledger.json) to
+distinguish controlled mechanism checks from preserved actual model executions
+and pending scientific review. Reproduce the retained failure audit with
+`uv run python scripts/report_phase_ix_diagnostics.py --check`.
+
+For a scoped repeated collection, use `run-collection --terminology TERM` for
+the recurring scientific concept. Add `--initial-terminology SEED` for a
+reviewed public first-round query. For a fixed task roster, pass
+`--reviewed-entity-labels ROSTER.json` with a JSON object mapping every
+required entity ID in the approved coverage scope to its public name.
+The names guide acquisition. Scientific attribution still comes from evidence
+and validation. Archived objectives can use the equivalent
+`initial_terminology` and `reviewed_entity_labels` properties.
+
+Use `--provider codex-web-direct-http --authorize-codex-web
+--authorize-publisher-http --codex-web-allowed-domain DOMAIN` with an explicitly
+authorized package and a fresh collection ID for publisher-byte retrieval.
+Set the request, result, byte and reasoning limits explicitly for a scientific
+experiment. The same provider route is required at resume. Design and approve
+any policy change before execution. Existing provisional web evidence retains
+its original fidelity. The [Phase IX study readiness checklist](phase_ix_study_readiness.md)
+records evaluation and scientific decision boundaries.
+
 ## Scope and safety boundary
 
 This runbook operates the experimental research system on one workstation. It does not provide enterprise identity, remote multi-user access, unattended scientific acceptance, or production deployment. Bind the workbench to localhost. Use only synthetic or explicitly approved material. Codex and live acquisition transfers require separate, visible authorization.
@@ -722,6 +747,18 @@ uv run hikari run-collection `
   --max-acquisition-requests 4 `
   --max-acquisition-results 8
 ```
+
+For original publisher evidence, select `--provider codex-web-direct-http` and supply
+both `--authorize-codex-web` and `--authorize-publisher-http`. Use
+`--codex-web-allowed-domain` for each authorized publisher hostname. The direct
+HTTP route checks the exact hosts of the selected URL and its redirects. It
+honors robots policy and preserves the response bytes within the acquisition
+budget. Choose a byte allowance that fits the original document. Search and
+retrieval share the same budget and receipt log. A denied or failed direct
+retrieval produces a failure receipt. For a composed package, use
+`--collection-evidence-route codex-web-direct-http` when previewing and
+approving the collection graph. Any package evidence-route restrictions apply,
+and an active collection must resume with its original route.
 
 ## 11. Diagnose status
 

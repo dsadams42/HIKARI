@@ -9,6 +9,7 @@ from hikari.backends.mock import MockReasoningBackend
 from hikari.compiler.compiler import ProjectExecutionCompiler
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.capability_registry import default_capability_registry
+from hikari.core.contracts import ExecutionBudget
 from hikari.initialization.artifact_formulation import (
     ArtifactFormulationRequest,
     build_composed_candidate,
@@ -171,6 +172,47 @@ def test_composed_run_keeps_scientifically_unresolved_rows_in_review(tmp_path):
         service.review(run.run_id, decision=REVIEW)
     with pytest.raises(ValueError, match="accepted"):
         service.export(run.run_id, "links")
+
+
+@pytest.mark.parametrize(("max_calls", "deferred"), [(2, True), (3, False)])
+def test_composed_run_records_why_semantic_validation_requires_review(tmp_path, max_calls, deferred):
+    application = _application(tmp_path, blocked=True)
+    package = _package(blocked=True)
+    package = package.model_copy(update={"output_schema": {
+        "type": "object", "properties": {"temperature": {"type": "number"}, "reading_note": {"type": "string"}},
+    }})
+    run = application.execute_local(
+        package, TASK, (EVIDENCE,), run_id="semantic-budget", approval=PILOT,
+        budget=ExecutionBudget(max_reasoning_calls=max_calls, max_tool_calls=0),
+        artifact_resources={"boundaries": _resource()},
+    ).workflow
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT, run.error
+    assert run.reasoning_calls == max_calls
+
+    reopened = _application(tmp_path, blocked=True)
+    observations = {row.value: row.observation_id for row in reopened.observations()}
+    (retained,) = reopened.repository.validations_for(observations[18])
+    (held,) = reopened.repository.validations_for(observations[20])
+    assert retained.scientific_outcome == "supported_draft"
+    assert "semantic_validation_deferred_reason" not in retained.details
+    assert held.technical_valid is True
+    assert held.scientific_outcome == held.details["scientific"]["disposition"] == "requires_human_review"
+    assert held.details["requires_human_review"] is True
+    assert held.details["authoritative"] is False
+    if deferred:
+        assert held.details["semantic_validation_deferred_reason"] == "reasoning_budget_exhausted"
+        assert held.details["scientific"]["semantic_backend_used"] is False
+        assert "budget" in held.details["scientific"]["reasons"][0]
+    else:
+        assert "semantic_validation_deferred_reason" not in held.details
+        assert held.details["scientific"]["semantic_backend_used"] is True
+        assert "failed" in held.details["scientific"]["reasons"][0]
+
+    transfer = run.operations["artifact-inputs"].output
+    assert transfer["observation_ids"] == [observations[18]]
+    assert transfer["excluded_observations"] == [{
+        "observation_id": observations[20], "attribute_id": "temperature", "disposition": "requires_human_review",
+    }]
 
 
 @pytest.mark.parametrize("mode", ["missing", "generated_override", "evaluation_only"])
