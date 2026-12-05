@@ -1,0 +1,39 @@
+{
+  "comparison_checkpoint": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "case_sha256": "f24ea9aea244f7b1a87480396284883d24eca0ca4437726b4515c4eee9e4fd16",
+  "case_id": "oasis-room-development",
+  "model": "gpt-6.2-sol",
+  "route": "fixed_evidence_harvest_component",
+  "sources": 1,
+  "scientific_adjudication": "pending",
+  "status": "failed",
+  "target": 1,
+  "validation_valid": false,
+  "error_message": "Source Ledger discovery round 2 failed: Fixed-evidence development budget exhausted.",
+  "token_usage": {
+    "schema_version": 1,
+    "source": "estimated_or_mixed",
+    "is_estimate": true,
+    "input_tokens": 55483,
+    "cached_input_tokens": 29952,
+    "uncached_input_tokens": 25531,
+    "output_tokens": 2620,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 58103
+  },
+  "reasoning_calls": 4,
+  "declined_calls": 1,
+  "native_tool_calls": 0,
+  "wall_seconds": 63.38,
+  "intermediate_component": {
+    "field": "TotalNumberRooms",
+    "reported_value": 420,
+    "unit": "guest rooms",
+    "identity_status": "requires_review",
+    "source_url": "https://stories.hilton.com/releases/doubletree-by-hilton-to-make-berlin-debut-with-opening-next-month",
+    "missing_formula_arguments": [
+      "emp",
+      "Hotel Occupancy Rate"
+    ]
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "project_id": "displacement-phase-vi",
+  "project_name": "Displacement evidence and scientific products",
+  "objective": "Recover source-supported displacement geography and population observations, retaining their original temporal and geographic scope.",
+  "downstream_use": "Prepare related GeoParquet geography and Parquet population drafts. Keep unsupported associations nullable and sensitive site locations outside release.",
+  "input_fields": [
+    "task",
+    "event",
+    "country",
+    "reference_start",
+    "reference_end"
+  ],
+  "product_fields": [
+    "population_count",
+    "reported_site_count",
+    "unit",
+    "reference_start",
+    "reference_end",
+    "population_definition",
+    "reporting_scope",
+    "link_status",
+    "country",
+    "coverage_note",
+    "geometry_status",
+    "record_id"
+  ],
+  "output_design": {
+    "scope_note": "Keep reported group totals at group grain. Never allocate an aggregate to individual shelters. Preserve unresolved geography or membership. Historical training products are provisional source transcriptions.",
+    "fields": [
+      {
+        "name": "population_count",
+        "data_type": "integer",
+        "description": "Reported number of people at the source's population and geographic scope. Preserve qualifying method and reporting period."
+      },
+      {
+        "name": "reported_site_count",
+        "data_type": "integer",
+        "description": "Number of sites in the population statement's stated scope."
+      },
+      {
+        "name": "population_definition",
+        "data_type": "string",
+        "description": "Source wording or determination for what the reported people count represents."
+      },
+      {
+        "name": "reporting_scope",
+        "data_type": "string",
+        "description": "Extent and grain of the exact assertion, including cohort or individual site."
+      },
+      {
+        "name": "reference_start",
+        "data_type": "string",
+        "description": "Source-supported ISO date for start of the reporting or observation interval."
+      },
+      {
+        "name": "reference_end",
+        "data_type": "string",
+        "description": "Source-supported ISO date for end of the reporting or observation interval."
+      },
+      {
+        "name": "geometry_wkt",
+        "data_type": "string",
+        "description": "Source-supported release-appropriate geometry. Omit unavailable or restricted locations."
+      },
+      {
+        "name": "geometry_crs",
+        "data_type": "string",
+        "description": "CRS label explicitly supported for the geometry."
+      },
+      {
+        "name": "link_status",
+        "data_type": "string",
+        "description": "Whether a scientific link to a geometry is established or remains unresolved."
+      }
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "abstracted_or_inferred_knowledge_count": 9,
+  "capability_gaps": [
+    {
+      "capability_id": "scientific_record_assembly",
+      "known_capability": true,
+      "reason": "The registry lists this operation for typed artifact workflows outside the selectable observation capabilities.",
+      "requirement": "Assemble population fields at a common evidence-supported reporting grain and interval, retaining provenance and unresolved alternatives."
+    },
+    {
+      "capability_id": "geographic_dataset_construction",
+      "known_capability": true,
+      "reason": "The registered constructor is outside the selectable observation capabilities and requires explicitly declared CRS84 inputs. The historical layers contain zero features.",
+      "requirement": "Construct geographic features from reviewed, release-eligible geometry with supported CRS and axis order."
+    },
+    {
+      "capability_id": "geoparquet_export",
+      "known_capability": true,
+      "reason": "The registered exporter requires a typed geographic dataset and is outside the selectable observation capabilities.",
+      "requirement": "Serialize the reviewed geography draft as GeoParquet, supporting an empty draft if no geometry qualifies."
+    },
+    {
+      "capability_id": "parquet_export",
+      "known_capability": true,
+      "reason": "The registered exporter requires a typed scientific dataset and is outside the selectable observation capabilities.",
+      "requirement": "Serialize the reviewed population draft as Parquet, preserving nullable associations and field provenance."
+    },
+    {
+      "capability_id": "artifact_readback",
+      "known_capability": true,
+      "reason": "The registered checker requires typed product bindings and a declared structural contract and is outside the selectable observation capabilities.",
+      "requirement": "Check the delivered product schemas, identifiers, and any approved nullable cross-product relationship."
+    }
+  ],
+  "collection_id": "collection-997fe50b8bf6c329d384",
+  "conditional_requirement_count": 3,
+  "executable_with_current_capabilities": false,
+  "explicit_knowledge_count": 0,
+  "limitations": [
+    "Historical outputs are reference outputs, not independently adjudicated truth.",
+    "Single-pass model hypotheses are not calibrated or human confirmed.",
+    "Original source evidence was optional and may be absent."
+  ],
+  "package_valid": true,
+  "project_invariants": [
+    "knowledge-observed-output-each-draft-has-one-p-ca09f17412",
+    "knowledge-temporal-scope-the-supplied-dates-bi-e02a1ab1f6",
+    "knowledge-product-relationship-the-demonstrate-cb908a5884"
+  ],
+  "project_summary": "Draft source-grounded population and geography observations for the three supplied earthquake cases. Preserve assessment scope and qualifiers, keep population totals at the reported grain, and retain unresolved associations in the related Parquet population and GeoParquet geography drafts.",
+  "required_capabilities": [
+    "information_discovery",
+    "information_acquisition",
+    "document_parsing",
+    "evidence_extraction",
+    "entity_resolution",
+    "scientific_validation",
+    "coverage_assessment"
+  ],
+  "task_variable_paths": [
+    "country",
+    "event",
+    "reference_start",
+    "reference_end"
+  ],
+  "unresolved_questions": [
+    "Which original assessment passages establish the counts, definitions, reporting scopes, and dates for the three demonstrated cases?",
+    "What evidence establishes release eligibility and a scientific population-to-geometry association?",
+    "What contract should relate the Parquet population and GeoParquet geography drafts?"
+  ]
+}

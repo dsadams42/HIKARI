@@ -1,0 +1,18 @@
+{
+  "task": {
+    "task_id": "oasis-room-development",
+    "objective": "Recover the source-stated guest room inventory component for the DoubleTree Berlin Ku’damm opening announcement. Keep the reported unit and distinguish it from an occupancy estimate.",
+    "parameters": {
+      "facility_class": "hotel_motel",
+      "count_method": "population_subcomponent"
+    }
+  },
+  "sources": [
+    {
+      "source_url": "https://stories.hilton.com/releases/doubletree-by-hilton-to-make-berlin-debut-with-opening-next-month",
+      "publisher": "Hilton",
+      "locator": "15 May 2023 opening announcement, first two paragraphs",
+      "excerpt": "DoubleTree by Hilton to Make Berlin Debut with Opening Next Month. The 420-guest room property will open next month."
+    }
+  ]
+}

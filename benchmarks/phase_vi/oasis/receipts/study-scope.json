@@ -1,0 +1,57 @@
+{
+  "project_id": "oasis-phase-vi",
+  "project_name": "Civilian facility occupancy evidence",
+  "objective": "Propose a reusable candidate for collecting and reviewing facility-level historical occupancy evidence and room-count components.",
+  "downstream_use": "Compare independently reviewed facility evidence and preserve uncertain scope and non-person components.",
+  "input_fields": [
+    "country",
+    "facility_class",
+    "count_method",
+    "target_accepted_observations"
+  ],
+  "product_fields": [
+    "facility_alias",
+    "facility_class",
+    "measurement_kind",
+    "measure_value",
+    "measure_unit",
+    "population_scope",
+    "count_relationship"
+  ],
+  "output_design": {
+    "historical_entity_column": "facility_alias",
+    "fields": [
+      {
+        "name": "measurement_kind",
+        "data_type": "string",
+        "description": "People present or a room-count component.",
+        "required": false
+      },
+      {
+        "name": "measure_value",
+        "data_type": "integer",
+        "description": "The integer from the historical draft.",
+        "required": true
+      },
+      {
+        "name": "measure_unit",
+        "data_type": "string",
+        "description": "Persons for direct counts or rooms for the component.",
+        "required": false
+      },
+      {
+        "name": "population_scope",
+        "data_type": "string",
+        "description": "Directly observed population category when provided. Blank for room-count components.",
+        "required": false
+      },
+      {
+        "name": "count_relationship",
+        "data_type": "string",
+        "description": "Historical summary class for a direct count. Blank for room-count components.",
+        "required": false
+      }
+    ],
+    "scope_note": "The examples are provisional historical drafts. Treat their reported values as hypotheses pending source and scientist review. Direct observations concern people reported present at a facility during a bounded period or event. Preserve population scope and verify evidence, event period, and facility identity before review. A room-count component is a count of rooms. Carry it as a dimensioned input. A room count alone cannot establish how many people were present. A formula or assumption for a derived estimate requires separate scientific authority. Preserve missing or conflicting evidence and abstain when required facts are unavailable. Avoid combining populations unless the evidence establishes compatible scope and disjoint groups. Preserve uncertainty when overlap is possible. Facility aliases stand in for real identities in these examples. Keep field-level evidence and apply ordinary independent scientific review before release."
+  }
+}

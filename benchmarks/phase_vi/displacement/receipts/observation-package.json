@@ -1,0 +1,710 @@
+{
+  "agents": [
+    {
+      "agent_id": "learned-evidence-extractor",
+      "allowed_tools": [],
+      "budget": {
+        "max_reasoning_calls": 1,
+        "max_retries": 0,
+        "max_tool_calls": 0,
+        "timeout_seconds": 120.0
+      },
+      "capabilities": [
+        "evidence_extraction",
+        "information_discovery",
+        "information_acquisition",
+        "document_parsing",
+        "entity_resolution",
+        "scientific_validation",
+        "coverage_assessment"
+      ],
+      "completion_criteria": [
+        "Return schema-valid draft output.",
+        "Do not represent unsupported inference as supported observation."
+      ],
+      "delegation_allowed": false,
+      "instructions": "Apply only explicit and demonstration-supported package knowledge. Use supplied evidence, retain source support, abstain on unresolved policy, and return draft observations requiring human review.",
+      "purpose": "Recover source-supported displaced population counts, reported site counts, and release-eligible geography for the demonstrated event and date combinations. Preserve original population definitions, intervals, and reporting grain and leave unsupported associations nullable."
+    }
+  ],
+  "capability_gaps": [
+    {
+      "capability_id": "scientific_record_assembly",
+      "known_capability": true,
+      "reason": "The registry lists this operation for typed artifact workflows outside the selectable observation capabilities.",
+      "requirement": "Assemble population fields at a common evidence-supported reporting grain and interval, retaining provenance and unresolved alternatives."
+    },
+    {
+      "capability_id": "geographic_dataset_construction",
+      "known_capability": true,
+      "reason": "The registered constructor is outside the selectable observation capabilities and requires explicitly declared CRS84 inputs. The historical layers contain zero features.",
+      "requirement": "Construct geographic features from reviewed, release-eligible geometry with supported CRS and axis order."
+    },
+    {
+      "capability_id": "geoparquet_export",
+      "known_capability": true,
+      "reason": "The registered exporter requires a typed geographic dataset and is outside the selectable observation capabilities.",
+      "requirement": "Serialize the reviewed geography draft as GeoParquet, supporting an empty draft if no geometry qualifies."
+    },
+    {
+      "capability_id": "parquet_export",
+      "known_capability": true,
+      "reason": "The registered exporter requires a typed scientific dataset and is outside the selectable observation capabilities.",
+      "requirement": "Serialize the reviewed population draft as Parquet, preserving nullable associations and field provenance."
+    },
+    {
+      "capability_id": "artifact_readback",
+      "known_capability": true,
+      "reason": "The registered checker requires typed product bindings and a declared structural contract and is outside the selectable observation capabilities.",
+      "requirement": "Check the delivered product schemas, identifiers, and any approved nullable cross-product relationship."
+    }
+  ],
+  "collection_policy": null,
+  "conditional_requirements": [
+    {
+      "condition": {
+        "all": [
+          {
+            "input_path": "country",
+            "operator": "equals",
+            "value": "Indonesia"
+          },
+          {
+            "input_path": "event",
+            "operator": "equals",
+            "value": "Lombok and Sumbawa earthquakes"
+          },
+          {
+            "input_path": "reference_start",
+            "operator": "equals",
+            "value": "2018-09-12"
+          },
+          {
+            "input_path": "reference_end",
+            "operator": "equals",
+            "value": "2018-09-16"
+          }
+        ]
+      },
+      "executable_rule_id": null,
+      "requirement": "Seek the first site assessment and verify the count, site denominator, coverage, and dates against that round. Keep Round 2 evidence distinct.",
+      "requirement_id": "conditional-seek-the-first-site-assessment-and-v-8293ccc5a2",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-001"
+      ]
+    },
+    {
+      "condition": {
+        "all": [
+          {
+            "input_path": "country",
+            "operator": "equals",
+            "value": "Haiti"
+          },
+          {
+            "input_path": "event",
+            "operator": "equals",
+            "value": "Haiti 2021 earthquake aftercare"
+          },
+          {
+            "input_path": "reference_start",
+            "operator": "equals",
+            "value": "2022-04-22"
+          },
+          {
+            "input_path": "reference_end",
+            "operator": "equals",
+            "value": "2022-04-22"
+          }
+        ]
+      },
+      "executable_rule_id": null,
+      "requirement": "Seek the earthquake-only count for people remaining in gathering sites and its corresponding site count. Verify the snapshot date and any method qualifier specific to the assertion.",
+      "requirement_id": "conditional-seek-the-earthquake-only-count-for-p-0706ad51c5",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-002"
+      ]
+    },
+    {
+      "condition": {
+        "all": [
+          {
+            "input_path": "country",
+            "operator": "equals",
+            "value": "Nepal"
+          },
+          {
+            "input_path": "event",
+            "operator": "equals",
+            "value": "Nepal 2015 earthquake"
+          },
+          {
+            "input_path": "reference_start",
+            "operator": "equals",
+            "value": "2015-09-15"
+          },
+          {
+            "input_path": "reference_end",
+            "operator": "equals",
+            "value": "2015-11-20"
+          }
+        ]
+      },
+      "executable_rule_id": null,
+      "requirement": "Seek the Round 5 assertion for estimated people in assessed active camp-like sites of at least twenty households. Verify which interval qualifies the assertion and preserve the distinction from the narrower active-site assessment window.",
+      "requirement_id": "conditional-seek-the-round-5-assertion-for-estim-f82cdf1ecb",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-003"
+      ]
+    }
+  ],
+  "contract_version": "1.0.0",
+  "coverage_objective": {
+    "derivation_components": {},
+    "entity_evidence_alternatives": [
+      [
+        "population_count",
+        "population_definition",
+        "reporting_scope",
+        "reference_start",
+        "reference_end"
+      ],
+      [
+        "geometry_wkt",
+        "geometry_crs",
+        "reporting_scope"
+      ]
+    ],
+    "minimum_evidence_fragments": 1,
+    "minimum_source_families_per_attribute": 1,
+    "minimum_supported_observations": 0,
+    "required_attributes": [],
+    "required_entities": [],
+    "required_geographic_units": [],
+    "required_temporal_periods": [],
+    "spatial_policy": null
+  },
+  "declarative_rules": [],
+  "demonstration_ids": [
+    "demo-study-001",
+    "demo-study-002",
+    "demo-study-003"
+  ],
+  "entity_resolution_candidates": [],
+  "extensions": {
+    "adaptation_collection_id": "collection-997fe50b8bf6c329d384",
+    "scientific_outputs_require_human_approval": true
+  },
+  "induced_scientific_rules": [
+    {
+      "alternative_interpretations": [],
+      "assertion_id": "induced-4d7766e62ca3a8d0d634",
+      "confirmation_rationale": null,
+      "confirmed_by": null,
+      "consumer": "validation_constraint",
+      "description": "When supported, population_count is a nonnegative integer counting people.",
+      "origin": "model_generated_hypothesis",
+      "rule_id": "population-count-domain",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "alternative_interpretations": [],
+      "assertion_id": "induced-bc1132455ce5b65e6b78",
+      "confirmation_rationale": null,
+      "confirmed_by": null,
+      "consumer": "validation_constraint",
+      "description": "When supported, reported_site_count is a nonnegative integer counting sites in the same population assertion.",
+      "origin": "model_generated_hypothesis",
+      "rule_id": "reported-site-count-domain",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "alternative_interpretations": [],
+      "assertion_id": "induced-cf8e594c42498e3c4705",
+      "confirmation_rationale": null,
+      "confirmed_by": null,
+      "consumer": "validation_constraint",
+      "description": "When supported, reference_start is an ISO calendar date string and is on or before reference_end for the same interval when both are available.",
+      "origin": "model_generated_hypothesis",
+      "rule_id": "reference-start-type",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "alternative_interpretations": [],
+      "assertion_id": "induced-1b87f3c7e23b8c2756e6",
+      "confirmation_rationale": null,
+      "confirmed_by": null,
+      "consumer": "validation_constraint",
+      "description": "When supported, reference_end is an ISO calendar date string for the same assertion and interval as reference_start.",
+      "origin": "model_generated_hypothesis",
+      "rule_id": "reference-end-type",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    }
+  ],
+  "knowledge_ledger_refs": [
+    "knowledge-scientific-scope-the-approved-design-a95ed057ac",
+    "knowledge-observed-output-each-draft-has-one-p-ca09f17412",
+    "knowledge-temporal-scope-the-supplied-dates-bi-e02a1ab1f6",
+    "knowledge-product-relationship-the-demonstrate-cb908a5884",
+    "research-policy-fd5ebae4d6500bd817a3",
+    "induced-4d7766e62ca3a8d0d634",
+    "induced-bc1132455ce5b65e6b78",
+    "induced-cf8e594c42498e3c4705",
+    "induced-1b87f3c7e23b8c2756e6"
+  ],
+  "knowledge_rules": [
+    {
+      "category": "category-scientific-scope-779a397398",
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ],
+      "rule_id": "knowledge-scientific-scope-the-approved-design-a95ed057ac",
+      "statement": "The approved design preserves the source's population definition, original reporting interval, and geographic grain. Retain a group total as one group assertion and leave any unsupported geography or membership association nullable. Exclude sensitive site locations from release.",
+      "status": "unresolved",
+      "supersedes_rule_id": null,
+      "supporting_demonstration_ids": []
+    },
+    {
+      "category": "category-observed-output-eb39315b1f",
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ],
+      "rule_id": "knowledge-observed-output-each-draft-has-one-p-ca09f17412",
+      "statement": "Each draft has one population row and one scope row linked by record_id, a group-scoped people count with a reported site count, and an empty geography layer with link_status unresolved. These profiles are provisional transcriptions with no accompanying historical source evidence. The all-unresolved pattern supplies no rule for predicting link_status in a future case.",
+      "status": "supported_by_demonstrations",
+      "supersedes_rule_id": null,
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "category": "category-temporal-scope-d728ce4b68",
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ],
+      "rule_id": "knowledge-temporal-scope-the-supplied-dates-bi-e02a1ab1f6",
+      "statement": "The supplied dates bind each historical case. Verify output dates against the underlying population claim. Indonesia distinguishes assessment rounds, Haiti is represented as a single-date snapshot, and Nepal's scope note distinguishes the Round 5 interval from a narrower active-site assessment window.",
+      "status": "tentatively_inferred",
+      "supersedes_rule_id": null,
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "category": "category-product-relationship-584d596cbb",
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ],
+      "rule_id": "knowledge-product-relationship-the-demonstrate-cb908a5884",
+      "statement": "The demonstrated population-to-scope relation shares record_id. The proposed Parquet and GeoParquet drafts need an explicit relationship contract, since the examples provide neither a resolved population-to-geography link nor a nonempty geographic product. Use the approved entity_id and generated provenance columns through the output adapter.",
+      "status": "tentatively_inferred",
+      "supersedes_rule_id": null,
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "category": "research-policy",
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ],
+      "rule_id": "research-policy-fd5ebae4d6500bd817a3",
+      "statement": "The three drafts support a provisional search for primary assessment reports and relevant annexes. Retain cited passages or table cells and their headers, notes, or metadata so reviewers can verify counts, scope, intervals, and geometry. Verify any geometry against the source and release criteria. Determine link_status from evidence of correspondence and retain unresolved links where that evidence is missing. Search templates are hypotheses. No location lookup budget or authorization was supplied.",
+      "status": "tentatively_inferred",
+      "supersedes_rule_id": null,
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "category": "scientific-method",
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ],
+      "rule_id": "induced-4d7766e62ca3a8d0d634",
+      "statement": "When supported, population_count is a nonnegative integer counting people.",
+      "status": "tentatively_inferred",
+      "supersedes_rule_id": null,
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "category": "scientific-method",
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ],
+      "rule_id": "induced-bc1132455ce5b65e6b78",
+      "statement": "When supported, reported_site_count is a nonnegative integer counting sites in the same population assertion.",
+      "status": "tentatively_inferred",
+      "supersedes_rule_id": null,
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "category": "scientific-method",
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ],
+      "rule_id": "induced-cf8e594c42498e3c4705",
+      "statement": "When supported, reference_start is an ISO calendar date string and is on or before reference_end for the same interval when both are available.",
+      "status": "tentatively_inferred",
+      "supersedes_rule_id": null,
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    },
+    {
+      "category": "scientific-method",
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ],
+      "rule_id": "induced-1b87f3c7e23b8c2756e6",
+      "statement": "When supported, reference_end is an ISO calendar date string for the same assertion and interval as reference_start.",
+      "status": "tentatively_inferred",
+      "supersedes_rule_id": null,
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003"
+      ]
+    }
+  ],
+  "language_policy": null,
+  "location_resolution_policy": null,
+  "name": "Displacement evidence and scientific products",
+  "objective": "Recover source-supported displaced population counts, reported site counts, and release-eligible geography for the demonstrated event and date combinations. Preserve original population definitions, intervals, and reporting grain and leave unsupported associations nullable.",
+  "ontology": {
+    "attributes": [
+      {
+        "description": "Reported number of people at the source's population and geographic scope. Preserve qualifying method and reporting period.",
+        "json_type": "integer",
+        "name": "population_count"
+      },
+      {
+        "description": "Number of sites in the population statement's stated scope.",
+        "json_type": "integer",
+        "name": "reported_site_count"
+      },
+      {
+        "description": "Source wording or determination for what the reported people count represents.",
+        "json_type": "string",
+        "name": "population_definition"
+      },
+      {
+        "description": "Extent and grain of the exact assertion, including cohort or individual site.",
+        "json_type": "string",
+        "name": "reporting_scope"
+      },
+      {
+        "description": "Source-supported ISO date for start of the reporting or observation interval.",
+        "json_type": "string",
+        "name": "reference_start"
+      },
+      {
+        "description": "Source-supported ISO date for end of the reporting or observation interval.",
+        "json_type": "string",
+        "name": "reference_end"
+      },
+      {
+        "description": "Source-supported release-appropriate geometry. Omit unavailable or restricted locations.",
+        "json_type": "string",
+        "name": "geometry_wkt"
+      },
+      {
+        "description": "CRS label explicitly supported for the geometry.",
+        "json_type": "string",
+        "name": "geometry_crs"
+      },
+      {
+        "description": "Whether a scientific link to a geometry is established or remains unresolved.",
+        "json_type": "string",
+        "name": "link_status"
+      }
+    ],
+    "entity_types": [
+      "displacement population observation at source reporting grain",
+      "release-eligible geographic feature"
+    ]
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "geometry_crs": {
+        "description": "CRS label explicitly supported for the geometry.",
+        "type": "string"
+      },
+      "geometry_wkt": {
+        "description": "Source-supported release-appropriate geometry. Omit unavailable or restricted locations.",
+        "type": "string"
+      },
+      "link_status": {
+        "description": "Whether a scientific link to a geometry is established or remains unresolved.",
+        "type": "string"
+      },
+      "population_count": {
+        "description": "Reported number of people at the source's population and geographic scope. Preserve qualifying method and reporting period.",
+        "type": "integer"
+      },
+      "population_definition": {
+        "description": "Source wording or determination for what the reported people count represents.",
+        "type": "string"
+      },
+      "reference_end": {
+        "description": "Source-supported ISO date for end of the reporting or observation interval.",
+        "type": "string"
+      },
+      "reference_start": {
+        "description": "Source-supported ISO date for start of the reporting or observation interval.",
+        "type": "string"
+      },
+      "reported_site_count": {
+        "description": "Number of sites in the population statement's stated scope.",
+        "type": "integer"
+      },
+      "reporting_scope": {
+        "description": "Extent and grain of the exact assertion, including cohort or individual site.",
+        "type": "string"
+      }
+    },
+    "required": [],
+    "type": "object"
+  },
+  "package_version": "0.1.0",
+  "project_id": "displacement-phase-vi",
+  "project_invariants": [
+    "knowledge-observed-output-each-draft-has-one-p-ca09f17412",
+    "knowledge-temporal-scope-the-supplied-dates-bi-e02a1ab1f6",
+    "knowledge-product-relationship-the-demonstrate-cb908a5884"
+  ],
+  "regional_discovery_policy": null,
+  "required_capabilities": [
+    "evidence_extraction",
+    "information_discovery",
+    "information_acquisition",
+    "document_parsing",
+    "entity_resolution",
+    "scientific_validation",
+    "coverage_assessment"
+  ],
+  "search_probe_policy": {
+    "query_templates": [
+      "{geography} {terminology} {temporal} displacement site assessment report round {attributes}",
+      "{geography} {terminology} {temporal} displacement assessment annex site coverage {attributes}"
+    ]
+  },
+  "spatial_regions": [],
+  "task_variables": [
+    {
+      "data_type": "string",
+      "description": "Required caller-supplied country for one demonstrated combination.",
+      "input_path": "country",
+      "observed_values": [
+        "Indonesia",
+        "Haiti",
+        "Nepal"
+      ],
+      "required": true,
+      "variable_id": "variable-country-aff64e4fd5"
+    },
+    {
+      "data_type": "string",
+      "description": "Required caller-supplied earthquake event for the chosen country and interval.",
+      "input_path": "event",
+      "observed_values": [
+        "Lombok and Sumbawa earthquakes",
+        "Haiti 2021 earthquake aftercare",
+        "Nepal 2015 earthquake"
+      ],
+      "required": true,
+      "variable_id": "variable-event-b8e1f80bd7"
+    },
+    {
+      "data_type": "string",
+      "description": "Required caller-supplied ISO start date for the chosen case. Extract the output date from source evidence.",
+      "input_path": "reference_start",
+      "observed_values": [
+        "2018-09-12",
+        "2022-04-22",
+        "2015-09-15"
+      ],
+      "required": true,
+      "variable_id": "variable-reference-start-423c31b841"
+    },
+    {
+      "data_type": "string",
+      "description": "Required caller-supplied ISO end date for the chosen case. Extract the output date from source evidence.",
+      "input_path": "reference_end",
+      "observed_values": [
+        "2018-09-16",
+        "2022-04-22",
+        "2015-11-20"
+      ],
+      "required": true,
+      "variable_id": "variable-reference-end-4cce60541d"
+    }
+  ],
+  "unresolved": [
+    {
+      "competing_hypotheses": [
+        "The historical drafts pair each count with the correct site cohort and source period.",
+        "One or more counts, qualifiers, or dates need revision when checked against the original assessment."
+      ],
+      "issue_id": "unresolved-which-original-assessment-passages-e-48f39e78ac",
+      "question": "Which original assessment passages establish the counts, definitions, reporting scopes, and dates for the three demonstrated cases?",
+      "requested_evidence": "Primary report passages or tables with their headings and notes. For Indonesia, identify the assessment round. For Haiti, identify the earthquake-only subset and applicable method. For Nepal, identify which dates apply to the Round 5 count and the narrower active-site assessment."
+    },
+    {
+      "competing_hypotheses": [
+        "Release-eligible geometry may be available at the exact assertion grain.",
+        "Eligible geometry may support only an independent geographic feature.",
+        "No geometry may qualify for release."
+      ],
+      "issue_id": "unresolved-what-evidence-establishes-release-el-af9785ee05",
+      "question": "What evidence establishes release eligibility and a scientific population-to-geometry association?",
+      "requested_evidence": "Reviewed source geometry with CRS and axis order, release or sensitivity criteria, and an explicit correspondence to the same cohort, geographic grain, and interval. The three empty historical layers leave this open."
+    },
+    {
+      "competing_hypotheses": [
+        "A verified association may be expressed through shared adapter identifiers for the same entity.",
+        "Distinct population and geographic entities may require a nullable relation with separately declared keys and cardinality."
+      ],
+      "issue_id": "unresolved-what-contract-should-relate-the-parq-122e85ad49",
+      "question": "What contract should relate the Parquet population and GeoParquet geography drafts?",
+      "requested_evidence": "An approved output contract or reviewed example specifying the join keys and cardinality, accepted link_status labels, and handling of empty geography. The historical CSV record_id pairing links population to scope and provides no resolved geographic example."
+    }
+  ],
+  "validation_policy": {
+    "applicability_requirements": [],
+    "constraints": [
+      {
+        "allowed_values": [],
+        "attribute_id": "population_count",
+        "constraint_id": "population-count-domain",
+        "expected_type": "integer",
+        "maximum": null,
+        "minimum": 0.0,
+        "required_unit": null,
+        "status": "tentative",
+        "target_unit": "person"
+      },
+      {
+        "allowed_values": [],
+        "attribute_id": "reported_site_count",
+        "constraint_id": "reported-site-count-domain",
+        "expected_type": "integer",
+        "maximum": null,
+        "minimum": 0.0,
+        "required_unit": null,
+        "status": "tentative",
+        "target_unit": null
+      },
+      {
+        "allowed_values": [],
+        "attribute_id": "reference_start",
+        "constraint_id": "reference-start-type",
+        "expected_type": "string",
+        "maximum": null,
+        "minimum": null,
+        "required_unit": null,
+        "status": "tentative",
+        "target_unit": null
+      },
+      {
+        "allowed_values": [],
+        "attribute_id": "reference_end",
+        "constraint_id": "reference-end-type",
+        "expected_type": "string",
+        "maximum": null,
+        "minimum": null,
+        "required_unit": null,
+        "status": "tentative",
+        "target_unit": null
+      }
+    ],
+    "minimum_evidence_fragments": 1,
+    "minimum_independent_sources": 0,
+    "policy_id": "learned-source-validation",
+    "quote_requirements": [
+      {
+        "attribute_id": "population_count",
+        "require_literal_value": true
+      },
+      {
+        "attribute_id": "reported_site_count",
+        "require_literal_value": true
+      },
+      {
+        "attribute_id": "population_definition",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "reporting_scope",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "reference_start",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "reference_end",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "geometry_wkt",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "geometry_crs",
+        "require_literal_value": true
+      }
+    ],
+    "require_evidence": true,
+    "semantic_validation_required": true,
+    "version": "0.1.0"
+  },
+  "workflow": {
+    "mode": "controlled-supplied-evidence",
+    "output_state": "requires_review",
+    "steps": [
+      "bind_task_variables",
+      "evidence_extraction",
+      "human_review"
+    ]
+  }
+}

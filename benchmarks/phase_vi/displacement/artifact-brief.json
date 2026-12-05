@@ -1,0 +1,9 @@
+{
+  "objective": "Assemble compatible evidence observations into a reviewable population record for its exact entity, reporting scope and dates. Derive no population allocations. Keep population and geography as separate products with nullable scientific links. Publish Parquet populations and GeoParquet release-appropriate geometries. Retain rows with independently supported counts when no publishable geometry exists. Use a typed empty geography product in that case. Report any unresolved safety, identity or temporal decisions.",
+  "inputs": {},
+  "deliverables": {
+    "geometry": "geoparquet_dataset",
+    "population": "parquet_table",
+    "structural_readback": "artifact_readback_report"
+  }
+}

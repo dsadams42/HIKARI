@@ -1,0 +1,47 @@
+{
+  "adaptation_id": "adaptation-collection-757ee05b7e127af1c389-2195-864169dd2d",
+  "backend_result_sha256": "23ae396ea92709651bd40ab2e7b2f088a67231a4fc819ce2acbe10afa3ebf809",
+  "backend_status": "succeeded",
+  "backend_version": "codex-cli 0.173.0",
+  "blocking_requirements": [],
+  "capability_gaps": [],
+  "compilation_errors": [],
+  "compile_executable": true,
+  "dataset_sha256": "1494f4ff729d2421f8de5cf51d4f3c4fc392ebb335d0dd4dee5078382ca64f1b",
+  "disposition": "candidate_returned",
+  "episodes": 2,
+  "exposure_mode": "products",
+  "learner_request_sha256": "75c6e2633351533e3dc0277e39df33438c030dae4e2df987fe475ffbe0d0c1ad",
+  "model_requested": "gpt-6.2-sol",
+  "nested_records": 14,
+  "package_sha256": "21958132be092c4516b23eda0e9cc1827875a57de56e7a8f8981840c53553728",
+  "preview_placeholder_parameters": [],
+  "product_profile_receipt_count": 0,
+  "reasoning_calls": 1,
+  "reference_authority": [
+    "historical_draft",
+    "historical_draft"
+  ],
+  "required_capabilities": [
+    "evidence_extraction",
+    "information_discovery",
+    "information_acquisition",
+    "document_parsing",
+    "entity_resolution",
+    "scientific_validation",
+    "coverage_assessment"
+  ],
+  "selected_episode_count": 2,
+  "stage": "observe",
+  "tool_calls": 0,
+  "usage": {
+    "cached_input_tokens": 0,
+    "input_tokens": 37511,
+    "output_tokens": 2743,
+    "reasoning_calls": 1
+  },
+  "wall_seconds": 57.75,
+  "representative_rows_exposed": 12,
+  "evidence_packets_exposed": 0,
+  "method": "single_pass_episode_adaptation"
+}

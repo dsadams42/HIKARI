@@ -1,0 +1,38 @@
+{
+  "comparison_checkpoint": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "case_sha256": "9ef410b66300e1555b987bb66c6470462d70146a1c264b9014368076fe6aad0b",
+  "case_id": "oasis-direct-development",
+  "model": "gpt-6.2-sol",
+  "route": "fixed_evidence_harvest_component",
+  "sources": 1,
+  "scientific_adjudication": "pending",
+  "status": "completed",
+  "target": 1,
+  "validation_valid": true,
+  "error_message": null,
+  "token_usage": {
+    "schema_version": 1,
+    "source": "codex_json",
+    "is_estimate": false,
+    "input_tokens": 27664,
+    "cached_input_tokens": 9088,
+    "uncached_input_tokens": 18576,
+    "output_tokens": 955,
+    "reasoning_output_tokens": 31,
+    "total_tokens": 28619
+  },
+  "reasoning_calls": 2,
+  "declined_calls": 0,
+  "native_tool_calls": 0,
+  "wall_seconds": 25.36,
+  "draft": {
+    "incident_date": "2016-05-13",
+    "groups": [
+      {
+        "count": 22,
+        "group_type": "Stammtisch participants"
+      }
+    ],
+    "source_url": "https://www.htv-hbm.de/index.php/ueber-uns/chronik-heimat-und-traditionsverein-hallbergmoos"
+  }
+}

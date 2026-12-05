@@ -1,0 +1,37 @@
+{
+  "backend_result_sha256": "df4080a1d0f19f8351499106f7ed75cf9f8fe8d1dbef37e3fe171e61676f2261",
+  "backend_status": "succeeded",
+  "backend_version": "codex-cli 0.173.0",
+  "dataset_sha256": "c606ea022db0fc69652caeed9b22b5e21eb1b2954f311d18cb6cae6c2d2a8f16",
+  "disposition": "blocked",
+  "episodes": 3,
+  "exposure_mode": "products",
+  "learner_request_sha256": "849f3f70f9f1538373ff0b3e73aecc337fd2600653499aa05246dafcd76901a4",
+  "model_requested": "gpt-6.2-sol",
+  "nested_records": 6,
+  "product_profile_receipt_count": 3,
+  "reasoning_calls": 1,
+  "recorded_responses_used": 0,
+  "reference_authority": [
+    "historical_draft",
+    "historical_draft",
+    "historical_draft"
+  ],
+  "response_route": "live",
+  "selected_episode_count": 3,
+  "stage": "compose",
+  "tool_calls": 0,
+  "unresolved": [
+    "Which source-supported entity, reporting scope, and interval keys are shared across the population observations, and which fields are required to retain an independently supported count? Use those keys to preserve the reported grain and avoid allocating cohort counts to sites.",
+    "Which identity, release date, geometry type, and CRS evidence establish geometry eligibility, and which safety restrictions apply? Which source-supported identifier should key the geometry product?",
+    "Which source-supported identifiers should key the population product and any nullable geometry link? The historical examples leave the population-to-geography relationship unresolved.",
+    "Which available capability guarantees a typed, zero-row GeoParquet product with the declared geometry schema and CRS when no geometry qualifies? The listed capabilities do not specify that behavior."
+  ],
+  "usage": {
+    "cached_input_tokens": 0,
+    "input_tokens": 28193,
+    "output_tokens": 320,
+    "reasoning_calls": 1
+  },
+  "wall_seconds": 9.37
+}

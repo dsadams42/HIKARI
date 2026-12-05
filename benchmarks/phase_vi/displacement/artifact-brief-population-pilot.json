@@ -1,0 +1,9 @@
+{
+  "objective": "Draft a one-source development path for the reported group of transitional camps in the Venezuela earthquake response. The report itself defines a single cohort and an explicit as-of date. Scope identity to that report assertion and date, and make one record from compatible observations for that entity. A supported population count is sufficient for a partial record; site count and definition may stay missing. Use the assembly-generated record ID as the population key. Preserve unavailable map linkage as unresolved without declaring a populated foreign key. The permitted development corpus supplies no release-eligible shelter features. Its geography product should be an empty CRS84 GeoParquet, not an approximation or substitute boundary. Report structural checks of the population and geography drafts. All records remain subject to scientific review.",
+  "inputs": {},
+  "deliverables": {
+    "geometry": "geoparquet_dataset",
+    "population": "parquet_table",
+    "structural_readback": "artifact_readback_report"
+  }
+}

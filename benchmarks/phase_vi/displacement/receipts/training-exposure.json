@@ -1,0 +1,57 @@
+{
+  "dataset_sha256": "c606ea022db0fc69652caeed9b22b5e21eb1b2954f311d18cb6cae6c2d2a8f16",
+  "selection": {
+    "supervision": "products",
+    "max_episodes": null,
+    "seed": 0,
+    "additional_supervision": [],
+    "supervision_representation": "excerpt",
+    "supervision_total_characters": 16000,
+    "supervision_artifact_characters": 1600
+  },
+  "episode_ids": [
+    "demo-572ef8457b6c1ec7a494",
+    "demo-7ac44d3868bc9515404e",
+    "demo-d9f4c91fc10b63a96040"
+  ],
+  "supervision_excerpts": [],
+  "visible_episode_ids": [
+    "demo-study-001",
+    "demo-study-002",
+    "demo-study-003"
+  ],
+  "excluded_episode_ids": [],
+  "supervision_characters": 0,
+  "product_exposures": [
+    {
+      "episode_id": "demo-572ef8457b6c1ec7a494",
+      "product_names": [
+        "geography",
+        "population",
+        "scope"
+      ],
+      "projection_sha256": "34cdd5543f5c805d0d6b29cde2ff0469a001cbee0c33e8010bc6b1ed4c3bb643",
+      "character_count": 2425
+    },
+    {
+      "episode_id": "demo-7ac44d3868bc9515404e",
+      "product_names": [
+        "geography",
+        "population",
+        "scope"
+      ],
+      "projection_sha256": "0f742e776e69e29ded163a6a0bc4ae08f86ed1e7b7da7d3c93082ead98f25235",
+      "character_count": 2415
+    },
+    {
+      "episode_id": "demo-d9f4c91fc10b63a96040",
+      "product_names": [
+        "geography",
+        "population",
+        "scope"
+      ],
+      "projection_sha256": "d7dfb499bc2ffef3b04209206cf59add6bc97cf6b75bf544c542f97c951f4668",
+      "character_count": 2450
+    }
+  ]
+}

@@ -357,3 +357,20 @@ records the implementation, comparative evidence, and remaining decisions.
 - [ ] Establish a release-safe, adjudicated displacement training corpus and
   independently held evaluation cases, then compare objective-only and
   demonstration-informed configurations.
+
+## Phase VI operational adaptation
+
+Checkpoint `e0cef8a7a14ac83e360034c72d80cd47220624a6` preserves Phase V.
+The [Phase VI assessment](docs/phase_vi_operational_assessment.md) documents
+the software changes, actual development runs, and scientific blockers.
+
+- [x] Reuse versioned training preparation separately on the OASIS archive
+  and public historical displacement packets.
+- [x] Add evidence-aware scientific record assembly and connect terminal
+  multi-round collection to the existing typed artifact graph.
+- [x] Exercise actual tool-free adaptation on both prepared corpora.
+- [x] Execute narrowly scoped development cases with frozen public evidence.
+- [ ] Complete independent matched OASIS tasks and score both systems against
+  externally adjudicated records under approved budgets and comparability criteria.
+- [ ] Acquire release-appropriate displacement geometry and adjudicate its
+  temporal and population relationship to the corresponding measurements.

@@ -1,0 +1,247 @@
+{
+  "workflow": {
+    "version": "1.0",
+    "inputs": {
+      "cohort_observations": "scientific_dataset",
+      "shelter_geometry_observations": "scientific_dataset"
+    },
+    "steps": [
+      {
+        "operation_id": "assemble_cohort",
+        "capability_id": "scientific_record_assembly",
+        "configuration": {
+          "entity_key": "entity_id",
+          "group_keys": [
+            "reference_date"
+          ],
+          "include_partial": true,
+          "fields": {
+            "population_count": {
+              "attributes": [
+                "population_count"
+              ],
+              "required": true
+            },
+            "reported_site_count": {
+              "attributes": [
+                "reported_site_count"
+              ],
+              "required": false
+            },
+            "population_definition": {
+              "attributes": [
+                "population_definition"
+              ],
+              "required": false
+            },
+            "reference_start": {
+              "attributes": [
+                "reference_start"
+              ],
+              "required": false
+            },
+            "reference_end": {
+              "attributes": [
+                "reference_end"
+              ],
+              "required": false
+            },
+            "reporting_scope": {
+              "attributes": [
+                "reporting_scope"
+              ],
+              "required": false
+            },
+            "link_status": {
+              "attributes": [
+                "link_status"
+              ],
+              "required": false
+            }
+          }
+        },
+        "bindings": {
+          "observations": {
+            "source": "input",
+            "port": "cohort_observations"
+          }
+        },
+        "depends_on": [],
+        "when": null
+      },
+      {
+        "operation_id": "export_population",
+        "capability_id": "parquet_export",
+        "configuration": {
+          "field_types": {
+            "record_id": "string",
+            "population_count": "integer",
+            "reported_site_count": "integer",
+            "population_definition": "string",
+            "reference_start": "string",
+            "reference_end": "string",
+            "reporting_scope": "string",
+            "link_status": "string"
+          }
+        },
+        "bindings": {
+          "dataset": {
+            "source": "assemble_cohort",
+            "port": "dataset"
+          }
+        },
+        "depends_on": [
+          "assemble_cohort"
+        ],
+        "when": null
+      },
+      {
+        "operation_id": "construct_geometry",
+        "capability_id": "geographic_dataset_construction",
+        "configuration": {
+          "crs": "OGC:CRS84",
+          "geometry_field": "value",
+          "geometry_encoding": "wkt",
+          "feature_id_field": "observation_id"
+        },
+        "bindings": {
+          "dataset": {
+            "source": "input",
+            "port": "shelter_geometry_observations"
+          }
+        },
+        "depends_on": [],
+        "when": null
+      },
+      {
+        "operation_id": "export_geometry",
+        "capability_id": "geoparquet_export",
+        "configuration": {
+          "field_types": {
+            "observation_id": "string"
+          }
+        },
+        "bindings": {
+          "dataset": {
+            "source": "construct_geometry",
+            "port": "dataset"
+          }
+        },
+        "depends_on": [
+          "construct_geometry"
+        ],
+        "when": null
+      },
+      {
+        "operation_id": "check_products",
+        "capability_id": "artifact_readback",
+        "configuration": {
+          "products": {
+            "dataset": {
+              "format": "parquet",
+              "primary_key": [
+                "record_id"
+              ],
+              "fields": {
+                "record_id": {
+                  "type": "string",
+                  "nullable": false
+                },
+                "population_count": {
+                  "type": "int64",
+                  "nullable": false
+                },
+                "reported_site_count": {
+                  "type": "int64"
+                },
+                "population_definition": {
+                  "type": "string"
+                },
+                "link_status": {
+                  "type": "string"
+                }
+              }
+            },
+            "related_dataset": {
+              "format": "geoparquet",
+              "crs": "OGC:CRS84",
+              "expected_row_count": 0,
+              "primary_key": [
+                "observation_id"
+              ],
+              "fields": {
+                "observation_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "bindings": {
+          "dataset": {
+            "source": "export_population",
+            "port": "dataset"
+          },
+          "related_dataset": {
+            "source": "export_geometry",
+            "port": "dataset"
+          }
+        },
+        "depends_on": [
+          "export_population",
+          "export_geometry"
+        ],
+        "when": null
+      }
+    ],
+    "deliverables": {
+      "population": {
+        "source": "export_population",
+        "port": "dataset"
+      },
+      "geometry": {
+        "source": "export_geometry",
+        "port": "dataset"
+      },
+      "structural_readback": {
+        "source": "check_products",
+        "port": "report"
+      }
+    }
+  },
+  "unresolved": [],
+  "request_digest": "fd1a0d435ee1bc3b271feba7c2a15b5d0acf8d8206ff4c33d72ced28e9ea7aa3",
+  "backend_name": "codex-cli",
+  "backend_version": "codex-cli 0.173.0",
+  "usage": {
+    "input_tokens": 28321,
+    "cached_input_tokens": 0,
+    "output_tokens": 1087,
+    "reasoning_calls": 1
+  },
+  "reviewed_brief": null,
+  "observation_handoff": {
+    "version": "1.0",
+    "datasets": {
+      "cohort_observations": {
+        "attributes": [
+          "population_count",
+          "reported_site_count",
+          "population_definition",
+          "reference_start",
+          "reference_end",
+          "reporting_scope",
+          "link_status"
+        ],
+        "fields": {}
+      },
+      "shelter_geometry_observations": {
+        "attributes": [
+          "geometry_wkt"
+        ],
+        "fields": {}
+      }
+    }
+  },
+  "observation_package_sha256": "165979d8ea5eb26887e34548e4af23f2f3478e9234e1ca72bf3b77e5bf36c854"
+}

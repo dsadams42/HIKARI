@@ -1,0 +1,14 @@
+{
+  "corpus_digest": "7a7a8ed6cb3a7d01ed92b7f2b527b38606600afdd819b82d71753b703bef05f1",
+  "preparer": "Phase VI development investigator",
+  "scope": "Record the reported population and site count of the transitional-camp cohort in the supplied dated earthquake response passage. Keep a single group record and retain the source-stated reference date as temporal context with each compatible observation. Preserve the evidence for the count, scope and reporting period. The supplied evidence does not include release-eligible geometry or a camp membership roster. The development identity anchor describes only the group in the supplied UNICEF report passage. Use that scope and do not infer site identities or membership.",
+  "declaration": "Bounded public source passages for development. External adjudication remains pending.",
+  "sources": [
+    {
+      "source_uri": "https://www.unicef.org/media/185376/file/Venezuela-Situation-Report-No.10-%28Earthquake-Response%29%2C-8-September-19-October-2026.pdf#page=2",
+      "media_type": "text/plain",
+      "content_hash": "739b98af366118671fa1a2b67c50b6740b063d97a85ba854eadf9766539dd9ad",
+      "input_metadata_hash": "7fc2dbcbac3d842ff6589ca57a584aaab53e16f0116f722016336338c42457a8"
+    }
+  ]
+}

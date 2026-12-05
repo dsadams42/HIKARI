@@ -858,3 +858,14 @@ benchmark treatments each scored 9/9. A public objective-only displacement
 formulation surfaced unresolved scientific relationships. A separate fictional
 live-model graph compiled and ran against controlled evidence with an injected
 reader. See the [Phase V assessment](phase_v_composition_assessment.md).
+
+## 2026-12-04 — Phase VI operational adaptation
+
+Prepared separate OASIS and public displacement corpora through the existing
+episode contracts. Both exercised the single-pass Codex learner. Added
+evidence-linked scientific record assembly with date, unit, scope and conflict
+checks and connected the existing persistent collection controller to a typed
+artifact tail. Live development exposed gaps in search-template guidance and
+count units. A paired public restaurant component check recovered 22 reported
+participants in both systems. Full scientific comparison requires independent
+tasks and adjudication. [Phase VI assessment](phase_vi_operational_assessment.md)

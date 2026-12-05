@@ -1,0 +1,30 @@
+{
+  "backend_result_sha256": "87c500878ee068dd1dfe7510da30c74125c69bfd01f07035c93e43231cd8a5d4",
+  "backend_status": "succeeded",
+  "backend_version": "codex-cli 0.173.0",
+  "dataset_sha256": "c606ea022db0fc69652caeed9b22b5e21eb1b2954f311d18cb6cae6c2d2a8f16",
+  "disposition": "blocked",
+  "episodes": 3,
+  "exposure_mode": "products",
+  "learner_request_sha256": "9b98c96f65739ad7b4ba0bbb31d022ccb633312ee59191198eb2243e19468ce9",
+  "message": "candidate adaptation could not be validated: 1 validation error for AdaptationProposal\nresearch_policies.search_probe_policy.query_templates\n  Value error, search probe template contains an unsupported placeholder [type=value_error, input_value=['{country} {event} {refe... people surveyed sites'], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+  "model_requested": "gpt-6.2-sol",
+  "nested_records": 6,
+  "product_profile_receipt_count": 3,
+  "reasoning_calls": 1,
+  "reference_authority": [
+    "historical_draft",
+    "historical_draft",
+    "historical_draft"
+  ],
+  "selected_episode_count": 3,
+  "stage": "observe",
+  "tool_calls": 0,
+  "usage": {
+    "cached_input_tokens": 0,
+    "input_tokens": 38518,
+    "output_tokens": 3257,
+    "reasoning_calls": 1
+  },
+  "wall_seconds": 68.2
+}

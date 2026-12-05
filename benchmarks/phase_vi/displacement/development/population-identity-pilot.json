@@ -1,0 +1,40 @@
+{
+  "task": {
+    "task_id": "displacement-scoped-identity-pilot",
+    "objective": "Record the reported population and site count of the transitional-camp cohort in the supplied dated earthquake response passage. Keep a single group record and retain the source-stated reference date as temporal context with each compatible observation. Preserve the evidence for the count, scope and reporting period. The supplied evidence does not include release-eligible geometry or a camp membership roster. The development identity anchor describes only the group in the supplied UNICEF report passage. Use that scope and do not infer site identities or membership.",
+    "parameters": {
+      "country": "Venezuela",
+      "event": "June 2026 Venezuela earthquake response",
+      "reference_start": "2026-10-11",
+      "reference_end": "2026-10-11"
+    }
+  },
+  "sources": [
+    {
+      "source_url": "https://www.unicef.org/media/185376/file/Venezuela-Situation-Report-No.10-%28Earthquake-Response%29%2C-8-September-19-October-2026.pdf#page=2",
+      "publisher": "UNICEF",
+      "locator": "Situation Report No. 10 (2026), p. 2, Situation Overview",
+      "excerpt": "Venezuela earthquake response. UNICEF Situation Report No. 10 (2026). As of 11 October, 18,055 people remained in 86 transitional camps."
+    }
+  ],
+  "scoped_entity_candidates": [
+    {
+      "entity": {
+        "entity_id": "unicef-report-10-transitional-camp-cohort",
+        "semantic_type": "displacement population observation at source reporting grain",
+        "labels": [
+          "Venezuela earthquake response transitional-camp cohort"
+        ],
+        "attributes": {
+          "reference_date": "2026-10-11",
+          "identity_scope": "single-publisher-assertion"
+        }
+      },
+      "aliases": [
+        "Venezuela earthquake response transitional camp cohort",
+        "Venezuela transitional camp cohort",
+        "transitional camp cohort in UNICEF Situation Report No. 10"
+      ]
+    }
+  ]
+}

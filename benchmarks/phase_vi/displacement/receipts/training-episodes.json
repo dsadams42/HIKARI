@@ -1,0 +1,282 @@
+{
+  "schema_version": 3,
+  "project_id": "displacement-phase-vi",
+  "collection_id": "collection-68dd19a6e475009f3ab9",
+  "partition": "adaptation",
+  "episodes": [
+    {
+      "episode_id": "demo-572ef8457b6c1ec7a494",
+      "origin": "historical",
+      "task": {
+        "artifact_id": "artifact-4e0adf83-787f-4a35-a5c3-2403ba785957",
+        "sha256": "be5003462502d5a7e4937f8d21587ded9f7b60cfd070c197f550b17848744ad4"
+      },
+      "task_group": "task-ce118caee32304740b66cccb8ecbad0ae0ecd7d3469472469308e8bd18c122de",
+      "scientific_groups": [],
+      "products": [
+        {
+          "artifact_id": "artifact-9eea33e6-a24d-4520-8b02-4e6bedf3592f",
+          "sha256": "b3049ad7a1062091e169bd352424d59721a26b8b6229942aef26d11b0c6a96e1",
+          "name": "geography",
+          "kind": "geographic_vector",
+          "file_format": "geojson",
+          "relative_path": "geography.geojson",
+          "primary_key": [],
+          "record_count": 0
+        },
+        {
+          "artifact_id": "artifact-af695359-2a3e-4554-a526-1e38682f5c27",
+          "sha256": "2f4ba0e322c468ba266d7ad128d5abddd9dfc1c72b7e5cee2c03fbb5b1afaf4d",
+          "name": "population",
+          "kind": "table",
+          "file_format": "csv",
+          "relative_path": "population.csv",
+          "primary_key": [
+            "record_id"
+          ],
+          "record_count": 1
+        },
+        {
+          "artifact_id": "artifact-9bcb19eb-f364-47d4-9216-baed1d0155c7",
+          "sha256": "ef10283f16948f7d838f772c3beeb61962c322a54c3c9eceb26d599f667ad2ee",
+          "name": "scope",
+          "kind": "table",
+          "file_format": "csv",
+          "relative_path": "scope.csv",
+          "primary_key": [
+            "record_id"
+          ],
+          "record_count": 1
+        }
+      ],
+      "relationships": [
+        {
+          "kind": "shared_entity",
+          "source": "population",
+          "target": "scope",
+          "source_keys": [
+            "record_id"
+          ],
+          "target_keys": [
+            "record_id"
+          ],
+          "cardinality": "one_to_one"
+        },
+        {
+          "kind": "unresolved",
+          "source": "population",
+          "target": "geography",
+          "source_keys": [],
+          "target_keys": [],
+          "cardinality": null
+        }
+      ],
+      "bundle_sha256": "914be958b463f8b6fbcd17eac63f86d7f537e93c105515ff44ef2040e5f5549c",
+      "product_authority": "historical_draft",
+      "record_count": 2,
+      "reference_semantics": "partial",
+      "evidence": null,
+      "trajectory": null,
+      "feedback": null,
+      "criteria": null,
+      "methods": null,
+      "unclassified_artifact_ids": [],
+      "supervision": {
+        "products": true,
+        "grounded": false,
+        "procedure": false,
+        "corrective": false,
+        "contrastive": false,
+        "constraints": false,
+        "behavioral": false
+      }
+    },
+    {
+      "episode_id": "demo-7ac44d3868bc9515404e",
+      "origin": "historical",
+      "task": {
+        "artifact_id": "artifact-7fccf26a-96ee-44e8-8ea1-1379f6acda9f",
+        "sha256": "d5f75bb95e5f595e2c81b497fb145df55fccd89889762353c54aab418e5d4b70"
+      },
+      "task_group": "task-ac7efd936eb5b43fb8eace7e62c489e92bdfd2988de5e92d32d9d2a12dd24401",
+      "scientific_groups": [],
+      "products": [
+        {
+          "artifact_id": "artifact-3ccc1ff8-d72c-4b03-9d69-f545eba4c897",
+          "sha256": "b3049ad7a1062091e169bd352424d59721a26b8b6229942aef26d11b0c6a96e1",
+          "name": "geography",
+          "kind": "geographic_vector",
+          "file_format": "geojson",
+          "relative_path": "geography.geojson",
+          "primary_key": [],
+          "record_count": 0
+        },
+        {
+          "artifact_id": "artifact-ac3def38-9dbb-455b-9ab6-f2c98ff10d55",
+          "sha256": "ece397c375de81f2507c6f68f9b50d8a2b2093fe7af80bf16dbd0f7d326e86e6",
+          "name": "population",
+          "kind": "table",
+          "file_format": "csv",
+          "relative_path": "population.csv",
+          "primary_key": [
+            "record_id"
+          ],
+          "record_count": 1
+        },
+        {
+          "artifact_id": "artifact-98edbf07-cf78-4bbd-a631-edb4ab6aa068",
+          "sha256": "55ce9696c52e0532b79e3742e59098a610fe645cd0dde853575259c344ed2677",
+          "name": "scope",
+          "kind": "table",
+          "file_format": "csv",
+          "relative_path": "scope.csv",
+          "primary_key": [
+            "record_id"
+          ],
+          "record_count": 1
+        }
+      ],
+      "relationships": [
+        {
+          "kind": "shared_entity",
+          "source": "population",
+          "target": "scope",
+          "source_keys": [
+            "record_id"
+          ],
+          "target_keys": [
+            "record_id"
+          ],
+          "cardinality": "one_to_one"
+        },
+        {
+          "kind": "unresolved",
+          "source": "population",
+          "target": "geography",
+          "source_keys": [],
+          "target_keys": [],
+          "cardinality": null
+        }
+      ],
+      "bundle_sha256": "ebe3bdc9aa704a1009f3f6138b6509b5b8dea432e415f5b82fa4667499216d05",
+      "product_authority": "historical_draft",
+      "record_count": 2,
+      "reference_semantics": "partial",
+      "evidence": null,
+      "trajectory": null,
+      "feedback": null,
+      "criteria": null,
+      "methods": null,
+      "unclassified_artifact_ids": [],
+      "supervision": {
+        "products": true,
+        "grounded": false,
+        "procedure": false,
+        "corrective": false,
+        "contrastive": false,
+        "constraints": false,
+        "behavioral": false
+      }
+    },
+    {
+      "episode_id": "demo-d9f4c91fc10b63a96040",
+      "origin": "historical",
+      "task": {
+        "artifact_id": "artifact-55f9d3b5-aafd-4894-ae4a-68bc023c510e",
+        "sha256": "c32ae015cf0903c117fdc639865ccc4bcdd53437030a4fe81c216e592b4f018b"
+      },
+      "task_group": "task-b360cce1f32732761db1d76b7c704741132393fda73ac815404f1bbc24ff5368",
+      "scientific_groups": [],
+      "products": [
+        {
+          "artifact_id": "artifact-08d56061-f19f-4584-b749-0c51cf0b7449",
+          "sha256": "b3049ad7a1062091e169bd352424d59721a26b8b6229942aef26d11b0c6a96e1",
+          "name": "geography",
+          "kind": "geographic_vector",
+          "file_format": "geojson",
+          "relative_path": "geography.geojson",
+          "primary_key": [],
+          "record_count": 0
+        },
+        {
+          "artifact_id": "artifact-fff8bad2-dd91-4182-b660-ef4b516c3f4d",
+          "sha256": "c33abcae14f8284051a304bfe87f1507158ef4a41a1dd4fbd622edb0395706cb",
+          "name": "population",
+          "kind": "table",
+          "file_format": "csv",
+          "relative_path": "population.csv",
+          "primary_key": [
+            "record_id"
+          ],
+          "record_count": 1
+        },
+        {
+          "artifact_id": "artifact-52442116-bdd7-4640-9843-e3773a3805a2",
+          "sha256": "1e4c3d2b7a24b2a3a47a6a54066b103be4253d263c320e1a796a7c43dce04e56",
+          "name": "scope",
+          "kind": "table",
+          "file_format": "csv",
+          "relative_path": "scope.csv",
+          "primary_key": [
+            "record_id"
+          ],
+          "record_count": 1
+        }
+      ],
+      "relationships": [
+        {
+          "kind": "shared_entity",
+          "source": "population",
+          "target": "scope",
+          "source_keys": [
+            "record_id"
+          ],
+          "target_keys": [
+            "record_id"
+          ],
+          "cardinality": "one_to_one"
+        },
+        {
+          "kind": "unresolved",
+          "source": "population",
+          "target": "geography",
+          "source_keys": [],
+          "target_keys": [],
+          "cardinality": null
+        }
+      ],
+      "bundle_sha256": "1116091c5b0b11ee8a6be397beef718134c5e58b096864c60c84552139a671e8",
+      "product_authority": "historical_draft",
+      "record_count": 2,
+      "reference_semantics": "partial",
+      "evidence": null,
+      "trajectory": null,
+      "feedback": null,
+      "criteria": null,
+      "methods": null,
+      "unclassified_artifact_ids": [],
+      "supervision": {
+        "products": true,
+        "grounded": false,
+        "procedure": false,
+        "corrective": false,
+        "contrastive": false,
+        "constraints": false,
+        "behavioral": false
+      }
+    }
+  ],
+  "context": null,
+  "episode_count": 3,
+  "record_count": 6,
+  "parameter_value_counts": {
+    "country": 3,
+    "event": 3,
+    "reference_end": 3,
+    "reference_start": 3,
+    "task": 1
+  },
+  "duplicate_pairs": 0,
+  "repeated_task_groups": 0,
+  "shared_source_count": 0
+}

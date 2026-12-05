@@ -1,0 +1,2 @@
+# Preserve the original CSV bytes used by the archived learning request.
+*.csv -text whitespace=cr-at-eol

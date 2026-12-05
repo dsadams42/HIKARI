@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "preparation_date": "2026-12-04",
+  "hikari_preparation_checkpoint": "e0cef8a7a14ac83e360034c72d80cd47220624a6",
+  "historical_oasis_revision": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "historical_formula_catalog": "pdt-formula-priorities-2026-09-02",
+  "historical_products": {
+    "partition": "adaptation",
+    "manifest_digest": "6a8fb828cc6c3794cec12fd54eb2fee9d09d1b23a8b82b0f5b014e5a1ed64fc6",
+    "episodes": 6,
+    "records": 50,
+    "direct_episodes": 2,
+    "component_episodes": 4
+  },
+  "generalized_evidence_derivative": {
+    "partition": "adaptation",
+    "manifest_digest": "524a5725b81f3690cdb141a97f20ff89748fe45b02b07a5a5e72b0642940a397",
+    "episodes": 6,
+    "records": 50,
+    "byte_identical_original_task_product_pairs": 6,
+    "byte_identical_context": true,
+    "independent": false
+  },
+  "curation": {
+    "review_package_sha256": "7db1eb423bae2473856b2ef62bb603c8e5b1842fe07430d45a2a1363a21dc5fc",
+    "empty_scientist_decisions_sha256": "cfd54a48fc22367fcfa07ac42589b8acd77dd5026853d29f462ea3b74e8132e7",
+    "historical_inputs_fingerprinted": 95,
+    "observations": 50,
+    "retained_claim_associations": 73,
+    "excluded_claim_associations": 90,
+    "cited_source_entries": 45,
+    "verified_contemporaneous_source_captures": 0,
+    "later_provisional_extracts": 40,
+    "later_retrieval_failures": 5,
+    "retained_claim_quotes_not_found_in_later_extracts": 62,
+    "retained_claim_quotes_unresolved_after_retrieval_failure": 11,
+    "scientist_decisions": 0
+  },
+  "masked_exploratory_products": {
+    "partition": "adaptation",
+    "preparation_version": 2,
+    "manifest_digest": "44ad3825c0fdf5e0bb417631ea43fb362777d25ba4576a6f80b5a166e1cecf70",
+    "scope_brief_sha256": "6b62f63d6154b8d5fe7dd6730fd6a4376fb6467a6b6da6075d8ef1df6f978305",
+    "episodes": 2,
+    "historical_direct_restaurant_records": 6,
+    "historical_hotel_room_component_records": 8,
+    "scientific_authority": "provisional_historical_drafts"
+  }
+}

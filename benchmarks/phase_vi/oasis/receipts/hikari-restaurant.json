@@ -1,0 +1,75 @@
+{
+  "case": "oasis-direct-development",
+  "case_sha256": "9ef410b66300e1555b987bb66c6470462d70146a1c264b9014368076fe6aad0b",
+  "evaluation_scope": "development_only",
+  "frozen_corpus_sha256": "0ebd86efb0e0eeb804187b64908d94de6544ec643c3f34ce8ca520960ad06026",
+  "model": "gpt-6.2-sol",
+  "observations": 6,
+  "operation_errors": {},
+  "package_sha256": "21958132be092c4516b23eda0e9cc1827875a57de56e7a8f8981840c53553728",
+  "reasoning_calls": 6,
+  "reported_input_tokens": 89952,
+  "reported_output_tokens": 1742,
+  "review_authority": "pending",
+  "sources": 1,
+  "state": "requires_human_input",
+  "tool_calls": 0,
+  "wall_seconds": 53.36,
+  "draft_fields": [
+    {
+      "attribute_id": "measure_value",
+      "value": null,
+      "unit": "persons",
+      "review": "draft",
+      "validator_dispositions": [
+        "insufficient_evidence"
+      ]
+    },
+    {
+      "attribute_id": "measure_value",
+      "value": 22,
+      "unit": "persons",
+      "review": "draft",
+      "validator_dispositions": [
+        "unresolved_interpretation"
+      ]
+    },
+    {
+      "attribute_id": "measurement_kind",
+      "value": "people_present",
+      "unit": null,
+      "review": "draft",
+      "validator_dispositions": [
+        "requires_human_review"
+      ]
+    },
+    {
+      "attribute_id": "population_scope",
+      "value": "Participants in the Stammtisch at Restaurant El Greco",
+      "unit": null,
+      "review": "draft",
+      "validator_dispositions": [
+        "requires_human_review"
+      ]
+    },
+    {
+      "attribute_id": "count_relationship",
+      "value": "single_count",
+      "unit": null,
+      "review": "draft",
+      "validator_dispositions": [
+        "requires_human_review"
+      ]
+    },
+    {
+      "attribute_id": "measure_unit",
+      "value": "persons",
+      "unit": "persons",
+      "review": "draft",
+      "validator_dispositions": [
+        "requires_human_review"
+      ]
+    }
+  ],
+  "reported_cached_input_tokens": 0
+}

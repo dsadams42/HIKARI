@@ -1,0 +1,346 @@
+{
+  "observations": [
+    {
+      "attribute_id": "reference_start",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "normalized-entity-1ab858ed7c2e63e79616",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "qualifier": "Single-date as-of snapshot"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": "2026-10-11"
+    },
+    {
+      "attribute_id": "reporting_scope",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "normalized-entity-266658883a863f2a11e8",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "people remaining in transitional camps",
+        "qualifier": "Aggregate across the 86 transitional camps in the report passage"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": "Venezuela earthquake response cohort across the 86 transitional camps reported in UNICEF Situation Report No. 10."
+    },
+    {
+      "attribute_id": "population_count",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "normalized-entity-4335bc36919e43c8b8d1",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "people remaining in transitional camps",
+        "quantity": "people remaining in transitional camps"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": "person",
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": 18055
+    },
+    {
+      "attribute_id": "geometry_crs",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": "The supplied passage specifies no coordinate reference system.",
+      "observation_id": "normalized-entity-5325c1dc7f5174061f5f",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [],
+      "unit": null,
+      "validator_dispositions": [
+        "insufficient_evidence"
+      ],
+      "value": null
+    },
+    {
+      "attribute_id": "link_status",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": "The supplied passage provides no camp roster or evidence linking the cohort to a geographic feature.",
+      "observation_id": "normalized-entity-61af3363e14d903805b7",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [],
+      "unit": null,
+      "validator_dispositions": [
+        "insufficient_evidence"
+      ],
+      "value": null
+    },
+    {
+      "attribute_id": "reported_site_count",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "normalized-entity-889df4dc707b2ffda0f3",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "people remaining in transitional camps",
+        "quantity": "transitional camps in which the reported population remained"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": "site",
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": 86
+    },
+    {
+      "attribute_id": "geometry_wkt",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": "The supplied passage provides no release-eligible geometry.",
+      "observation_id": "normalized-entity-8d0338bd5adfc7ea29f2",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [],
+      "unit": null,
+      "validator_dispositions": [
+        "insufficient_evidence"
+      ],
+      "value": null
+    },
+    {
+      "attribute_id": "reference_end",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "normalized-entity-9912fd4d72ef74bd0236",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "qualifier": "Single-date as-of snapshot"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": "2026-10-11"
+    },
+    {
+      "attribute_id": "population_definition",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "normalized-entity-f152fab6a58e4e8cde7e",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "people remaining in transitional camps"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": "People who remained in transitional camps."
+    },
+    {
+      "attribute_id": "geometry_wkt",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": "The supplied passage provides no release-eligible geometry.",
+      "observation_id": "observation-012a4245912c7de96fa3b1c3ed12f450b278151572bd786a7308a5501e321987",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [],
+      "unit": null,
+      "validator_dispositions": [],
+      "value": null
+    },
+    {
+      "attribute_id": "reference_start",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "observation-3d4962d1d1ff04889aea4f12c94effe7c9b5fba7906f3c123f544e9a15eb8cd6",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "qualifier": "Single-date as-of snapshot"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": null,
+      "validator_dispositions": [],
+      "value": "2026-10-11"
+    },
+    {
+      "attribute_id": "population_count",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "observation-5f9639da6b263679b52251fbfd06d00c812ead1104a1383cba0aa3ff1a73a92b",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "people remaining in transitional camps",
+        "quantity": "people remaining in transitional camps"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": "person",
+      "validator_dispositions": [],
+      "value": 18055
+    },
+    {
+      "attribute_id": "population_definition",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "observation-7e8a51a646d5d8c0ffb2e55d69ccd923480a344f1a1bf8c8eb1d3dc8b8c95ba4",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "people remaining in transitional camps"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": null,
+      "validator_dispositions": [],
+      "value": "People who remained in transitional camps."
+    },
+    {
+      "attribute_id": "link_status",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": "The supplied passage provides no camp roster or evidence linking the cohort to a geographic feature.",
+      "observation_id": "observation-9def4088c5857d5406cc131e02ae1f0dc26cc436bd130b56c9eb80d946ea7e9a",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [],
+      "unit": null,
+      "validator_dispositions": [],
+      "value": null
+    },
+    {
+      "attribute_id": "reporting_scope",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "observation-af9ec084096d021f10a9b0c3f257255aff268be58f5a5a4f476ed2682ca8ee2e",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "people remaining in transitional camps",
+        "qualifier": "Aggregate across the 86 transitional camps in the report passage"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": null,
+      "validator_dispositions": [],
+      "value": "Venezuela earthquake response cohort across the 86 transitional camps reported in UNICEF Situation Report No. 10."
+    },
+    {
+      "attribute_id": "reported_site_count",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "observation-c0b0b515115962188789d54a22adfe5027165f0a0158287079829315403c9a6a",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "people remaining in transitional camps",
+        "quantity": "transitional camps in which the reported population remained"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": "site",
+      "validator_dispositions": [],
+      "value": 86
+    },
+    {
+      "attribute_id": "geometry_crs",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": "The supplied passage specifies no coordinate reference system.",
+      "observation_id": "observation-d0ec0c5e7e424c5f5bb54479ba2a224ee2d1e659fb30f2408948aff0aba445cd",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [],
+      "unit": null,
+      "validator_dispositions": [],
+      "value": null
+    },
+    {
+      "attribute_id": "reference_end",
+      "entity_id": "unicef-report-10-transitional-camp-cohort",
+      "missing_reason": null,
+      "observation_id": "observation-e5c9d07d353dcc15e545959e3cfa2760309199e69da1e58ed21d10a8baf6e483",
+      "reference_context": {
+        "reference_date": "2026-10-11"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "qualifier": "Single-date as-of snapshot"
+      },
+      "source_fragment_ids": [
+        "fragment-bd50f27c4e2decdad751"
+      ],
+      "unit": null,
+      "validator_dispositions": [],
+      "value": "2026-10-11"
+    }
+  ]
+}

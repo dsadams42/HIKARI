@@ -1,0 +1,37 @@
+{
+  "case": "displacement-scoped-identity-pilot",
+  "case_sha256": "f6a352edf22a17f650c6f3303984c7d45a76fa0229a840527182f275b624d066",
+  "drafts": {
+    "geometry": {
+      "artifact_type": "geoparquet_dataset",
+      "file": "geometry.parquet",
+      "sha256": "6ea99372785ca5c08e2d73f47f4142415202cb1e1bd60c17c6cf6de86baccc7d"
+    },
+    "population": {
+      "artifact_type": "parquet_table",
+      "file": "population.parquet",
+      "sha256": "a29387aff71b42264b26a65753e0f086d715f6a33c361881900248d8a9f6673f"
+    },
+    "structural_readback": {
+      "artifact_type": "artifact_readback_report",
+      "file": "structural_readback.json",
+      "sha256": "bb2daa20e9930278d2e0f8a41677f8dfc051ab8168d43f4184253d9f6ad31e22"
+    }
+  },
+  "evaluation_scope": "development_only",
+  "frozen_corpus_sha256": "7a7a8ed6cb3a7d01ed92b7f2b527b38606600afdd819b82d71753b703bef05f1",
+  "learned_package_sha256": "be1fcbdc34a3f33e347baf44b343dc61e7dc2b40735062d7d7932186f0a09a37",
+  "model": "gpt-6.2-sol",
+  "observations": 18,
+  "operation_errors": {},
+  "package_sha256": "76fbe4e03d6b2ed73c9fb547aac0e98fad14315094e65689de4e3b8f6d609f23",
+  "reasoning_calls": 7,
+  "reported_input_tokens": 107967,
+  "reported_output_tokens": 2596,
+  "review_authority": "pending",
+  "scoped_identity_candidates": 1,
+  "sources": 1,
+  "state": "requires_human_input",
+  "tool_calls": 0,
+  "wall_seconds": 74.66
+}

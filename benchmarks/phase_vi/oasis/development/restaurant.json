@@ -1,0 +1,19 @@
+{
+  "task": {
+    "task_id": "oasis-direct-development",
+    "objective": "Recover the organizer-reported participant count for the dated restaurant gathering. Preserve that event-specific scope and abstain from total restaurant occupancy.",
+    "parameters": {
+      "facility_class": "restaurant",
+      "count_method": "direct_count"
+    }
+  },
+  "sources": [
+    {
+      "source_url": "https://www.htv-hbm.de/index.php/ueber-uns/chronik-heimat-und-traditionsverein-hallbergmoos",
+      "publisher": "Heimat- und Traditionsverein Hallbergmoos",
+      "locator": "Chronicle, 2016 entry for 13 May",
+      "language": "de",
+      "excerpt": "13.05.16: Stammtisch im Restaurant El Greco mit 22 Teilnehmern."
+    }
+  ]
+}

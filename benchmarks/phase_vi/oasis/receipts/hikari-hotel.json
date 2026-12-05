@@ -1,0 +1,48 @@
+{
+  "case": "oasis-room-development",
+  "case_sha256": "f24ea9aea244f7b1a87480396284883d24eca0ca4437726b4515c4eee9e4fd16",
+  "evaluation_scope": "development_only",
+  "frozen_corpus_sha256": "5557dfd615f478591215e32fd0a2c62e2af1fdacfd6f8b4985641c0ec5183c4a",
+  "model": "gpt-6.2-sol",
+  "observations": 3,
+  "operation_errors": {},
+  "package_sha256": "21958132be092c4516b23eda0e9cc1827875a57de56e7a8f8981840c53553728",
+  "reasoning_calls": 4,
+  "reported_input_tokens": 61180,
+  "reported_output_tokens": 844,
+  "review_authority": "pending",
+  "sources": 1,
+  "state": "requires_human_input",
+  "tool_calls": 0,
+  "wall_seconds": 28.73,
+  "draft_fields": [
+    {
+      "attribute_id": "measure_value",
+      "value": 420,
+      "unit": "rooms",
+      "review": "draft",
+      "validator_dispositions": [
+        "requires_human_review"
+      ]
+    },
+    {
+      "attribute_id": "measure_unit",
+      "value": "rooms",
+      "unit": null,
+      "review": "draft",
+      "validator_dispositions": [
+        "requires_human_review"
+      ]
+    },
+    {
+      "attribute_id": "measurement_kind",
+      "value": "room_count_component",
+      "unit": null,
+      "review": "draft",
+      "validator_dispositions": [
+        "requires_human_review"
+      ]
+    }
+  ],
+  "reported_cached_input_tokens": 11904
+}
