@@ -1,0 +1,210 @@
+{
+  "derivations": [
+    {
+      "assumptions": [
+        "Hypothetical scoped scenario. Do not infer actual occupancy from this value."
+      ],
+      "computation": "{\"operator\":\"multiply\",\"parameters\":{},\"rule_version\":\"1.0.0\"}",
+      "derivation_id": "derivation-c8a78c0dcbebf9a6d953",
+      "evidence_fragment_ids": [
+        "fragment-53f6b09279681184b395",
+        "fragment-261ef431c3f811411b30"
+      ],
+      "input_observation_ids": [
+        "observation-9c3b3db07cc5c0ae9261711b71ba3930ca9c2ff03215659943ccde5ff0f34483",
+        "guestsPerRoom",
+        "percentOccupancy"
+      ],
+      "output_observation_id": "scenario-guests",
+      "rule_id": "scenario-guests",
+      "uncertainty": {}
+    },
+    {
+      "assumptions": [
+        "Hypothetical scoped scenario. Do not infer actual occupancy from this value."
+      ],
+      "computation": "{\"operator\":\"multiply\",\"parameters\":{},\"rule_version\":\"1.0.0\"}",
+      "derivation_id": "derivation-50821b5a8d0aa4a3446e",
+      "evidence_fragment_ids": [
+        "fragment-53f6b09279681184b395",
+        "fragment-261ef431c3f811411b30"
+      ],
+      "input_observation_ids": [
+        "observation-9c3b3db07cc5c0ae9261711b71ba3930ca9c2ff03215659943ccde5ff0f34483",
+        "empPerRoom",
+        "percentOccupancy",
+        "percentEmpNight"
+      ],
+      "output_observation_id": "scenario-night-staff",
+      "rule_id": "scenario-night-staff",
+      "uncertainty": {}
+    },
+    {
+      "assumptions": [
+        "Hypothetical scoped scenario. Do not infer actual occupancy from this value."
+      ],
+      "computation": "{\"operator\":\"add\",\"parameters\":{},\"rule_version\":\"1.0.0\"}",
+      "derivation_id": "derivation-b1776567f839b911a1d2",
+      "evidence_fragment_ids": [
+        "fragment-53f6b09279681184b395",
+        "fragment-261ef431c3f811411b30"
+      ],
+      "input_observation_ids": [
+        "scenario-guests",
+        "scenario-night-staff"
+      ],
+      "output_observation_id": "scenario-night-persons",
+      "rule_id": "scenario-night-persons",
+      "uncertainty": {}
+    }
+  ],
+  "estimate": {
+    "attribute_id": "scenario-night-persons",
+    "conflict_group": null,
+    "entity_id": "conrad-hamburg",
+    "evidence_fragment_ids": [
+      "fragment-53f6b09279681184b395",
+      "fragment-261ef431c3f811411b30"
+    ],
+    "extensions": {
+      "input_units": {
+        "scenario-guests": "person",
+        "scenario-night-staff": "person"
+      },
+      "operator": "add",
+      "original_values": {
+        "scenario-guests": 339.6,
+        "scenario-night-staff": 11.32
+      },
+      "output_quantity": {
+        "unit": "person",
+        "value": 350.92
+      },
+      "rule_id": "scenario-night-persons",
+      "rule_version": "1.0.0"
+    },
+    "geographic_context": {},
+    "missing_reason": null,
+    "observation_id": "scenario-night-persons",
+    "scientific_context": {},
+    "temporal_context": {},
+    "translation_interpretation_ids": [],
+    "translation_record_ids": [],
+    "uncertainty": {},
+    "unit": "person",
+    "value": 350.92
+  },
+  "formula_id": "207283",
+  "interpretation": "operator_wired_hypothetical_tool_check",
+  "missing_scenario_arguments": [],
+  "review_authority": "pending",
+  "room_observation_authority": "draft",
+  "room_observation_id": "observation-9c3b3db07cc5c0ae9261711b71ba3930ca9c2ff03215659943ccde5ff0f34483",
+  "scenario_arguments": {
+    "empPerRoom": {
+      "attribute_id": "empPerRoom",
+      "conflict_group": null,
+      "entity_id": "conrad-hamburg",
+      "evidence_fragment_ids": [],
+      "extensions": {
+        "authority": "developer_supplied_conditional_test_only",
+        "parameter": "scenario_empPerRoom"
+      },
+      "geographic_context": {},
+      "missing_reason": null,
+      "observation_id": "empPerRoom",
+      "scientific_context": {},
+      "temporal_context": {},
+      "translation_interpretation_ids": [],
+      "translation_record_ids": [],
+      "uncertainty": {},
+      "unit": "person/room",
+      "value": 0.2
+    },
+    "guestsPerRoom": {
+      "attribute_id": "guestsPerRoom",
+      "conflict_group": null,
+      "entity_id": "conrad-hamburg",
+      "evidence_fragment_ids": [],
+      "extensions": {
+        "authority": "developer_supplied_conditional_test_only",
+        "parameter": "scenario_guestsPerRoom"
+      },
+      "geographic_context": {},
+      "missing_reason": null,
+      "observation_id": "guestsPerRoom",
+      "scientific_context": {},
+      "temporal_context": {},
+      "translation_interpretation_ids": [],
+      "translation_record_ids": [],
+      "uncertainty": {},
+      "unit": "person/room",
+      "value": 1.5
+    },
+    "percentEmpNight": {
+      "attribute_id": "percentEmpNight",
+      "conflict_group": null,
+      "entity_id": "conrad-hamburg",
+      "evidence_fragment_ids": [],
+      "extensions": {
+        "authority": "developer_supplied_conditional_test_only",
+        "parameter": "scenario_percentEmpNight"
+      },
+      "geographic_context": {},
+      "missing_reason": null,
+      "observation_id": "percentEmpNight",
+      "scientific_context": {},
+      "temporal_context": {},
+      "translation_interpretation_ids": [],
+      "translation_record_ids": [],
+      "uncertainty": {},
+      "unit": null,
+      "value": 0.25
+    },
+    "percentOccupancy": {
+      "attribute_id": "percentOccupancy",
+      "conflict_group": null,
+      "entity_id": "conrad-hamburg",
+      "evidence_fragment_ids": [],
+      "extensions": {
+        "authority": "developer_supplied_conditional_test_only",
+        "parameter": "scenario_percentOccupancy"
+      },
+      "geographic_context": {},
+      "missing_reason": null,
+      "observation_id": "percentOccupancy",
+      "scientific_context": {},
+      "temporal_context": {},
+      "translation_interpretation_ids": [],
+      "translation_record_ids": [],
+      "uncertainty": {},
+      "unit": null,
+      "value": 0.8
+    }
+  },
+  "scenario_id": "hypothetical-hotel-night-v1",
+  "source_field_evidence": [
+    {
+      "content_sha256": "3103222f6722c25f018dd680497942ff9cc1e4d03d7fc4333966f2792860a824",
+      "fragment_id": "fragment-53f6b09279681184b395",
+      "location": {
+        "character_end": 90,
+        "character_start": 44
+      },
+      "publisher": "institutional_report",
+      "source_uri": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+    },
+    {
+      "content_sha256": "3103222f6722c25f018dd680497942ff9cc1e4d03d7fc4333966f2792860a824",
+      "fragment_id": "fragment-261ef431c3f811411b30",
+      "location": {
+        "character_end": 43,
+        "character_start": 0
+      },
+      "publisher": "institutional_report",
+      "source_uri": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+    }
+  ],
+  "state": "conditional_draft",
+  "task_id": "oasis-p7-component-scenario-hamburg"
+}

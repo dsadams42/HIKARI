@@ -1,0 +1,8 @@
+{
+  "version": "displacement-observation-development-v2",
+  "purpose": "Learn the scientific observation and evidence stage. A separately formulated deterministic geographic stage will resolve observations against the supplied reference and prepare related products.",
+  "caller_task_parameters": ["country", "reference_start", "reference_end"],
+  "case_scope": "The scientific task objective specifies the requested event or survey release. Machine-readable conditions may refer to the listed three caller parameters.",
+  "execute_in_this_draft": "Capture each published count or estimate at its reporting grain. Retain place and official source label, sampling standard error where available, source-stated population and measure definitions, explicit identifiers and the original reporting period. Keep a site's inferred identity distinct from evidence-qualified survey geography. Preserve source passages and qualifiers and defer all geographic linkage to the separate verified reference stage.",
+  "record_as_unresolved": "No boundary acquisition, alternate fuzzy matching, Parquet production, allocation, external translation, or geocoding is needed for the observation stage. Those scientific limitations may remain prose in project knowledge. Do not make them compile blockers or additional runtime capabilities in this observation draft."
+}

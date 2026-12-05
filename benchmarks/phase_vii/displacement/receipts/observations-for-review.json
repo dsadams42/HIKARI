@@ -1,0 +1,524 @@
+{
+  "observations": [
+    {
+      "attribute_id": "state_postal_code",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-04ebf6fc53e2584ef0780790f84d605ca02cef54f9ca9c078ba0b530023ac399",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": "CO"
+    },
+    {
+      "attribute_id": "reference_end",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-09b1112cc47886c0ad3772581747fdaefe86ed4126ba76521230aa2178027436",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "2024-09-16"
+    },
+    {
+      "attribute_id": "standard_error",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-1fb37fd91e06e882b1cc3a218e3d44035ce4e230449746399b38143a2ebfff17",
+      "reference_context": {
+        "publication_date": "2024-10-03",
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "Adults age 18 and older",
+        "publisher": "U.S. Census Bureau",
+        "qualifier": "Experimental sample survey statistic",
+        "quantity": "Sampling standard error of the estimate for adults answering yes to displacement from home because of any natural disaster type",
+        "survey": "Household Pulse Survey"
+      },
+      "source_fragment_ids": [
+        "fragment-d33f3bdba9380075ff16"
+      ],
+      "unit": "person",
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": 7822.19
+    },
+    {
+      "attribute_id": "reference_end",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-2405a0fb2356aee0408bb6ca3101a4ad99be302654e15835a41aed5bb6c80a8e",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "2024-09-16"
+    },
+    {
+      "attribute_id": "reporting_scope",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-47fe32554ab9151156d41b745e4d1aba1a4ae6c22b149363c7449c555d7543aa",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "state_survey_reporting_area"
+    },
+    {
+      "attribute_id": "measure_kind",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-49e18e8e1428d512b7494917e1c8259533ed2cd58b6ba891d578a385f0a5ad8d",
+      "reference_context": {
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "Adults age 18 and older",
+        "qualifier": "Experimental sample survey statistic",
+        "quantity": "Adults answering yes to displacement from home because of any natural disaster type"
+      },
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "weighted_survey_estimate"
+    },
+    {
+      "attribute_id": "population_definition",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-4ea455ca23aa621dfb1cab925cda3f78f48199d065135d3025361f54fad20aef",
+      "reference_context": {
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "Adults age 18 and older",
+        "quantity": "Adults answering yes to displacement from home because of any natural disaster type"
+      },
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "Adults age 18 and older who reported displacement from home because of a natural disaster of any type in the year before response"
+    },
+    {
+      "attribute_id": "count_recall",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-5b826b4e218de39b5c8721ea7a34f251f30dc61680dcad521ffd5aa7a9f04b0f",
+      "reference_context": {
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "quantity": "Displacement from home because of a natural disaster"
+      },
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "prior_year_relative_to_survey_response"
+    },
+    {
+      "attribute_id": "measure_kind",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-5cf2579746ddb3a66643fa56a5482319bbb136b57137fad9d756be05a33a796c",
+      "reference_context": {
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "Adults age 18 and older",
+        "qualifier": "Experimental sample survey statistic",
+        "quantity": "Adults answering yes to displacement from home because of any natural disaster type"
+      },
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "weighted_survey_estimate"
+    },
+    {
+      "attribute_id": "state_postal_code",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-5dd5adc3bf2d097f70a445f310e342a4c977108c521bbdb6f19125a3e493feb4",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "NM"
+    },
+    {
+      "attribute_id": "geographic_reference_link",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": "The supplied evidence identifies the publisher reporting area but contains no compatible public geographic reference for verifying a link.",
+      "observation_id": "observation-61d07f91e82d1815d6d37ed83082bd01452a3dda06698872014480e3ac31821e",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "insufficient_evidence"
+      ],
+      "value": null
+    },
+    {
+      "attribute_id": "standard_error",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-73777dd61158abc4b9d50005b28a733fcd2961cd9aa09e8bedd9d50585425386",
+      "reference_context": {
+        "publication_date": "2024-10-03",
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "Adults age 18 and older",
+        "publisher": "U.S. Census Bureau",
+        "qualifier": "Experimental sample survey statistic",
+        "quantity": "Sampling standard error of the estimate for adults answering yes to displacement from home because of any natural disaster type",
+        "survey": "Household Pulse Survey"
+      },
+      "source_fragment_ids": [
+        "fragment-43ccf0cb902eb4d5f63b"
+      ],
+      "unit": "person",
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": 4636.125
+    },
+    {
+      "attribute_id": "reference_start",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-9212404502f78bb48ff0117d683b0c264ff1ac985ca9067049042db7a2abacc6",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "2024-08-20"
+    },
+    {
+      "attribute_id": "count_recall",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-92808dc6e3d89cc3834bb8330a6006245ef88885af8d0c6232f817a7724fdd3a",
+      "reference_context": {
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "quantity": "Displacement from home because of a natural disaster"
+      },
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "prior_year_relative_to_survey_response"
+    },
+    {
+      "attribute_id": "reference_start",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-96f3b0e333f346e70db5fa1df2569649a684615157829d79a4be0326236c2420",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "2024-08-20"
+    },
+    {
+      "attribute_id": "state_name",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-b4163a7a3302b36e3a8d637a1bb158ce27a23101d9b34858f95d88c1f6e42010",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "New Mexico"
+    },
+    {
+      "attribute_id": "geographic_reference_link",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": "The supplied evidence identifies the publisher reporting area but contains no compatible public geographic reference for verifying a link.",
+      "observation_id": "observation-c23b67aa134ad1dddc5c5f2f7a490120b4ef1c7810195055890dcfe465cf9e61",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "insufficient_evidence"
+      ],
+      "value": null
+    },
+    {
+      "attribute_id": "population_count",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-c964ff52356d3242aedc54f414ba86682a500c796f45efcd401c06c966a9d93d",
+      "reference_context": {
+        "publication_date": "2024-10-03",
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "method": "weighted_survey_estimate",
+        "population": "Adults age 18 and older",
+        "publisher": "U.S. Census Bureau",
+        "qualifier": "Experimental sample survey statistic",
+        "quantity": "Adults answering yes to displacement from home because of any natural disaster type",
+        "survey": "Household Pulse Survey"
+      },
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": "person",
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": 15975
+    },
+    {
+      "attribute_id": "population_count",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-d07854c7aae2dedf4152ec8049375f7838965e1255c7f6f760c66a07fd3c7377",
+      "reference_context": {
+        "publication_date": "2024-10-03",
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "method": "weighted_survey_estimate",
+        "population": "Adults age 18 and older",
+        "publisher": "U.S. Census Bureau",
+        "qualifier": "Experimental sample survey statistic",
+        "quantity": "Adults answering yes to displacement from home because of any natural disaster type",
+        "survey": "Household Pulse Survey"
+      },
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": "person",
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": 8949
+    },
+    {
+      "attribute_id": "state_name",
+      "entity_id": "hps-cycle09-co",
+      "missing_reason": null,
+      "observation_id": "observation-deeeba6f1ba5212d8373a05a2e97029ee46fbf22915ce603b9a1cc1486275309",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-6fb2d89b7efd30deae6a"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "supported_draft"
+      ],
+      "value": "Colorado"
+    },
+    {
+      "attribute_id": "population_definition",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-e89b8b224636f61323840a75488cd670241df47a2d458023657e73e2271bd424",
+      "reference_context": {
+        "recall_period": "the year before response",
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {
+        "population": "Adults age 18 and older",
+        "quantity": "Adults answering yes to displacement from home because of any natural disaster type"
+      },
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "Adults age 18 and older who reported displacement from home because of a natural disaster of any type in the year before response"
+    },
+    {
+      "attribute_id": "reporting_scope",
+      "entity_id": "hps-cycle09-nm",
+      "missing_reason": null,
+      "observation_id": "observation-fc226fbcdab3837db1ab02eacc116dbf0b731e5a9fefc6b91bf808171aa553b2",
+      "reference_context": {
+        "reference_end": "2024-09-16",
+        "reference_start": "2024-08-20",
+        "release": "Cycle 09"
+      },
+      "review": "draft",
+      "scientific_context": {},
+      "source_fragment_ids": [
+        "fragment-27f043edb5b30723213c"
+      ],
+      "unit": null,
+      "validator_dispositions": [
+        "requires_human_review"
+      ],
+      "value": "state_survey_reporting_area"
+    }
+  ]
+}

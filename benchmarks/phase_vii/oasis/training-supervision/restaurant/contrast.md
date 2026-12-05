@@ -1,0 +1,3 @@
+# Bounded event versus an unsupported point count
+
+Standalone public example, separate from the masked historical products. The FC Nordkreis organizer report, heading “Weihnachtsfeier 2022,” gives 10 December 2022 for an event at a hotel restaurant in Grafhorst. It says “fanden sich über 100 Teilnehmer ein”. This can support a lower-bound, event-scoped attendance claim. It cannot establish a point count of 100, occupancy across the restaurant, the number of staff present, or simultaneous presence of all event attendees. Inspect the surrounding paragraphs for date and identity on adjudication. This interpretation is exploratory and has no scientist decision. Publisher locator is listed in the training preparation report.

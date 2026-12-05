@@ -1,0 +1,38 @@
+{
+  "estimate": null,
+  "formula_id": "207283",
+  "interpretation": "operator_wired_hypothetical_tool_check",
+  "missing_scenario_arguments": [
+    "guestsPerRoom",
+    "percentOccupancy",
+    "empPerRoom",
+    "percentEmpNight"
+  ],
+  "review_authority": "pending",
+  "room_observation_authority": "draft",
+  "room_observation_id": "observation-0ce5863c4770a41aeb9f858a89186beeb93578dbb4908587b0ba7f362cc8b83a",
+  "source_field_evidence": [
+    {
+      "content_sha256": "dcc9e7ef8474502d187a8a8f13f171b9b4189ac6711ce64b134bc26f5b58d5c0",
+      "fragment_id": "fragment-6503683f46b7db3cb59b",
+      "location": {
+        "character_end": 187,
+        "character_start": 42
+      },
+      "publisher": "institutional_report",
+      "source_uri": "https://aspire-hotels.com/de/spark-by-hilton-eroeffnet/"
+    },
+    {
+      "content_sha256": "dcc9e7ef8474502d187a8a8f13f171b9b4189ac6711ce64b134bc26f5b58d5c0",
+      "fragment_id": "fragment-6cd5a766290ff5d80c69",
+      "location": {
+        "character_end": 41,
+        "character_start": 0
+      },
+      "publisher": "institutional_report",
+      "source_uri": "https://aspire-hotels.com/de/spark-by-hilton-eroeffnet/"
+    }
+  ],
+  "state": "abstained",
+  "task_id": "oasis-p7-component-shortfall-sindelfingen"
+}

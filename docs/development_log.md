@@ -869,3 +869,29 @@ artifact tail. Live development exposed gaps in search-template guidance and
 count units. A paired public restaurant component check recovered 22 reported
 participants in both systems. Full scientific comparison requires independent
 tasks and adjudication. [Phase VI assessment](phase_vi_operational_assessment.md)
+
+## 2026-12-05 — Phase VII geographic reference resolution
+
+Executed six controlled Phase VI geographic probes before adding the adapter.
+A direct reference join rejected GeoJSON, and a parent supplied to the
+legacy resolver did not disambiguate exact homonyms. Added a typed reference
+adapter with exact ID and scoped name matching, date and grain guards,
+structural polygon validation, and separate geographic and relationship
+outputs. The existing compiler, artifact runtime and readback composed a
+fictional river-monitoring workflow with two resolved and two deliberately
+unresolved rows. The operator preserves uncertainty and leaves scientific
+review, source membership and allocation separate.
+[Phase VII geographic audit](phase_vii_geographic_audit.md)
+
+## 2026-12-05 — Phase VII application experiments
+
+Prepared versioned OASIS and displacement supervision with the existing
+episode pipeline. Actual model calls produced separate observation candidates
+and selected the deterministic Census publication graph. Ran native OASIS
+and HIKARI controlled and public acquisition development routes. Corrected
+unbound learned policy field names, inconsistent extraction missingness,
+and typographic dashes in cited public facility labels. The Census case
+produced two state reporting polygons and two corresponding survey estimates.
+Preserved the model-derived observations apart from the publisher-table inputs
+used to materialize the linked products. Independent scientific assessments
+remain pending. [Phase VII assessment](phase_vii_scientific_assessment.md)

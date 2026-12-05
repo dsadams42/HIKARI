@@ -1,0 +1,47 @@
+{
+  "project_id": "oasis-occupancy-phase-vii-001b",
+  "project_name": "Historical civilian restaurant and lodging evidence",
+  "objective": "Induce a reusable configuration for historical direct restaurant event counts, hotel room inventory components, bounded collection across multiple facilities, and conditional hotel-night derivations when compatible inputs and explicit authority are available.",
+  "downstream_use": "Prepare evidence-linked draft observations for independent review and descriptive comparison with native OASIS. Preserve partial components and unresolved conditions.",
+  "input_fields": ["country", "facility_class", "count_method", "target_accepted_observations"],
+  "product_fields": ["facility_alias", "facility_class", "measurement_kind", "measure_value", "measure_unit", "population_scope", "count_relationship"],
+  "training_selection": {
+    "supervision": "products",
+    "additional_supervision": ["constraint", "contrast"],
+    "supervision_representation": "excerpt",
+    "supervision_total_characters": 6200,
+    "supervision_artifact_characters": 1900
+  },
+  "scientific_requirements": {
+    "version": "001b-method-v1",
+    "allowed_scope": "Ordinary restaurants and hotels in the specified historical municipal scope. Use only authorized public sources and keep only aggregate observations and municipality-level spatial information. Track reference period separately from evidence publication date.",
+    "direct_method": "For a direct count, require a source-supported number of people present for a bounded event or observation with an identifiable facility and population scope. Preserve any bound or approximation. Sum groups only when compatibility and lack of overlap are established. Seating capacity, bookings, invitations and total across dates do not establish people present.",
+    "component_method": "Whole-property guest-room inventory including suites is a room component and must be distinguishable from people, availability, beds, meeting rooms, counts for part of a property and planned inventory. Retain supported components with the original qualifier and time basis. Compatible arguments share facility, time basis and measurement scope or occur in a declared, explicitly authorized hypothetical scenario.",
+    "catalog_formula": {
+      "authority": "Source-transcribed OASIS project catalog, schema 1, pdt-formula-priorities-2026-09-02. Scientific approval and argument authority are distinct from catalog provenance.",
+      "facility": "Hotel/Motel, 100041",
+      "formula_id": "207283",
+      "formula_group": "night",
+      "expression": "(TotalNumberRooms * guestsPerRoom * percentOccupancy) + (((TotalNumberRooms * empPerRoom) * percentOccupancy) * percentEmpNight)",
+      "dimensions": {"TotalNumberRooms": "rooms including suites, whole facility", "guestsPerRoom": "guests per occupied room", "percentOccupancy": "occupied rooms as a fraction of rooms, 0–1", "empPerRoom": "employees per room", "percentEmpNight": "night employees as a fraction of employees, 0–1", "output": "conditional expected persons at night"},
+      "argument_policy": "Acquire source-backed TotalNumberRooms. The catalog marks other arguments do_not_search, to be explicitly supplied as analyst/default inputs. The written 1.5 guestsPerRoom catalog default is context, with request_from_analyst as missing-value policy. Missing or unauthorized inputs must remain unresolved. No facility estimate unless scientific authority and compatible inputs are in evidence. A declared hypothetical scenario uses its specified inputs and a deterministic calculation. Preserve raw value and every argument with original provenance, and label a scenario separately from observed counts or an empirical estimate."
+    },
+    "collection": "Maintain a unique facility identity and date or event when needed. Reconcile variants, count each eligible observation once, retain partials across rounds, prioritize unresolved evidence, and stop at explicit target, budget or no-progress condition.",
+    "authority_and_review": "Historical products are masked draft observations. Public supervision examples illustrate interpretation. The written formula supplies project methodology. Only independent scientific review can accept output observations, approve default application for actual estimates and set scientific criteria."
+  },
+  "output_design": {
+    "historical_entity_column": "facility_alias",
+    "scope_note": "Keep evidence-linked dated direct observations, whole-facility room inventory components, and conditional derivations separate. Only preserve municipality-level coordinates or identifiers when supported and necessary. Confirm unique facilities, population scope, compatible dates, units, assumptions, and source support. Retain unresolved conditions and route drafts for independent review.",
+    "fields": [
+      {"name": "measurement_kind", "data_type": "string", "description": "Type such as people_present, room_count_component or conditional_night_estimate."},
+      {"name": "measure_value", "data_type": "integer", "description": "Numeric value from the historical draft where an integer is available.", "required": true},
+      {"name": "measure_unit", "data_type": "string", "description": "Dimension of the observation, typically persons or rooms."},
+      {"name": "population_scope", "data_type": "string", "description": "Reported population where the product counts people."},
+      {"name": "count_relationship", "data_type": "string", "description": "Single reported total or sum of evidenced disjoint groups."},
+      {"name": "reference_period", "data_type": "string", "description": "Source-supported date, interval or effective date for the measure."},
+      {"name": "locality", "data_type": "string", "description": "Source-supported municipality and country."},
+      {"name": "estimate_status", "data_type": "string", "description": "A supported component, standalone direct draft, conditional scenario or an unresolved derivation."},
+      {"name": "conditional_expected_persons", "data_type": "number", "description": "Unrounded model expectation under an explicitly named hypothetical scenario, only when all arguments and their authority are available."}
+    ]
+  }
+}

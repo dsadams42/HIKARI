@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "authority": "developer_preparation_checks_independent_adjudication_pending",
+  "merged_collection": {
+    "dataset_sha256": "ca4e132f9253a217c0086c7b0908acdc896806e6875beb755c477d8f3a992d55",
+    "episodes": 5,
+    "exposure_mode": "products",
+    "model_requested": "gpt-6.2-sol",
+    "nested_records": 30,
+    "product_profile_receipt_count": 5,
+    "reference_authority": [
+      "historical_draft",
+      "historical_draft",
+      "historical_draft",
+      "historical_draft",
+      "historical_draft"
+    ],
+    "scope_sha256": "865d3db27e9b7e2be63e7644d002e8c377f0526965562d39c673a6386287006d",
+    "selected_episode_count": 5,
+    "stage": "prepare"
+  },
+  "census_only_collection": {
+    "dataset_sha256": "14261834d865a80b9d9a0ffed66b60654a7a013c94e21fc1542b098e3e10bb74",
+    "episodes": 2,
+    "exposure_mode": "products",
+    "model_requested": "gpt-6.2-sol",
+    "nested_records": 24,
+    "product_profile_receipt_count": 2,
+    "reference_authority": [
+      "historical_draft",
+      "historical_draft"
+    ],
+    "scope_sha256": "865d3db27e9b7e2be63e7644d002e8c377f0526965562d39c673a6386287006d",
+    "selected_episode_count": 2,
+    "stage": "prepare"
+  },
+  "historical_episodes_preserved": [
+    "haiti-2022",
+    "lombok-2018",
+    "nepal-2015"
+  ],
+  "census_training_episodes": [
+    {
+      "episode": "census-hps-wk55-2023",
+      "boundaries": 4,
+      "population": 4,
+      "files": {
+        "geography.geojson": {
+          "path": "episodes/census-hps-wk55-2023/geography.geojson",
+          "sha256": "d7b5b39ea142b9a172c97cccf9eedd81bf554b194da9ed88514b02ace3e6c72b",
+          "bytes": 40234
+        },
+        "input.json": {
+          "path": "episodes/census-hps-wk55-2023/input.json",
+          "sha256": "ec806b2b8096b069db65f198ec8767ceca39be54f09f14db810f3f16b2a7b57d",
+          "bytes": 448
+        },
+        "population.csv": {
+          "path": "episodes/census-hps-wk55-2023/population.csv",
+          "sha256": "8cdf5cfe5c78d23ad7cb3467e274529ef23fc41b9097565d4ec02cdf3d1aeff7",
+          "bytes": 2315
+        },
+        "products.json": {
+          "path": "episodes/census-hps-wk55-2023/products.json",
+          "sha256": "03f10463c5122a924d4379daf5ef2a3155fcba61be89c397be8c9b276a3b094b",
+          "bytes": 1270
+        },
+        "scope.csv": {
+          "path": "episodes/census-hps-wk55-2023/scope.csv",
+          "sha256": "2d7cd4829bd93d239e4e28e7d3f1db9d4bfaf6fa69c8f0dd9ba29434ddf38940",
+          "bytes": 1303
+        }
+      }
+    },
+    {
+      "episode": "census-hps-wk57-2023",
+      "boundaries": 4,
+      "population": 4,
+      "files": {
+        "geography.geojson": {
+          "path": "episodes/census-hps-wk57-2023/geography.geojson",
+          "sha256": "d7b5b39ea142b9a172c97cccf9eedd81bf554b194da9ed88514b02ace3e6c72b",
+          "bytes": 40234
+        },
+        "input.json": {
+          "path": "episodes/census-hps-wk57-2023/input.json",
+          "sha256": "edaf9538a8ec997e37b76f6c5b278292cf5449cb70f8766ac5548b91c8942936",
+          "bytes": 448
+        },
+        "population.csv": {
+          "path": "episodes/census-hps-wk57-2023/population.csv",
+          "sha256": "bf6f90784af3fd185d09e4d121e005b622f457f3c446ded2842106f5f4c639c6",
+          "bytes": 2313
+        },
+        "products.json": {
+          "path": "episodes/census-hps-wk57-2023/products.json",
+          "sha256": "03f10463c5122a924d4379daf5ef2a3155fcba61be89c397be8c9b276a3b094b",
+          "bytes": 1270
+        },
+        "scope.csv": {
+          "path": "episodes/census-hps-wk57-2023/scope.csv",
+          "sha256": "ce8cbddd64abe54794088a519022c6a582cd7bcf3a5d2073da35a221a0b0f8b1",
+          "bytes": 1303
+        }
+      }
+    }
+  ],
+  "development_inputs": [
+    {
+      "path": "development/census-hps-cycle09.json",
+      "sha256": "0fc68fb52ddcd6e5a7350db4d655bdf13e9c0cbd1cce2e74dde3720be52aab15",
+      "bytes": 4166
+    },
+    {
+      "path": "development/census-hps-cycle09-frozen-evidence.json",
+      "sha256": "b1ec441e97cd92069179ccd6eee77a65b7d4f6f8ff8fdbd08c604978f64f62dd",
+      "bytes": 2171
+    },
+    {
+      "path": "development/census-2024-states.geojson",
+      "sha256": "4cedf57815e2c27bbef17f6f7ab2b49d4c0024ea76ff98761191c46aa6547821",
+      "bytes": 14323
+    }
+  ],
+  "census_development_corpus_sha256": "8cbadc2c7618bad15f42bfeac5339c31074a52710832363160e54f6f29eb03ca",
+  "artifact_only_fallback_inputs": [
+    {
+      "path": "fallback/census-hps-cycle09-population.csv",
+      "sha256": "43b17392a97d60dcb3714cfa278b2b2c5fe7dcfaa9c79996a9c4f655b942af3c",
+      "bytes": 1721
+    },
+    {
+      "path": "fallback/census-hps-cycle09-population.parquet",
+      "sha256": "042b8122c7d518099457a5c8d8c9f78ff902eddce33581683694e63ef238a52c",
+      "bytes": 9529
+    }
+  ],
+  "verified": [
+    "all_source_workbook_and_boundary_archive_hashes_match",
+    "historical_census_geometry_is_valid_nonempty_and_keyed_to_source_state",
+    "new_census_projections_rebuilt_byte_for_byte_with_same_environment",
+    "case_states_and_earliest_recall_vs_latest_collection_end_disjoint_from_census_training",
+    "case_boundary_attributes_match_the_co_vintage_reference",
+    "fallback_contains_only_unlinked_publisher_derived_observations"
+  ],
+  "preparation_effort": {
+    "automated_cached_source_rebuild_wall_seconds": 1.3,
+    "automated_five_episode_intake_and_projection_wall_seconds": 0.71,
+    "independent_human_preparation_wall_seconds": null,
+    "independent_scientific_review_wall_seconds": null,
+    "manual_agent_active_wall_seconds": null,
+    "source_acquisition_fee_usd": 0,
+    "manual_agent_actions": [
+      "selected publisher source, study waves, states, public release granularity and compatible reference editions",
+      "checked workbook cells and matching standard errors, specified transformations and scientific correspondence",
+      "constructed episode declarations, bounded case transcripts, source fingerprints and qualitative review packet"
+    ]
+  }
+}

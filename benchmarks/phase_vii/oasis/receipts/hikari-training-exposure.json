@@ -1,0 +1,107 @@
+{
+  "dataset_sha256": "20b281350838788883b9f6d62e6c964ef4c5c8ba7a949102149f12fcd57070c5",
+  "selection": {
+    "supervision": "products",
+    "max_episodes": null,
+    "seed": 0,
+    "additional_supervision": [
+      "constraint",
+      "contrast"
+    ],
+    "supervision_representation": "excerpt",
+    "supervision_total_characters": 6200,
+    "supervision_artifact_characters": 1900
+  },
+  "episode_ids": [
+    "demo-8e145cee70ae9969ff33",
+    "demo-b58ef1f1f914000b7c72"
+  ],
+  "supervision_excerpts": [
+    {
+      "episode_id": "demo-8e145cee70ae9969ff33",
+      "sha256": "72b7150dea8793ab7fb3a8b89ae52eb7748d8d37a9aa7f64daef295a55607c3a",
+      "kind": "contrast",
+      "excerpt_sha256": "a26240cc5ffaeea6057e5bcb8337c0831c53d50640745da96912a89506b3b028",
+      "characters": 729,
+      "truncated": false,
+      "representation": "excerpt",
+      "authority": "evidence_linked_observation",
+      "eligibility": "exploratory",
+      "allowance": 729,
+      "source_characters": 729,
+      "selected_source_ranges": [
+        [
+          0,
+          729
+        ]
+      ],
+      "omitted_characters": 0
+    },
+    {
+      "episode_id": "demo-8e145cee70ae9969ff33",
+      "sha256": "e701e1fa103adcb3131f7409a63c5d4b845e8dab3035440c2de60220175f2bf5",
+      "kind": "constraint",
+      "excerpt_sha256": "67ccaa968bc0b0bcba12883e4b19480a2934425187b201680457d6a267fef89e",
+      "characters": 967,
+      "truncated": false,
+      "representation": "excerpt",
+      "authority": "unreviewed_observation",
+      "eligibility": "exploratory",
+      "allowance": 967,
+      "source_characters": 967,
+      "selected_source_ranges": [
+        [
+          0,
+          967
+        ]
+      ],
+      "omitted_characters": 0
+    },
+    {
+      "episode_id": "demo-b58ef1f1f914000b7c72",
+      "sha256": "85320cbd5031788d931fd08472ed8209cc30dd598d3220e7b6e7d9ad16742f61",
+      "kind": "contrast",
+      "excerpt_sha256": "0a5f1f890b7fd3565a270694cc68239787a835089c21ce2473a2e1e69877d538",
+      "characters": 821,
+      "truncated": false,
+      "representation": "excerpt",
+      "authority": "evidence_linked_observation",
+      "eligibility": "exploratory",
+      "allowance": 821,
+      "source_characters": 821,
+      "selected_source_ranges": [
+        [
+          0,
+          821
+        ]
+      ],
+      "omitted_characters": 0
+    },
+    {
+      "episode_id": "demo-b58ef1f1f914000b7c72",
+      "sha256": "99d2880469604ad11c51f37a855eeb9f620b625549e1a46b21633d305a8b035d",
+      "kind": "constraint",
+      "excerpt_sha256": "50cf74db6bf952eaf1167dd6954d47df12548dc26cd9239836f414a02ec801c0",
+      "characters": 1198,
+      "truncated": false,
+      "representation": "excerpt",
+      "authority": "unreviewed_observation",
+      "eligibility": "exploratory",
+      "allowance": 1198,
+      "source_characters": 1198,
+      "selected_source_ranges": [
+        [
+          0,
+          1198
+        ]
+      ],
+      "omitted_characters": 0
+    }
+  ],
+  "visible_episode_ids": [
+    "demo-study-001",
+    "demo-study-002"
+  ],
+  "excluded_episode_ids": [],
+  "supervision_characters": 3715
+}

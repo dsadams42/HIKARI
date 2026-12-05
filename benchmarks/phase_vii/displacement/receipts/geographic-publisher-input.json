@@ -1,0 +1,47 @@
+{
+  "acquisition_calls": 0,
+  "case": "displacement-hps-cycle09-linked-drafts",
+  "drafts": {
+    "geography": {
+      "artifact_type": "geoparquet_dataset",
+      "file": "geography.parquet",
+      "sha256": "6ba1bb8cfa04425ab3602063952ea73fccf1887dcf8ddc34a634f34081771740"
+    },
+    "population": {
+      "artifact_type": "parquet_table",
+      "file": "population.parquet",
+      "sha256": "042b8122c7d518099457a5c8d8c9f78ff902eddce33581683694e63ef238a52c"
+    },
+    "readback": {
+      "artifact_type": "artifact_readback_report",
+      "file": "readback.json",
+      "sha256": "ee06e6a33729f62bc96a65addeb269c7788794c9077064bd0011ae1c3953f42e"
+    },
+    "relationships": {
+      "artifact_type": "parquet_table",
+      "file": "relationships.parquet",
+      "sha256": "b408fa03672de4135731796726b84349e2d2ebb13e42d75e154ca59ea1daf6b2"
+    },
+    "resolution_report": {
+      "artifact_type": "geographic_resolution_report",
+      "file": "resolution_report.json",
+      "sha256": "6543ebea49b268eec33281b8b5855a9fcccadc974f46208ef2dc580eb3d5e2a4"
+    }
+  },
+  "inputs": {
+    "population": {
+      "media_type": "application/vnd.apache.parquet",
+      "sha256": "042b8122c7d518099457a5c8d8c9f78ff902eddce33581683694e63ef238a52c"
+    },
+    "reference_geography": {
+      "media_type": "application/geo+json",
+      "sha256": "4cedf57815e2c27bbef17f6f7ab2b49d4c0024ea76ff98761191c46aa6547821"
+    }
+  },
+  "operation_errors": {},
+  "package_sha256": "48e82aa491b7587e122ac5badff4eb082a055fbf8e5f6364b252a195c3272046",
+  "reasoning_calls": 0,
+  "review_authority": "pending",
+  "state": "requires_human_input",
+  "wall_seconds": 0.51
+}

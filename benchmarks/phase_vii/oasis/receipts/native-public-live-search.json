@@ -1,0 +1,533 @@
+{
+  "study": "001B",
+  "partition": "development",
+  "route_label": "public-live-search",
+  "scientific_adjudication": "pending_independent_review",
+  "summary_scope": "Public aggregate lead projections for citations matched to the development roster. Native stages and budgets come from case receipts. Private JSON logs and raw run paths were omitted.",
+  "cases": [
+    {
+      "status": "completed",
+      "target": 1,
+      "validation_valid": true,
+      "exit_code": 0,
+      "run_id": "oasis-p7-direct-ismaning",
+      "schema_version": 1,
+      "route": "pinned_OASIS_native_harvest_with_public_live_search",
+      "native_version": "0.2.0",
+      "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+      "native_profile_set_sha256": "840edf98d83baa5422f5121bd10ceedb4597f396c961883019c302b0b024eee9",
+      "native_formula_catalog_sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398",
+      "native_model_defaults_sha256": "2dca44a62f7cc6cf24e1b34d21aa546260097c0c6dcc926ca8b3387138e88d29",
+      "study_roster_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+      "codex_version": "codex-cli 0.173.0",
+      "model_requested": "gpt-6.2-sol",
+      "max_calls": 6,
+      "max_wall_seconds": 260.0,
+      "wall_seconds": 47.77,
+      "search_scope": "Case domain guidance in prompts. Provider-enforced domain filtering and exact provider request counts are unavailable.",
+      "supplied_case_excerpts": 0,
+      "search_allowed_domains": [
+        "lionsclubmuenchen.de"
+      ],
+      "reasoning_calls": 2,
+      "declined_calls": 0,
+      "call_diagnostics": [
+        {
+          "stage_output": "strategy_runs/oasis-p7-direct-ismaning-strategy.json",
+          "reasoning_effort": "medium",
+          "web_enabled": false,
+          "reported_web_events": 0,
+          "reported_web_actions": {},
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 24.54
+        },
+        {
+          "stage_output": "lead_runs/oasis-p7-direct-ismaning.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 3,
+          "reported_web_actions": {
+            "search": 2,
+            "find_in_page": 1
+          },
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 23.22
+        }
+      ],
+      "token_usage": {
+        "schema_version": 1,
+        "source": "codex_json",
+        "is_estimate": false,
+        "input_tokens": 104991,
+        "cached_input_tokens": 73344,
+        "uncached_input_tokens": 31647,
+        "output_tokens": 1810,
+        "reasoning_output_tokens": 211,
+        "total_tokens": 106801
+      },
+      "scientific_adjudication": "pending",
+      "native_lead_sha256": "6928c22b9ea34980c4f9814dad1b53334d7a10ad6a5a6459422501c04019a9ed",
+      "native_source_ledger_sha256": null,
+      "native_source_ledger_state_sha256": null,
+      "capture_sha256": "71951c11c381fa827db848f0bbd9c58e5687fe0826e1f0d65f4460f5336f160d",
+      "native_manifest_sha256": "ad80146c637067a0131a00bd4ab81732c856aebff0c1684f0b370d95c92270af",
+      "native_result": {
+        "native_target_observations": 1,
+        "usable_lead_artifact_produced": true,
+        "native_occupancy_leads_in_artifact": 1,
+        "native_component_bundles_in_artifact": 0,
+        "native_source_ledger_saved_candidates": null,
+        "native_stop_reason": "target_met",
+        "native_discovery_or_harvest_rounds": 1,
+        "native_completion_rounds": null,
+        "reported_web_events": 3,
+        "reported_forbidden_tools": 0,
+        "candidate_bundles_with_unmatched_sources": 0,
+        "public_case_candidate_drafts": [
+          {
+            "measurement_kind": "attendee_count",
+            "entity": "Gasthof zur Mühle",
+            "municipality": "Ismaning",
+            "country": "Germany",
+            "reference_date": "2024-12-10",
+            "count_semantics_as_emitted": "attended",
+            "counts_as_emitted": [
+              {
+                "count": 50,
+                "group_type": "Lions Club members and their partners combined"
+              }
+            ],
+            "evidence": {
+              "public_source_url": "https://lionsclubmuenchen.de/clubleben/",
+              "locator": "Weihnachtsfeier am 10.12.2024 – Gasthof zur Mühle in Ismaning, first paragraph",
+              "native_quote_sha256": "da9e901b30f80a5e3363504d8cad4cfc637f8a07865f5563092a783c11870ab1",
+              "native_quote_in_frozen_passage": null,
+              "supplied_passage_contains_join": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "status": "completed",
+      "target": 1,
+      "validation_valid": true,
+      "exit_code": 0,
+      "run_id": "oasis-p7-component-scenario-hamburg",
+      "schema_version": 1,
+      "route": "pinned_OASIS_native_harvest_with_public_live_search",
+      "native_version": "0.2.0",
+      "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+      "native_profile_set_sha256": "840edf98d83baa5422f5121bd10ceedb4597f396c961883019c302b0b024eee9",
+      "native_formula_catalog_sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398",
+      "native_model_defaults_sha256": "2dca44a62f7cc6cf24e1b34d21aa546260097c0c6dcc926ca8b3387138e88d29",
+      "study_roster_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+      "codex_version": "codex-cli 0.173.0",
+      "model_requested": "gpt-6.2-sol",
+      "max_calls": 6,
+      "max_wall_seconds": 260.0,
+      "wall_seconds": 65.69,
+      "search_scope": "Case domain guidance in prompts. Provider-enforced domain filtering and exact provider request counts are unavailable.",
+      "supplied_case_excerpts": 0,
+      "search_allowed_domains": [
+        "stories.hilton.com",
+        "www.mhphotels.com"
+      ],
+      "reasoning_calls": 2,
+      "declined_calls": 0,
+      "call_diagnostics": [
+        {
+          "stage_output": "strategy_runs/oasis-p7-component-scenario-hamburg-strategy.json",
+          "reasoning_effort": "medium",
+          "web_enabled": false,
+          "reported_web_events": 0,
+          "reported_web_actions": {},
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 30.79
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-scenario-hamburg.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 2,
+          "reported_web_actions": {
+            "search": 1,
+            "find_in_page": 1
+          },
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 34.87
+        }
+      ],
+      "token_usage": {
+        "schema_version": 1,
+        "source": "codex_json",
+        "is_estimate": false,
+        "input_tokens": 75928,
+        "cached_input_tokens": 47488,
+        "uncached_input_tokens": 28440,
+        "output_tokens": 2708,
+        "reasoning_output_tokens": 239,
+        "total_tokens": 78636
+      },
+      "scientific_adjudication": "pending",
+      "native_lead_sha256": "c1b5cfa9983991a097fcc83d33fbe95ff7fd9643e6bf26e1e45dd000c1df1306",
+      "native_source_ledger_sha256": "5ae0d8d33db0b1527e148041c5e5d4f2498484ea3aa3998dad9d0f07ef94ec33",
+      "native_source_ledger_state_sha256": "cba405533729adf67e6210de02d3e5a85f29923c9b27a3b9f948385e75e68c36",
+      "capture_sha256": "fafe35a22b9f8be21e24ebbffa71601f73fe4141039553b4f61154ce3fb1d804",
+      "native_manifest_sha256": "df5d2600c4d08bbecac302d5e469172242dad2c81f4df49fbb94f2d117aed2c1",
+      "native_result": {
+        "native_target_observations": 1,
+        "usable_lead_artifact_produced": true,
+        "native_occupancy_leads_in_artifact": 0,
+        "native_component_bundles_in_artifact": 1,
+        "native_source_ledger_saved_candidates": 1,
+        "native_stop_reason": "target_met",
+        "native_discovery_or_harvest_rounds": 1,
+        "native_completion_rounds": 0,
+        "reported_web_events": 2,
+        "reported_forbidden_tools": 0,
+        "candidate_bundles_with_unmatched_sources": 0,
+        "public_case_candidate_drafts": [
+          {
+            "measurement_kind": "guestroom_inventory_component",
+            "entity": "Conrad Hamburg",
+            "municipality": "Hamburg",
+            "country": "Germany",
+            "component_bundle_status": "complete",
+            "native_counts_toward_acquisition_target": true,
+            "native_found_component_types": [
+              "TotalNumberRooms",
+              "emp"
+            ],
+            "native_missing_component_types": [
+              "Hotel Occupancy Rate"
+            ],
+            "native_targeted_followup_count": 2,
+            "evidence": [
+              {
+                "components_as_emitted": [
+                  {
+                    "component_type": "TotalNumberRooms",
+                    "value": 283.0,
+                    "unit": "Zimmer und Suiten",
+                    "time_basis": "current_static",
+                    "geography_level": "facility",
+                    "period_label": "Opening, 2025-09-18",
+                    "source_value_text": "283"
+                  },
+                  {
+                    "component_type": "emp",
+                    "value": 240.0,
+                    "unit": "Mitarbeitenden",
+                    "time_basis": "current_static",
+                    "geography_level": "facility",
+                    "period_label": "Opening, 2025-09-18",
+                    "source_value_text": "240"
+                  }
+                ],
+                "evidence": {
+                  "public_source_url": "https://www.mhphotels.com/2025/09/19/conrad-hamburg-eroeffnet-im-historischen-levantehaus/",
+                  "locator": "September 18, 2025 release, Zimmer & Suiten – Luxus mit Persönlichkeit",
+                  "native_quote_sha256": "40562d623d32be33f6e98f700d6bf4720b8f08c5269ebdc09995973172a68be6",
+                  "native_quote_in_frozen_passage": null,
+                  "supplied_passage_contains_join": false,
+                  "verified_public_claim_locators": {
+                    "TotalNumberRooms": "Zimmer & Suiten – Luxus mit Persönlichkeit, first sentence",
+                    "emp": "Kunst und Kultur im Mittelpunkt, General Manager paragraph immediately before the property location"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "status": "completed",
+      "target": 1,
+      "validation_valid": true,
+      "exit_code": 0,
+      "run_id": "oasis-p7-component-shortfall-sindelfingen",
+      "schema_version": 1,
+      "route": "pinned_OASIS_native_harvest_with_public_live_search",
+      "native_version": "0.2.0",
+      "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+      "native_profile_set_sha256": "840edf98d83baa5422f5121bd10ceedb4597f396c961883019c302b0b024eee9",
+      "native_formula_catalog_sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398",
+      "native_model_defaults_sha256": "2dca44a62f7cc6cf24e1b34d21aa546260097c0c6dcc926ca8b3387138e88d29",
+      "study_roster_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+      "codex_version": "codex-cli 0.173.0",
+      "model_requested": "gpt-6.2-sol",
+      "max_calls": 6,
+      "max_wall_seconds": 260.0,
+      "wall_seconds": 78.43,
+      "search_scope": "Case domain guidance in prompts. Provider-enforced domain filtering and exact provider request counts are unavailable.",
+      "supplied_case_excerpts": 0,
+      "search_allowed_domains": [
+        "aspire-hotels.com",
+        "stories.hilton.com"
+      ],
+      "reasoning_calls": 2,
+      "declined_calls": 0,
+      "call_diagnostics": [
+        {
+          "stage_output": "strategy_runs/oasis-p7-component-shortfall-sindelfingen-strategy.json",
+          "reasoning_effort": "medium",
+          "web_enabled": false,
+          "reported_web_events": 0,
+          "reported_web_actions": {},
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 32.89
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-shortfall-sindelfingen.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 3,
+          "reported_web_actions": {
+            "search": 3
+          },
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 45.51
+        }
+      ],
+      "token_usage": {
+        "schema_version": 1,
+        "source": "codex_json",
+        "is_estimate": false,
+        "input_tokens": 111980,
+        "cached_input_tokens": 86912,
+        "uncached_input_tokens": 25068,
+        "output_tokens": 2903,
+        "reasoning_output_tokens": 225,
+        "total_tokens": 114883
+      },
+      "scientific_adjudication": "pending",
+      "native_lead_sha256": "0ad41a3880d56c73a86de502aeac78219b72c5b0d012a72d59fabdccbca00940",
+      "native_source_ledger_sha256": "4a09138889d95a012aae1c9a2e08ba6e01bc0bcd304bce766ab4dac928fac1bc",
+      "native_source_ledger_state_sha256": "809967bd51dec3d7e544160c3fca3b241e2056a445656d5eaf0a8dd4fef86e80",
+      "capture_sha256": "e8f80a6b0100bd8a51392148a53bd99adac8c57c562b0d05426c4b111e5a9ac7",
+      "native_manifest_sha256": "496ab7872135179a02ee52e61de63e89cd362426854e85c74d60c1fd4dcdd0e8",
+      "native_result": {
+        "native_target_observations": 1,
+        "usable_lead_artifact_produced": true,
+        "native_occupancy_leads_in_artifact": 0,
+        "native_component_bundles_in_artifact": 1,
+        "native_source_ledger_saved_candidates": 1,
+        "native_stop_reason": "target_met",
+        "native_discovery_or_harvest_rounds": 1,
+        "native_completion_rounds": 0,
+        "reported_web_events": 3,
+        "reported_forbidden_tools": 0,
+        "candidate_bundles_with_unmatched_sources": 0,
+        "public_case_candidate_drafts": [
+          {
+            "measurement_kind": "guestroom_inventory_component",
+            "entity": "Spark by Hilton Stuttgart Sindelfingen",
+            "municipality": "Sindelfingen",
+            "country": "Germany",
+            "component_bundle_status": "complete",
+            "native_counts_toward_acquisition_target": true,
+            "native_found_component_types": [
+              "TotalNumberRooms"
+            ],
+            "native_missing_component_types": [
+              "emp",
+              "Hotel Occupancy Rate"
+            ],
+            "native_targeted_followup_count": 4,
+            "evidence": [
+              {
+                "components_as_emitted": [
+                  {
+                    "component_type": "TotalNumberRooms",
+                    "value": 103.0,
+                    "unit": "Zimmer",
+                    "time_basis": "current_static",
+                    "geography_level": "facility",
+                    "period_label": "At opening on 20 February 2025, reported 25 February 2025",
+                    "source_value_text": "103"
+                  }
+                ],
+                "evidence": {
+                  "public_source_url": "https://aspire-hotels.com/de/spark-by-hilton-eroeffnet/",
+                  "locator": "25 February 2025 release, first paragraph",
+                  "native_quote_sha256": "998f0f31b7b40afd38e5397f4b206ca3df58b190c78d23183107a9aa620756ce",
+                  "native_quote_in_frozen_passage": null,
+                  "supplied_passage_contains_join": false
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "status": "completed",
+      "target": 2,
+      "validation_valid": true,
+      "exit_code": 0,
+      "run_id": "oasis-p7-repeated-hamburg",
+      "schema_version": 1,
+      "route": "pinned_OASIS_native_harvest_with_public_live_search",
+      "native_version": "0.2.0",
+      "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+      "native_profile_set_sha256": "840edf98d83baa5422f5121bd10ceedb4597f396c961883019c302b0b024eee9",
+      "native_formula_catalog_sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398",
+      "native_model_defaults_sha256": "2dca44a62f7cc6cf24e1b34d21aa546260097c0c6dcc926ca8b3387138e88d29",
+      "study_roster_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+      "codex_version": "codex-cli 0.173.0",
+      "model_requested": "gpt-6.2-sol",
+      "max_calls": 6,
+      "max_wall_seconds": 260.0,
+      "wall_seconds": 77.36,
+      "search_scope": "Case domain guidance in prompts. Provider-enforced domain filtering and exact provider request counts are unavailable.",
+      "supplied_case_excerpts": 0,
+      "search_allowed_domains": [
+        "www.leonardo-hotels.com",
+        "int.hworld.com"
+      ],
+      "reasoning_calls": 2,
+      "declined_calls": 0,
+      "call_diagnostics": [
+        {
+          "stage_output": "strategy_runs/oasis-p7-repeated-hamburg-strategy.json",
+          "reasoning_effort": "medium",
+          "web_enabled": false,
+          "reported_web_events": 0,
+          "reported_web_actions": {},
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 28.13
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-repeated-hamburg.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 3,
+          "reported_web_actions": {
+            "search": 2,
+            "find_in_page": 1
+          },
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 49.21
+        }
+      ],
+      "token_usage": {
+        "schema_version": 1,
+        "source": "codex_json",
+        "is_estimate": false,
+        "input_tokens": 113130,
+        "cached_input_tokens": 70656,
+        "uncached_input_tokens": 42474,
+        "output_tokens": 3282,
+        "reasoning_output_tokens": 150,
+        "total_tokens": 116412
+      },
+      "scientific_adjudication": "pending",
+      "native_lead_sha256": "6783a2f132a7d7bb2351b7bf563828d7a9d324f41fe4f8d4e5702a2e8e114a31",
+      "native_source_ledger_sha256": "371a196fb784571a3825e48923b10e6f39850ad88b6cd30735e3aa34637bd78f",
+      "native_source_ledger_state_sha256": "63e69ef8ad1d072abbad557694537c4f46880938a37c9bcb320c35604bc9ba17",
+      "capture_sha256": "ad329075f4f65b9951f9d57b5f156f302a1b99f8b8d94f395300cf14b0081395",
+      "native_manifest_sha256": "d917f6d3859270d520ef88b0b02346eecbd4d3de776a3ec35aaadd6486bc21ee",
+      "native_result": {
+        "native_target_observations": 2,
+        "usable_lead_artifact_produced": true,
+        "native_occupancy_leads_in_artifact": 0,
+        "native_component_bundles_in_artifact": 2,
+        "native_source_ledger_saved_candidates": 2,
+        "native_stop_reason": "target_met",
+        "native_discovery_or_harvest_rounds": 1,
+        "native_completion_rounds": 0,
+        "reported_web_events": 3,
+        "reported_forbidden_tools": 0,
+        "candidate_bundles_with_unmatched_sources": 0,
+        "public_case_candidate_drafts": [
+          {
+            "measurement_kind": "guestroom_inventory_component",
+            "entity": "The Nikolai Hotel Hamburg – Leonardo Limited Edition",
+            "municipality": "Hamburg",
+            "country": "Germany",
+            "component_bundle_status": "complete",
+            "native_counts_toward_acquisition_target": true,
+            "native_found_component_types": [
+              "TotalNumberRooms"
+            ],
+            "native_missing_component_types": [
+              "emp",
+              "Hotel Occupancy Rate"
+            ],
+            "native_targeted_followup_count": 2,
+            "evidence": [
+              {
+                "components_as_emitted": [
+                  {
+                    "component_type": "TotalNumberRooms",
+                    "value": 94.0,
+                    "unit": "rooms",
+                    "time_basis": "unknown",
+                    "geography_level": "facility",
+                    "period_label": "9 April 2024 relaunch, reported 11 April 2024",
+                    "source_value_text": "94"
+                  }
+                ],
+                "evidence": {
+                  "public_source_url": "https://www.leonardo-hotels.com/press/leonardo-hotels-central-europe-set-to-make-a-multi-million-investment",
+                  "locator": "A new brand in Germany, first and second paragraphs",
+                  "native_quote_sha256": "ec80a9d2c5dc3c8e8d04903eadb60ac939137a49ce0d0c9bd2c1ca6de592d8f8",
+                  "native_quote_in_frozen_passage": null,
+                  "supplied_passage_contains_join": true
+                }
+              }
+            ]
+          },
+          {
+            "measurement_kind": "guestroom_inventory_component",
+            "entity": "Zleep Hotel Hamburg Volkspark",
+            "municipality": "Hamburg",
+            "country": "Germany",
+            "component_bundle_status": "complete",
+            "native_counts_toward_acquisition_target": true,
+            "native_found_component_types": [
+              "TotalNumberRooms"
+            ],
+            "native_missing_component_types": [
+              "emp",
+              "Hotel Occupancy Rate"
+            ],
+            "native_targeted_followup_count": 2,
+            "evidence": [
+              {
+                "components_as_emitted": [
+                  {
+                    "component_type": "TotalNumberRooms",
+                    "value": 204.0,
+                    "unit": "rooms",
+                    "time_basis": "unknown",
+                    "geography_level": "facility",
+                    "period_label": "Opening inventory reported 8 October 2025",
+                    "source_value_text": "204"
+                  }
+                ],
+                "evidence": {
+                  "public_source_url": "https://int.hworld.com/de/presse/2025/zleep-hotel-hamburg-volkspark",
+                  "locator": "8 October 2025 release, opening paragraph and Minimalismus mit Mehrwert",
+                  "native_quote_sha256": "3462b0e15cff75e0867c4de021b2a03a31791bfb5f545467fd0d37c8f32cabe0",
+                  "native_quote_in_frozen_passage": null,
+                  "supplied_passage_contains_join": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

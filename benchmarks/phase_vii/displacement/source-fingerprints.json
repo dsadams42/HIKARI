@@ -1,0 +1,34 @@
+{
+  "wk55.xlsx": {
+    "url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2023/wk55/NaturalDisaster1_week55.xlsx",
+    "sha256": "d934a8f9ea1000cf325e4897db5c2030fe06b7bd08c4cb08bc6a49b9d984afeb"
+  },
+  "wk55-se.xlsx": {
+    "url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2023/wk55/NaturalDisaster1_se_week55.xlsx",
+    "sha256": "3f784f968f510e2b204277938480826481c920493b4a2febb1cc1408775e7987"
+  },
+  "wk57.xlsx": {
+    "url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2023/wk57/NaturalDisaster1_week57.xlsx",
+    "sha256": "02b6509ed272a5cdc1ea46b2329efa4eaeffdd356e7fc6ee320ec05e5c2cef37"
+  },
+  "wk57-se.xlsx": {
+    "url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2023/wk57/NaturalDisaster1_se_week57.xlsx",
+    "sha256": "8638cba1aedc0d78cfd06615a743df78df7f25c258fbf6419b44bda22e8a0a1a"
+  },
+  "cycle09.xlsx": {
+    "url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+    "sha256": "ea167b6501921cb9ad2dd0cf2531bdea5f09b65e494eceed81d32eb0ef9510ef"
+  },
+  "cycle09-se.xlsx": {
+    "url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_se_cycle09.xlsx",
+    "sha256": "8a6498db92d0aeaf7633a73005f023224b78fa05fa44800da5b3de475723fbb1"
+  },
+  "states.zip": {
+    "url": "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_20m.zip",
+    "sha256": "0fd2d6562708ff8182c00d5d25b5556d049ecf2794d97b89ed2dac4d5e9e2c8d"
+  },
+  "states2024.zip": {
+    "url": "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_20m.zip",
+    "sha256": "7bc773d83c01b6df69b8aada9c2b5983d97f22f4551947cc5c00b87c663223ef"
+  }
+}

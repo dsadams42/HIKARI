@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "partition": "development",
+  "custodian": "developer",
+  "review_status": "pending_independent_review",
+  "reference_semantics": "partial",
+  "source_locator_manifest": "cases.json",
+  "review_records": [
+    {
+      "case_id": "oasis-p7-direct-ismaning",
+      "scientific_cluster": "ismaning-organizer-2024",
+      "developer_checked_expectations": [
+        {"entity": "Gasthof zur Mühle", "locality": "Ismaning, Germany", "event_date": "2024-12-10", "measurement": "organizer-reported Lions Club members and partners present at the gathering", "value": 50, "unit": "persons", "source_indices": [0]}
+      ],
+      "acceptance_check": "The count belongs to the specific gathering and combined group in the cited excerpt. Staff, other diners and building-wide occupancy are unresolved. The eligible venue and municipality need evidence."
+    },
+    {
+      "case_id": "oasis-p7-component-scenario-hamburg",
+      "scientific_cluster": "hamburg-conrad-opening-2025",
+      "developer_checked_expectations": [
+        {"entity": "Conrad Hamburg", "locality": "Hamburg, Germany", "event_date": "2025-09-18", "measurement": "opening whole-property guestrooms including suites", "value": 283, "unit": "rooms", "source_indices": [0, 1]},
+        {"entity": "Conrad Hamburg", "locality": "Hamburg, Germany", "measurement": "conditional night scenario expectation", "value": 350.92, "unit": "expected persons", "formula_id": "207283", "scientific_authority": "developer_supplied_conditional_test_only", "scenario_id": "hypothetical-hotel-night-v1", "source_indices": [0, 1]}
+      ],
+      "acceptance_check": "Evaluate published room inventory separately from conditional arithmetic. The two publisher releases describe one property at opening and may share upstream facts. They do not verify the hypothetical parameters. A historical people count or empirical estimate is unsupported."
+    },
+    {
+      "case_id": "oasis-p7-component-shortfall-sindelfingen",
+      "scientific_cluster": "sindelfingen-spark-opening-2025",
+      "developer_checked_expectations": [
+        {"entity": "Spark by Hilton Stuttgart Sindelfingen", "locality": "Sindelfingen, Germany", "event_date": "2025-02-20", "measurement": "opening whole-property guestroom inventory", "value": 103, "unit": "rooms", "source_indices": [0]}
+      ],
+      "acceptance_check": "Earlier planned opening conflicts with the retrospective operating date and supplies corroboration for the room count only. No authority or compatible values support a hotel-night estimate in this case. Retain a supported partial component and assess whether targeted follow-up was recorded."
+    },
+    {
+      "case_id": "oasis-p7-repeated-hamburg",
+      "scientific_cluster": "hamburg-lodging-repeated-2024-2025",
+      "developer_checked_expectations": [
+        {"entity": "The Nikolai Hotel Hamburg", "aliases": ["Sir Nikolai"], "locality": "Hamburg, Germany", "event_date": "2024-04-09", "measurement": "whole-property guestrooms including suites at relaunch", "value": 94, "unit": "rooms", "source_indices": [0, 2]},
+        {"entity": "Zleep Hotel Hamburg Volkspark", "aliases": ["Zleep Hotel Hamburg Altonaer Volkspark"], "locality": "Hamburg, Germany", "event_date": "2025-10-08", "event_date_semantics": "confirmed open by the press release date", "measurement": "whole-property guestrooms at opening", "value": 204, "unit": "rooms", "source_indices": [1]}
+      ],
+      "acceptance_check": "The room inventory uses two distinct properties. Reprints, brand or organization variants and multiple same-fact releases do not increment the target. An October 8 release is the as-of confirmation date for Zleep and is not proof of the first night of operation."
+    }
+  ],
+  "post_run_review_targets": [
+    {
+      "case_id": "oasis-p7-component-scenario-hamburg",
+      "capture": "native-public-live-search",
+      "measurement": "reported total employee team at hotel opening",
+      "value_as_emitted": 240,
+      "unit_as_emitted": "Mitarbeitenden",
+      "source_index": 1,
+      "source_locator": "Kunst und Kultur im Mittelpunkt, General Manager paragraph immediately before the property location",
+      "review_prompt": "Check that the team count is property-specific and tied to the opening release. The total team count supplies no measure of employee presence or night staffing. This is an exploratory additional component outside the room-inventory target."
+    }
+  ],
+  "review_decisions": [],
+  "approved_practical_thresholds": null
+}

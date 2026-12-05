@@ -1,0 +1,179 @@
+{
+  "phase": "VII",
+  "baseline": "880c0cdc9519b5db980a42bd8cc80d2fbc5c963b",
+  "phase_vi_experiment": "5542dc2b051c32ec1bb704237f5a07d34c8603f7",
+  "deliverables": [
+    {
+      "id": "phase_vi_checkpoint",
+      "status": "implemented",
+      "evidence": [
+        "phase_vi_operational_assessment.md"
+      ],
+      "note": "Retained both local Git checkpoints and original experiment artifacts."
+    },
+    {
+      "id": "expanded_oasis_preparation",
+      "status": "executed_using_actual_scientific_evidence",
+      "evidence": [
+        "phase_vii_oasis_training.md"
+      ],
+      "note": "Two selected civilian episodes, versioned requirements and four supervision artifacts."
+    },
+    {
+      "id": "actual_oasis_exposure",
+      "status": "verified_using_actual_model_reasoning",
+      "evidence": [
+        "../benchmarks/phase_vii/oasis/receipts/hikari-training-exposure.json",
+        "../benchmarks/phase_vii/oasis/receipts/hikari-learning-observation-frozen.json"
+      ],
+      "note": "The actual request contained twelve representative historical rows and four declared excerpts."
+    },
+    {
+      "id": "frozen_oasis_configuration",
+      "status": "verified_using_actual_model_reasoning",
+      "evidence": [
+        "../benchmarks/phase_vii/oasis/frozen-observation-candidate.json"
+      ],
+      "note": "Frozen development configuration. Full formula induction and independent evaluation freeze remain open."
+    },
+    {
+      "id": "oasis_comparison_protocol",
+      "status": "implemented",
+      "evidence": [
+        "phase_vii_oasis_comparison.md"
+      ],
+      "note": "Controlled and operational routes have separate exposure and authority boundaries."
+    },
+    {
+      "id": "oasis_direct_and_component_development",
+      "status": "executed_using_actual_scientific_evidence",
+      "evidence": [
+        "phase_vii_oasis_development_comparison.md"
+      ],
+      "note": "Native and learned observation-stage outcomes with empirical derivation limits and operator-wired scenario check."
+    },
+    {
+      "id": "oasis_matched_development_records",
+      "status": "executed_using_actual_scientific_evidence",
+      "evidence": [
+        "../benchmarks/phase_vii/oasis/development/comparison-inputs.json"
+      ],
+      "note": "Matched developer-seen frozen sources where feasible. The independent prospective roster is blocked on evaluator custody."
+    },
+    {
+      "id": "oasis_independent_review_package",
+      "status": "implemented",
+      "evidence": [
+        "../benchmarks/phase_vii/oasis/development/review-inputs.json",
+        "phase_vii_oasis_comparison.md"
+      ],
+      "note": "Independent review is blocked pending scientific decision-makers, criteria and case isolation."
+    },
+    {
+      "id": "oasis_quantitative_scoring",
+      "status": "implemented",
+      "evidence": [
+        "phase_vii_oasis_development_comparison.md",
+        "../benchmarks/phase_vii/oasis/development/comparison-inputs.json"
+      ],
+      "note": "Development draft comparisons are descriptive. Independent acceptance is blocked pending scoring inputs from the evaluator."
+    },
+    {
+      "id": "displacement_expanded_training",
+      "status": "executed_using_actual_scientific_evidence",
+      "evidence": [
+        "phase_vii_displacement_training.md",
+        "../benchmarks/phase_vii/displacement/preparation-receipt.json"
+      ],
+      "note": "Historical public source products and explicit preserved unresolved cases."
+    },
+    {
+      "id": "geographic_capability_audit",
+      "status": "implemented",
+      "evidence": [
+        "phase_vii_geographic_audit.md"
+      ],
+      "note": "Audited existing contracts and explicit authority boundaries."
+    },
+    {
+      "id": "prospective_geographic_probes",
+      "status": "synthetically_verified",
+      "evidence": [
+        "../benchmarks/phase_vii/geography/baseline_receipt.json",
+        "../benchmarks/phase_vii/geography/live_reference_discovery_receipt.json"
+      ],
+      "note": "Six controlled baseline probes and a separate actual Census discovery probe."
+    },
+    {
+      "id": "typed_geographic_resolution",
+      "status": "implemented",
+      "evidence": [
+        "../src/hikari/datasets/geographic_reference.py",
+        "../tests/integration/test_geographic_reference_resolution.py"
+      ],
+      "note": "Observed link, hierarchy and ambiguity gaps addressed by a bounded typed operator."
+    },
+    {
+      "id": "non_displacement_transfer",
+      "status": "synthetically_verified",
+      "evidence": [
+        "../benchmarks/phase_vii/geography/non_displacement_receipt.json"
+      ],
+      "note": "Reused registered operator on river-monitoring records with explicit boundaries and unresolved cases."
+    },
+    {
+      "id": "displacement_learned_configuration",
+      "status": "verified_using_actual_model_reasoning",
+      "evidence": [
+        "../benchmarks/phase_vii/displacement/frozen-observation-candidate.json",
+        "../benchmarks/phase_vii/displacement/frozen-geographic-candidate.json"
+      ],
+      "note": "Actual shared learner and separate model-formulated geographic publication graph."
+    },
+    {
+      "id": "related_displacement_products",
+      "status": "executed_using_actual_scientific_evidence",
+      "evidence": [
+        "../benchmarks/phase_vii/displacement/development-drafts",
+        "../benchmarks/phase_vii/displacement/receipts/geographic-publisher-input.json"
+      ],
+      "note": "Two population rows, two reference features and corresponding links require scientific review. Publisher rows supplied the product run."
+    },
+    {
+      "id": "qualitative_displacement_review",
+      "status": "implemented",
+      "evidence": [
+        "phase_vii_displacement_review.md"
+      ],
+      "note": "No independent dispositions recorded. Site-level linkage or allocation is outside this study."
+    },
+    {
+      "id": "cross_project_configuration_comparison",
+      "status": "implemented",
+      "evidence": [
+        "phase_vii_scientific_assessment.md"
+      ],
+      "note": "Distinguishes learner choices, supplied methods, deterministic operations and workflow interventions."
+    },
+    {
+      "id": "training_execution_effort",
+      "status": "implemented",
+      "evidence": [
+        "phase_vii_oasis_training.md",
+        "phase_vii_displacement_training.md",
+        "phase_vii_oasis_development_comparison.md",
+        "../benchmarks/phase_vii/displacement/receipts"
+      ],
+      "note": "Observable preparation work and execution telemetry recorded. Unmeasured historical and scientist labor remains unavailable."
+    },
+    {
+      "id": "limitations_and_external_dependencies",
+      "status": "implemented",
+      "evidence": [
+        "phase_vii_scientific_assessment.md"
+      ],
+      "note": "Independent qualitative and quantitative evaluation is blocked on scientific and evaluator input. Large ablations and finer linkage are deferred."
+    }
+  ],
+  "scientific_acceptance": "independent_evaluation_pending"
+}

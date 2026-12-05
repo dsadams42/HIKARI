@@ -1,0 +1,30 @@
+{
+  "project_id": "displacement-phase-vii",
+  "project_name": "Historical displacement evidence and geographic support",
+  "objective": "Induce a reusable scientific collection system for reported displacement populations and geographically attributable support at the source's reporting grain. Preserve original population definitions, measurement methods, observation periods, source provenance and unresolved relationships.",
+  "downstream_use": "Prepare a reviewable Parquet population dataset and a related GeoParquet dataset using disclosure-appropriate geographic references. Retain supported populations when geography remains unresolved.",
+  "input_fields": ["task", "event", "country", "reference_start", "reference_end", "geographic_grain", "boundary_vintage"],
+  "product_fields": ["record_id", "state_name", "state_postal_code", "state_fips", "entity_id", "population_count", "standard_error", "unit", "measure_kind", "population_definition", "count_recall", "reference_start", "reference_end", "reporting_scope", "country", "geographic_grain", "boundary_vintage", "reported_site_count", "coverage_note", "geometry_entity_id", "geometry_status", "link_status"],
+  "training_selection": {"supervision": "products"},
+  "scientific_requirements": {
+    "measurement": "Retain persons, population definition, reporting geography and the source measurement method. Distinguish weighted survey estimates and their standard errors from publisher-reported operational counts. Do not replace a publisher total with overlapping category sums. Keep survey observation windows distinct from respondent-relative recall periods, event dates and publication dates.",
+    "geographic_support": "A reported population must refer explicitly to the same place and geographic level as the referenced entity. Use publisher-stated codes where available with their code system and corroborating name. Names require compatible geography, parent context and unique same-level correspondence. Use a dated reference compatible with the source scope. Preserve geographic source, feature identifier, boundary version, CRS and relation evidence. Reporting geography is not necessarily displacement origin, destination, event footprint, camp location or current population.",
+    "unresolved_support": "Keep a group-level observation once at the published grain. Never allocate its people count to individual sites, geographic subdivisions or unverified membership. Preserve unavailable or disputed relationships as unresolved. Only retain public administrative geometry appropriate to the stated scope. Route scientific and release decisions through review."
+  },
+  "output_design": {
+    "scope_note": "Retain source evidence for every field. Preserve historical direct counts and survey estimates in their source-supported measurement scope. State survey estimates refer to the named state reporting areas. Boundary coordinates come from public geographic reference evidence. Retain unresolved relationships and leave scientific acceptance to a reviewer.",
+    "fields": [
+      {"name": "population_count", "data_type": "integer", "description": "Publisher-reported persons or publisher-weighted persons estimate, preserving measure kind and reporting grain.", "required": true},
+      {"name": "standard_error", "data_type": "number", "description": "Published sampling standard error of the same estimate in persons when available."},
+      {"name": "state_name", "data_type": "string", "description": "Publisher state name for a state reporting area when applicable."},
+      {"name": "state_postal_code", "data_type": "string", "description": "Two-letter code explicitly present in the source state worksheet when available."},
+      {"name": "measure_kind", "data_type": "string", "description": "Measurement method, such as weighted_survey_estimate or reported_operational_count."},
+      {"name": "population_definition", "data_type": "string", "description": "Source-supported eligible people and displacement condition."},
+      {"name": "reporting_scope", "data_type": "string", "description": "Source-defined observation extent, such as state_survey_reporting_area or surveyed_site_group."},
+      {"name": "reference_start", "data_type": "string", "description": "ISO start date of publisher survey collection or reporting window."},
+      {"name": "reference_end", "data_type": "string", "description": "ISO end date of publisher survey collection or reporting window."},
+      {"name": "count_recall", "data_type": "string", "description": "Source recall basis when applicable, such as prior_year_relative_to_survey_response."},
+      {"name": "reported_site_count", "data_type": "integer", "description": "Explicitly reported number of sites at the same scope, when available."}
+    ]
+  }
+}

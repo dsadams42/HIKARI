@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "study": "001B",
+  "partition": "development",
+  "review_authority": "pending_independent_review",
+  "reference_semantics": "partial",
+  "expected_record_inputs": "review-inputs.json",
+  "original_source_locators": "cases.json",
+  "hikari_capture": "../receipts/hikari-development-projection.json",
+  "native_frozen_capture": "../receipts/native-frozen-public-excerpts.json",
+  "native_live_capture": "../receipts/native-public-live-search.json",
+  "diagnostic_attempts": ["../receipts/native-initial-search-tool-unavailable.json"],
+  "match_dimensions": ["scientific_cluster", "canonical_entity_or_declared_alias", "reference_event_or_effective_period", "measurement_identity", "population_or_component_scope"],
+  "pairings": [
+    {"pairing": "frozen_public_source_development", "hikari_attempt": "initial_frozen", "native_route": "frozen-public-excerpts", "shared_evidence_condition": "public source roster; transport, packing and actual field exposure can differ", "case_ids": ["oasis-p7-direct-ismaning", "oasis-p7-component-scenario-hamburg", "oasis-p7-component-shortfall-sindelfingen", "oasis-p7-repeated-hamburg"]},
+    {"pairing": "native_operational_direct_development", "hikari_attempt": "live", "native_route": "public-live-search", "shared_evidence_condition": "shared public task and search intent; different timed retrieval results", "case_ids": ["oasis-p7-direct-ismaning"]}
+  ],
+  "separate_development_diagnostics": ["hikari_post_fix_frozen_sindelfingen_retry", "hikari_post_fix_frozen_repeated_retry", "operator_wired_hypothetical_scenario", "initial_native_search_tool_unavailable"],
+  "review_dimensions": ["identity", "no_duplicate", "geographic_scope", "temporal_eligibility", "number_and_unit", "measurement_and_population_interpretation", "source_identity_and_locator", "claim_support_from_received_evidence", "derivation_and_input_authority", "abstention_or_partial_retention", "technical_execution_outcome"],
+  "reviewer_decision_required_fields": ["reviewer_id", "case_id", "review_blind_record_id", "decision", "date", "rationale", "dimension_dispositions"],
+  "reviewer_decisions": []
+}

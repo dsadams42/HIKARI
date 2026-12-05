@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "products": [
+    {
+      "name": "population",
+      "kind": "table",
+      "path": "population.csv",
+      "primary_key": [
+        "record_id"
+      ]
+    },
+    {
+      "name": "geography",
+      "kind": "geographic_vector",
+      "path": "geography.geojson",
+      "primary_key": [
+        "entity_id"
+      ]
+    },
+    {
+      "name": "scope",
+      "kind": "table",
+      "path": "scope.csv",
+      "primary_key": [
+        "record_id"
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "kind": "foreign_key",
+      "source": "population",
+      "target": "geography",
+      "source_keys": [
+        "geometry_entity_id"
+      ],
+      "target_keys": [
+        "entity_id"
+      ],
+      "cardinality": "one_to_one"
+    },
+    {
+      "kind": "scientific_correspondence",
+      "source": "population",
+      "target": "geography",
+      "source_keys": [
+        "state_postal_code"
+      ],
+      "target_keys": [
+        "state_postal_code"
+      ],
+      "cardinality": "one_to_one"
+    },
+    {
+      "kind": "shared_entity",
+      "source": "population",
+      "target": "scope",
+      "source_keys": [
+        "record_id"
+      ],
+      "target_keys": [
+        "record_id"
+      ],
+      "cardinality": "one_to_one"
+    }
+  ]
+}

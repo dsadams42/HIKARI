@@ -1,0 +1,753 @@
+{
+  "contract_version": "1.0.0",
+  "package_version": "0.1.0",
+  "project_id": "displacement-phase-vii",
+  "name": "Historical displacement evidence and geographic support",
+  "objective": "Recover publisher-reported displacement populations at the source reporting grain. Preserve measurement methods, eligible population, published sampling standard errors when available, source reporting geography, and the original observation and recall periods. Retain field-level source evidence and any unresolved relationships for scientific review.",
+  "required_capabilities": [
+    "evidence_extraction",
+    "information_discovery",
+    "information_acquisition",
+    "document_parsing",
+    "scientific_validation",
+    "coverage_assessment"
+  ],
+  "ontology": {
+    "entity_types": [
+      "State survey reporting area",
+      "Surveyed site group"
+    ],
+    "attributes": [
+      {
+        "name": "population_count",
+        "description": "Publisher-reported persons or publisher-weighted persons estimate, preserving measure kind and reporting grain.",
+        "json_type": "integer"
+      },
+      {
+        "name": "standard_error",
+        "description": "Published sampling standard error of the same estimate in persons when available.",
+        "json_type": "number"
+      },
+      {
+        "name": "state_name",
+        "description": "Publisher state name for a state reporting area when applicable.",
+        "json_type": "string"
+      },
+      {
+        "name": "state_postal_code",
+        "description": "Two-letter code explicitly present in the source state worksheet when available.",
+        "json_type": "string"
+      },
+      {
+        "name": "measure_kind",
+        "description": "Measurement method, such as weighted_survey_estimate or reported_operational_count.",
+        "json_type": "string"
+      },
+      {
+        "name": "population_definition",
+        "description": "Source-supported eligible people and displacement condition.",
+        "json_type": "string"
+      },
+      {
+        "name": "reporting_scope",
+        "description": "Source-defined observation extent, such as state_survey_reporting_area or surveyed_site_group.",
+        "json_type": "string"
+      },
+      {
+        "name": "reference_start",
+        "description": "ISO start date of publisher survey collection or reporting window.",
+        "json_type": "string"
+      },
+      {
+        "name": "reference_end",
+        "description": "ISO end date of publisher survey collection or reporting window.",
+        "json_type": "string"
+      },
+      {
+        "name": "count_recall",
+        "description": "Source recall basis when applicable, such as prior_year_relative_to_survey_response.",
+        "json_type": "string"
+      },
+      {
+        "name": "reported_site_count",
+        "description": "Explicitly reported number of sites at the same scope, when available.",
+        "json_type": "integer"
+      }
+    ]
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "population_count": {
+        "type": "integer",
+        "description": "Publisher-reported persons or publisher-weighted persons estimate, preserving measure kind and reporting grain."
+      },
+      "standard_error": {
+        "type": "number",
+        "description": "Published sampling standard error of the same estimate in persons when available."
+      },
+      "state_name": {
+        "type": "string",
+        "description": "Publisher state name for a state reporting area when applicable."
+      },
+      "state_postal_code": {
+        "type": "string",
+        "description": "Two-letter code explicitly present in the source state worksheet when available."
+      },
+      "measure_kind": {
+        "type": "string",
+        "description": "Measurement method, such as weighted_survey_estimate or reported_operational_count."
+      },
+      "population_definition": {
+        "type": "string",
+        "description": "Source-supported eligible people and displacement condition."
+      },
+      "reporting_scope": {
+        "type": "string",
+        "description": "Source-defined observation extent, such as state_survey_reporting_area or surveyed_site_group."
+      },
+      "reference_start": {
+        "type": "string",
+        "description": "ISO start date of publisher survey collection or reporting window."
+      },
+      "reference_end": {
+        "type": "string",
+        "description": "ISO end date of publisher survey collection or reporting window."
+      },
+      "count_recall": {
+        "type": "string",
+        "description": "Source recall basis when applicable, such as prior_year_relative_to_survey_response."
+      },
+      "reported_site_count": {
+        "type": "integer",
+        "description": "Explicitly reported number of sites at the same scope, when available."
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "knowledge_rules": [
+    {
+      "rule_id": "knowledge-evidence-status-the-five-episodes-ar-f1baeccdaf",
+      "category": "category-evidence-status-d7e710b965",
+      "statement": "The five episodes are exploratory historical drafts with partial reference semantics and no attached historical source evidence. They guide observation design and case scope. Scientific acceptance requires publisher evidence and review.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-measurement-scope-capture-the-publis-94792af60c",
+      "category": "category-measurement-scope-552daec111",
+      "statement": "Capture the publisher's persons value at its original reporting grain with the population definition and measurement method. Preserve the distinction between weighted survey estimates and reported operational populations, including any documented estimation within operational reporting. Retain the publisher total without recomputing it from overlapping categories.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-survey-interpretation-weeks-55-and-5-d333606638",
+      "category": "category-survey-interpretation-f35f6a2d1c",
+      "statement": "Weeks 55 and 57 illustrate published weighted estimates and sampling standard errors tied to named state survey reporting areas. Match the estimate and standard error within the same release, state, eligible population, and measure. Preserve the original collection period and the separate respondent-relative prior-year recall basis.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-002",
+        "demo-study-003"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-group-observations-retain-each-suppo-2d554472cb",
+      "category": "category-group-observations-88694c9aa2",
+      "statement": "Retain each supported group-level population once at its published grain and retain the site count only when published at that same scope. Keep site identity inferences distinct from evidence of population coverage. Preserve unresolved group membership and avoid allocation to named sites or administrative subdivisions.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-geographic-evidence-preserve-publish-f8a280cae6",
+      "category": "category-geographic-evidence-5492680558",
+      "statement": "Preserve publisher place labels, explicitly stated codes and their systems where evidenced, and reporting level as observation evidence. The state reporting area describes the survey geography. Displacement origin, destination, event footprint, camp location and current population each require separate evidence. Defer all geographic linkage to the verified reference stage and retain otherwise supported populations while relationships are unresolved.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-development-boundary-the-caller-supp-8d9674a93f",
+      "category": "category-development-boundary-188ee545ed",
+      "statement": "The caller supplies country, reference_start, and reference_end. The task objective identifies the event or survey release. The historical state grain and 2023 boundary vintage describe downstream geographic context for the two survey examples. Boundary acquisition, geographic matching, geocoding, external translation, allocation, and Parquet or GeoParquet production fall outside this observation draft.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "research-policy-a968c46349beafe21581",
+      "category": "research-policy",
+      "statement": "For each populated field, retain the original publisher passage or located table cells with the headings and footnotes needed to establish meaning. Confirm entity scope using either a named state and its reporting context or an explicitly described site group in the requested assessment. Both evidence patterns require the publisher's release or assessment context and a population definition. Retain a postal code only if explicit in the worksheet. Optional unavailable fields can remain absent. Search probes are candidate queries for finding publisher workbooks or assessment reports.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "induced-44753cc11f29d911bfa2",
+      "category": "scientific-method",
+      "statement": "Require a nonnegative integer in persons, supported by the published count or weighted estimate for the observation.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "induced-2e1af605e152ef9bfcbd",
+      "category": "scientific-method",
+      "statement": "When available, retain the published nonnegative numeric sampling standard error in persons for the same estimate.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-002",
+        "demo-study-003"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "induced-6db631b050ce93dc3a37",
+      "category": "scientific-method",
+      "statement": "When available, require a nonnegative integer site count explicitly reported at the same scope as the population observation.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "agent_id": "learned-evidence-extractor",
+      "purpose": "Recover publisher-reported displacement populations at the source reporting grain. Preserve measurement methods, eligible population, published sampling standard errors when available, source reporting geography, and the original observation and recall periods. Retain field-level source evidence and any unresolved relationships for scientific review.",
+      "instructions": "Apply only explicit and demonstration-supported package knowledge. Use supplied evidence, retain source support, abstain on unresolved policy, and return draft observations requiring human review.",
+      "capabilities": [
+        "evidence_extraction",
+        "information_discovery",
+        "information_acquisition",
+        "document_parsing",
+        "scientific_validation",
+        "coverage_assessment"
+      ],
+      "allowed_tools": [],
+      "completion_criteria": [
+        "Return schema-valid draft output.",
+        "Do not represent unsupported inference as supported observation."
+      ],
+      "delegation_allowed": false,
+      "budget": {
+        "max_reasoning_calls": 1,
+        "max_tool_calls": 0,
+        "max_retries": 0,
+        "timeout_seconds": 120.0
+      }
+    }
+  ],
+  "workflow": {
+    "mode": "controlled-supplied-evidence",
+    "steps": [
+      "bind_task_variables",
+      "evidence_extraction",
+      "human_review"
+    ],
+    "output_state": "requires_review"
+  },
+  "unresolved": [
+    {
+      "issue_id": "unresolved-which-publisher-window-qualifies-the-e506001820",
+      "question": "Which publisher window qualifies the Nepal Round 5 population and site count in demo-study-004?",
+      "competing_hypotheses": [
+        "The broader Round 5 window applies to the published aggregate.",
+        "The narrower active-site assessment window applies to the count and site total, with the broader window describing the round."
+      ],
+      "requested_evidence": "The original report passages or table headings that tie the population and site count to their assessment dates and eligibility threshold."
+    },
+    {
+      "issue_id": "unresolved-what-measurement-method-is-supported-1d2aad431e",
+      "question": "What measurement method is supported for the earthquake-only gathering-site population in demo-study-005?",
+      "competing_hypotheses": [
+        "The earthquake-only total has its own documented count or estimation method.",
+        "The earthquake-only total inherits a documented mix of registration and estimation.",
+        "Only the wider survey's method is documented, leaving the subset method unresolved."
+      ],
+      "requested_evidence": "The original earthquake-only table and its definitions, notes, or methodology describing how the subset was counted."
+    },
+    {
+      "issue_id": "unresolved-what-state-reporting-areas-are-inten-9667c79665",
+      "question": "What state reporting areas are intended for complete collection within Weeks 55 and 57 in demo-study-002 and demo-study-003?",
+      "competing_hypotheses": [
+        "The four rows per release represent a deliberate state subset.",
+        "The rows are illustrative extracts from the full set of publisher-reported state reporting areas."
+      ],
+      "requested_evidence": "The publisher's release worksheets and any scientist-specified state inclusion list. The historical row counts alone do not establish completeness."
+    }
+  ],
+  "demonstration_ids": [
+    "demo-study-001",
+    "demo-study-002",
+    "demo-study-003",
+    "demo-study-004",
+    "demo-study-005"
+  ],
+  "project_invariants": [
+    "knowledge-evidence-status-the-five-episodes-ar-f1baeccdaf",
+    "knowledge-measurement-scope-capture-the-publis-94792af60c",
+    "knowledge-survey-interpretation-weeks-55-and-5-d333606638",
+    "knowledge-group-observations-retain-each-suppo-2d554472cb",
+    "knowledge-geographic-evidence-preserve-publish-f8a280cae6",
+    "knowledge-development-boundary-the-caller-supp-8d9674a93f"
+  ],
+  "task_variables": [
+    {
+      "variable_id": "variable-country-aff64e4fd5",
+      "input_path": "country",
+      "description": "Required caller-supplied country for the requested event or release.",
+      "data_type": "string",
+      "observed_values": [
+        "Indonesia",
+        "United States",
+        "Nepal",
+        "Haiti"
+      ],
+      "required": true
+    },
+    {
+      "variable_id": "variable-reference-start-423c31b841",
+      "input_path": "reference_start",
+      "description": "Required caller-supplied ISO start date for the requested case. Verify the applicable observation window from publisher evidence.",
+      "data_type": "string",
+      "observed_values": [
+        "2018-09-12",
+        "2023-03-01",
+        "2023-04-26",
+        "2015-09-15",
+        "2022-04-22"
+      ],
+      "required": true
+    },
+    {
+      "variable_id": "variable-reference-end-4cce60541d",
+      "input_path": "reference_end",
+      "description": "Required caller-supplied ISO end date for the requested case. Same-day windows are represented by equal start and end dates.",
+      "data_type": "string",
+      "observed_values": [
+        "2018-09-16",
+        "2023-03-13",
+        "2023-05-08",
+        "2015-11-20",
+        "2022-04-22"
+      ],
+      "required": true
+    }
+  ],
+  "conditional_requirements": [
+    {
+      "requirement_id": "conditional-for-the-requested-household-pulse-su-11d0bcfe55",
+      "condition": {
+        "all": [
+          {
+            "input_path": "country",
+            "operator": "equals",
+            "value": "United States"
+          },
+          {
+            "input_path": "reference_start",
+            "operator": "equals",
+            "value": "2023-03-01"
+          },
+          {
+            "input_path": "reference_end",
+            "operator": "equals",
+            "value": "2023-03-13"
+          }
+        ]
+      },
+      "requirement": "For the requested Household Pulse Survey Week 55 release, recover the published state-level weighted estimates for adults reporting natural-disaster displacement from home in the prior year. Capture each estimate's published standard error when available and retain the state worksheet name and any explicit postal code, collection window, and respondent-relative recall basis. Preserve Week 55 as a distinct release.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-002"
+      ],
+      "executable_rule_id": null
+    },
+    {
+      "requirement_id": "conditional-for-the-requested-household-pulse-su-fc2b2c8342",
+      "condition": {
+        "all": [
+          {
+            "input_path": "country",
+            "operator": "equals",
+            "value": "United States"
+          },
+          {
+            "input_path": "reference_start",
+            "operator": "equals",
+            "value": "2023-04-26"
+          },
+          {
+            "input_path": "reference_end",
+            "operator": "equals",
+            "value": "2023-05-08"
+          }
+        ]
+      },
+      "requirement": "For the requested Household Pulse Survey Week 57 release, recover the published state-level weighted estimates for adults reporting natural-disaster displacement from home in the prior year. Capture each estimate's published standard error when available and retain the state worksheet name and any explicit postal code, collection window, and respondent-relative recall basis. Preserve Week 57 as a distinct release.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-003"
+      ],
+      "executable_rule_id": null
+    },
+    {
+      "requirement_id": "conditional-for-the-requested-lombok-and-sumbawa-70d2292315",
+      "condition": {
+        "all": [
+          {
+            "input_path": "country",
+            "operator": "equals",
+            "value": "Indonesia"
+          },
+          {
+            "input_path": "reference_start",
+            "operator": "equals",
+            "value": "2018-09-12"
+          },
+          {
+            "input_path": "reference_end",
+            "operator": "equals",
+            "value": "2018-09-16"
+          }
+        ]
+      },
+      "requirement": "For the requested Lombok and Sumbawa earthquakes case, recover the Round 1 assessed-site group population and explicitly reported site count when supported. Preserve Round 1 coverage and keep Round 2 observations distinct.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-001"
+      ],
+      "executable_rule_id": null
+    },
+    {
+      "requirement_id": "conditional-for-the-requested-nepal-2015-earthqu-1d65b438bf",
+      "condition": {
+        "all": [
+          {
+            "input_path": "country",
+            "operator": "equals",
+            "value": "Nepal"
+          },
+          {
+            "input_path": "reference_start",
+            "operator": "equals",
+            "value": "2015-09-15"
+          },
+          {
+            "input_path": "reference_end",
+            "operator": "equals",
+            "value": "2015-11-20"
+          }
+        ]
+      },
+      "requirement": "For the requested Nepal 2015 earthquake case, recover the Round 5 group estimate and its site count when supported. Preserve the reported active camp-like site eligibility threshold and keep the round window and any narrower active-site assessment window distinct.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-004"
+      ],
+      "executable_rule_id": null
+    },
+    {
+      "requirement_id": "conditional-for-the-requested-haiti-2021-earthqu-53577bd7f6",
+      "condition": {
+        "all": [
+          {
+            "input_path": "country",
+            "operator": "equals",
+            "value": "Haiti"
+          },
+          {
+            "input_path": "reference_start",
+            "operator": "equals",
+            "value": "2022-04-22"
+          },
+          {
+            "input_path": "reference_end",
+            "operator": "equals",
+            "value": "2022-04-22"
+          }
+        ]
+      },
+      "requirement": "For the requested Haiti 2021 earthquake aftercare case, recover the earthquake-only gathering-site group population and its explicitly reported site count when supported. Preserve the reporting date and any source-supported qualifiers about registration and estimation. Keep the wider survey's population and method distinct where their applicability differs.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-005"
+      ],
+      "executable_rule_id": null
+    }
+  ],
+  "knowledge_ledger_refs": [
+    "knowledge-evidence-status-the-five-episodes-ar-f1baeccdaf",
+    "knowledge-measurement-scope-capture-the-publis-94792af60c",
+    "knowledge-survey-interpretation-weeks-55-and-5-d333606638",
+    "knowledge-group-observations-retain-each-suppo-2d554472cb",
+    "knowledge-geographic-evidence-preserve-publish-f8a280cae6",
+    "knowledge-development-boundary-the-caller-supp-8d9674a93f",
+    "research-policy-a968c46349beafe21581",
+    "induced-44753cc11f29d911bfa2",
+    "induced-2e1af605e152ef9bfcbd",
+    "induced-6db631b050ce93dc3a37"
+  ],
+  "capability_gaps": [],
+  "declarative_rules": [],
+  "induced_scientific_rules": [
+    {
+      "rule_id": "population-count-type-unit",
+      "assertion_id": "induced-44753cc11f29d911bfa2",
+      "consumer": "validation_constraint",
+      "description": "Require a nonnegative integer in persons, supported by the published count or weighted estimate for the observation.",
+      "origin": "model_generated_hypothesis",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002",
+        "demo-study-003",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "alternative_interpretations": [],
+      "confirmed_by": null,
+      "confirmation_rationale": null
+    },
+    {
+      "rule_id": "standard-error-type-unit",
+      "assertion_id": "induced-2e1af605e152ef9bfcbd",
+      "consumer": "validation_constraint",
+      "description": "When available, retain the published nonnegative numeric sampling standard error in persons for the same estimate.",
+      "origin": "model_generated_hypothesis",
+      "supporting_demonstration_ids": [
+        "demo-study-002",
+        "demo-study-003"
+      ],
+      "alternative_interpretations": [],
+      "confirmed_by": null,
+      "confirmation_rationale": null
+    },
+    {
+      "rule_id": "reported-site-count-type",
+      "assertion_id": "induced-6db631b050ce93dc3a37",
+      "consumer": "validation_constraint",
+      "description": "When available, require a nonnegative integer site count explicitly reported at the same scope as the population observation.",
+      "origin": "model_generated_hypothesis",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-004",
+        "demo-study-005"
+      ],
+      "alternative_interpretations": [],
+      "confirmed_by": null,
+      "confirmation_rationale": null
+    }
+  ],
+  "validation_policy": {
+    "policy_id": "learned-source-validation",
+    "version": "0.1.0",
+    "require_evidence": true,
+    "minimum_evidence_fragments": 1,
+    "minimum_independent_sources": 0,
+    "semantic_validation_required": true,
+    "constraints": [
+      {
+        "constraint_id": "population-count-type-unit",
+        "attribute_id": "population_count",
+        "expected_type": "integer",
+        "required_unit": null,
+        "target_unit": "person",
+        "minimum": 0.0,
+        "maximum": null,
+        "allowed_values": [],
+        "status": "tentative"
+      },
+      {
+        "constraint_id": "standard-error-type-unit",
+        "attribute_id": "standard_error",
+        "expected_type": "number",
+        "required_unit": null,
+        "target_unit": "person",
+        "minimum": 0.0,
+        "maximum": null,
+        "allowed_values": [],
+        "status": "tentative"
+      },
+      {
+        "constraint_id": "reported-site-count-type",
+        "attribute_id": "reported_site_count",
+        "expected_type": "integer",
+        "required_unit": null,
+        "target_unit": null,
+        "minimum": 0.0,
+        "maximum": null,
+        "allowed_values": [],
+        "status": "tentative"
+      }
+    ],
+    "quote_requirements": [
+      {
+        "attribute_id": "population_count",
+        "require_literal_value": true
+      },
+      {
+        "attribute_id": "standard_error",
+        "require_literal_value": true
+      },
+      {
+        "attribute_id": "state_name",
+        "require_literal_value": true
+      },
+      {
+        "attribute_id": "state_postal_code",
+        "require_literal_value": true
+      },
+      {
+        "attribute_id": "measure_kind",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "population_definition",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "reporting_scope",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "reference_start",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "reference_end",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "count_recall",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "reported_site_count",
+        "require_literal_value": true
+      }
+    ],
+    "applicability_requirements": []
+  },
+  "coverage_objective": {
+    "required_entities": [],
+    "required_attributes": [],
+    "minimum_evidence_fragments": 1,
+    "minimum_source_families_per_attribute": 1,
+    "required_geographic_units": [],
+    "required_temporal_periods": [],
+    "derivation_components": {},
+    "minimum_supported_observations": 0,
+    "spatial_policy": null,
+    "entity_evidence_alternatives": [
+      [
+        "state_name",
+        "reporting_scope",
+        "reference_start",
+        "reference_end",
+        "population_definition"
+      ],
+      [
+        "reporting_scope",
+        "reference_start",
+        "reference_end",
+        "population_definition"
+      ]
+    ]
+  },
+  "entity_resolution_candidates": [],
+  "spatial_regions": [],
+  "language_policy": null,
+  "location_resolution_policy": null,
+  "search_probe_policy": {
+    "query_templates": [
+      "{terminology} {geography} {temporal} {attributes}",
+      "{terminology} {geography} {temporal} state detailed tables standard errors",
+      "{terminology} {geography} {temporal} displacement site assessment population report"
+    ]
+  },
+  "regional_discovery_policy": null,
+  "collection_policy": null,
+  "extensions": {
+    "adaptation_collection_id": "collection-b93f9f017f0cd0da3d23",
+    "scientific_outputs_require_human_approval": true
+  }
+}

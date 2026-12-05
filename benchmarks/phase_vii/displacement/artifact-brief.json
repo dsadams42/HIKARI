@@ -1,0 +1,14 @@
+{
+  "objective": "Build draft population and geographic products for historical state-level displacement survey estimates. Input population is a scientific table with unique record_id, country, admin_level, reference_start, reference_end, state_postal_code, state_name, population_count and standard_error. Input reference_geography is the authorized 2024 public Census CRS84 polygon reference with entity_id, state_postal_code, state_name, country, and admin_level. The shared reporting grain is state, state_postal_code is the published key, and country and level must agree. The declared 2024 boundary vintage has reporting-support applicability from 2024-01-01 through 2024-12-31. Use only the fixed reference. Preserve one relationship row per observation, including ambiguity or a null link. Keep the original population and uncertainty rows, with no allocation, event footprint or shelter interpretation. Stage only supported reference polygons, deduplicated by stable reference identifier. Include a structural readback relating nullable relationship reference_id to geographic reference_id, and a separate geographic resolution report. Select deterministic operations only.",
+  "inputs": {
+    "population": "scientific_dataset",
+    "reference_geography": "geographic_dataset"
+  },
+  "deliverables": {
+    "population": "parquet_table",
+    "relationships": "parquet_table",
+    "geography": "geoparquet_dataset",
+    "resolution_report": "geographic_resolution_report",
+    "readback": "artifact_readback_report"
+  }
+}

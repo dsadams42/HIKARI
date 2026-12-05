@@ -1,0 +1,58 @@
+{
+  "experiment": "001B",
+  "supervision_version": "001b-method-v1",
+  "partition": "adaptation",
+  "available_local_archive": {
+    "episodes": 6,
+    "nested_draft_records": 50,
+    "source": "Phase VI preparation receipt"
+  },
+  "prepared_selection": {
+    "dataset_sha256": "20b281350838788883b9f6d62e6c964ef4c5c8ba7a949102149f12fcd57070c5",
+    "scope_sha256": "c8481230f77f5fe5424dd007c657e7947be228986508664c603b71c3b471d1d8",
+    "annotations_sha256": "860cb5e45a9f94802f58f2fcd623e756c5d93b689e9700dfe4eab021e4088486",
+    "episodes": 2,
+    "nested_draft_records": 14,
+    "product_representation": "legacy tabular profiles",
+    "historical_evidence_packets": 0,
+    "prepared_sidecar_characters": 3715,
+    "sidecars": [
+      {
+        "kind": "contrast",
+        "sha256": "72b7150dea8793ab7fb3a8b89ae52eb7748d8d37a9aa7f64daef295a55607c3a",
+        "characters": 729,
+        "truncated": false
+      },
+      {
+        "kind": "constraint",
+        "sha256": "e701e1fa103adcb3131f7409a63c5d4b845e8dab3035440c2de60220175f2bf5",
+        "characters": 967,
+        "truncated": false
+      },
+      {
+        "kind": "contrast",
+        "sha256": "85320cbd5031788d931fd08472ed8209cc30dd598d3220e7b6e7d9ad16742f61",
+        "characters": 821,
+        "truncated": false
+      },
+      {
+        "kind": "constraint",
+        "sha256": "99d2880469604ad11c51f37a855eeb9f620b625549e1a46b21633d305a8b035d",
+        "characters": 1198,
+        "truncated": false
+      }
+    ],
+    "project_requirements_outside_sidecar_projection": true
+  },
+  "learner_exposure_observed_by_this_receipt": false,
+  "preparation_wall_seconds": 0.026,
+  "human_time_minutes": {
+    "organization": null,
+    "manifest_preparation": null,
+    "scientific_annotation": null,
+    "evidence_recovery": null,
+    "scientific_adjudication": null,
+    "clarification_and_approval": null,
+    "manual_configuration": null
+  }
+}

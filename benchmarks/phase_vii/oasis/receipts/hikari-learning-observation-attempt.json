@@ -1,0 +1,42 @@
+{
+  "backend_status": "succeeded",
+  "backend_version": "codex-cli 0.173.0",
+  "dataset_sha256": "20b281350838788883b9f6d62e6c964ef4c5c8ba7a949102149f12fcd57070c5",
+  "disposition": "blocked",
+  "episodes": 2,
+  "exposure_mode": "products",
+  "learner_request_sha256": "b7cacb784ef834999f51a6f7a76e091b6f43ed19f9ecf38ace6c723bb08f098f",
+  "message": "candidate adaptation could not be validated: research policy refers to unknown output attributes: Named facility in the measurement passage, Named property or venue elsewhere in the same document with an unambiguous link to the measurement passage, Source-supported municipality and country",
+  "model_requested": "gpt-6.2-sol",
+  "nested_records": 14,
+  "product_profile_receipt_count": 0,
+  "reasoning_calls": 1,
+  "reasoning_result_sha256": "988ca094ea4dee29633560d6bc3bf32e418e32ae5877b2013fd369daee6e83d9",
+  "recorded_responses_used": 0,
+  "reference_authority": [
+    "historical_draft",
+    "historical_draft"
+  ],
+  "request_context_sections": [
+    "collection_id",
+    "cross_demonstration_input_comparison",
+    "demonstrations",
+    "project_id",
+    "rule_citations",
+    "scientific_task_brief",
+    "supplementary_context",
+    "supplementary_context_truncated"
+  ],
+  "request_external_tools": [],
+  "requirements_amendment_sha256": "f018afb72e0bd0ed8d7e68be42d762d9aabc5b1607952e0361b7332ae44258e0",
+  "scope_sha256": "c8481230f77f5fe5424dd007c657e7947be228986508664c603b71c3b471d1d8",
+  "selected_episode_count": 2,
+  "stage": "observe",
+  "usage": {
+    "cached_input_tokens": 0,
+    "input_tokens": 41454,
+    "output_tokens": 2612,
+    "reasoning_calls": 1
+  },
+  "wall_seconds": 55.32
+}

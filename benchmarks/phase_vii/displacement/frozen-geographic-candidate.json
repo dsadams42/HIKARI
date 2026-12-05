@@ -1,0 +1,253 @@
+{
+  "contract_version": "1.0.0",
+  "package_version": "0.3.0-phase-vii-artifacts",
+  "project_id": "displacement-phase-vii",
+  "name": "Historical displacement evidence and geographic support",
+  "objective": "Build draft population and geographic products for historical state-level displacement survey estimates. Input population is a scientific table with unique record_id, country, admin_level, reference_start, reference_end, state_postal_code, state_name, population_count and standard_error. Input reference_geography is the authorized 2024 public Census CRS84 polygon reference with entity_id, state_postal_code, state_name, country, and admin_level. The shared reporting grain is state, state_postal_code is the published key, and country and level must agree. The declared 2024 boundary vintage has reporting-support applicability from 2024-01-01 through 2024-12-31. Use only the fixed reference. Preserve one relationship row per observation, including ambiguity or a null link. Keep the original population and uncertainty rows, with no allocation, event footprint or shelter interpretation. Stage only supported reference polygons, deduplicated by stable reference identifier. Include a structural readback relating nullable relationship reference_id to geographic reference_id, and a separate geographic resolution report. Select deterministic operations only.",
+  "required_capabilities": [
+    "geographic_reference_resolution",
+    "parquet_export",
+    "geoparquet_export",
+    "artifact_readback"
+  ],
+  "ontology": {},
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "population": {
+        "type": "string"
+      },
+      "relationships": {
+        "type": "string"
+      },
+      "geography": {
+        "type": "string"
+      },
+      "resolution_report": {
+        "type": "string"
+      },
+      "readback": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "population",
+      "relationships",
+      "geography",
+      "resolution_report",
+      "readback"
+    ],
+    "additionalProperties": false
+  },
+  "knowledge_rules": [],
+  "agents": [
+    {
+      "agent_id": "artifact-workflow",
+      "purpose": "Prepare the requested scientific artifacts.",
+      "instructions": "Run only the typed operations in the reviewed artifact workflow.",
+      "capabilities": [
+        "geographic_reference_resolution",
+        "parquet_export",
+        "geoparquet_export",
+        "artifact_readback"
+      ],
+      "allowed_tools": [],
+      "completion_criteria": [
+        "Provide artifact references for human review."
+      ],
+      "delegation_allowed": false,
+      "budget": {
+        "max_reasoning_calls": 1,
+        "max_tool_calls": 0,
+        "max_retries": 0,
+        "timeout_seconds": 120.0
+      }
+    }
+  ],
+  "workflow": {},
+  "unresolved": [],
+  "demonstration_ids": [],
+  "project_invariants": [],
+  "task_variables": [],
+  "conditional_requirements": [],
+  "knowledge_ledger_refs": [],
+  "capability_gaps": [],
+  "declarative_rules": [],
+  "induced_scientific_rules": [],
+  "validation_policy": null,
+  "coverage_objective": null,
+  "entity_resolution_candidates": [],
+  "spatial_regions": [],
+  "language_policy": null,
+  "location_resolution_policy": null,
+  "search_probe_policy": null,
+  "regional_discovery_policy": null,
+  "collection_policy": null,
+  "extensions": {
+    "artifact_workflow": {
+      "version": "1.0",
+      "inputs": {
+        "population": "scientific_dataset",
+        "reference_geography": "geographic_dataset"
+      },
+      "steps": [
+        {
+          "operation_id": "resolve_geography",
+          "capability_id": "geographic_reference_resolution",
+          "configuration": {
+            "observation_id_field": "record_id",
+            "observation_grain_field": "admin_level",
+            "expected_grain": "state",
+            "observation_start_field": "reference_start",
+            "observation_end_field": "reference_end",
+            "observation_identifier_field": "state_postal_code",
+            "reference_id_field": "state_postal_code",
+            "scope_fields": {
+              "country": "country",
+              "admin_level": "admin_level"
+            },
+            "reference_vintage": "2024",
+            "reference_valid_from": "2024-01-01",
+            "reference_valid_through": "2024-12-31",
+            "reference_basis": "Reviewed objective authorizes the fixed 2024 public Census CRS84 state polygon reference for reporting support during 2024. Use its published state_postal_code key as reference_id within the declared country and state grain."
+          },
+          "bindings": {
+            "observations": {
+              "source": "input",
+              "port": "population"
+            },
+            "reference": {
+              "source": "input",
+              "port": "reference_geography"
+            }
+          },
+          "depends_on": [],
+          "when": null
+        },
+        {
+          "operation_id": "export_population",
+          "capability_id": "parquet_export",
+          "configuration": {},
+          "bindings": {
+            "dataset": {
+              "source": "input",
+              "port": "population"
+            }
+          },
+          "depends_on": [],
+          "when": null
+        },
+        {
+          "operation_id": "export_geography",
+          "capability_id": "geoparquet_export",
+          "configuration": {},
+          "bindings": {
+            "dataset": {
+              "source": "resolve_geography",
+              "port": "geography"
+            }
+          },
+          "depends_on": [
+            "resolve_geography"
+          ],
+          "when": null
+        },
+        {
+          "operation_id": "export_relationships",
+          "capability_id": "parquet_export",
+          "configuration": {},
+          "bindings": {
+            "dataset": {
+              "source": "resolve_geography",
+              "port": "relationships"
+            }
+          },
+          "depends_on": [
+            "resolve_geography"
+          ],
+          "when": null
+        },
+        {
+          "operation_id": "readback",
+          "capability_id": "artifact_readback",
+          "configuration": {
+            "products": {
+              "dataset": {
+                "format": "parquet",
+                "primary_key": [
+                  "observation_id"
+                ],
+                "fields": {
+                  "reference_id": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "relations": {
+                  "reference_link": {
+                    "fields": [
+                      "reference_id"
+                    ],
+                    "target": "related_dataset",
+                    "cardinality": "many_to_one",
+                    "nullable": true
+                  }
+                }
+              },
+              "related_dataset": {
+                "format": "geoparquet",
+                "primary_key": [
+                  "reference_id"
+                ],
+                "crs": "OGC:CRS84",
+                "fields": {
+                  "reference_id": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                }
+              }
+            }
+          },
+          "bindings": {
+            "dataset": {
+              "source": "export_relationships",
+              "port": "dataset"
+            },
+            "related_dataset": {
+              "source": "export_geography",
+              "port": "dataset"
+            }
+          },
+          "depends_on": [
+            "export_relationships",
+            "export_geography"
+          ],
+          "when": null
+        }
+      ],
+      "deliverables": {
+        "geography": {
+          "source": "export_geography",
+          "port": "dataset"
+        },
+        "population": {
+          "source": "export_population",
+          "port": "dataset"
+        },
+        "readback": {
+          "source": "readback",
+          "port": "report"
+        },
+        "relationships": {
+          "source": "export_relationships",
+          "port": "dataset"
+        },
+        "resolution_report": {
+          "source": "resolve_geography",
+          "port": "report"
+        }
+      }
+    }
+  }
+}

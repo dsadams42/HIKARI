@@ -1,0 +1,9 @@
+{
+  "version": "001b-observation-development-v2",
+  "purpose": "Isolate the observation collection and partial-component behavior for development after the broader draft failed compilation.",
+  "caller_task_parameters": ["facility_class", "count_method"],
+  "case_scope": "Country, municipality, period and discovery target are declared in the scientific task objective and discovery configuration. Only facility_class and count_method need to be machine-readable task parameters in this draft. Bind conditions only to those declared task parameters.",
+  "execute_in_this_draft": "Collect source-backed direct counts or whole-property lodging room counts. Retain source identity, measurement dimension, period, locality, and any scope qualifier. Preserve partial results and missing or incompatible information. Propose a bounded search and follow-up policy and an observable completion criterion on the reported measure. Choose relevant available generalized capabilities.",
+  "record_as_unresolved": "Component formulas, optional scientific rules, unsupported assumption-to-observation provenance, and deployment language or geocoding needs may be recorded as knowledge or unresolved requirements. They are outside this observation draft's executable scope. Do not make them mandatory capabilities, compilation gaps, executable rules, or prerequisites for direct counts and room observations in this pilot. Do not add external translation or geocoding operations. Use already readable authorized evidence or leave the observation unresolved.",
+  "authority": "The catalog methodology remains available for a separate conditional scenario check. This draft has no authority to produce a facility occupancy estimate."
+}

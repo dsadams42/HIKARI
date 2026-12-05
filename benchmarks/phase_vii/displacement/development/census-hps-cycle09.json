@@ -1,0 +1,37 @@
+{
+  "task": {
+    "task_id": "displacement-census-hps-cycle09",
+    "objective": "Collect the published state-level estimates and corresponding sampling standard errors for natural-disaster displacement. Preserve the population definition, survey collection interval, recall period and publisher evidence. Link estimates to the named reporting states using compatible public geographic reference evidence. Preserve unresolved links and derive no allocation.",
+    "parameters": {
+      "country": "United States",
+      "reference_start": "2024-08-20",
+      "reference_end": "2024-09-16"
+    }
+  },
+  "sources": [
+    {
+      "source_url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+      "publisher": "U.S. Census Bureau",
+      "locator": "Cycle 09, Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+      "excerpt": "U.S. Census Bureau Household Pulse Survey, Cycle 09, United States. Natural Disaster Table 1, Colorado state worksheet (CO). Survey collection dates: 2024-08-20 through 2024-09-16. Published 2024-10-03. Population is adults age 18 and older. Asked about displacement from home because of a natural disaster in the year before response. For the Colorado state reporting area, the publisher weighted estimate for all adults answering yes to displacement of any disaster type is 15975 persons. This is an experimental sample survey statistic."
+    },
+    {
+      "source_url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_se_cycle09.xlsx",
+      "publisher": "U.S. Census Bureau",
+      "locator": "Cycle 09, Standard Error Natural Disaster Table 1, CO!C9 (all adults, yes to displacement, all natural disaster types)",
+      "excerpt": "U.S. Census Bureau Household Pulse Survey, Cycle 09, United States. Standard Error Natural Disaster Table 1, Colorado state worksheet (CO). Survey collection dates: 2024-08-20 through 2024-09-16. Published 2024-10-03. Population is adults age 18 and older. Asked about displacement from home because of a natural disaster in the year before response. For the Colorado state reporting area, the publisher standard error of that estimate for all adults answering yes to displacement of any disaster type is 7822.19 persons. This is an experimental sample survey statistic."
+    },
+    {
+      "source_url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+      "publisher": "U.S. Census Bureau",
+      "locator": "Cycle 09, Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+      "excerpt": "U.S. Census Bureau Household Pulse Survey, Cycle 09, United States. Natural Disaster Table 1, New Mexico state worksheet (NM). Survey collection dates: 2024-08-20 through 2024-09-16. Published 2024-10-03. Population is adults age 18 and older. Asked about displacement from home because of a natural disaster in the year before response. For the New Mexico state reporting area, the publisher weighted estimate for all adults answering yes to displacement of any disaster type is 8949 persons. This is an experimental sample survey statistic."
+    },
+    {
+      "source_url": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_se_cycle09.xlsx",
+      "publisher": "U.S. Census Bureau",
+      "locator": "Cycle 09, Standard Error Natural Disaster Table 1, NM!C9 (all adults, yes to displacement, all natural disaster types)",
+      "excerpt": "U.S. Census Bureau Household Pulse Survey, Cycle 09, United States. Standard Error Natural Disaster Table 1, New Mexico state worksheet (NM). Survey collection dates: 2024-08-20 through 2024-09-16. Published 2024-10-03. Population is adults age 18 and older. Asked about displacement from home because of a natural disaster in the year before response. For the New Mexico state reporting area, the publisher standard error of that estimate for all adults answering yes to displacement of any disaster type is 4636.125 persons. This is an experimental sample survey statistic."
+    }
+  ]
+}

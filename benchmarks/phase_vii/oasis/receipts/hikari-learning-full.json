@@ -1,0 +1,76 @@
+{
+  "adaptation_id": "adaptation-collection-a4a67dedbb949653fa1e-3c54-a950665e7f",
+  "backend_status": "succeeded",
+  "backend_version": "codex-cli 0.173.0",
+  "blocking_requirements": [],
+  "capability_gaps": [
+    "qualified_count_representation",
+    "scenario_provenance_binding",
+    "unsupported-scientific-rule",
+    "unsupported-scientific-rule",
+    "unsupported-scientific-rule",
+    "unsupported-scientific-rule",
+    "unsupported-scientific-rule",
+    "unsupported-scientific-rule",
+    "unsupported-scientific-rule",
+    "unsupported-scientific-rule",
+    "unsupported-scientific-rule"
+  ],
+  "compilation_errors": [
+    "Conditional requirement conditional-for-the-demonstrated-guests-and-empl-ddf95f0e21 is invalid: Condition refers to undeclared task variable 'country'.",
+    "Conditional requirement conditional-the-explicit-brief-permits-catalog-f-5af3eff414 is invalid: Condition refers to undeclared task variable 'country'."
+  ],
+  "compile_executable": false,
+  "dataset_sha256": "20b281350838788883b9f6d62e6c964ef4c5c8ba7a949102149f12fcd57070c5",
+  "disposition": "candidate_returned",
+  "episodes": 2,
+  "exposure_mode": "products",
+  "learner_request_sha256": "0c39497cdd0a86c0ee7bd75044c96ae8c30d294f320d471ccb749a1a1b867842",
+  "model_requested": "gpt-6.2-sol",
+  "nested_records": 14,
+  "package_sha256": "3c54986ce49ea04f58d8638256d05b12592b39ea72648a12d3cf5cc5fcd3e348",
+  "preview_placeholder_parameters": [],
+  "product_profile_receipt_count": 0,
+  "reasoning_calls": 1,
+  "reasoning_result_sha256": "cab6d8a6afb9e099ef2618f89669f32b1e631c5deb83381d68fbe45b983df1c3",
+  "recorded_responses_used": 0,
+  "reference_authority": [
+    "historical_draft",
+    "historical_draft"
+  ],
+  "request_context_sections": [
+    "collection_id",
+    "cross_demonstration_input_comparison",
+    "demonstrations",
+    "project_id",
+    "rule_citations",
+    "scientific_task_brief",
+    "supplementary_context",
+    "supplementary_context_truncated"
+  ],
+  "request_external_tools": [],
+  "required_capabilities": [
+    "evidence_extraction",
+    "task_planning",
+    "information_discovery",
+    "information_acquisition",
+    "document_parsing",
+    "language_identification",
+    "evidence_translation",
+    "entity_resolution",
+    "deterministic_transformation",
+    "evidence_synthesis",
+    "scientific_validation",
+    "coverage_assessment"
+  ],
+  "scope_sha256": "c8481230f77f5fe5424dd007c657e7947be228986508664c603b71c3b471d1d8",
+  "selected_episode_count": 2,
+  "stage": "observe",
+  "usage": {
+    "cached_input_tokens": 0,
+    "input_tokens": 40234,
+    "output_tokens": 5623,
+    "reasoning_calls": 1
+  },
+  "wall_seconds": 115.82
+}

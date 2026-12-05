@@ -1,0 +1,432 @@
+{
+  "study": "001B",
+  "partition": "development",
+  "route_label": "initial-search-tool-unavailable",
+  "scientific_adjudication": "pending_independent_review",
+  "summary_scope": "Public aggregate lead projections for citations matched to the development roster. Native stages and budgets come from case receipts. Private JSON logs and raw run paths were omitted.",
+  "cases": [
+    {
+      "status": "completed",
+      "target": 1,
+      "validation_valid": true,
+      "exit_code": 0,
+      "run_id": "oasis-p7-direct-ismaning",
+      "schema_version": 1,
+      "route": "pinned_OASIS_native_harvest_with_public_live_search",
+      "native_version": "0.2.0",
+      "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+      "native_profile_set_sha256": "840edf98d83baa5422f5121bd10ceedb4597f396c961883019c302b0b024eee9",
+      "native_formula_catalog_sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398",
+      "native_model_defaults_sha256": "2dca44a62f7cc6cf24e1b34d21aa546260097c0c6dcc926ca8b3387138e88d29",
+      "study_roster_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+      "codex_version": "codex-cli 0.173.0",
+      "model_requested": "gpt-6.2-sol",
+      "max_calls": 5,
+      "max_wall_seconds": 230.0,
+      "wall_seconds": 59.26,
+      "search_scope": "Case domain guidance in prompts, native provider enforcement and exact provider request counts unavailable.",
+      "search_allowed_domains": [
+        "lionsclubmuenchen.de"
+      ],
+      "reasoning_calls": 5,
+      "declined_calls": 0,
+      "call_diagnostics": [
+        {
+          "stage_output": "strategy_runs/oasis-p7-direct-ismaning-strategy.json",
+          "reasoning_effort": "medium",
+          "web_enabled": false,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 19.69
+        },
+        {
+          "stage_output": "lead_runs/oasis-p7-direct-ismaning.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 8.5
+        },
+        {
+          "stage_output": "lead_runs/oasis-p7-direct-ismaning-harvest-round-002.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 9.67
+        },
+        {
+          "stage_output": "lead_runs/oasis-p7-direct-ismaning-harvest-round-003.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 12.91
+        },
+        {
+          "stage_output": "lead_runs/oasis-p7-direct-ismaning-harvest-round-004.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 8.46
+        }
+      ],
+      "token_usage": {
+        "schema_version": 1,
+        "source": "codex_json",
+        "is_estimate": false,
+        "input_tokens": 216632,
+        "cached_input_tokens": 139008,
+        "uncached_input_tokens": 77624,
+        "output_tokens": 1910,
+        "reasoning_output_tokens": 71,
+        "total_tokens": 218542
+      },
+      "scientific_adjudication": "pending",
+      "native_lead_sha256": "14d90eacb931d90d2e332d250fd22de18cd8949d9d5c0073f3421f87afb65bba",
+      "native_source_ledger_sha256": null,
+      "capture_sha256": "52eb4c2a7e7c370cbf8867b68d5beb72e2b329573fb87bf3c4f2181d93a994c9",
+      "native_manifest_sha256": "f2483f202fc796660ff5a1ae11412d27fe64d2dcb612575f28f1ad5885ac8441",
+      "native_source_ledger_state_sha256": null,
+      "native_result": {
+        "native_target_observations": 0,
+        "usable_lead_artifact_produced": true,
+        "native_occupancy_leads_in_artifact": 0,
+        "native_component_bundles_in_artifact": 0,
+        "native_source_ledger_saved_candidates": null,
+        "native_stop_reason": "search_space_exhausted",
+        "native_discovery_or_harvest_rounds": 4,
+        "native_completion_rounds": null,
+        "reported_web_events": 0,
+        "reported_forbidden_tools": 0,
+        "candidate_bundles_with_unmatched_sources": 0,
+        "public_case_candidate_drafts": []
+      },
+      "technical_classification": "isolated CLI code-mode host disabled; launcher did not provision live search"
+    },
+    {
+      "status": "failed",
+      "target": 1,
+      "validation_valid": false,
+      "exit_code": 124,
+      "run_id": "oasis-p7-component-scenario-hamburg",
+      "schema_version": 1,
+      "route": "pinned_OASIS_native_harvest_with_public_live_search",
+      "native_version": "0.2.0",
+      "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+      "native_profile_set_sha256": "840edf98d83baa5422f5121bd10ceedb4597f396c961883019c302b0b024eee9",
+      "native_formula_catalog_sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398",
+      "native_model_defaults_sha256": "2dca44a62f7cc6cf24e1b34d21aa546260097c0c6dcc926ca8b3387138e88d29",
+      "study_roster_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+      "codex_version": "codex-cli 0.173.0",
+      "model_requested": "gpt-6.2-sol",
+      "max_calls": 5,
+      "max_wall_seconds": 230.0,
+      "wall_seconds": 82.67,
+      "search_scope": "Case domain guidance in prompts, native provider enforcement and exact provider request counts unavailable.",
+      "search_allowed_domains": [
+        "stories.hilton.com",
+        "www.mhphotels.com"
+      ],
+      "reasoning_calls": 5,
+      "declined_calls": 1,
+      "call_diagnostics": [
+        {
+          "stage_output": "strategy_runs/oasis-p7-component-scenario-hamburg-strategy.json",
+          "reasoning_effort": "medium",
+          "web_enabled": false,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 30.05
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-scenario-hamburg.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 15.19
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-scenario-hamburg-discovery-002.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 12.76
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-scenario-hamburg-discovery-003.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 12.3
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-scenario-hamburg-discovery-004.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 12.33
+        }
+      ],
+      "token_usage": {
+        "schema_version": 1,
+        "source": "estimated_or_mixed",
+        "is_estimate": true,
+        "input_tokens": 226210,
+        "cached_input_tokens": 143744,
+        "uncached_input_tokens": 82466,
+        "output_tokens": 2859,
+        "reasoning_output_tokens": 113,
+        "total_tokens": 229069
+      },
+      "scientific_adjudication": "pending",
+      "native_lead_sha256": null,
+      "native_source_ledger_sha256": null,
+      "capture_sha256": "0bb2f817757021a3b72f7651bf8f6f072e4b57b5f2e016cd78ca0baf280345ba",
+      "native_manifest_sha256": "6b7448280bdab59e62262df302604cd19faf52b7d1ee3dc5cfa3b5255218c065",
+      "native_source_ledger_state_sha256": "162c1eddadcceb78f10b6aeee7bd3afa3368adb51ccfe207dbccc73071480403",
+      "native_result": {
+        "native_target_observations": 0,
+        "usable_lead_artifact_produced": false,
+        "native_occupancy_leads_in_artifact": 0,
+        "native_component_bundles_in_artifact": 0,
+        "native_source_ledger_saved_candidates": 0,
+        "native_stop_reason": "development_call_cap",
+        "native_discovery_or_harvest_rounds": 4,
+        "native_completion_rounds": 0,
+        "reported_web_events": 0,
+        "reported_forbidden_tools": 0,
+        "candidate_bundles_with_unmatched_sources": 0,
+        "public_case_candidate_drafts": []
+      },
+      "technical_classification": "isolated CLI code-mode host disabled; launcher did not provision live search"
+    },
+    {
+      "status": "failed",
+      "target": 1,
+      "validation_valid": false,
+      "exit_code": 124,
+      "run_id": "oasis-p7-component-shortfall-sindelfingen",
+      "schema_version": 1,
+      "route": "pinned_OASIS_native_harvest_with_public_live_search",
+      "native_version": "0.2.0",
+      "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+      "native_profile_set_sha256": "840edf98d83baa5422f5121bd10ceedb4597f396c961883019c302b0b024eee9",
+      "native_formula_catalog_sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398",
+      "native_model_defaults_sha256": "2dca44a62f7cc6cf24e1b34d21aa546260097c0c6dcc926ca8b3387138e88d29",
+      "study_roster_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+      "codex_version": "codex-cli 0.173.0",
+      "model_requested": "gpt-6.2-sol",
+      "max_calls": 5,
+      "max_wall_seconds": 230.0,
+      "wall_seconds": 87.6,
+      "search_scope": "Case domain guidance in prompts, native provider enforcement and exact provider request counts unavailable.",
+      "search_allowed_domains": [
+        "aspire-hotels.com",
+        "stories.hilton.com"
+      ],
+      "reasoning_calls": 5,
+      "declined_calls": 1,
+      "call_diagnostics": [
+        {
+          "stage_output": "strategy_runs/oasis-p7-component-shortfall-sindelfingen-strategy.json",
+          "reasoning_effort": "medium",
+          "web_enabled": false,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 32.58
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-shortfall-sindelfingen.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 14.21
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-shortfall-sindelfingen-discovery-002.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 12.64
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-shortfall-sindelfingen-discovery-003.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 13.79
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-component-shortfall-sindelfingen-discovery-004.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 14.36
+        }
+      ],
+      "token_usage": {
+        "schema_version": 1,
+        "source": "estimated_or_mixed",
+        "is_estimate": true,
+        "input_tokens": 236802,
+        "cached_input_tokens": 132864,
+        "uncached_input_tokens": 103938,
+        "output_tokens": 3184,
+        "reasoning_output_tokens": 155,
+        "total_tokens": 239986
+      },
+      "scientific_adjudication": "pending",
+      "native_lead_sha256": null,
+      "native_source_ledger_sha256": null,
+      "capture_sha256": "177921108967d456df866b7e2cb06dbc5e02fb9b904c1d977896cc624b12bd9e",
+      "native_manifest_sha256": "44e72c8e84fddb133cb6761d066430637d4dbe7ea518b05c4371c3e0ba956754",
+      "native_source_ledger_state_sha256": "74b09d97f090008b03a8f2042c022d37f9e5790605fb7bdaa5deeea4e6b15173",
+      "native_result": {
+        "native_target_observations": 0,
+        "usable_lead_artifact_produced": false,
+        "native_occupancy_leads_in_artifact": 0,
+        "native_component_bundles_in_artifact": 0,
+        "native_source_ledger_saved_candidates": 0,
+        "native_stop_reason": "development_call_cap",
+        "native_discovery_or_harvest_rounds": 4,
+        "native_completion_rounds": 0,
+        "reported_web_events": 0,
+        "reported_forbidden_tools": 0,
+        "candidate_bundles_with_unmatched_sources": 0,
+        "public_case_candidate_drafts": []
+      },
+      "technical_classification": "isolated CLI code-mode host disabled; launcher did not provision live search"
+    },
+    {
+      "status": "failed",
+      "target": 2,
+      "validation_valid": false,
+      "exit_code": 124,
+      "run_id": "oasis-p7-repeated-hamburg",
+      "schema_version": 1,
+      "route": "pinned_OASIS_native_harvest_with_public_live_search",
+      "native_version": "0.2.0",
+      "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+      "native_profile_set_sha256": "840edf98d83baa5422f5121bd10ceedb4597f396c961883019c302b0b024eee9",
+      "native_formula_catalog_sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398",
+      "native_model_defaults_sha256": "2dca44a62f7cc6cf24e1b34d21aa546260097c0c6dcc926ca8b3387138e88d29",
+      "study_roster_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+      "codex_version": "codex-cli 0.173.0",
+      "model_requested": "gpt-6.2-sol",
+      "max_calls": 5,
+      "max_wall_seconds": 230.0,
+      "wall_seconds": 94.3,
+      "search_scope": "Case domain guidance in prompts, native provider enforcement and exact provider request counts unavailable.",
+      "search_allowed_domains": [
+        "www.leonardo-hotels.com",
+        "int.hworld.com"
+      ],
+      "reasoning_calls": 5,
+      "declined_calls": 1,
+      "call_diagnostics": [
+        {
+          "stage_output": "strategy_runs/oasis-p7-repeated-hamburg-strategy.json",
+          "reasoning_effort": "medium",
+          "web_enabled": false,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 30.52
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-repeated-hamburg.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 17.12
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-repeated-hamburg-discovery-002.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 15.23
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-repeated-hamburg-discovery-003.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 14.75
+        },
+        {
+          "stage_output": "source_ledger_runs/oasis-p7-repeated-hamburg-discovery-004.json",
+          "reasoning_effort": "low",
+          "web_enabled": true,
+          "reported_web_events": 0,
+          "reported_forbidden_tools": 0,
+          "returncode": 0,
+          "wall_seconds": 16.65
+        }
+      ],
+      "token_usage": {
+        "schema_version": 1,
+        "source": "estimated_or_mixed",
+        "is_estimate": true,
+        "input_tokens": 257011,
+        "cached_input_tokens": 178688,
+        "uncached_input_tokens": 78323,
+        "output_tokens": 3486,
+        "reasoning_output_tokens": 169,
+        "total_tokens": 260497
+      },
+      "scientific_adjudication": "pending",
+      "native_lead_sha256": null,
+      "native_source_ledger_sha256": null,
+      "capture_sha256": "c5d30347228ff4b32ab0dbf7c74e8cd2574e114fd81c2ba917effc48fbb66b22",
+      "native_manifest_sha256": "0b01c290e0a4740a6c519883295a494fad95f51feae403160561362357fca7c7",
+      "native_source_ledger_state_sha256": "56b7584d1f6e2a5dcbd917c05e90e71731cb3faab1b08ee2d6c6d1e3bda80789",
+      "native_result": {
+        "native_target_observations": 0,
+        "usable_lead_artifact_produced": false,
+        "native_occupancy_leads_in_artifact": 0,
+        "native_component_bundles_in_artifact": 0,
+        "native_source_ledger_saved_candidates": 0,
+        "native_stop_reason": "development_call_cap",
+        "native_discovery_or_harvest_rounds": 4,
+        "native_completion_rounds": 0,
+        "reported_web_events": 0,
+        "reported_forbidden_tools": 0,
+        "candidate_bundles_with_unmatched_sources": 0,
+        "public_case_candidate_drafts": []
+      },
+      "technical_classification": "isolated CLI code-mode host disabled; launcher did not provision live search"
+    }
+  ]
+}

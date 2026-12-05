@@ -1,0 +1,52 @@
+{
+  "backend_status": "succeeded",
+  "backend_version": "codex-cli 0.173.0",
+  "blocking_requirements": [],
+  "capability_gaps": [],
+  "compilation_errors": [],
+  "compile_executable": true,
+  "dataset_sha256": "ca4e132f9253a217c0086c7b0908acdc896806e6875beb755c477d8f3a992d55",
+  "disposition": "candidate_returned",
+  "episodes": 5,
+  "exposure_mode": "products",
+  "learner_request_sha256": "e436579326af0442d353d4a3a0936e87b74f3c2b3b63551bb333aab4768a4672",
+  "model_requested": "gpt-6.2-sol",
+  "nested_records": 30,
+  "package_sha256": "48e82aa491b7587e122ac5badff4eb082a055fbf8e5f6364b252a195c3272046",
+  "preview_placeholder_parameters": [],
+  "product_profile_receipt_count": 5,
+  "reasoning_calls": 1,
+  "reasoning_result_sha256": "bcaabda1911c52872bd70855bac7e8b6f60d52e495f5e154dbd8557d0d2e562e",
+  "recorded_responses_used": 0,
+  "reference_authority": [
+    "historical_draft",
+    "historical_draft",
+    "historical_draft",
+    "historical_draft",
+    "historical_draft"
+  ],
+  "request_context_sections": [
+    "artifact_capabilities",
+    "available_inputs",
+    "binding_example",
+    "requested_deliverables",
+    "scientific_objective"
+  ],
+  "request_external_tools": [],
+  "required_capabilities": [
+    "geographic_reference_resolution",
+    "parquet_export",
+    "geoparquet_export",
+    "artifact_readback"
+  ],
+  "scope_sha256": "865d3db27e9b7e2be63e7644d002e8c377f0526965562d39c673a6386287006d",
+  "selected_episode_count": 5,
+  "stage": "artifact",
+  "usage": {
+    "cached_input_tokens": 0,
+    "input_tokens": 28023,
+    "output_tokens": 1324,
+    "reasoning_calls": 1
+  },
+  "wall_seconds": 30.33
+}

@@ -1,0 +1,9 @@
+{
+  "task": "Collect published state-level natural-disaster displacement estimates, their sampling standard errors, and scientifically supported state boundaries. Keep each survey period distinct and preserve the source reporting geography.",
+  "event": "Household Pulse Survey Week 57",
+  "country": "United States",
+  "reference_start": "2023-04-26",
+  "reference_end": "2023-05-08",
+  "geographic_grain": "state",
+  "boundary_vintage": "2023"
+}

@@ -1,0 +1,336 @@
+{
+  "allowed_candidate_domains": [
+    "census.gov",
+    "www2.census.gov"
+  ],
+  "authority": "candidate resources pending scientific review",
+  "codex_cli_version": "codex-cli 0.173.0",
+  "discovery": {
+    "duplicate_uris": [],
+    "has_untried_probes": false,
+    "objective": {
+      "derivation_needs": [],
+      "entity_target": null,
+      "expand_entity_discovery": false,
+      "geographic_constraints": [
+        "United States"
+      ],
+      "max_queries": 2,
+      "max_selected_sources": 1,
+      "preferred_domains": [
+        "census.gov",
+        "www2.census.gov"
+      ],
+      "preferred_source_categories": [],
+      "regional_terms": [],
+      "required_attributes": [],
+      "scientific_need": "Find current-vintage official public documentation for state reporting geography and a state boundary reference.",
+      "scout_local_terminology": false,
+      "spatial_target": null,
+      "temporal_constraints": [
+        "2024"
+      ],
+      "terminology": [
+        "state",
+        "cartographic boundary",
+        "Household Pulse Survey",
+        "Cycle 09"
+      ]
+    },
+    "queries": [
+      "site:census.gov 2024 state cartographic boundary files Census 1:20,000,000 state boundaries download",
+      "site:census.gov 2024 Household Pulse Survey Census Cycle 09 reporting geography state estimates technical documentation August September"
+    ],
+    "ranked_candidates": [
+      {
+        "authority_score": 1.0,
+        "relevance_score": 0.8,
+        "selection_reasons": [
+          "matched 3 project terms",
+          "preferred source domain"
+        ],
+        "source_category": "Federal data release",
+        "title": "Phase 4.2 Cycle 09 Household Pulse Survey: August 20 \u2013 September 16",
+        "uri": "https://www.census.gov/data/tables/2024/demo/hhp/cycle09.html"
+      },
+      {
+        "authority_score": 1.0,
+        "relevance_score": 0.6000000000000001,
+        "selection_reasons": [
+          "matched 2 project terms",
+          "preferred source domain"
+        ],
+        "source_category": "Federal data index",
+        "title": "2024 Household Pulse Survey Data Tables",
+        "uri": "https://www.census.gov/data/tables/time-series/demo/hhp/2024.html"
+      },
+      {
+        "authority_score": 1.0,
+        "relevance_score": 0.6000000000000001,
+        "selection_reasons": [
+          "matched 2 project terms",
+          "preferred source domain"
+        ],
+        "source_category": "government",
+        "title": "2024 State Cartographic Boundary KML, 1:20,000,000",
+        "uri": "https://www2.census.gov/geo/tiger/GENZ2024/kml/cb_2024_us_state_20m.zip"
+      },
+      {
+        "authority_score": 1.0,
+        "relevance_score": 0.6000000000000001,
+        "selection_reasons": [
+          "matched 2 project terms",
+          "preferred source domain"
+        ],
+        "source_category": "government",
+        "title": "2024 State Cartographic Boundary Shapefile, 1:20,000,000",
+        "uri": "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_20m.zip"
+      },
+      {
+        "authority_score": 1.0,
+        "relevance_score": 0.6000000000000001,
+        "selection_reasons": [
+          "matched 2 project terms",
+          "preferred source domain"
+        ],
+        "source_category": "Federal technical report",
+        "title": "Source of the Data and Accuracy of the Estimates for the Household Pulse Survey, Phase 4.2 Cycle 09",
+        "uri": "https://www2.census.gov/programs-surveys/demo/technical-documentation/hhp/Phase4-2_Source_and_Accuracy_Cycle09.pdf#page=2"
+      },
+      {
+        "authority_score": 1.0,
+        "relevance_score": 0.4,
+        "selection_reasons": [
+          "matched 1 project terms",
+          "preferred source domain"
+        ],
+        "source_category": "government",
+        "title": "2024 Cartographic Boundary Files",
+        "uri": "https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html"
+      },
+      {
+        "authority_score": 1.0,
+        "relevance_score": 0.4,
+        "selection_reasons": [
+          "matched 1 project terms",
+          "preferred source domain"
+        ],
+        "source_category": "Federal documentation index",
+        "title": "2024 Household Pulse Survey Source and Accuracy Statements",
+        "uri": "https://www.census.gov/programs-surveys/household-pulse-survey/technical-documentation/source-accuracy/2024.html"
+      }
+    ],
+    "search_probes": [
+      {
+        "candidate_count": 3,
+        "duplicate_uris": [],
+        "new_candidate_uris": [
+          "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_20m.zip",
+          "https://www2.census.gov/geo/tiger/GENZ2024/kml/cb_2024_us_state_20m.zip",
+          "https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html"
+        ],
+        "outcome": "relevant_candidates",
+        "query": "site:census.gov 2024 state cartographic boundary files Census 1:20,000,000 state boundaries download",
+        "query_origin": "standard",
+        "relevant_candidate_uris": [
+          "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_20m.zip",
+          "https://www2.census.gov/geo/tiger/GENZ2024/kml/cb_2024_us_state_20m.zip",
+          "https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html"
+        ]
+      },
+      {
+        "candidate_count": 4,
+        "duplicate_uris": [],
+        "new_candidate_uris": [
+          "https://www2.census.gov/programs-surveys/demo/technical-documentation/hhp/Phase4-2_Source_and_Accuracy_Cycle09.pdf#page=2",
+          "https://www.census.gov/data/tables/2024/demo/hhp/cycle09.html",
+          "https://www.census.gov/programs-surveys/household-pulse-survey/technical-documentation/source-accuracy/2024.html",
+          "https://www.census.gov/data/tables/time-series/demo/hhp/2024.html"
+        ],
+        "outcome": "relevant_candidates",
+        "query": "site:census.gov 2024 Household Pulse Survey Census Cycle 09 reporting geography state estimates technical documentation August September",
+        "query_origin": "standard",
+        "relevant_candidate_uris": [
+          "https://www2.census.gov/programs-surveys/demo/technical-documentation/hhp/Phase4-2_Source_and_Accuracy_Cycle09.pdf#page=2",
+          "https://www.census.gov/data/tables/2024/demo/hhp/cycle09.html",
+          "https://www.census.gov/programs-surveys/household-pulse-survey/technical-documentation/source-accuracy/2024.html",
+          "https://www.census.gov/data/tables/time-series/demo/hhp/2024.html"
+        ]
+      }
+    ],
+    "selected": [
+      {
+        "authority_score": 1.0,
+        "relevance_score": 0.8,
+        "selection_reasons": [
+          "matched 3 project terms",
+          "preferred source domain"
+        ],
+        "source_category": "Federal data release",
+        "title": "Phase 4.2 Cycle 09 Household Pulse Survey: August 20 \u2013 September 16",
+        "uri": "https://www.census.gov/data/tables/2024/demo/hhp/cycle09.html"
+      }
+    ],
+    "terminology_suggestions": []
+  },
+  "experiment": "2024 United States state reporting geography and boundary reference discovery",
+  "limits": {
+    "discovery_search_requests": 2,
+    "max_bytes": 64000,
+    "max_requests": 3,
+    "max_results": 8,
+    "retrieval_requests": 0
+  },
+  "model_requested": "gpt-6.2-sol",
+  "outcome": "candidates_returned",
+  "provider_events": [
+    {
+      "cache_hit": false,
+      "content_hash": null,
+      "error": null,
+      "mode": "live",
+      "occurred_at": "2026-12-05T05:34:06.467327Z",
+      "operation": "search",
+      "provider": "codex-web",
+      "provider_metadata": {
+        "backend_version": "codex-cli 0.173.0",
+        "event_type_counts": {
+          "item.completed": 5,
+          "item.started": 3,
+          "thread.started": 1,
+          "turn.completed": 1,
+          "turn.started": 1
+        },
+        "item_type_counts": {
+          "agent_message": 2,
+          "web_search": 6
+        },
+        "model": "gpt-6.2-sol",
+        "runtime_errors": [],
+        "snapshot_fidelity": "search_metadata_only",
+        "stderr": {
+          "character_count": 548,
+          "content_redacted": true,
+          "sha256": "b9a8a75db1ff04971aa84533953e1894410e1c1ee28bb4c3fe96f7fb216cfe32"
+        },
+        "usage": {
+          "cache_write_input_tokens": 0,
+          "cached_input_tokens": 53376,
+          "input_tokens": 75410,
+          "output_tokens": 685,
+          "reasoning_output_tokens": 0
+        },
+        "web_search_events": [
+          {
+            "action": {
+              "queries": [
+                "site:census.gov 2024 state cartographic boundary files Census 1:20,000,000 state boundaries download",
+                "site:www2.census.gov cb_2024_us_state_20m carto"
+              ],
+              "type": "search"
+            },
+            "query": "site:census.gov 2024 state cartographic boundary files Census 1:20,000,000 state boundaries download ...",
+            "type": "web_search"
+          },
+          {
+            "action": {
+              "pattern": "### States",
+              "type": "find_in_page"
+            },
+            "query": "'### States'",
+            "type": "web_search"
+          },
+          {
+            "action": {
+              "type": "other"
+            },
+            "query": "",
+            "type": "web_search"
+          }
+        ]
+      },
+      "provider_status": "live_success",
+      "request_id": "discovery-search-1",
+      "request_parameters": {
+        "limit": 5,
+        "query": "site:census.gov 2024 state cartographic boundary files Census 1:20,000,000 state boundaries download"
+      },
+      "result_count": 3
+    },
+    {
+      "cache_hit": false,
+      "content_hash": null,
+      "error": null,
+      "mode": "live",
+      "occurred_at": "2026-12-05T05:34:25.335019Z",
+      "operation": "search",
+      "provider": "codex-web",
+      "provider_metadata": {
+        "backend_version": "codex-cli 0.173.0",
+        "event_type_counts": {
+          "item.completed": 3,
+          "item.started": 1,
+          "thread.started": 1,
+          "turn.completed": 1,
+          "turn.started": 1
+        },
+        "item_type_counts": {
+          "agent_message": 2,
+          "web_search": 2
+        },
+        "model": "gpt-6.2-sol",
+        "runtime_errors": [],
+        "snapshot_fidelity": "search_metadata_only",
+        "stderr": {
+          "character_count": 268,
+          "content_redacted": true,
+          "sha256": "79f53fcfd0b7f5f90a0a25072018eb88e38ae037992915a8d638da68b41a88ed"
+        },
+        "usage": {
+          "cache_write_input_tokens": 0,
+          "cached_input_tokens": 13696,
+          "input_tokens": 31201,
+          "output_tokens": 684,
+          "reasoning_output_tokens": 0
+        },
+        "web_search_events": [
+          {
+            "action": {
+              "queries": [
+                "site:census.gov 2024 Household Pulse Survey Census Cycle 09 reporting geography state estimates technical documentation August September",
+                "site:census.gov Household Pulse Survey Cycle 09 August September 2024 data tables technical documentation geography"
+              ],
+              "type": "search"
+            },
+            "query": "site:census.gov 2024 Household Pulse Survey Census Cycle 09 reporting geography state estimates technical documentation August September ...",
+            "type": "web_search"
+          }
+        ]
+      },
+      "provider_status": "live_success",
+      "request_id": "discovery-search-2",
+      "request_parameters": {
+        "limit": 5,
+        "query": "site:census.gov 2024 Household Pulse Survey Census Cycle 09 reporting geography state estimates technical documentation August September"
+      },
+      "result_count": 4
+    }
+  ],
+  "resource_roles": {
+    "curated_layer": {
+      "acquisition": "separate local preparation",
+      "path": "benchmarks/phase_vii/displacement/development/census-2024-states.geojson",
+      "used_in_probe": false
+    },
+    "discovery_selection": "HIKARI's ranked candidate under the declared objective.",
+    "provider_candidates": "Live model-mediated search metadata filtered by the configured publisher allowlist."
+  },
+  "route": "HIKARI ScientificDiscoveryService with CodexWebSearchProvider",
+  "usage": {
+    "logged_native_web_actions": 4,
+    "provider_requests": 2,
+    "results": 7,
+    "retrieved_bytes": 0,
+    "wall_seconds": 41.69
+  }
+}

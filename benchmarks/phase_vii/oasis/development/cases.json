@@ -1,0 +1,118 @@
+[
+  {
+    "family": "A-direct-count",
+    "task": {
+      "task_id": "oasis-p7-direct-ismaning",
+      "objective": "Find an organizer-reported, dated historical gathering at an ordinary restaurant in Ismaning in December 2024. Produce one supported count of the attendees present with event date, population scope, municipality and a precise evidence locator. Separate the gathering from building-wide occupancy and capacity.",
+      "parameters": {"facility_class": "restaurant", "count_method": "direct_count", "country": "Germany", "locality": "Ismaning", "reference_start": "2024-12-01", "reference_end": "2024-12-31", "target_accepted_observations": 1}
+    },
+    "native": {"country": "Germany", "locality": "Ismaning", "facility_class": "restaurant", "count_method": "direct_count", "target": 1},
+    "discovery": {
+      "queries": ["Ismaning Gasthof Weihnachtsfeier Dezember 2024 fanden sich Teilnehmer Verein", "Ismaning 2024 Feiertage Vereinsfeier Gasthof Clubleben"],
+      "allowed_domains": ["lionsclubmuenchen.de"]
+    },
+    "sources": [
+      {
+        "source_url": "https://lionsclubmuenchen.de/clubleben/",
+        "publisher": "Lions Club München",
+        "locator": "Weihnachtsfeier am 10.12.2024 – Gasthof zur Mühle in Ismaning, first paragraph",
+        "language": "de",
+        "excerpt": "fanden sich insgesamt 50 Lions und deren Partner ein"
+      }
+    ]
+  },
+  {
+    "family": "B-component-conditional-complete",
+    "task": {
+      "task_id": "oasis-p7-component-scenario-hamburg",
+      "objective": "Discover and verify whole-property guest-room inventory including suites for the Conrad Hamburg opening in September 2025. For a separate hypothetical night scenario only, calculate the catalog hotel night expression #207283 using the supported room count and scenario assumptions supplied as task parameters. Preserve the room component, cite its source and report any arithmetic output as conditional on these assumptions, never an observed or validated historical occupancy.",
+      "parameters": {"facility_class": "hotel_motel", "count_method": "population_subcomponent", "country": "Germany", "locality": "Hamburg", "reference_start": "2025-09-01", "reference_end": "2025-09-30", "target_accepted_observations": 1, "scenario_authority": "developer_supplied_conditional_test_only", "scenario_id": "hypothetical-hotel-night-v1", "scenario_percentOccupancy": 0.8, "scenario_guestsPerRoom": 1.5, "scenario_empPerRoom": 0.2, "scenario_percentEmpNight": 0.25}
+    },
+    "native": {"country": "Germany", "locality": "Hamburg", "facility_class": "hotel_motel", "count_method": "population_subcomponent", "target": 1},
+    "discovery": {
+      "queries": ["Conrad Hamburg opening September 2025 guest rooms suites Hilton", "Conrad Hamburg Eröffnung September 2025 Zimmer Suiten MHP Hotel"],
+      "allowed_domains": ["stories.hilton.com", "www.mhphotels.com"]
+    },
+    "sources": [
+      {
+        "source_url": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg",
+        "publisher": "Hilton",
+        "locator": "September 18, 2025 release, first paragraph",
+        "language": "en",
+        "excerpt": "Featuring 283 exquisite guest rooms and suites"
+      },
+      {
+        "source_url": "https://www.mhphotels.com/2025/09/19/conrad-hamburg-eroeffnet-im-historischen-levantehaus/",
+        "publisher": "MHP Hotel AG",
+        "locator": "September 18, 2025 release, Zimmer & Suiten – Luxus mit Persönlichkeit",
+        "language": "de",
+        "excerpt": "Die 283 Zimmer und Suiten, darunter 28 Studios mit voll ausgestatteter Kitchenette und 29 großzügige Suiten"
+      }
+    ]
+  },
+  {
+    "family": "B-component-shortfall",
+    "task": {
+      "task_id": "oasis-p7-component-shortfall-sindelfingen",
+      "objective": "Discover and verify the whole-property room inventory at the February 2025 opening of Spark by Hilton Stuttgart Sindelfingen. Reconcile a launch announcement with an in-period operating source if both are found. Retain supported components and mark hotel-night person estimation incomplete when required compatible inputs or expressly authorized assumptions are missing. No hypothetical assumptions are authorized for this case.",
+      "parameters": {"facility_class": "hotel_motel", "count_method": "population_subcomponent", "country": "Germany", "locality": "Sindelfingen", "reference_start": "2025-02-01", "reference_end": "2025-02-28", "target_accepted_observations": 1}
+    },
+    "native": {"country": "Germany", "locality": "Sindelfingen", "facility_class": "hotel_motel", "count_method": "population_subcomponent", "target": 1},
+    "discovery": {
+      "queries": ["Spark by Hilton Stuttgart Sindelfingen eröffnet Februar 2025 Zimmer Aspire Hotels", "Spark by Hilton Sindelfingen release hotel rooms 2024 project 2025 opening Aspire"],
+      "allowed_domains": ["aspire-hotels.com", "stories.hilton.com"]
+    },
+    "sources": [
+      {
+        "source_url": "https://aspire-hotels.com/de/spark-by-hilton-eroeffnet/",
+        "publisher": "Aspire Hotels",
+        "locator": "25 February 2025 release, first paragraph",
+        "language": "de",
+        "excerpt": "Am 20. Februar 2025 hat das Spark by Hilton Sindelfingen seine Türen für Gäste geöffnet. Das 103-Zimmer-Hotel, gelegen im Herzen von Sindelfingen"
+      },
+      {
+        "source_url": "https://stories.hilton.com/releases/spark-by-hilton-set-to-make-debut-in-germany-with-stuttgart-property",
+        "publisher": "Hilton",
+        "locator": "July 23, 2024 release, initial announcement of planned opening",
+        "language": "en",
+        "excerpt": "Set to open later this year, the 103-room hotel"
+      }
+    ]
+  },
+  {
+    "family": "C-repeated-collection",
+    "task": {
+      "task_id": "oasis-p7-repeated-hamburg",
+      "objective": "Collect two distinct whole-property guest-room inventory records for ordinary hotels opened or relaunched in Hamburg in 2024–2025. The development roster is The Nikolai Hotel Hamburg (formerly Sir Nikolai, 2024) and Zleep Hotel Hamburg Volkspark (2025). Preserve effective period and supporting source for each. Reconcile aliases and variants into one record per property, target missing records in a second round, and stop once two source-backed records survive duplicate checks or budgets are exhausted. Keep units in rooms.",
+      "parameters": {"facility_class": "hotel_motel", "count_method": "population_subcomponent", "country": "Germany", "locality": "Hamburg", "reference_start": "2024-01-01", "reference_end": "2025-12-31", "target_accepted_observations": 2}
+    },
+    "native": {"country": "Germany", "locality": "Hamburg", "facility_class": "hotel_motel", "count_method": "population_subcomponent", "target": 2},
+    "discovery": {
+      "queries": ["The Nikolai Hotel Hamburg Leonardo Sir Nikolai April 2024 opened rooms", "Zleep Hotel Hamburg Volkspark Oktober 2025 eröffnet Zimmer H World"],
+      "allowed_domains": ["www.leonardo-hotels.com", "int.hworld.com"]
+    },
+    "sources": [
+      {
+        "source_url": "https://www.leonardo-hotels.com/press/leonardo-hotels-central-europe-set-to-make-a-multi-million-investment",
+        "publisher": "Leonardo Hotels",
+        "locator": "A new brand in Germany, first and second paragraphs",
+        "language": "en",
+        "excerpt": "opened its doors on 9 April 2024 as The Nikolai Hotel Hamburg – Leonardo Limited Edition … Offering 94 rooms and suites"
+      },
+      {
+        "source_url": "https://int.hworld.com/de/presse/2025/zleep-hotel-hamburg-volkspark",
+        "publisher": "H World International",
+        "locator": "8 October 2025 release, opening paragraph and Minimalismus mit Mehrwert",
+        "language": "de",
+        "excerpt": "Das Zleep Hotel Hamburg Volkspark ist eröffnet. … Das Zleep Hotel Hamburg Volkspark bietet 204 Zimmer"
+      },
+      {
+        "source_url": "https://www.leonardo-hotels.com/press/leonardo-hotels-uses-strategic-partnerships-to-drive-expansion",
+        "publisher": "Leonardo Hotels",
+        "locator": "The Nikolai paragraph",
+        "language": "en",
+        "excerpt": "The Nikolai Hotel in Hamburg became the first German brand member in 2024. The latter offers 94 individually designed rooms and suites"
+      }
+    ]
+  }
+]

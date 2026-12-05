@@ -1,0 +1,638 @@
+{
+  "contract_version": "1.0.0",
+  "package_version": "0.1.0",
+  "project_id": "oasis-occupancy-phase-vii-001b",
+  "name": "Historical civilian restaurant and lodging evidence",
+  "objective": "Collect and deduplicate source-backed people_present observations and room_count_component observations in the configured historical municipal scope. Preserve observation time, locality, source provenance, qualifiers, and unresolved evidence. Measure completion against the configured target for independently accepted observations.",
+  "required_capabilities": [
+    "evidence_extraction",
+    "information_discovery",
+    "information_acquisition",
+    "document_parsing",
+    "entity_resolution",
+    "scientific_validation",
+    "coverage_assessment"
+  ],
+  "ontology": {
+    "entity_types": [
+      "restaurant",
+      "hotel_motel"
+    ],
+    "attributes": [
+      {
+        "name": "measurement_kind",
+        "description": "Type such as people_present, room_count_component or conditional_night_estimate.",
+        "json_type": "string"
+      },
+      {
+        "name": "measure_value",
+        "description": "Numeric value from the historical draft where an integer is available.",
+        "json_type": "integer"
+      },
+      {
+        "name": "measure_unit",
+        "description": "Dimension of the observation, typically persons or rooms.",
+        "json_type": "string"
+      },
+      {
+        "name": "population_scope",
+        "description": "Reported population where the product counts people.",
+        "json_type": "string"
+      },
+      {
+        "name": "count_relationship",
+        "description": "Single reported total or sum of evidenced disjoint groups.",
+        "json_type": "string"
+      },
+      {
+        "name": "reference_period",
+        "description": "Source-supported date, interval or effective date for the measure.",
+        "json_type": "string"
+      },
+      {
+        "name": "locality",
+        "description": "Source-supported municipality and country.",
+        "json_type": "string"
+      },
+      {
+        "name": "estimate_status",
+        "description": "A supported component, standalone direct draft, conditional scenario or an unresolved derivation.",
+        "json_type": "string"
+      },
+      {
+        "name": "conditional_expected_persons",
+        "description": "Unrounded model expectation under an explicitly named hypothetical scenario, only when all arguments and their authority are available.",
+        "json_type": "number"
+      }
+    ]
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "measurement_kind": {
+        "type": "string",
+        "description": "Type such as people_present, room_count_component or conditional_night_estimate."
+      },
+      "measure_value": {
+        "type": "integer",
+        "description": "Numeric value from the historical draft where an integer is available."
+      },
+      "measure_unit": {
+        "type": "string",
+        "description": "Dimension of the observation, typically persons or rooms."
+      },
+      "population_scope": {
+        "type": "string",
+        "description": "Reported population where the product counts people."
+      },
+      "count_relationship": {
+        "type": "string",
+        "description": "Single reported total or sum of evidenced disjoint groups."
+      },
+      "reference_period": {
+        "type": "string",
+        "description": "Source-supported date, interval or effective date for the measure."
+      },
+      "locality": {
+        "type": "string",
+        "description": "Source-supported municipality and country."
+      },
+      "estimate_status": {
+        "type": "string",
+        "description": "A supported component, standalone direct draft, conditional scenario or an unresolved derivation."
+      },
+      "conditional_expected_persons": {
+        "type": "number",
+        "description": "Unrounded model expectation under an explicitly named hypothetical scenario, only when all arguments and their authority are available."
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "knowledge_rules": [
+    {
+      "rule_id": "knowledge-task-scope-the-two-observed-case-bin-25bb7ea839",
+      "category": "category-task-scope-0dd0b0b36e",
+      "statement": "The two observed case bindings are restaurant with direct_count and hotel_motel with population_subcomponent. Both historical runs specify Germany and a target of 10. The scientific brief binds only facility_class and count_method as caller parameters and places country, municipality, period, and target in the objective and discovery configuration.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-direct-measurement-the-masked-restau-b5ca890d0a",
+      "category": "category-direct-measurement-7d70ba626d",
+      "statement": "The masked restaurant output contains six people_present rows in persons and shows single_count and additive_subgroups. The Grafhorst contrast illustrates that an organizer report of more than 100 attendees supports a strict lower bound for that event population. Simultaneous presence, a point value, and any count of staff require separate evidence.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-001"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-room-inventory-the-masked-lodging-ou-ce9368396d",
+      "category": "category-room-inventory-5948e7e6cd",
+      "statement": "The masked lodging output contains eight room_count_component rows in rooms with blank people-specific fields. The exploratory examples illustrate a dated whole-property count at opening and a planned mixed inventory with separately reported components. The planned guestroom component can be retained with its original scope for review.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-evidence-and-review-use-authorized-p-15f343bcda",
+      "category": "category-evidence-and-review-3c71cd8756",
+      "statement": "Use authorized public evidence and retain a source locator and passages linking facility identity, municipality, measure, scope, and effective period. Keep competing claims and incomplete evidence available for follow-up. The masked outputs and exploratory supervision inform interpretation. Independent scientific review determines acceptance.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-collection-completion-track-the-dedu-7f2dfc9bfd",
+      "category": "category-collection-completion-2f047e00c5",
+      "statement": "Track the deduplicated number of independently accepted, evidence-linked observations of the reported measure in each configured case. Resolve facility variants and distinguish separate events or inventory periods when evidence supports them. Count each eligible observation once and track which facilities are represented. Stop at the configured accepted-observation target, budget, or no-progress condition. Report the achieved count and retained gaps when a stopping limit is reached before the target. The historical row counts of six and eight do not establish accepted counts or completion.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "knowledge-deferred-derivation-catalog-formula-3fee63bda1",
+      "category": "category-deferred-derivation-a29ac56a78",
+      "statement": "Catalog formula 207283 specifies a conditional hotel-night expectation using whole-property room inventory and four analyst or default arguments. The written 1.5 guests-per-room default carries a request-from-analyst policy for missing values. Any separate scenario check requires explicit input authority and argument-level provenance. The observation draft retains the supported room component regardless of whether those scenario inputs are available.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "research-policy-f6f527a4ac6dc471b7ec",
+      "category": "research-policy",
+      "statement": "Use the first evidence alternative for the restaurant case and the second for lodging. Link the literal numeric wording, including bounds and approximations, to passages establishing identity, dimension, locality, period, and applicable population or inventory scope. Search templates are tentative. Use the configured case terminology, municipality and historical period in the initial probes, then target missing date, identity, population, or whole-property scope using known names and relevant source terminology. Try organizer reports and local reporting for restaurant events, and operator publications or dated opening releases for lodging. Record attempts, retain partials, and apply configured search limits. Use already readable authorized evidence and preserve unresolved claims when evidence remains insufficient.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "induced-2ca5c6dcb827db10d2c0",
+      "category": "scientific-method",
+      "statement": "A complete observation has a nonnegative integer count or a qualified integer endpoint whose source meaning is preserved. Historical sample extrema supply no ceiling.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "induced-518af2c2d5944bfaec4e",
+      "category": "scientific-method",
+      "statement": "Measurement labels permitted in this observation draft. The case-specific correspondence is given in the conditional requirements.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "induced-54f0beb3da806efccea3",
+      "category": "scientific-method",
+      "statement": "Exact unit labels for the draft. The case-specific pairing is persons for people_present and rooms for room_count_component.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    },
+    {
+      "rule_id": "induced-334d2755a7568b300019",
+      "category": "scientific-method",
+      "statement": "Use one of the demonstrated relationship labels when the restaurant evidence supports it. Lodging room observations leave the field blank.",
+      "status": "tentatively_inferred",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "supersedes_rule_id": null,
+      "notes": [
+        "Requires human confirmation before authoritative scientific use."
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "agent_id": "learned-evidence-extractor",
+      "purpose": "Collect and deduplicate source-backed people_present observations and room_count_component observations in the configured historical municipal scope. Preserve observation time, locality, source provenance, qualifiers, and unresolved evidence. Measure completion against the configured target for independently accepted observations.",
+      "instructions": "Apply only explicit and demonstration-supported package knowledge. Use supplied evidence, retain source support, abstain on unresolved policy, and return draft observations requiring human review.",
+      "capabilities": [
+        "evidence_extraction",
+        "information_discovery",
+        "information_acquisition",
+        "document_parsing",
+        "entity_resolution",
+        "scientific_validation",
+        "coverage_assessment"
+      ],
+      "allowed_tools": [],
+      "completion_criteria": [
+        "Return schema-valid draft output.",
+        "Do not represent unsupported inference as supported observation."
+      ],
+      "delegation_allowed": false,
+      "budget": {
+        "max_reasoning_calls": 1,
+        "max_tool_calls": 0,
+        "max_retries": 0,
+        "timeout_seconds": 120.0
+      }
+    }
+  ],
+  "workflow": {
+    "mode": "controlled-supplied-evidence",
+    "steps": [
+      "bind_task_variables",
+      "evidence_extraction",
+      "human_review"
+    ],
+    "output_state": "requires_review"
+  },
+  "unresolved": [
+    {
+      "issue_id": "unresolved-how-should-bounds-and-approximations-f7f2698b4c",
+      "question": "How should bounds and approximations be represented and credited toward the target when measure_value is an integer?",
+      "competing_hypotheses": [
+        "Retain the integer endpoint with a reviewable qualifier and count it toward completion once independently accepted.",
+        "Retain the qualified claim as evidence pending review and reserve completion credit for accepted point counts."
+      ],
+      "requested_evidence": "An independently reviewed qualified restaurant example with its source passage, approved output encoding, and decision on target credit. The exploratory example is linked to demo-study-001."
+    },
+    {
+      "issue_id": "unresolved-what-evidence-and-review-are-require-462662d6ee",
+      "question": "What evidence and review are required for an additive_subgroups observation when a source supplies subgroup figures without a combined total?",
+      "competing_hypotheses": [
+        "Accept a source-reported combined count when its population and time scope are clear.",
+        "Authorize an explicit calculation from separately evidenced compatible and disjoint groups, with operand provenance."
+      ],
+      "requested_evidence": "Original passages or a scientist-reviewed example showing the operands, common facility and period, population scope, and evidence of disjointness. The two masked additive rows in demo-study-001 lack those details."
+    },
+    {
+      "issue_id": "unresolved-what-operational-threshold-should-en-151aba1b4d",
+      "question": "What operational threshold should end follow-up for lack of progress?",
+      "competing_hypotheses": [
+        "Use the configured search budget and stop after a scientist-approved number of rounds with no new eligible observation or resolved evidence gap.",
+        "Use the configured search budget as the stopping limit until a no-progress threshold is approved."
+      ],
+      "requested_evidence": "The discovery configuration or scientist-approved definition of a round and its no-progress threshold. The historical inputs in demo-study-001 and demo-study-002 specify the accepted-observation target."
+    },
+    {
+      "issue_id": "unresolved-what-evidence-and-provenance-would-a-c35f130be7",
+      "question": "What evidence and provenance would authorize a separate catalog scenario check?",
+      "competing_hypotheses": [
+        "Run a separate hypothetical scenario check once inputs and their authority can be recorded.",
+        "Retain room inventory as the supported component and leave the derivation unresolved while scenario authority or input provenance is missing."
+      ],
+      "requested_evidence": "A scientist-approved scenario specifying all four analyst or default arguments, their values and units, any approved default application, a compatible room inventory, and a reviewable provenance record. The historical lodging example in demo-study-002 demonstrates only the room component."
+    }
+  ],
+  "demonstration_ids": [
+    "demo-study-001",
+    "demo-study-002"
+  ],
+  "project_invariants": [
+    "knowledge-task-scope-the-two-observed-case-bin-25bb7ea839",
+    "knowledge-direct-measurement-the-masked-restau-b5ca890d0a",
+    "knowledge-room-inventory-the-masked-lodging-ou-ce9368396d",
+    "knowledge-evidence-and-review-use-authorized-p-15f343bcda",
+    "knowledge-collection-completion-track-the-dedu-7f2dfc9bfd",
+    "knowledge-deferred-derivation-catalog-formula-3fee63bda1"
+  ],
+  "task_variables": [
+    {
+      "variable_id": "variable-facility-class-ecf229f679",
+      "input_path": "facility_class",
+      "description": "Required caller-supplied facility class. Demonstrated values are restaurant and hotel_motel in the corresponding case combinations.",
+      "data_type": "string",
+      "observed_values": [
+        "restaurant",
+        "hotel_motel"
+      ],
+      "required": true
+    },
+    {
+      "variable_id": "variable-count-method-9b0cf48cac",
+      "input_path": "count_method",
+      "description": "Required caller-supplied method label. The demonstrated values are direct_count for restaurant and population_subcomponent for hotel_motel.",
+      "data_type": "string",
+      "observed_values": [
+        "direct_count",
+        "population_subcomponent"
+      ],
+      "required": true
+    }
+  ],
+  "conditional_requirements": [
+    {
+      "requirement_id": "conditional-collect-source-backed-people-present-c5450c476e",
+      "condition": {
+        "all": [
+          {
+            "input_path": "facility_class",
+            "operator": "equals",
+            "value": "restaurant"
+          },
+          {
+            "input_path": "count_method",
+            "operator": "equals",
+            "value": "direct_count"
+          }
+        ]
+      },
+      "requirement": "Collect source-backed people_present in persons for an identifiable ordinary restaurant and a dated snapshot or bounded event. Require evidence for the reported population and preserve the time basis and any numeric qualifier. Capacity, bookings, invitations, plans, and traffic across dates are ineligible. A combined count requires evidence that the groups are disjoint and share a compatible facility, period, and observation scope. Preserve independently supported subgroup evidence when the combined claim is unresolved.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-001"
+      ],
+      "executable_rule_id": null
+    },
+    {
+      "requirement_id": "conditional-collect-source-backed-room-count-com-5d91d25b02",
+      "condition": {
+        "all": [
+          {
+            "input_path": "facility_class",
+            "operator": "equals",
+            "value": "hotel_motel"
+          },
+          {
+            "input_path": "count_method",
+            "operator": "equals",
+            "value": "population_subcomponent"
+          }
+        ]
+      },
+      "requirement": "Collect source-backed room_count_component in rooms for the dated whole-property guest-room inventory including suites at one eligible hotel or motel. Preserve whole-property scope and the inventory time basis. Beds, meeting rooms, availability, separately classified apartments, partial-property counts, and planned inventory cannot establish the eligible inventory. Retain documented partial components for review and leave population_scope, count_relationship, and conditional_expected_persons unpopulated.",
+      "status": "supported_by_demonstrations",
+      "supporting_demonstration_ids": [
+        "demo-study-002"
+      ],
+      "executable_rule_id": null
+    }
+  ],
+  "knowledge_ledger_refs": [
+    "knowledge-task-scope-the-two-observed-case-bin-25bb7ea839",
+    "knowledge-direct-measurement-the-masked-restau-b5ca890d0a",
+    "knowledge-room-inventory-the-masked-lodging-ou-ce9368396d",
+    "knowledge-evidence-and-review-use-authorized-p-15f343bcda",
+    "knowledge-collection-completion-track-the-dedu-7f2dfc9bfd",
+    "knowledge-deferred-derivation-catalog-formula-3fee63bda1",
+    "research-policy-f6f527a4ac6dc471b7ec",
+    "induced-2ca5c6dcb827db10d2c0",
+    "induced-518af2c2d5944bfaec4e",
+    "induced-54f0beb3da806efccea3",
+    "induced-334d2755a7568b300019"
+  ],
+  "capability_gaps": [],
+  "declarative_rules": [],
+  "induced_scientific_rules": [
+    {
+      "rule_id": "measure-value-type",
+      "assertion_id": "induced-2ca5c6dcb827db10d2c0",
+      "consumer": "validation_constraint",
+      "description": "A complete observation has a nonnegative integer count or a qualified integer endpoint whose source meaning is preserved. Historical sample extrema supply no ceiling.",
+      "origin": "model_generated_hypothesis",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "alternative_interpretations": [],
+      "confirmed_by": null,
+      "confirmation_rationale": null
+    },
+    {
+      "rule_id": "observation-kinds",
+      "assertion_id": "induced-518af2c2d5944bfaec4e",
+      "consumer": "validation_constraint",
+      "description": "Measurement labels permitted in this observation draft. The case-specific correspondence is given in the conditional requirements.",
+      "origin": "model_generated_hypothesis",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "alternative_interpretations": [],
+      "confirmed_by": null,
+      "confirmation_rationale": null
+    },
+    {
+      "rule_id": "observation-units",
+      "assertion_id": "induced-54f0beb3da806efccea3",
+      "consumer": "validation_constraint",
+      "description": "Exact unit labels for the draft. The case-specific pairing is persons for people_present and rooms for room_count_component.",
+      "origin": "model_generated_hypothesis",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "alternative_interpretations": [],
+      "confirmed_by": null,
+      "confirmation_rationale": null
+    },
+    {
+      "rule_id": "direct-count-relationships",
+      "assertion_id": "induced-334d2755a7568b300019",
+      "consumer": "validation_constraint",
+      "description": "Use one of the demonstrated relationship labels when the restaurant evidence supports it. Lodging room observations leave the field blank.",
+      "origin": "evidence_output_induction",
+      "supporting_demonstration_ids": [
+        "demo-study-001",
+        "demo-study-002"
+      ],
+      "alternative_interpretations": [],
+      "confirmed_by": null,
+      "confirmation_rationale": null
+    }
+  ],
+  "validation_policy": {
+    "policy_id": "learned-source-validation",
+    "version": "0.1.0",
+    "require_evidence": true,
+    "minimum_evidence_fragments": 1,
+    "minimum_independent_sources": 0,
+    "semantic_validation_required": true,
+    "constraints": [
+      {
+        "constraint_id": "measure-value-type",
+        "attribute_id": "measure_value",
+        "expected_type": "integer",
+        "required_unit": null,
+        "target_unit": null,
+        "minimum": 0.0,
+        "maximum": null,
+        "allowed_values": [],
+        "status": "tentative"
+      },
+      {
+        "constraint_id": "observation-kinds",
+        "attribute_id": "measurement_kind",
+        "expected_type": "string",
+        "required_unit": null,
+        "target_unit": null,
+        "minimum": null,
+        "maximum": null,
+        "allowed_values": [
+          "people_present",
+          "room_count_component"
+        ],
+        "status": "tentative"
+      },
+      {
+        "constraint_id": "observation-units",
+        "attribute_id": "measure_unit",
+        "expected_type": "string",
+        "required_unit": null,
+        "target_unit": null,
+        "minimum": null,
+        "maximum": null,
+        "allowed_values": [
+          "persons",
+          "rooms"
+        ],
+        "status": "tentative"
+      },
+      {
+        "constraint_id": "direct-count-relationships",
+        "attribute_id": "count_relationship",
+        "expected_type": "string",
+        "required_unit": null,
+        "target_unit": null,
+        "minimum": null,
+        "maximum": null,
+        "allowed_values": [
+          "single_count",
+          "additive_subgroups"
+        ],
+        "status": "tentative"
+      }
+    ],
+    "quote_requirements": [
+      {
+        "attribute_id": "measure_value",
+        "require_literal_value": true
+      },
+      {
+        "attribute_id": "measurement_kind",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "measure_unit",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "population_scope",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "count_relationship",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "reference_period",
+        "require_literal_value": false
+      },
+      {
+        "attribute_id": "locality",
+        "require_literal_value": false
+      }
+    ],
+    "applicability_requirements": []
+  },
+  "coverage_objective": {
+    "required_entities": [],
+    "required_attributes": [],
+    "minimum_evidence_fragments": 1,
+    "minimum_source_families_per_attribute": 1,
+    "required_geographic_units": [],
+    "required_temporal_periods": [],
+    "derivation_components": {},
+    "minimum_supported_observations": 0,
+    "spatial_policy": null,
+    "entity_evidence_alternatives": [
+      [
+        "measurement_kind",
+        "measure_value",
+        "measure_unit",
+        "population_scope",
+        "count_relationship",
+        "reference_period",
+        "locality"
+      ],
+      [
+        "measurement_kind",
+        "measure_value",
+        "measure_unit",
+        "reference_period",
+        "locality"
+      ]
+    ]
+  },
+  "entity_resolution_candidates": [],
+  "spatial_regions": [],
+  "language_policy": null,
+  "location_resolution_policy": null,
+  "search_probe_policy": {
+    "query_templates": [
+      "{terminology} {geography} {temporal} {attributes}",
+      "{geography} {temporal} {attributes} {terminology}",
+      "{terminology} {geography} {attributes}"
+    ]
+  },
+  "regional_discovery_policy": null,
+  "collection_policy": null,
+  "extensions": {
+    "adaptation_collection_id": "collection-a4a67dedbb949653fa1e",
+    "scientific_outputs_require_human_approval": true
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "corpus_digest": "8cbadc2c7618bad15f42bfeac5339c31074a52710832363160e54f6f29eb03ca",
+  "preparer": "Phase VII development investigator",
+  "scope": "Collect the published state-level estimates and corresponding sampling standard errors for natural-disaster displacement. Preserve the population definition, survey collection interval, recall period and publisher evidence. Link estimates to the named reporting states using compatible public geographic reference evidence. Preserve unresolved links and derive no allocation.",
+  "declaration": "Bounded public publisher table transcriptions for development. A separate authoritative state reference is frozen by file hash. Independent adjudication remains pending.",
+  "sources": [
+    {
+      "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+      "media_type": "text/plain",
+      "content_hash": "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e",
+      "input_metadata_hash": "9d036f9416e7d41ab33f00e09a6b50b6bae1f7ef36775098d3c0e520f9cf35ed"
+    },
+    {
+      "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_se_cycle09.xlsx",
+      "media_type": "text/plain",
+      "content_hash": "1385967e92946318a67ca07ebbcaa4ddb58c7a766e12b852e351b4f86036d660",
+      "input_metadata_hash": "0aef0b361b9bca814eb0b6de676e270a76e14405b1ffd08568cbc273d9605715"
+    },
+    {
+      "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_cycle09.xlsx",
+      "media_type": "text/plain",
+      "content_hash": "08cbd25fc5625fbfcdab4bd04348eac6808f5a4a3202cc2ba8e5e66b50c360c5",
+      "input_metadata_hash": "fd525b19ec2c1d2c67edc29b44c322f72ffb43096edca2b894b86f3baf5b964a"
+    },
+    {
+      "source_uri": "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/NaturalDisaster1_se_cycle09.xlsx",
+      "media_type": "text/plain",
+      "content_hash": "f843366d0e200334c17bf408923478a4cce51387e62cc11cb50b7e49bf82d2f6",
+      "input_metadata_hash": "4e03116555d02a77fc07c578e220641b7bfca135ee139261a7b905dff760cf1a"
+    }
+  ]
+}

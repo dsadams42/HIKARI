@@ -1,0 +1,24 @@
+{
+  "episodes": [
+    {
+      "source_folder": "restaurant",
+      "task_sha256": "656403fcd44c702fe43ac1a0cc36edd96080a9cd25163d5095454fd6e433d76e",
+      "product_sha256": "1a3da478a80ec79d6064d9ee9273305b6d83ca87180b15d6a1d54ea39224af42",
+      "scientific_groups": ["masked-germany-campaign"],
+      "supervision": [
+        {"path": "measurement.md", "kind": "constraint", "origin": "reconstructed"},
+        {"path": "contrast.md", "kind": "contrast", "origin": "observed", "authority": "evidence_linked_observation"}
+      ]
+    },
+    {
+      "source_folder": "hotel_motel",
+      "task_sha256": "df87744c8f67fb58f3d65521962c8b437ade5b2456a4374348fbbdd2051e99bf",
+      "product_sha256": "80c35126887e515c931242318ff6bcfe610ddfd8fd8cac1be3e8d2b0a21ec509",
+      "scientific_groups": ["masked-germany-campaign"],
+      "supervision": [
+        {"path": "measurement.md", "kind": "constraint", "origin": "reconstructed"},
+        {"path": "contrast.md", "kind": "contrast", "origin": "observed", "authority": "evidence_linked_observation"}
+      ]
+    }
+  ]
+}

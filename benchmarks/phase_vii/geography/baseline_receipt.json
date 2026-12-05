@@ -1,0 +1,348 @@
+{
+  "cross_source_correspondence": {
+    "coincident_scope": [
+      {
+        "basis": [
+          "same_declared_scope"
+        ],
+        "claim_id": "demographic",
+        "exact_declared_scope_match": true,
+        "kind": "independence_unestablished",
+        "related_claim_id": "reference"
+      }
+    ],
+    "explicit_documentary_relationship": [
+      {
+        "basis": [
+          "operator_declared_link",
+          "shared_origin_id"
+        ],
+        "claim_id": "reprint",
+        "exact_declared_scope_match": true,
+        "kind": "declared_repeat",
+        "related_claim_id": "reference"
+      }
+    ],
+    "geometry_to_measurement_membership": "unestablished",
+    "scope_conflict_refused": true
+  },
+  "explicit_identifier_linkage": {
+    "assembly": {
+      "complete_record_count": 1,
+      "duplicate_row_count": 0,
+      "emitted_record_count": 1,
+      "input_row_count": 1,
+      "partial_record_count": 0,
+      "policy": {
+        "accepted_only": false,
+        "entity_key": "correspondence_id",
+        "fields": {
+          "count": {
+            "attributes": [
+              "people"
+            ],
+            "constraints": {},
+            "required": true,
+            "unit": "people"
+          }
+        },
+        "group_keys": [
+          "grain"
+        ],
+        "include_partial": false
+      },
+      "records": [
+        {
+          "fields": {
+            "count": {
+              "observations": [
+                {
+                  "attribute_id": "people",
+                  "conflict_group": null,
+                  "entity_id": "report-a",
+                  "evidence": [
+                    {
+                      "artifact_id": "publisher-table",
+                      "fragment_id": "o-1"
+                    }
+                  ],
+                  "observation_id": "o-1",
+                  "review_status": "draft",
+                  "unit": "people",
+                  "validation_status": "supported_draft"
+                }
+              ],
+              "status": "resolved",
+              "unit": "people",
+              "value": 19
+            }
+          },
+          "key": {
+            "correspondence_id": "A",
+            "grain": "municipality",
+            "reference_date": "2025-01-01"
+          },
+          "record_id": "record-cf82f28ddd441db17d69c0617347cf4998a0f0d04568cc71edf3ad6803582f28",
+          "record_status": "complete"
+        }
+      ],
+      "review_required": true,
+      "schema_version": "1.0.0",
+      "source_sha256": "79a3aed006e9de25d0516438523903905524ffe46d475aa65fb1cdf8b33e9a67",
+      "unresolved_observations": []
+    },
+    "decision": {
+      "candidates": [
+        {
+          "entity_id": "A",
+          "reasons": [
+            "exact_identifier"
+          ],
+          "score": 1.0
+        }
+      ],
+      "chosen_entity_id": "A",
+      "conflicts": [],
+      "method": "exact_identifier",
+      "requires_human_review": false,
+      "status": "matched",
+      "supporting_evidence_fragment_ids": [
+        "ref-A"
+      ],
+      "uncertainty": {}
+    },
+    "direct_join_refusal": "Use a geometry-preserving operator for geographic datasets.",
+    "integration": {
+      "left_sha256": "a63b1fc56bda7fd0c4e7715a6cb29e665661295f234be04d4b98f16caccea15c",
+      "output_rows": 1,
+      "review_required": true,
+      "right_sha256": "313f67caa21f16ad816ca4dd5492a7eba00fbac6cce5f87c8645b30e342c447a",
+      "row_lineage": [
+        {
+          "left_row": 1,
+          "right_row": 1
+        }
+      ],
+      "unresolved": []
+    },
+    "manual_wkt_workaround": {
+      "count": 19,
+      "feature_id": "A",
+      "rows": 1,
+      "structural_report": {
+        "crs": "OGC:CRS84",
+        "feature_count": 1,
+        "feature_to_source_row": "one-based identity",
+        "null_geometry_source_rows": [],
+        "review_required": true,
+        "source_fields": [
+          "correspondence_id",
+          "wkt"
+        ],
+        "source_sha256": "c5a55e70003e2dcef22ed38568043803828ee724a789f28dae44bcbc0ce5b6be",
+        "verification_scope": "structural"
+      }
+    },
+    "structural_readback": {
+      "products": {
+        "dataset": {
+          "crs": "OGC:CRS84",
+          "duplicate_primary_keys": 0,
+          "error": null,
+          "fields": {
+            "correspondence_id": "string",
+            "count": "int64",
+            "feature_id": "string",
+            "field_lineage_json": "string",
+            "geometry": "binary",
+            "grain": "string",
+            "record_id": "string",
+            "record_status": "string",
+            "reference_date": "string"
+          },
+          "format": "geoparquet",
+          "geometry_column": "geometry",
+          "geoparquet_version": "1.1.0",
+          "null_primary_keys": 0,
+          "row_count": 1,
+          "sha256": "929ac78c61a85b4149533d48529bd967595a185ec5166719fa707e560d7fdae1",
+          "value_checks": 0
+        }
+      },
+      "relations": {},
+      "review_required": true,
+      "valid": true,
+      "verification_scope": "structural"
+    },
+    "validation": {
+      "different_scope": "rejected_technical",
+      "exact_scope": "supported_draft"
+    }
+  },
+  "fixture": "Synthetic controlled methods, no learned or independent assessment",
+  "geographic_hierarchy": {
+    "manual_prefilter": {
+      "candidates": [
+        {
+          "entity_id": "A",
+          "reasons": [
+            "exact_label"
+          ],
+          "score": 1.0
+        }
+      ],
+      "chosen_entity_id": "A",
+      "conflicts": [],
+      "method": "exact_label",
+      "requires_human_review": false,
+      "status": "matched",
+      "supporting_evidence_fragment_ids": [
+        "ref-A"
+      ],
+      "uncertainty": {}
+    },
+    "parent_supplied": {
+      "candidates": [
+        {
+          "entity_id": "A",
+          "reasons": [
+            "normalized_label"
+          ],
+          "score": 1.0
+        },
+        {
+          "entity_id": "B",
+          "reasons": [
+            "normalized_label"
+          ],
+          "score": 1.0
+        }
+      ],
+      "chosen_entity_id": null,
+      "conflicts": [],
+      "method": "normalized_label",
+      "requires_human_review": true,
+      "status": "ambiguous",
+      "supporting_evidence_fragment_ids": [
+        "ref-A",
+        "ref-B"
+      ],
+      "uncertainty": {}
+    },
+    "wrong_identifier_falls_back_to_name": {
+      "candidates": [
+        {
+          "entity_id": "A",
+          "reasons": [
+            "exact_label"
+          ],
+          "score": 1.0
+        }
+      ],
+      "chosen_entity_id": "A",
+      "conflicts": [],
+      "method": "exact_label",
+      "requires_human_review": false,
+      "status": "matched",
+      "supporting_evidence_fragment_ids": [
+        "ref-A"
+      ],
+      "uncertainty": {}
+    }
+  },
+  "geographic_names_without_geometry": {
+    "discovery_provider": "synthetic replay fixture",
+    "interpretation_backend": "fixed mock response",
+    "metadata": {
+      "crs": null,
+      "field_names": [
+        "municipality"
+      ],
+      "format": "csv",
+      "geometry_types": [],
+      "record_count": 1,
+      "sheet_name": null,
+      "source_sha256": "798e1905d04473df1f5034ada3d136d94bd004685951255d27fd720af51fafc7",
+      "source_size_bytes": 25
+    },
+    "query": [
+      "municipality boundaries Fictional Republic official report"
+    ],
+    "selected_uri": "https://reference.example/official-municipality-boundaries",
+    "semantic_assessment": {
+      "backend": "mock",
+      "documentation_sha256": "5dfcce13ca8cae31542b3be1a6a4329edc80e0ffad093c8d3b0a7cb6d53a3599",
+      "fields": [
+        {
+          "documentation_excerpt": "The municipality field contains place names. Use the register for the municipality boundaries.",
+          "field": "municipality",
+          "interpretation": "place name",
+          "status": "documented",
+          "unit": ""
+        }
+      ],
+      "limitations": [
+        "No geometry, date, or parent region in the reported table."
+      ],
+      "profile_sha256": "46294a815d5910dc173e9d32632ec4cb59a008529715b76b7902507c4239c6a4",
+      "resource_requests": [
+        "Municipality boundary register and geography vintage"
+      ],
+      "review_required": true,
+      "status": "proposed",
+      "unit_of_analysis": "municipality"
+    },
+    "source_sha256": "0e68faa5bc9e0269102d04b29e41eabacd7cb112ae2ab0785a62dffbd829c6d4"
+  },
+  "head": "880c0cdc9519b5db980a42bd8cc80d2fbc5c963b",
+  "spatial_containment": {
+    "analysis_crs": "EPSG:32613",
+    "candidate_pairs_examined": 2,
+    "left_issues": [],
+    "left_sha256": "33b49f282ec62b12a36a447fe673b1cdd09c69e9c88b496783daad29ff28d06d",
+    "limitations": [
+      "Measurements use the configured projection. Correspondence does not establish scientific identity or allocation."
+    ],
+    "matches": [
+      {
+        "left_feature": 1,
+        "relation": "interior",
+        "right_feature": 1
+      }
+    ],
+    "operation": "point_in_polygon",
+    "review_required": true,
+    "right_issues": [],
+    "right_sha256": "0e68faa5bc9e0269102d04b29e41eabacd7cb112ae2ab0785a62dffbd829c6d4",
+    "unmatched_left_features": [
+      2
+    ]
+  },
+  "unresolved_aggregate_scope": {
+    "aggregate_scope": "group",
+    "allocated_rows": 0,
+    "membership": "unknown",
+    "records": [
+      {
+        "entity_id": "reported-group",
+        "field_lineage_json": "{\"reported_people\":[{\"attribute_id\":\"people\",\"conflict_group\":null,\"entity_id\":\"reported-group\",\"evidence\":[{\"artifact_id\":\"publisher-table\",\"fragment_id\":\"o-2\"}],\"observation_id\":\"o-2\",\"review_status\":\"draft\",\"unit\":\"people\",\"validation_status\":\"supported_draft\"}],\"reported_sites\":[{\"attribute_id\":\"site_count\",\"conflict_group\":null,\"entity_id\":\"reported-group\",\"evidence\":[{\"artifact_id\":\"publisher-table\",\"fragment_id\":\"o-3\"}],\"observation_id\":\"o-3\",\"review_status\":\"draft\",\"unit\":null,\"validation_status\":\"supported_draft\"}]}",
+        "grain": "group",
+        "record_id": "record-7e722cdd3e5da3f687339d3fe9b7160a7e4c39cc6d15f4d738b2f55f958077a1",
+        "record_status": "complete",
+        "reference_date": "2025-01-19",
+        "reported_people": 17,
+        "reported_sites": 2
+      },
+      {
+        "entity_id": "reported-group",
+        "field_lineage_json": "{\"reported_people\":[{\"attribute_id\":\"people\",\"conflict_group\":null,\"entity_id\":\"reported-group\",\"evidence\":[{\"artifact_id\":\"publisher-table\",\"fragment_id\":\"o-4\"}],\"observation_id\":\"o-4\",\"review_status\":\"draft\",\"unit\":\"people\",\"validation_status\":\"supported_draft\"}]}",
+        "grain": "group",
+        "record_id": "record-071cd6b370521f42bcff58aa572f617c0824cc386d150f69a64f764119dc527d",
+        "record_status": "complete",
+        "reference_date": "2025-02-19",
+        "reported_people": 18,
+        "reported_sites": null
+      }
+    ]
+  }
+}

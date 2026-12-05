@@ -1,0 +1,341 @@
+{
+  "artifacts": {
+    "geography": {
+      "artifact_type": "geoparquet_dataset",
+      "review_status": "draft",
+      "sha256": "b4b043f4eb707167758db9b8f5d238007743e2ad6bb00c9b3d51f38d7d9845ca"
+    },
+    "readback": {
+      "artifact_type": "artifact_readback_report",
+      "review_status": "draft",
+      "sha256": "d4d2e3156d7ca926a523147f2ae84fc13b81611cd07419707725247eec16e4d1"
+    },
+    "relationships": {
+      "artifact_type": "parquet_table",
+      "review_status": "draft",
+      "sha256": "0ef4a79ab34aa7689bb0135d6a34aa68b5253feec6e14ae0e88e5fd858fd8b86"
+    },
+    "resolution": {
+      "artifact_type": "geographic_resolution_report",
+      "review_status": "draft",
+      "sha256": "cf9eccb5b10793b9184f7ec6e1025f0a4ffa000f3727323dd2bd5aff79eb22da"
+    }
+  },
+  "case": "Synthetic nitrate monitoring across two basins",
+  "reasoning_calls": 0,
+  "reference_ids": [
+    "W-WILLOW",
+    "E-WILLOW"
+  ],
+  "relationships": [
+    {
+      "geometry_status": "valid_crs84_polygon",
+      "grain_status": "compatible",
+      "measurement_attribution": "not_assessed",
+      "method": "normalized_name",
+      "observation_id": "reading-west",
+      "observation_row": 1,
+      "reason": null,
+      "reference_feature": 1,
+      "reference_id": "W-WILLOW",
+      "reference_vintage": "fictional-basin-register-2024",
+      "relationship": "reported_geographic_support",
+      "scope_status": "compatible",
+      "status": "matched",
+      "temporal_status": "compatible"
+    },
+    {
+      "geometry_status": "valid_crs84_polygon",
+      "grain_status": "compatible",
+      "measurement_attribution": "not_assessed",
+      "method": "exact_identifier",
+      "observation_id": "reading-east",
+      "observation_row": 2,
+      "reason": null,
+      "reference_feature": 2,
+      "reference_id": "E-WILLOW",
+      "reference_vintage": "fictional-basin-register-2024",
+      "relationship": "reported_geographic_support",
+      "scope_status": "compatible",
+      "status": "matched",
+      "temporal_status": "compatible"
+    },
+    {
+      "geometry_status": "valid_crs84_polygon",
+      "grain_status": "conflict",
+      "measurement_attribution": "not_assessed",
+      "method": "normalized_name",
+      "observation_id": "reading-group",
+      "observation_row": 3,
+      "reason": "grain_conflict",
+      "reference_feature": null,
+      "reference_id": null,
+      "reference_vintage": "fictional-basin-register-2024",
+      "relationship": null,
+      "scope_status": "compatible",
+      "status": "conflict",
+      "temporal_status": "compatible"
+    },
+    {
+      "geometry_status": "valid_crs84_polygon",
+      "grain_status": "compatible",
+      "measurement_attribution": "not_assessed",
+      "method": "normalized_name",
+      "observation_id": "reading-later",
+      "observation_row": 4,
+      "reason": "outside_reference_validity",
+      "reference_feature": null,
+      "reference_id": null,
+      "reference_vintage": "fictional-basin-register-2024",
+      "relationship": null,
+      "scope_status": "compatible",
+      "status": "unresolved",
+      "temporal_status": "conflict"
+    }
+  ],
+  "resolution": {
+    "crs": "OGC:CRS84",
+    "emitted_feature_count": 2,
+    "findings": [
+      {
+        "candidate_count": 2,
+        "candidates": [
+          {
+            "geometry_issue": null,
+            "geometry_status": "valid_crs84_polygon",
+            "reference_feature": 1,
+            "reference_id": "W-WILLOW",
+            "reported_reference_name": "Upper Willow",
+            "scope_status": "compatible"
+          },
+          {
+            "geometry_issue": null,
+            "geometry_status": "valid_crs84_polygon",
+            "reference_feature": 2,
+            "reference_id": "E-WILLOW",
+            "reported_reference_name": "Upper Willow",
+            "scope_status": "conflict"
+          }
+        ],
+        "geometry_status": "valid_crs84_polygon",
+        "grain_status": "compatible",
+        "measurement_attribution": "not_assessed",
+        "method": "normalized_name",
+        "observation_id": "reading-west",
+        "observation_row": 1,
+        "reason": null,
+        "reference_feature": 1,
+        "reference_id": "W-WILLOW",
+        "reference_vintage": "fictional-basin-register-2024",
+        "relationship": "reported_geographic_support",
+        "scope_status": "compatible",
+        "status": "matched",
+        "temporal_status": "compatible"
+      },
+      {
+        "candidate_count": 1,
+        "candidates": [
+          {
+            "geometry_issue": null,
+            "geometry_status": "valid_crs84_polygon",
+            "reference_feature": 2,
+            "reference_id": "E-WILLOW",
+            "reported_reference_name": "Upper Willow",
+            "scope_status": "compatible"
+          }
+        ],
+        "geometry_status": "valid_crs84_polygon",
+        "grain_status": "compatible",
+        "measurement_attribution": "not_assessed",
+        "method": "exact_identifier",
+        "observation_id": "reading-east",
+        "observation_row": 2,
+        "reason": null,
+        "reference_feature": 2,
+        "reference_id": "E-WILLOW",
+        "reference_vintage": "fictional-basin-register-2024",
+        "relationship": "reported_geographic_support",
+        "scope_status": "compatible",
+        "status": "matched",
+        "temporal_status": "compatible"
+      },
+      {
+        "candidate_count": 2,
+        "candidates": [
+          {
+            "geometry_issue": null,
+            "geometry_status": "valid_crs84_polygon",
+            "reference_feature": 1,
+            "reference_id": "W-WILLOW",
+            "reported_reference_name": "Upper Willow",
+            "scope_status": "compatible"
+          },
+          {
+            "geometry_issue": null,
+            "geometry_status": "valid_crs84_polygon",
+            "reference_feature": 2,
+            "reference_id": "E-WILLOW",
+            "reported_reference_name": "Upper Willow",
+            "scope_status": "conflict"
+          }
+        ],
+        "geometry_status": "valid_crs84_polygon",
+        "grain_status": "conflict",
+        "measurement_attribution": "not_assessed",
+        "method": "normalized_name",
+        "observation_id": "reading-group",
+        "observation_row": 3,
+        "reason": "grain_conflict",
+        "reference_feature": null,
+        "reference_id": null,
+        "reference_vintage": "fictional-basin-register-2024",
+        "relationship": null,
+        "scope_status": "compatible",
+        "status": "conflict",
+        "temporal_status": "compatible"
+      },
+      {
+        "candidate_count": 2,
+        "candidates": [
+          {
+            "geometry_issue": null,
+            "geometry_status": "valid_crs84_polygon",
+            "reference_feature": 1,
+            "reference_id": "W-WILLOW",
+            "reported_reference_name": "Upper Willow",
+            "scope_status": "compatible"
+          },
+          {
+            "geometry_issue": null,
+            "geometry_status": "valid_crs84_polygon",
+            "reference_feature": 2,
+            "reference_id": "E-WILLOW",
+            "reported_reference_name": "Upper Willow",
+            "scope_status": "conflict"
+          }
+        ],
+        "geometry_status": "valid_crs84_polygon",
+        "grain_status": "compatible",
+        "measurement_attribution": "not_assessed",
+        "method": "normalized_name",
+        "observation_id": "reading-later",
+        "observation_row": 4,
+        "reason": "outside_reference_validity",
+        "reference_feature": null,
+        "reference_id": null,
+        "reference_vintage": "fictional-basin-register-2024",
+        "relationship": null,
+        "scope_status": "compatible",
+        "status": "unresolved",
+        "temporal_status": "conflict"
+      }
+    ],
+    "limitations": [
+      "Geographic support follows the supplied register, field mappings, and validity policy.",
+      "Scientific attribution, cross-source membership, disclosure, and allocation require separate evidence."
+    ],
+    "maximum_reported_alternatives_per_observation": 25,
+    "observation_count": 4,
+    "observations_sha256": "2bfa5e8de1b3b17435b5a57fb5dba35458477d8588e69ae3f4d802dd81aa2014",
+    "policy": {
+      "expected_grain": "basin",
+      "observation_end_field": "sampling_through",
+      "observation_grain_field": "reporting_grain",
+      "observation_id_field": "reading_id",
+      "observation_identifier_field": "register_code",
+      "observation_name_field": "basin",
+      "observation_start_field": "sampling_from",
+      "reference_basis": "The controlled fixture defines the 2024 register and the basin measurement support.",
+      "reference_id_field": "basin_code",
+      "reference_name_field": "formal_name",
+      "reference_valid_from": "2024-01-01",
+      "reference_valid_through": "2024-12-31",
+      "reference_vintage": "fictional-basin-register-2024",
+      "scope_fields": {
+        "river_system": "parent_system"
+      }
+    },
+    "reference_feature_count": 2,
+    "reference_sha256": "b910a7f23dfd83c64683cbe9276b9b7bf169325c723c59296cf3ba916c19a8ae",
+    "review_required": true,
+    "schema_version": "1.0.0"
+  },
+  "scientific_authority": "controlled fixture only; independent review pending",
+  "structural_readback": {
+    "products": {
+      "dataset": {
+        "crs": null,
+        "duplicate_primary_keys": 0,
+        "error": null,
+        "fields": {
+          "geometry_status": "string",
+          "grain_status": "string",
+          "measurement_attribution": "string",
+          "method": "string",
+          "observation_id": "string",
+          "observation_row": "int64",
+          "reason": "string",
+          "reference_feature": "int64",
+          "reference_id": "string",
+          "reference_vintage": "string",
+          "relationship": "string",
+          "scope_status": "string",
+          "status": "string",
+          "temporal_status": "string"
+        },
+        "format": "parquet",
+        "geometry_column": null,
+        "geoparquet_version": null,
+        "null_primary_keys": 0,
+        "row_count": 4,
+        "sha256": "0ef4a79ab34aa7689bb0135d6a34aa68b5253feec6e14ae0e88e5fd858fd8b86",
+        "value_checks": 0
+      },
+      "related_dataset": {
+        "crs": "OGC:CRS84",
+        "duplicate_primary_keys": 0,
+        "error": null,
+        "fields": {
+          "feature_id": "string",
+          "geographic_grain": "string",
+          "geometry": "binary",
+          "reference_id": "string",
+          "reference_name": "string",
+          "reference_vintage": "string"
+        },
+        "format": "geoparquet",
+        "geometry_column": "geometry",
+        "geoparquet_version": "1.1.0",
+        "null_primary_keys": 0,
+        "row_count": 2,
+        "sha256": "b4b043f4eb707167758db9b8f5d238007743e2ad6bb00c9b3d51f38d7d9845ca",
+        "value_checks": 0
+      }
+    },
+    "relations": {
+      "dataset": {
+        "support": {
+          "cardinality_violations": 0,
+          "dangling": 0,
+          "error": null,
+          "example_rows": {
+            "unresolved_null": [
+              3,
+              4
+            ]
+          },
+          "forbidden_null": 0,
+          "partial_null": 0,
+          "resolved": 2,
+          "target": "related_dataset",
+          "unresolved_null": 2
+        }
+      }
+    },
+    "review_required": true,
+    "valid": true,
+    "verification_scope": "structural"
+  },
+  "tool_calls": 0,
+  "workflow_state": "requires_human_input"
+}

@@ -374,3 +374,21 @@ the software changes, actual development runs, and scientific blockers.
   externally adjudicated records under approved budgets and comparability criteria.
 - [ ] Acquire release-appropriate displacement geometry and adjudicate its
   temporal and population relationship to the corresponding measurements.
+
+## Phase VII scientific application evaluation
+
+The integrated Phase VI base is `880c0cd`. See the [Phase VII assessment](docs/phase_vii_scientific_assessment.md)
+and [deliverable status](docs/phase_vii_completion_ledger.json).
+
+- [x] Exercise OASIS 001B and both displacement stages with actual model
+  reasoning. Preserve exact preparation, scope and candidate receipts.
+- [x] Execute bounded native and HIKARI OASIS development collection,
+  distinguish controlled and live acquisition, and prepare scoring inputs.
+- [x] Validate and reuse a typed geographic support operation on controlled
+  river monitoring and public Census state reporting data.
+- [x] Produce related draft population, geography and relationship products
+  and prepare domain-expert review prompts.
+- [ ] Obtain evaluator custody, independent OASIS adjudications and approved
+  comparability criteria for a prospective matched comparison.
+- [ ] Independently adjudicate Census source support and geometry fitness.
+  Establish any more granular displacement link only from authorized evidence.

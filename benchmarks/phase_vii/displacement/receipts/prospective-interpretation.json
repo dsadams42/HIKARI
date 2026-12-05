@@ -1,0 +1,20 @@
+{
+  "case": "displacement-census-hps-cycle09",
+  "case_sha256": "0fc68fb52ddcd6e5a7350db4d655bdf13e9c0cbd1cce2e74dde3720be52aab15",
+  "evaluation_scope": "development_only",
+  "frozen_corpus_sha256": "8cbadc2c7618bad15f42bfeac5339c31074a52710832363160e54f6f29eb03ca",
+  "learned_package_sha256": "ed15c63f348460e42eb5fd9ce293bc949d4af4aeca58964162a7f7cf9810c439",
+  "model": "gpt-6.2-sol",
+  "observations": 22,
+  "operation_errors": {},
+  "package_sha256": "ed15c63f348460e42eb5fd9ce293bc949d4af4aeca58964162a7f7cf9810c439",
+  "reasoning_calls": 5,
+  "reported_input_tokens": 80349,
+  "reported_output_tokens": 5637,
+  "review_authority": "pending",
+  "scoped_identity_candidates": 0,
+  "sources": 4,
+  "state": "requires_human_input",
+  "tool_calls": 0,
+  "wall_seconds": 127.59
+}
