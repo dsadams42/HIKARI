@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from hikari.backends.base import ReasoningBackend
 from hikari.core.contracts import ReasoningRequest, ReasoningResult
+from hikari.initialization.active_elicitation import derive_active_elicitation
 from hikari.initialization.counterexamples import (
     DevelopmentSuite,
     record_development_inputs,
@@ -296,6 +297,9 @@ def run_candidate_search(
     frontier = [item for item in viable if not any(_dominates(other[1], item[1]) for other in viable)]
     archive["methods_reasoning_calls"] = int(runner.methods_result is not None)
     archive["frontier"] = [item[1]["candidate_id"] for item in frontier]
+    archive["active_elicitation"] = derive_active_elicitation([
+        (entry["candidate_id"], outcome.package) for outcome, entry, _ in frontier
+    ]).model_dump(mode="json", exclude_none=True)
     archive["unstable_behaviors"] = unstable
     disputed = any(entry["stop_reason"] == "scientist_decision" for entry in archive["families"])
     if len(frontier) == 1 and not disputed:

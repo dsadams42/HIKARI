@@ -1,7 +1,7 @@
 # Learning scientific workflows from episodes
 
-This document specifies the first implementation of episode-based preparation
-and bounded candidate competition. The preserved baseline is Git commit
+This document specifies episode-based preparation, controlled supervision,
+bounded candidate competition, and its experimental evaluation. The preserved baseline is Git commit
 `ce73d2392e4fc4eb59596e4876186b6ec628628b`. Its guided default and single-pass
 CLI remain selectable at the same entry points. The competition path runs only
 when the operator requests it and supplies a development replay. The
@@ -86,12 +86,12 @@ universal learning threshold, or generalization result is estimated by that step
 
 A prepared episode is \(d_i=(x_i,y_i,E_i,\tau_i,F_i,Q_i)\): historic task,
 scientific product, evidence, observed or explicitly reconstructed procedure,
-feedback, and reference conditions. One task and its CSV count as one episode.
+feedback, and reference conditions. One paired task and product count as one episode.
 Repeated observations, rows, citations and individual claims are nested
 measurements or supervision units. Their quantity does not increase the
 workflow-level sample size.
 
-`hikari prepare-episodes` uses the existing paired JSON/CSV importer, keeps
+`hikari prepare-episodes` uses the paired table importer, keeps
 original bytes in the artifact store, and writes `training-episodes.json`.
 The manifest records hashes, statistical episode counts, nested row counts,
 parameter diversity, repeated task configurations, shared citation fingerprints,
@@ -101,7 +101,10 @@ store. The CLI returns a content-based digest, independent of random local
 artifact receipt IDs. Dataset manifests should stay local with the data they
 describe.
 
-Current paired imports expect `input.json` and `output.csv` per episode. The
+Paired folders use `input.json` and one of `output.csv`, `output.json`,
+or `output.parquet` per episode. JSON supports an array of records or a
+`records` array in an object. JSON and Parquet products use scalar table
+columns and retain their original bytes. The
 scientist can use existing intake pairing and the guided build will write this
 same episode manifest automatically. An optional JSON annotations index
 explicitly associates extra artifacts with an episode. For example:
@@ -128,18 +131,21 @@ an original snapshot by appearing in an episode. Evidence that has an exact
 verified link is marked grounded at that nested level, with semantic
 adjudication still subject to scientific review. Unclassified attachments
 remain available as task artifacts and are never promoted to expert labels.
-The first implementation catalogues procedural, corrective, contrastive,
-constraint and behavioral materials. Automatic interpretation and
-modality-specific learner input for these annotations remain development work.
-Alternative product formats and automated remedy for ambiguous joins are
-next preparation increments.
+Guided experiments can select procedures, trajectories, corrections, contrast,
+constraints, and behavioral examples independently. Sidecar declarations bind to
+the approved task and product content hashes. The adapter receives bounded and
+origin-tagged excerpts. Exposure receipts record the selected artifact and excerpt
+fingerprints. The scientist's confirmed requirements remain the governing contract.
+Automatic classification of archival sidecars and resolution of ambiguous
+joins remain open.
 
 `partial` is the default reference semantics. An unlisted record can be
 scientifically valid. An `exact` development replay additionally flags
-unlisted populated observations. Set-valued, constraint-based and
-expert-adjudicated references can be declared on the episode. Their full
-scoring contracts require an externally supplied evaluator appropriate to the
-task. Individual supplied references remain local to the scorer.
+unlisted populated observations. Local development and independent study
+scorers accept evaluator-authored alternatives and inclusive numeric
+constraints, including criteria supplied through recorded expert adjudication.
+The evaluator determines what to do with unassessed outputs. Individual
+labels stay local to the scorer. [Reference contracts](episode_reference_contract.md)
 
 ## Strategy and execution
 
@@ -151,6 +157,11 @@ development suite are frozen, and the current implementation caps each family
 at one reflective revision. Each family runs the actual runtime under case
 budgets, receives locally scored failure categories without exact labels,
 and keeps versions, receipts, archive decisions and unresolved alternatives.
+For distinct admissible frontier candidates, the archive can rank questions
+about explicit differences in completion, citation, follow-up, or acquisition
+policy. Each question records scope, candidate choices, and a proposed probe
+with its required evidence. Question rank uses qualitative scientific impact
+and expert effort.
 The scorer controls its own acceptance criteria. A proposal cannot change
 those criteria by revising the package. Experimental replay consumes local
 evidence and requires a configured backend. It does not authorize live

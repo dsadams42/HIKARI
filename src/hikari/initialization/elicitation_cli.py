@@ -12,6 +12,8 @@ from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.ledger import KnowledgeLedger
 from hikari.demonstrations.episode_selection import TrainingSelection
+from hikari.demonstrations.episodes import EpisodeAnnotations
+from hikari.demonstrations.supervision import SupervisionKind
 from hikari.initialization.elicitation import Elicitation, MAX_ARTIFACT_BYTES
 from hikari.initialization.elicitation_models import (
     IntakeInput, IntakeResource, IntakeSession, ProjectConventions, ScientistResponse,
@@ -42,6 +44,17 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
     approve.add_argument("--rationale", required=True)
     approve.add_argument("--pilot", action="store_true")
     approve.add_argument("--workflow-review-digest", help="Reviewed digest from candidate-workflow-review.json")
+    matrix = commands.add_parser("experiment", help="Run repeated episode and strategy comparisons in development replay")
+    matrix.add_argument("session_id")
+    matrix.add_argument("--spec", type=Path, required=True)
+    matrix.add_argument("--project-name", required=True)
+    matrix.add_argument("--output", type=Path, required=True)
+    matrix.add_argument("--development-suite", type=Path, required=True)
+    matrix.add_argument("--development-replay", type=Path, required=True)
+    matrix.add_argument("--authorize-external-transfer", action="store_true")
+    matrix.add_argument("--acknowledge-pilot-assumptions", action="store_true")
+    matrix.add_argument("--training-annotations", type=Path)
+    matrix.add_argument("--training-annotations-root", type=Path)
     for name in ("show", "history", "recover", "advance", "feasibility", "respond", "attach", "classify", "revise", "brief", "build",
                  "adopt-conventions", "explore"):
         command = commands.add_parser(name)
@@ -71,8 +84,11 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
             command.add_argument("--development-replay", type=Path, help="Authorized evidence corpus for the development suite.")
             command.add_argument("--candidate-population", type=int, choices=(2, 3),
                                  help="Compete reviewed candidates on the same authorized development replay.")
-            command.add_argument("--episode-supervision", choices=("products", "grounded"),
+            command.add_argument("--episode-supervision", choices=("objective", "products", "grounded"),
                                  help="Choose historical evidence exposure for a controlled build.")
+            command.add_argument("--additional-supervision", action="append", choices=tuple(SupervisionKind), default=[])
+            command.add_argument("--training-annotations", type=Path, help="Episode declarations bound to approved pair hashes.")
+            command.add_argument("--training-annotations-root", type=Path, help="Local directory of declared episode sidecars.")
             command.add_argument("--max-training-episodes", type=int)
             command.add_argument("--episode-seed", type=int, default=0)
             command.add_argument("--research-scope", type=Path, help="Public topic, requested fields, domains and optional locales.")
@@ -106,6 +122,14 @@ def session_view(engine: Elicitation, session: IntakeSession) -> dict[str, Any]:
     }
 
 
+def _episode_annotations(args: argparse.Namespace) -> EpisodeAnnotations | None:
+    if bool(args.training_annotations) != bool(args.training_annotations_root):
+        raise ValueError("Supply both --training-annotations and --training-annotations-root.")
+    return EpisodeAnnotations.model_validate_json(
+        args.training_annotations.read_text(encoding="utf-8-sig"),
+    ) if args.training_annotations else None
+
+
 def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -> Any:
     command = args.intake_command
     if command == "approve":
@@ -118,7 +142,7 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
             registry, package, actor=args.actor, rationale=args.rationale, pilot=args.pilot,
             workflow_review_digest=args.workflow_review_digest,
         )}
-    if command in {"advance", "feasibility", "build"} and args.authorize_external_transfer and backend is None:
+    if command in {"advance", "feasibility", "build", "experiment"} and args.authorize_external_transfer and backend is None:
         backend = codex_backend(args.workspace, authorized=True)
     engine = Elicitation(args.workspace, backend)
     if command == "start":
@@ -175,6 +199,19 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
         return engine.brief(
             args.session_id, acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions,
         ).model_dump(mode="json")
+    elif command == "experiment":
+        from hikari.application.experiment_matrix import ExperimentMatrixSpec, run_experiment_matrix
+
+        if backend is None or not args.authorize_external_transfer:
+            raise ValueError("Explicitly authorize the reasoning provider before running a matrix.")
+        report = run_experiment_matrix(
+            ExperimentMatrixSpec.model_validate_json(args.spec.read_text(encoding="utf-8-sig")),
+            engine=engine, session_id=args.session_id, project_name=args.project_name, authorized=True,
+            acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions, output=args.output, backend=backend,
+            development_suite=(load_development_suite(args.development_suite), args.development_replay),
+            training_annotations=_episode_annotations(args), training_annotations_root=args.training_annotations_root,
+        )
+        return report.model_dump(mode="json")
     elif command == "build":
         if backend is None or not args.authorize_external_transfer:
             raise ValueError("Explicitly authorize the reasoning provider before building.")
@@ -212,16 +249,20 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
         elif args.methods_replay is not None:
             provider = ReplayAcquisitionProvider(args.methods_replay, cache_root=cache,
                 budget=methods_research_budget(scope))
+        annotations = _episode_annotations(args)
         selection = TrainingSelection(
             supervision=args.episode_supervision or "grounded",
             max_episodes=args.max_training_episodes, seed=args.episode_seed,
-        ) if args.episode_supervision or args.max_training_episodes is not None or args.episode_seed else None
+            additional_supervision=tuple(args.additional_supervision),
+        ) if (args.episode_supervision or args.max_training_episodes is not None or args.episode_seed
+              or args.additional_supervision or annotations is not None) else None
         outcome, _ = build_guided_workflow(
             engine, args.session_id, project_name=args.project_name, authorized=args.authorize_external_transfer,
             acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions, output=args.output, backend=backend,
             design_review_options=None if args.single_pass else DesignReviewOptions(max_revisions=args.max_design_revisions),
             research_provider=provider, design_replay=replay, development_suite=development, research_scope=scope, refresh_parent=refresh,
             candidate_population=args.candidate_population, training_selection=selection,
+            training_annotations=annotations, training_annotations_root=args.training_annotations_root,
         )
         if refresh is not None:
             registry.register(outcome.package, parent_digest=outcome.parent_package_digest)

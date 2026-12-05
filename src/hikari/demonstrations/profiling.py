@@ -8,6 +8,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -149,8 +150,10 @@ def _parse_scalar(value: str) -> tuple[str, Any]:
         return "boolean", lowered == "true"
     if re.fullmatch(r"[-+]?\d+", stripped):
         return "integer", int(stripped)
-    if re.fullmatch(r"[-+]?(?:\d+\.\d*|\d*\.\d+)(?:[eE][-+]?\d+)?", stripped):
-        return "number", float(stripped)
+    if re.fullmatch(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", stripped):
+        number = float(stripped)
+        if math.isfinite(number):
+            return "number", number
     try:
         date.fromisoformat(stripped)
     except ValueError:
@@ -169,6 +172,20 @@ def _inferred_type(types: set[str]) -> str:
     if len(nonmissing) == 1:
         return next(iter(nonmissing))
     return "mixed"
+
+
+def _typed_scalar(value: Any, rendered: str) -> tuple[str, Any]:
+    if not rendered.strip():
+        return "missing", None
+    if isinstance(value, bool):
+        return "boolean", value
+    if isinstance(value, int):
+        return "integer", value
+    if isinstance(value, (float, Decimal)):
+        return "number", float(value)
+    if type(value) is date:
+        return "date", rendered
+    return "string", rendered
 
 
 def _candidate_roles(name: str, values: list[str], inferred: str, unique: int, rows: int) -> tuple[str, ...]:
@@ -198,8 +215,14 @@ def profile_csv(
     reader = csv.DictReader(io.StringIO(text, newline=""), restval="")
     if not reader.fieldnames:
         raise ValueError("CSV requires a header")
-    rows = [dict(row) for row in reader]
-    fieldnames = list(reader.fieldnames)
+    return profile_table(list(reader.fieldnames), list(reader), max_representative_records=max_representative_records)
+
+
+def profile_table(
+    fieldnames: list[str], rows: list[dict[str, str]], *, max_representative_records: int = 12,
+    typed_rows: list[dict[str, Any]] | None = None,
+) -> TableProfile:
+    """Profile display values and keep source cell types when the format supplies them."""
     reasons: dict[int, set[str]] = defaultdict(set)
     if rows:
         reasons[0].add("baseline:first")
@@ -214,7 +237,9 @@ def profile_csv(
         value_counts[name] = counter
         missing_count = sum(not value.strip() for value in values)
         for index, value in enumerate(values):
-            scalar_type, parsed = _parse_scalar(value)
+            scalar_type, parsed = (
+                _typed_scalar(typed_rows[index].get(name), value) if typed_rows is not None else _parse_scalar(value)
+            )
             parsed_types[name].add(scalar_type)
             if scalar_type == "missing":
                 reasons[index].add(f"missing:{name}")

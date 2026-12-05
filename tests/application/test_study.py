@@ -158,6 +158,89 @@ def test_compiled_and_direct_replicates_score_separately(tmp_path: Path) -> None
     assert report.runs[1].reviewed is None
 
 
+@pytest.mark.parametrize('semantics,expected_counts,assessed_correctness', [
+    ('exact', (1, 0), 1 / 3), ('partial', (0, 1), 0.5),
+])
+def test_study_reports_unlisted_records_using_declared_reference_completeness(
+    tmp_path: Path, semantics: str, expected_counts: tuple[int, int], assessed_correctness: float,
+) -> None:
+    spec = _spec()
+    path = capture_study_run(spec, tmp_path / 'runtime', backend=_backend(observation_variants=(
+        {'observation_id': 'first'},
+        {'observation_id': 'second', 'entity_id': 'station-b', 'entity_label': 'Station B'},
+        {'observation_id': 'third', 'entity_id': 'station-c', 'entity_label': 'Station C', 'value_json': '5.0'},
+    )))
+    references = StudyReferences(experiment_id=spec.experiment_id, tasks=(ReferenceTask(
+        task_id=spec.task.task_id,
+        matching=MatchingConfig(key_fields=('entity_id',), evaluated_fields=('value',)),
+        records=({'entity_id': 'station-a', 'value': 4.5}, {'entity_id': 'station-c', 'value': 6.0}),
+        reference_semantics=semantics,
+    ),))
+    result = score_study_runs((path,), references, tmp_path / 'evaluator/scores.json').runs[0]
+    assert result.reference_semantics == semantics
+    assert (result.draft.unexpected_record_count, result.draft.unassessed_record_count) == expected_counts
+    assert result.draft.assessed_record_correctness == assessed_correctness
+    assert result.draft.metrics.record_correctness == 0.5
+    assert result.draft.metrics.correct_coverage == 0.5
+
+
+def test_study_scores_correlated_alternatives_and_field_intervals(tmp_path: Path) -> None:
+    schema = _SCHEMA | {
+        'properties': _SCHEMA['properties'] | {'unit': {'type': 'string'}},
+        'required': [*_SCHEMA['required'], 'unit'],
+    }
+    spec = _spec('t1_schema_only', 'bounded_codex', output_schema=schema)
+    reviewer = {'kind': 'expert_adjudicated', 'reference_id': 'private-adjudication-study', 'reviewer_id': 'evaluator'}
+
+    def response(request: ReasoningRequest) -> dict:
+        assert 'private-adjudication-study' not in request.model_dump_json()
+        fragment = request.context['evidence'][0]['fragment_id']
+        return {'records': [
+            {'entity_id': station, 'value': value, 'unit': unit, 'evidence_fragment_ids': [fragment]}
+            for station, value, unit in (
+                ('station-a', 4.5, 'mg/L'), ('station-b', 4.5, 'ug/L'),
+                ('station-c', 3.9, 'mg/L'), ('station-d', 7, 'mg/L'), ('station-e', 5, 'mg/L'),
+            )
+        ], 'abstention_keys': []}
+
+    path = capture_study_run(spec, tmp_path / 'runtime', backend=MockReasoningBackend(response))
+    fragment_id = spec.corpus.fragments()[0]['fragment_id']
+    task_data = {
+        'task_id': spec.task.task_id,
+        'matching': {'key_fields': ['entity_id'], 'evaluated_fields': ['value', 'unit']},
+        'records': [
+            {'entity_id': station, 'value': 4, 'unit': 'mg/L', 'evidence_fragment_ids': [fragment_id]}
+            for station in ('station-a', 'station-b', 'station-c', 'station-d')
+        ],
+        'reference_semantics': 'partial',
+        'record_criteria': [
+            {'kind': 'set_valued', 'key': [station], 'alternatives': [
+                {'value': 4.5}, {'value': 4500, 'unit': 'ug/L'},
+            ]}
+            for station in ('station-a', 'station-b')
+        ] + [
+            {'kind': 'constraint_based', 'key': [station], 'intervals': {'value': {'minimum': 3.9, 'maximum': 4.1}}}
+            for station in ('station-c', 'station-d')
+        ],
+        'reference_authority': reviewer,
+    }
+    references = StudyReferences.model_validate({'experiment_id': spec.experiment_id, 'tasks': [task_data]})
+    score = score_study_runs((path,), references, tmp_path / 'evaluator/scores.json').runs[0]
+    assert score.reference_authority.model_dump(mode='json') == reviewer
+    assert score.draft.metrics.record_correctness == 0.5
+    assert score.draft.metrics.field_correctness == 0.75
+    assert score.draft.metrics.correct_coverage == 0.5
+    assert score.draft.metrics.unsupported_observation_rate == 0.4
+    assert score.draft.unassessed_record_count == 1
+
+    with pytest.raises(ValueError, match='a reference authority'):
+        ReferenceTask.model_validate({key: value for key, value in task_data.items() if key != 'reference_authority'})
+    with pytest.raises(ValueError, match='existing reference record'):
+        ReferenceTask.model_validate(task_data | {'record_criteria': [
+            {'kind': 'constraint_based', 'key': ['station-e'], 'intervals': {'value': {'maximum': 4.1}}},
+        ]})
+
+
 def test_capture_preserves_reasoning_failure_and_attempted_budget(tmp_path: Path) -> None:
     def fail(_request: ReasoningRequest) -> dict:
         raise TimeoutError("bounded reasoning timeout")

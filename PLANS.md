@@ -9,9 +9,14 @@ This document tracks implementation status against the foundational [research br
 - [x] Control whole-episode selection and products versus grounded exposure in guided builds.
 - [x] Run bounded competition and local scoring across typed guided configurations under one replay contract.
 - [x] Discover scoreable failures in pre-adjudicated probes and retain them in a cumulative development suite.
-- [ ] Extract procedural and corrective labels into separately controlled model inputs. Extend preparation to further structured product formats.
+- [x] Expose declared procedures, trajectories, corrections, contrasts, constraints and behavioral examples independently. Preserve CSV, JSON and Parquet products and profile them through one table contract.
+- [x] Score open-world references with declared completeness, acceptable alternatives, numeric constraints and recorded evaluator authority.
+- [x] Archive scoped scientist questions and probe requirements for typed differences on the candidate frontier.
+- [x] Run repeated learning and supervision comparisons in one development matrix. Record adaptation cost and terminal replay separately.
+- [x] Capture and score a bounded tool-using baseline over a frozen corpus, with optional raw demonstrations.
 - [ ] Measure supervision and quantity effects using independently prepared transfer cases and matched live discovery trials.
-- [ ] Add retrospective cost curves, repeated-study orchestration, and disagreement-driven scientist questions after validating the CLI experiment surface.
+- [ ] Add progressive browser review for episode-level supervision, experimental candidates and scientist questions. Add cluster-level inference for independent studies.
+- [ ] Prepare a common query-independent discovery environment across learned and direct workflows. Compare authorized live acquisition under matched budgets.
 
 ## Reviewed scientific induction
 

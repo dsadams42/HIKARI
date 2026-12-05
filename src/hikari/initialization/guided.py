@@ -14,8 +14,13 @@ from hikari.backends.base import ReasoningBackend
 from hikari.core.capability_registry import default_capability_registry
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
 from hikari.core.contracts import ReasoningRequest, ReasoningResult
-from hikari.demonstrations.episode_selection import TrainingSelection, select_training_episodes, write_episode_receipts
-from hikari.demonstrations.episodes import prepare_episodes
+from hikari.demonstrations.episode_selection import (
+    TrainingCorpusChangedError,
+    TrainingSelection,
+    select_training_episodes,
+    write_episode_receipts,
+)
+from hikari.demonstrations.episodes import EpisodeAnnotations, prepare_episodes
 from hikari.demonstrations.ingestion import ingest_collection
 from hikari.evidence.store import ArtifactStore
 from hikari.demonstrations.models import DemonstrationCollection
@@ -96,6 +101,10 @@ def build_guided_workflow(
     progress: Callable[[str], None] = lambda _: None,
     candidate_population: int | None = None,
     training_selection: TrainingSelection | None = None,
+    training_annotations: EpisodeAnnotations | None = None,
+    training_annotations_root: Path | None = None,
+    expected_training_dataset_sha256: str | None = None,
+    record_candidate_issues: bool = True,
 ) -> tuple[InitializationOutcome, ScientificTaskBrief]:
     if not authorized:
         raise ValueError("Explicitly authorize transferring the selected intake material before building a workflow.")
@@ -130,8 +139,16 @@ def build_guided_workflow(
         or any(value is not None for value in (research_provider, research_scope, design_replay, refresh_parent))
     ):
         raise ValueError("Candidate competition needs two or three families, a frozen development suite and a reviewed build.")
-    if training_selection is not None and (not pairs or refresh_parent is not None):
+    if training_selection is not None and (
+        (not pairs and training_selection.supervision != "objective") or refresh_parent is not None
+    ):
         raise ValueError("Choosing training supervision requires historical pairs and a new build.")
+    if (training_annotations is None) != (training_annotations_root is None) or (
+        training_annotations is not None and (training_selection is None or not pairs)
+    ):
+        raise ValueError("Separate episode annotations require a directory, approved historical pairs and a training selection.")
+    if training_selection is not None and training_selection.additional_supervision and training_annotations is None:
+        raise ValueError("Choose declared supervision with an episode annotations file and directory.")
     supporting = engine.supporting_materials(session, include_historical=False)
     output.mkdir(parents=True, exist_ok=False)
     # Record the exact reviewed brief even if preparation or reasoning subsequently fails.
@@ -144,10 +161,19 @@ def build_guided_workflow(
             "metadata": {**collection.metadata, "example_scope_fields": fields},
         })
     exposure = None
-    manifest = prepare_episodes(collection) if collection is not None else None
+    training_store = ArtifactStore(output / "ingestion" / "artifacts") if collection is not None else None
+    manifest = prepare_episodes(
+        collection, annotations=training_annotations, artifact_store=training_store,
+        annotations_root=training_annotations_root,
+    ) if collection is not None else None
+    if expected_training_dataset_sha256 is not None and (
+        manifest is None or manifest.digest != expected_training_dataset_sha256
+    ):
+        raise TrainingCorpusChangedError("The historical training dataset changed during the experiment matrix.")
     if training_selection is not None and collection is not None and manifest is not None:
+        assert training_store is not None
         collection, exposure = select_training_episodes(
-            collection, manifest, training_selection, ArtifactStore(output / "ingestion" / "artifacts"),
+            collection, manifest, training_selection, training_store,
         )
     if manifest is not None:
         write_episode_receipts(manifest, output, exposure)
@@ -259,7 +285,7 @@ def build_guided_workflow(
         if research_provider is not None or design_replay is not None or research_scope is not None:
             raise ValueError("Methods search and design rehearsal require reviewed induction.")
         outcome = build(reviewed_backend, 0)
-    if outcome.formulation_report:
+    if outcome.formulation_report and record_candidate_issues:
         blockers = set(outcome.package.extensions.get("blocking_unresolved_issue_ids", ()))
         issues = tuple(
             ScientificIssue(

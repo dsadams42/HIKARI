@@ -37,8 +37,8 @@ requires independently prepared projects or domains.
 
 | Treatment | Current path |
 | --- | --- |
-| General-purpose agent with objective and approved tools | Existing study or independently captured comparison arm |
-| General-purpose agent with in-context examples | Existing raw few-shot study arm |
+| General-purpose agent with objective and approved tools | Study `search_corpus` T1 for frozen lexical search, or an independently captured comparison in another approved tool environment |
+| General-purpose agent with in-context examples | Study `search_corpus` T2 for frozen lexical search with raw demonstrations, or the fixed-evidence few-shot route |
 | HIKARI objective-only formulation | Existing objective-led guided or initialization path |
 | HIKARI single-pass demonstration induction | Guided `--single-pass` |
 | HIKARI reflective induction | Current guided default, with matched development replay when selected |
@@ -46,10 +46,8 @@ requires independently prepared projects or domains.
 | Manually engineered workflow | Independent capture with versioned implementation, approvals and costs when available |
 
 Use matched objective-only, product, grounded, procedural, contrastive and
-full-supervision datasets wherever the relevant observations exist. Products
-and grounded currently have opt-in adapter exposure controls. Treat recorded
-procedural or contrastive attachments as a preparation inventory until their
-separate experimental inputs and controls are implemented. Hold authoritative
+full-supervision datasets wherever the relevant observations exist. Choose the
+base exposure and the additional declared modalities for each arm. Hold authoritative
 scientific rules fixed when varying supervision. For quantity, subsample
 entire episodes with multiple predeclared seeds. For diversity, compare equal
 episode counts across predefined variation in source, method and task families.
@@ -66,7 +64,7 @@ task, replicate and matched corpus identity. Use it as the independent
 comparison surface, with the scientist approving and freezing the selected
 package at the ordinary lifecycle boundary.
 
-## Operate the first implementation
+## Prepare and compare guided builds
 
 Prepare a manifest from paired examples using
 `hikari prepare-episodes --workspace MANIFEST_WORKSPACE --project-id PROJECT --demonstrations PAIR_FOLDER`.
@@ -78,12 +76,66 @@ Run `hikari intake --workspace INTAKE build SESSION --project-name PROJECT
 --output BUILD --authorize-external-transfer --development-suite CASES.json
 --development-replay REPLAY.json --candidate-population 2` with a reviewed
 feasibility report. Omit the population flag for the current reflective
-baseline. Specify `--episode-supervision products` or `grounded`,
+baseline. Specify `--episode-supervision objective`, `products`, or `grounded`,
 `--max-training-episodes N` and `--episode-seed SEED` as applicable.
 Compare `training-episodes.json`, `training-exposure.json`,
 `candidate-archive.json`, family trace receipts and approval digests. The
 scientist still uses the ordinary approval and execution surfaces. An
 ambiguity archive can contain supported alternatives without a selected package.
+When typed differences distinguish frontier candidates, the archive also
+supplies scoped scientist questions and the evidence needed for each proposed
+probe.
+
+Pass `--training-annotations ANNOTATIONS.json --training-annotations-root
+DIRECTORY` for declared sidecars. Add both `task_sha256` and
+`product_sha256` from the prepared episode to each declaration and keep
+each sidecar under the declaration's `source_folder`. Choose each input
+kind with `--additional-supervision`, using `procedure`, `trajectory`,
+`correction`, `contrast`, `constraint`, or `behavior`. A selected
+sidecar must have readable UTF-8 content. The local manifest preserves the
+artifact, while the adapter sees a bounded excerpt. Keep sidecars reserved
+for ablations out of the shared intake brief and its supporting materials.
+
+### Repeat a development comparison
+
+Create a reviewed intake with the replay evidence route, then run the matrix
+under one frozen development suite and replay corpus.
+
+```sh
+hikari intake --workspace INTAKE experiment SESSION \
+  --project-name PROJECT --output MATRIX --spec matrix.json \
+  --development-suite CASES.json --development-replay REPLAY.json \
+  --authorize-external-transfer
+```
+
+```json
+{
+  "replicates": 2,
+  "arms": [
+    {"arm_id": "product-one", "strategy": "single_pass",
+     "training_selection": {"supervision": "products", "max_episodes": 1, "seed": 17}},
+    {"arm_id": "grounded-one", "strategy": "single_pass",
+     "training_selection": {"supervision": "grounded", "max_episodes": 1, "seed": 17}},
+    {"arm_id": "candidate-two", "strategy": "candidate", "candidate_population": 2,
+     "training_selection": {"supervision": "grounded", "max_episodes": 2, "seed": 17}}
+  ]
+}
+```
+
+Equal seeds match episode selections within a repeat. Smaller samples are
+nested in larger ones. Each repeat offsets the selection seed by one. The
+configured backend has its own model and reproducibility controls. The
+matrix keeps a fixed scientific brief, checks that training material is
+stable, and records per-run receipts and an `experiment-matrix.json` report.
+Exposure controls act on direct adaptation inputs after shared intake. An
+assessment prepared from the complete historical corpus can already summarize
+examples omitted by one arm. To estimate the effect of objective-only exposure
+or episode quantity across the full process, prepare the common brief without
+seeing the episodes reserved for the ablation.
+Adaptation calls, latency and reported token usage remain separate from the
+terminal development replay. Failed and blocked outcomes stay visible. The
+report identifies its partition as development because the same declared cases
+can inform reviewed learners. Run the independent study after approval and freeze.
 
 A pre-adjudicated probe uses the development schema
 `{"partition":"development","probes":[{"probe_id":"p1","adjudication_id":"review-1","case":{...}}]}`.

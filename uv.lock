@@ -767,6 +767,7 @@ source = { editable = "." }
 dependencies = [
     { name = "jsonschema" },
     { name = "pint" },
+    { name = "pyarrow" },
     { name = "pydantic" },
     { name = "pypdf" },
     { name = "pyproj" },
@@ -816,6 +817,7 @@ requires-dist = [
     { name = "ocrmypdf", marker = "extra == 'ocr'", specifier = ">=17,<18" },
     { name = "pdfplumber", marker = "extra == 'documents'", specifier = ">=0.11,<1" },
     { name = "pint", specifier = ">=0.26.2,<0.27" },
+    { name = "pyarrow", specifier = ">=19,<27" },
     { name = "pydantic", specifier = ">=2.10,<3" },
     { name = "pypdf", specifier = ">=7.1.1,<8" },
     { name = "pyproj", specifier = ">=3.7,<4" },

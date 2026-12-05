@@ -14,6 +14,7 @@ export const hidesIntakeUpload = (item) => intakeUploadPath(item).split("/").som
 const directoryOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
 const roleAliases = {input: "task|prompt|config", output: "results?"};
 const uploadRole = (role) => ({historical_input: "input", historical_output: "output"}[role]);
+export const isHistoricalOutput = (name) => /\.(csv|json|parquet)$/i.test(name);
 
 function historicalStem(stem, marker) {
   const leading = stem.match(new RegExp(`^(?:${marker})[-_. ]+(.+)$`))?.[1];
@@ -60,11 +61,12 @@ export function suggestHistoricalPairs(uploads) {
       explicit.get(assigned).push(item);
     }
     const filename = item.file.name.toLowerCase();
-    const extension = filename.match(/\.(json|csv)$/)?.[1];
+    const extension = filename.match(/\.(json|csv|parquet)$/)?.[1];
     if (!extension) continue;
-    const role = extension === "json" ? "input" : "output";
     const directory = directoryOf(item.path || "");
     const stem = filename.slice(0, -(extension.length + 1));
+    const markedOutput = /^(?:output|results?)(?:[-_. ]|$)|[-_. ](?:output|results?)$/.test(stem);
+    const role = extension === "json" && !markedOutput && item.role !== "output" ? "input" : "output";
     const marked = historicalStem(stem, role);
     const matched = marked === undefined ? historicalStem(stem, roleAliases[role]) : marked;
     if (matched === null) {
@@ -148,7 +150,7 @@ export function historicalExamplesForAssessment(resources) {
   const candidates = resources.filter(({resource}) => recommendedForAssessment(resource) &&
     !resource.roles.some((role) => ISOLATED_ROLES.includes(role))).map((record) => {
     const upload = {...storedUpload(record), id: record.resource_id};
-    if (!record.resource.roles.length && /^(input\.json|output\.csv)$/i.test(record.resource.name)) delete upload.role;
+    if (!record.resource.roles.length && /^(input\.json|output\.(csv|json|parquet))$/i.test(record.resource.name)) delete upload.role;
     return upload;
   });
   const {suggested} = suggestHistoricalPairs(candidates);
@@ -157,7 +159,7 @@ export function historicalExamplesForAssessment(resources) {
     const inferred = suggested.get(candidate);
     const {pair, role} = inferred || candidate;
     if (!pair || !((role === "input" && /\.json$/i.test(candidate.file.name)) ||
-        (role === "output" && /\.csv$/i.test(candidate.file.name)))) continue;
+        (role === "output" && isHistoricalOutput(candidate.file.name)))) continue;
     const key = pair.toLowerCase();
     if (ambiguousPairs.has(key)) continue;
     if (!groups.has(key)) groups.set(key, {name: pair, input: [], output: [], needsPair: false});
@@ -283,7 +285,7 @@ export function recommendedForAssessment({name, source_path}) {
   if (parts.some((part) => /(?:^|[._ -])(?:holdouts?|withheld|credentials?|secrets?|operational[ _-]config|development[ _-]reference)(?:$|[._ -])/.test(part))) {
     return false;
   }
-  return /\.(csv|geojson|html?|json|md|pdf|tsv|txt|xlsx)$/i.test(name);
+  return /\.(csv|geojson|html?|json|md|parquet|pdf|tsv|txt|xlsx)$/i.test(name);
 }
 
 function readFile(entry, path) {

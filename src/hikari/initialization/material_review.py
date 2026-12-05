@@ -17,6 +17,7 @@ from hikari.demonstrations.ingestion import (
     validate_historical_input,
     validate_historical_output,
 )
+from hikari.demonstrations.tabular_products import PRODUCT_SUFFIXES
 from hikari.initialization.elicitation_models import HISTORICAL_ROLES, ISOLATED_ROLES, ResourceRecord
 
 if TYPE_CHECKING:
@@ -48,7 +49,7 @@ class _FormatSummary:
     review_labels: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
-_FormatKey = tuple[Path, str, str, int, int, int, int]
+_FormatKey = tuple[Path, str, str, str, int, int, int, int]
 _FORMAT_CACHE_LIMIT = 2048
 _format_cache: OrderedDict[_FormatKey, _FormatSummary] = OrderedDict()
 _format_cache_lock = Lock()
@@ -59,7 +60,8 @@ def _format_summary(
 ) -> _FormatSummary:
     details = engine._artifact_path(record).stat()
     key = (
-        engine.root, role, record.sha256, details.st_size, details.st_mtime_ns, details.st_ctime_ns, details.st_ino,
+        engine.root, role, Path(record.resource.name).suffix.lower(), record.sha256,
+        details.st_size, details.st_mtime_ns, details.st_ctime_ns, details.st_ino,
     )
     with _format_cache_lock:
         cached = _format_cache.get(key)
@@ -160,9 +162,9 @@ def _inspect_pair(
     }
     status = "excluded" if not eligible else "invalid" if issues else "complete"
     input_summary = output_summary = _FormatSummary()
-    for role, label, extension, key in (
-        ("historical_input", "JSON input", ".json", "input_resource_id"),
-        ("historical_output", "CSV output", ".csv", "output_resource_id"),
+    for role, label, extensions, key in (
+        ("historical_input", "JSON input", (".json",), "input_resource_id"),
+        ("historical_output", "output table", PRODUCT_SUFFIXES, "output_resource_id"),
     ):
         halves = eligible_halves[role]
         if not halves and eligible and not any(issue["code"] == "ambiguous_pair_role" for issue in issues):
@@ -193,9 +195,9 @@ def _inspect_pair(
             pair[key] = halves[0].resource_id
         for record in halves:
             path = _location(record)
-            if Path(record.resource.name).suffix.lower() != extension:
+            if Path(record.resource.name).suffix.lower() not in extensions:
                 issues.append(_issue(
-                    "invalid_pair_file_type", f"Historical {label} requires a {extension} file: {path}", name, [record],
+                    "invalid_pair_file_type", f"Historical {label} expects {', '.join(extensions)}: {path}", name, [record],
                 ))
                 status = "invalid"
                 continue
@@ -337,7 +339,7 @@ def _inspect(
             "historical_input_source_bytes": sum(pair.task_input.byte_count for pair in valid_pairs),
             "output_records_profiled": sum(pair.output_records for pair in valid_pairs),
             "representative_output_records": sum(pair.representative_records for pair in valid_pairs),
-            "description": "Drafting uses the full redacted input JSON with its profile, the CSV profile and representative output records for each complete pair, and bounded excerpts or profiles from supporting resources.",
+            "description": "Drafting uses the redacted input JSON, the table profile and representative output records for each complete pair, and excerpts or profiles from supporting resources.",
         },
     }
     engine.assert_current_transfer_scope(session)

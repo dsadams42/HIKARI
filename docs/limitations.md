@@ -2,13 +2,22 @@
 
 ## Implemented but intentionally narrow
 
-- Episode preparation supports paired JSON and CSV. Declared methods, reviews
-  and traces are catalogued with their origins. The current typed exposure
-  controls cover products and linked historical evidence. Candidate competition
-  runs two or three families with at most one reflective revision per family
-  over the same small query-keyed replay. Scientific adjudication, richer
-  supervision treatments, independent measurement and live discovery still
-  need their own studies.
+- Ordinary Workbench intake pairs and profiles structured demonstrations.
+  Additional supervision selection, candidate competition and research
+  matrices use the CLI. Scientists review candidate disagreements and probe
+  requirements in the experiment archive.
+- Development matrices score up to three declared cases. Model providers may
+  omit token counts. Episode sampling seeds do not set model seeds.
+- Sidecar excerpts are bounded UTF-8 text associated with an explicit pair
+  and origin. Automated historical classification and document-to-episode
+  grouping remain open. The objective-only arm may share a brief that already
+  reflects prior intake exposure.
+- Development acquisition remains query-keyed. The tool-using baseline can
+  search arbitrary terms over its frozen corpus. Comparing discovery policies
+  requires a common retrieval environment and matched evidence access.
+- Evaluators supply reference criteria, grouping and adjudication. The
+  episode overhaul has no independent transfer or live OASIS comparison
+  results yet.
 
 - Historical evidence review samples claims and matches them to stored source text.
   Exact quote checks establish traceability to a snapshot. Scientific entailment and

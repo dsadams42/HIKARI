@@ -7,8 +7,8 @@ study manifest, and compiled arms also persist HIKARI's verified frozen-corpus d
 | Treatment | Routes |
 | --- | --- |
 | T0 external reference | Import a documented external capture with source-result hash, original run ID, implementation version, original task, and declared corpus digest. The experiment owner verifies the match and prepares the external artifact. |
-| T1 schema-only | Use bounded Codex with task, evidence, and schema. A compiled T1 can use an explicitly supplied neutral scaffold. |
-| T2 raw demonstrations | Use bounded Codex with raw pairs or add the same pairs to the compiled extractor request through a neutral scaffold. Keep the pairs and exposure budget fixed for matched replicates. |
+| T1 schema-only | Use bounded Codex with task, evidence, and schema, or expose only passages retrieved through the frozen corpus search. A compiled T1 can use an explicitly supplied neutral scaffold. |
+| T2 raw demonstrations | Add matched raw pairs to bounded Codex, a frozen corpus search arm, or a compiled extractor using a neutral scaffold. |
 | T3 learned package | Run the actual compiler, runtime, validation, and review gate, or give the same package to bounded Codex as context. |
 | T5 explicit reference | Compile and execute an explicitly authored package, or use it as context in a bounded reasoning comparison. Record the actual author and the preparation effort. |
 
@@ -16,9 +16,19 @@ Mechanistic arms share a runtime route, task, evidence, output schema, model con
 budget. A practical study holds the task, evidence and scoring endpoint fixed across different
 routes and records the actual route used. Declare the package provenance, effort, and exact
 artifacts when preparing the study. An arm with a different package or model than its other
-replicates needs a separate study specification. The tool-free bounded Codex arm is a narrow
-baseline. A full Codex agent with ordinary tools or a native reusable skill needs its own
-frozen runner and intervention record.
+replicates needs a separate study specification.
+
+For a practical T1 or T2 comparison, set the route to `search_corpus`, declare
+`["search_corpus"]` as `model_configuration.tool_permissions`, and allocate
+one to eight tool calls with at least one more reasoning call than tool calls.
+The reasoner chooses search terms, the worker returns up to four lexically
+ranked fragments per search, and the final reasoning call sees the retrieved
+passages. The worker archives query and returned fragment IDs and checks
+citation availability against those IDs. Searches support novel terms over
+the same frozen text. Split passages into lines of at most 2,000 characters
+before freezing the shared corpus so each exposed ID identifies a whole passage.
+Web discovery, arbitrary filesystem tools, and a native
+reusable skill require their own approved execution routes.
 
 ## Run separate workers
 

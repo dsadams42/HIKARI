@@ -54,16 +54,7 @@ def match_records(
         reference_position = reference_index[key]
         predicted = predictions[predicted_position]
         reference = references[reference_position]
-        field_matches = tuple(
-            _compare_field(
-                field,
-                predicted.get(field),
-                reference.get(field),
-                config.numerical_tolerances.get(field),
-            )
-            for field in config.evaluated_fields
-            if field not in config.ignored_fields
-        )
+        field_matches = compare_record_fields(predicted, reference, config)
         matches.append(
             RecordMatch(
                 key=key,
@@ -84,6 +75,16 @@ def match_records(
         matches=tuple(matches),
         unmatched_prediction_indices=unmatched_predictions,
         unmatched_reference_indices=unmatched_references,
+    )
+
+
+def compare_record_fields(
+    predicted: dict[str, Any], reference: dict[str, Any], config: MatchingConfig,
+) -> tuple[FieldMatch, ...]:
+    return tuple(
+        _compare_field(field, predicted.get(field), reference.get(field), config.numerical_tolerances.get(field))
+        for field in config.evaluated_fields
+        if field not in config.ignored_fields
     )
 
 
@@ -121,7 +122,7 @@ def _compare_field(
         absolute_error = abs(float(predicted) - float(reference))
         correct = absolute_error <= tolerance
     else:
-        correct = predicted == reference
+        correct = isinstance(predicted, bool) == isinstance(reference, bool) and predicted == reference
     return FieldMatch(
         field=field,
         reference_value=reference,
@@ -136,5 +137,6 @@ __all__ = [
     "MatchingConfig",
     "MatchingResult",
     "RecordMatch",
+    "compare_record_fields",
     "match_records",
 ]

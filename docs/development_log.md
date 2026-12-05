@@ -1,5 +1,23 @@
 # HIKARI Development Log
 
+## 2026-12-04 — Supervision, repeated experiments and open-world scoring
+
+- Preserved original CSV, JSON and Parquet demonstration products in local
+  preparation, guided intake and historical source review.
+- Bound selected procedural, contrastive and other declared excerpts to
+  reviewed task/product hashes. Added an objective-only comparison treatment
+  and receipts for the additional modalities.
+- Ran repeatable matched episode selections through the guided compiler and
+  terminal development replay. Archived adaptation cost, execution cost, and
+  scientific failures. A mid-matrix dataset change stops further model input.
+- Added scoped candidate disagreements with a prospective evidence probe.
+  Added private reference scoring for alternative, constraint-based and
+  adjudicated scientific outcomes.
+- Added a bounded lexical corpus-search baseline and checked its search
+  receipts during scoring, including reference evidence the arm never reached.
+  Recorded the research and Workbench gaps in the
+  [implementation assessment](episode_induction_assessment.md).
+
 ## 2026-12-04 — Episode-based induction research
 
 - Prepared versioned episode manifests, tracked nested supervision and retained

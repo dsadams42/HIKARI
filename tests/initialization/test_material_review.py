@@ -204,3 +204,23 @@ def test_coverage_counts_paired_examples_and_keeps_review_and_source_coverage_se
     assert first["review_labels"] == {"review_status": {"held": 1}}
     assert first["review_file_count"] == 1 and second["review_file_count"] == 0
     assert "PRIVATE-VALUE" not in json.dumps(coverage) and "SCORING-REFERENCE" not in json.dumps(coverage)
+
+
+def test_guided_json_output_preserves_source_claims_and_original_pair(tmp_path):
+    from hikari.demonstrations.source_preparation import prepare_source_packets
+    from hikari.initialization.historical_sources import materialize_historical_pairs
+    from hikari.initialization.material_review import validated_historical_pairs
+
+    engine, session = start(tmp_path / "intake")
+    session = attach(engine, session, "trial", "config.json", "historical_input", b'{"region":"north"}')
+    result = b'[{"reading":8,"source_url":"https://example.org/report"}]'
+    session = attach(engine, session, "trial", "results.json", "historical_output", result)
+    pairs = validated_historical_pairs(engine, session)
+    pair, = pairs
+    assert pair.output_fields == ("reading", "source_url")
+    assert pair.source_fields == ("source_url",)
+    corpus = tmp_path / "source-review"
+    materialize_historical_pairs(engine, pairs, corpus)
+    assert (corpus / "example-001" / "output.json").read_bytes() == result
+    sources = prepare_source_packets(corpus)
+    assert sources.demonstration_count == sources.claim_count == sources.unique_source_count == 1

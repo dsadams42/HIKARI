@@ -230,11 +230,14 @@ or generalized scientific value.
 
 ## Episode-based induction experiments
 
-Prepare whole-task episodes from historical pairs, control exposure to linked
-evidence, and compare multiple typed workflow families through the guided CLI.
-The [learning architecture](docs/learning_architecture.md) and
-[experiment protocol](docs/episode_induction_experiment_protocol.md) describe the
-scientific constraints, archived decisions and replay controls.
+Prepare whole-task episodes from historical CSV, JSON, or Parquet products and
+their task inputs. The research CLI compares guided strategies, whole-episode
+counts, and declared supervision in repeated runs on a frozen development
+corpus. Candidate archives show scientific disagreements and suggest evidence
+that could resolve them. Use the separate study runner to score frozen treatment
+captures with evaluator-owned references. [Learning architecture](docs/learning_architecture.md)
+[Experiment protocol](docs/episode_induction_experiment_protocol.md)
+[Controlled study runner](docs/controlled_study_runner.md)
 
 ## Setup and validation
 

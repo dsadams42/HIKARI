@@ -9,7 +9,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.demonstrations.coverage import categorical_fields
 from hikari.demonstrations.models import (
@@ -18,6 +18,8 @@ from hikari.demonstrations.models import (
     ProjectDemonstration,
 )
 from hikari.demonstrations.sources import EvidenceVerificationStatus, safe_snapshot_path
+from hikari.demonstrations.supervision import EvidenceOrigin, SupervisionKind
+from hikari.demonstrations.tabular_products import PRODUCT_FILENAMES
 from hikari.evaluation.partitions import ExperimentalItem
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.store import ArtifactStore
@@ -35,16 +37,6 @@ class ReferenceSemantics(StrEnum):
     EXPERT_ADJUDICATED = "expert_adjudicated"
 
 
-class SupervisionKind(StrEnum):
-    PROCEDURE = "procedure"
-    TRAJECTORY = "trajectory"
-    CORRECTION = "correction"
-    CONTRAST = "contrast"
-    CONSTRAINT = "constraint"
-    BEHAVIOR = "behavior"
-
-
-EvidenceOrigin = Literal["observed", "expert_supplied", "synthetic", "reconstructed"]
 EpisodeOrigin = Literal["historical", "synthetic"]
 
 
@@ -56,10 +48,20 @@ class SupervisionDeclaration(EpisodeModel):
 
 class EpisodeDeclaration(EpisodeModel):
     source_folder: str
+    task_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    product_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     origin: EpisodeOrigin = "historical"
     reference_semantics: ReferenceSemantics = ReferenceSemantics.PARTIAL
     scientific_groups: tuple[str, ...] = ()
-    supervision: tuple[SupervisionDeclaration, ...] = ()
+    supervision: tuple[SupervisionDeclaration, ...] = Field(default=(), max_length=24)
+
+    @model_validator(mode="after")
+    def paired_digests(self) -> EpisodeDeclaration:
+        if bool(self.task_sha256) != bool(self.product_sha256):
+            raise ValueError("Supply both task and product fingerprints to bind the declaration.")
+        if len({item.path for item in self.supervision}) != len(self.supervision):
+            raise ValueError("Declare each supervision artifact once per episode.")
+        return self
 
 
 class EpisodeAnnotations(EpisodeModel):
@@ -204,7 +206,7 @@ def _read_declarations(
         path = candidate.resolve(strict=True)
         if path != candidate or not path.is_relative_to(directory) or not path.is_file():
             raise ValueError("Supervision artifacts must be regular files within the named episode.")
-        if path.parent == directory and path.name in {"input.json", "output.csv"}:
+        if path.parent == directory and path.name in {"input.json", *PRODUCT_FILENAMES}:
             raise ValueError("Declare extra supervision separately from the task and historical product.")
         with path.open("rb") as stream:
             contents = stream.read(8 * 1024 * 1024 + 1)
@@ -254,6 +256,7 @@ def _episode(
 def prepare_episodes(
     collection: DemonstrationCollection, *, annotations: EpisodeAnnotations | None = None,
     artifact_store: ArtifactStore | None = None, origin: EpisodeOrigin = "historical",
+    annotations_root: Path | None = None,
 ) -> EpisodeManifest:
     """Bind one episode to each accepted task/product pair in the adaptation partition."""
     if collection.partition is not DatasetPartition.ADAPTATION or any(
@@ -261,17 +264,36 @@ def prepare_episodes(
     ):
         raise ValueError("Training episodes require the adaptation partition.")
     supplied = annotations.episodes if annotations is not None else ()
-    declarations = {item.source_folder: item for item in supplied}
-    seen_folders = {item.metadata.get("source_folder") for item in collection.demonstrations}
-    if len(declarations) != len(supplied) or not declarations.keys() <= seen_folders:
-        raise ValueError("Declare supervision at most once for each recognized episode folder.")
+    by_folder = {item.metadata.get("source_folder"): item for item in collection.demonstrations}
+    by_pair = {(item.task_input.content_hash, item.task_output.content_hash): item
+               for item in collection.demonstrations}
+    declarations: dict[str, EpisodeDeclaration] = {}
+    if len({item.source_folder for item in supplied}) != len(supplied):
+        raise ValueError("Declare supervision at most once for each episode folder.")
+    for declaration in supplied:
+        key = (declaration.task_sha256, declaration.product_sha256)
+        if annotations_root is not None and declaration.task_sha256 is None:
+            raise ValueError("Separate supervision requires fingerprints of the approved task/product pair.")
+        if annotations_root is not None:
+            matched = by_pair.get(key) if key[0] is not None and key[1] is not None else None
+        else:
+            matched = by_folder.get(declaration.source_folder)
+        if (matched is None or (key[0] is not None and key != (matched.task_input.content_hash,
+                                                             matched.task_output.content_hash))):
+            raise ValueError("The supervision declaration does not match an approved task/product pair.")
+        if matched.demonstration_id in declarations:
+            raise ValueError("Declare supervision at most once for each recognized episode.")
+        declarations[matched.demonstration_id] = declaration
     source_root = collection.metadata.get("source_root")
-    root = Path(source_root).resolve(strict=True) if declarations and source_root else None
+    declared_root = annotations_root if annotations_root is not None else source_root
+    if annotations_root is not None and annotations_root.is_symlink():
+        raise ValueError("The declared supervision directory is a symbolic link.")
+    root = Path(declared_root).resolve(strict=True) if declarations and declared_root else None
     episodes = []
     values: dict[str, set[str]] = {}
     for item in sorted(collection.demonstrations, key=lambda candidate: candidate.demonstration_id):
         name = str(item.metadata.get("source_folder") or item.demonstration_id)
-        declaration = declarations.get(name, EpisodeDeclaration(source_folder=name, origin=origin))
+        declaration = declarations.get(item.demonstration_id, EpisodeDeclaration(source_folder=name, origin=origin))
         refs = _read_declarations(declaration, root, artifact_store)
         episodes.append(_episode(item, declaration, refs))
         for parameter, value in categorical_fields(item.task_input.parsed).items():

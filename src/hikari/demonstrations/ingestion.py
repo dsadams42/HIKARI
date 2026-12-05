@@ -33,6 +33,7 @@ from hikari.demonstrations.sources import (
     load_source_packet,
     source_snapshot_path,
 )
+from hikari.demonstrations.tabular_products import PRODUCT_FILENAMES, profile_structured_product
 from hikari.evidence.models import ArtifactType
 from hikari.evidence.store import ArtifactStore
 
@@ -85,8 +86,16 @@ def validate_historical_input(path: Path | str, content: bytes) -> tuple[dict[st
     return parsed, profile
 
 
-def validate_historical_output(path: Path | str, content: bytes) -> TableProfile:
-    """Validate the whole CSV and return the deterministic demonstration profile."""
+def validate_historical_output(
+    path: Path | str, content: bytes, *, max_representative_records: int = 12,
+) -> TableProfile:
+    """Validate a scientific table and return its deterministic demonstration profile."""
+    suffix = Path(path).suffix.lower()
+    if suffix in {".json", ".parquet"}:
+        try:
+            return profile_structured_product(content, suffix[1:], max_representative_records=max_representative_records)
+        except (ValueError, OSError, OverflowError, RecursionError, csv.Error) as exc:
+            raise _material_error("invalid_structured_output", path, "The structured output cannot be profiled") from exc
     if not content.strip():
         raise _material_error("empty_csv_output", path, "Output CSV is empty")
     try:
@@ -104,19 +113,19 @@ def validate_historical_output(path: Path | str, content: bytes) -> TableProfile
                     "invalid_csv_output", path,
                     f"Output CSV record ending at line {reader.line_num} has more fields than the header",
                 )
-        return profile_csv(text)
+        return profile_csv(text, max_representative_records=max_representative_records)
     except DemonstrationIngestionError:
         raise
     except (ValueError, csv.Error) as exc:
         raise _material_error("invalid_csv_output", path, "Output CSV cannot be parsed or profiled") from exc
 
 
-def _put_file(store: ArtifactStore, path: Path, artifact_type: ArtifactType) -> Any:
+def _put_file(store: ArtifactStore, path: Path, artifact_type: ArtifactType, content: bytes | None = None) -> Any:
     return store.put_bytes(
-        path.read_bytes(),
+        path.read_bytes() if content is None else content,
         source_uri=path.resolve().as_uri(),
         artifact_type=artifact_type,
-        media_type={".json": "application/json", ".csv": "text/csv"}.get(
+        media_type={".json": "application/json", ".csv": "text/csv", ".parquet": "application/vnd.apache.parquet"}.get(
             path.suffix.lower(), "text/plain"
         ),
         metadata={"historical_demonstration": True, "original_name": path.name},
@@ -135,7 +144,7 @@ def _check_episode_paths(root: Path, *, include_optional_evidence: bool) -> None
         require_local(path)
         if not path.is_dir():
             continue
-        for name in ("input.json", "output.csv"):
+        for name in ("input.json", *PRODUCT_FILENAMES):
             require_local(path / name)
         if include_optional_evidence:
             for name in ("evidence", "reviews"):
@@ -167,6 +176,7 @@ def ingest_collection(
     candidates: list[
         tuple[
             Path,
+            Path,
             bytes,
             dict[str, Any],
             JsonProfile,
@@ -178,10 +188,12 @@ def ingest_collection(
 
     for folder in sorted(path for path in root.iterdir() if path.is_dir()):
         input_path = folder / "input.json"
-        output_path = folder / "output.csv"
-        json_candidates = sorted(folder.glob("*.json"))
-        csv_candidates = sorted(folder.glob("*.csv"))
-        if len(json_candidates) > 1 or len(csv_candidates) > 1:
+        products = [folder / name for name in PRODUCT_FILENAMES if (folder / name).is_file()]
+        output_path = products[0] if products else folder / "output.csv"
+        json_candidates = set(folder.glob("*.json")) - {folder / "output.json"}
+        if len(products) > 1 or len(json_candidates) > 1 or any(
+            len(list(folder.glob(pattern))) > 1 for pattern in ("*.csv", "*.parquet")
+        ):
             issues.append(
                 IngestionIssue(
                     code="multiple_pair_candidates",
@@ -189,7 +201,7 @@ def ingest_collection(
                     path=str(folder),
                     message=(
                         "pair folder must contain exactly one root JSON input and "
-                        f"one root CSV output: {folder}"
+                        f"one named root CSV, JSON or Parquet output: {folder}"
                     ),
                 )
             )
@@ -233,7 +245,7 @@ def ingest_collection(
             )
         if parsed_input is not None and output_profile is not None and source_packet_valid:
             candidates.append(
-                (folder, input_bytes, *parsed_input, output_bytes, output_profile, source_packet)
+                (folder, output_path, input_bytes, *parsed_input, output_bytes, output_profile, source_packet)
             )
 
     fatal = [issue for issue in issues if issue.severity is IssueSeverity.ERROR]
@@ -256,6 +268,7 @@ def ingest_collection(
     pair_keys: dict[str, str] = {}
     for (
         folder,
+        output_path,
         input_bytes,
         parsed_input,
         input_profile,
@@ -281,9 +294,8 @@ def ingest_collection(
             continue
         pair_keys[pair_key] = folder.name
         input_path = folder / "input.json"
-        output_path = folder / "output.csv"
-        input_artifact = _put_file(store, input_path, ArtifactType.DOCUMENT)
-        output_artifact = _put_file(store, output_path, ArtifactType.DATASET)
+        input_artifact = _put_file(store, input_path, ArtifactType.DOCUMENT, input_bytes)
+        output_artifact = _put_file(store, output_path, ArtifactType.DATASET, output_bytes)
         if source_packet is not None:
             archived_sources = []
             for source in source_packet.sources:
@@ -348,7 +360,7 @@ def ingest_collection(
                 task_output=TaskOutputArtifact(
                     artifact_id=output_artifact.artifact_id,
                     original_name=output_path.name,
-                    file_format="csv",
+                    file_format=output_path.suffix[1:],
                     content_hash=output_hash,
                     profile=output_profile.model_dump(mode="json"),
                 ),

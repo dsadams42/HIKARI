@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator
+from jsonschema.protocols import Validator
 from pydantic import BaseModel
 
 from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
@@ -17,6 +18,7 @@ from hikari.backends.base import ReasoningBackend
 from hikari.compiler.models import ExecutionApproval
 from hikari.core.contracts import ReasoningRequest, ReasoningResult
 from hikari.evidence.models import Observation
+from hikari.evaluation.corpus_search import collect_study_evidence
 from hikari.evaluation.reasoning import ReasoningTreatmentExecutor
 from hikari.evaluation.study import (
     StudyCapture,
@@ -127,8 +129,9 @@ def _source_inputs(spec: StudyRunSpec) -> tuple[EvidenceInput, ...]:
     )
 
 
-def _scientific_row_schema_valid(validator: Draft202012Validator, record: dict[str, Any]) -> bool:
-    fields = validator.schema.get("properties", {})
+def _scientific_row_schema_valid(validator: Validator, record: dict[str, Any]) -> bool:
+    schema = validator.schema
+    fields = schema.get("properties", {}) if isinstance(schema, dict) else {}
     scientific = {key: value for key, value in record.items() if key != "evidence_fragment_ids" or key in fields}
     return validator.is_valid(scientific)
 
@@ -146,7 +149,9 @@ def _annotate_schema(
     )
 
 
-def _direct(spec: StudyRunSpec, backend: ReasoningBackend) -> tuple[StudyRecords, str, tuple[str, ...]]:
+def _direct(
+    spec: StudyRunSpec, backend: ReasoningBackend, evidence: tuple[dict[str, str], ...] | None = None,
+) -> tuple[StudyRecords, str, tuple[str, ...]]:
     properties = {
         **spec.output_schema.get("properties", {}),
         "evidence_fragment_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1},
@@ -156,14 +161,16 @@ def _direct(spec: StudyRunSpec, backend: ReasoningBackend) -> tuple[StudyRecords
         "properties": properties,
         "required": list(dict.fromkeys([*spec.output_schema.get("required", ()), "evidence_fragment_ids"])),
     }
-    context = {
+    context: dict[str, object] = {
         "task": {
             **spec.task.model_dump(mode="json"),
             "abstention_key_fields": list(spec.abstention_key_fields),
         },
-        "evidence": spec.corpus.fragments(),
+        "evidence": spec.corpus.fragments() if evidence is None else evidence,
         "output_schema": schema,
-        "budget": spec.budget.model_dump(mode="json"),
+        "budget": spec.budget.model_dump(mode="json") if evidence is None else {
+            "max_reasoning_calls": 1, "max_tool_calls": 0, "timeout_seconds": spec.budget.timeout_seconds,
+        },
     }
     if spec.demonstrations:
         context["demonstrations"] = spec.demonstrations
@@ -350,9 +357,13 @@ def capture_study_run(
     recorder = _RecordedBackend(backend, directory / "reasoning", spec)
     started = time.monotonic()
     tool_calls: int | None = None
+    collected: dict[str, dict[str, str]] = {}
     try:
         if spec.route == "compiled":
             draft, state, failures, tool_calls = _compiled(spec, recorder, directory)
+        elif spec.route == "search_corpus":
+            collect_study_evidence(spec, recorder, directory, collected)
+            draft, state, failures = _direct(spec, recorder, evidence=tuple(collected.values()))
         else:
             draft, state, failures = _direct(spec, recorder)
             tool_calls = 0
@@ -360,9 +371,14 @@ def capture_study_run(
         draft = StudyRecords()
         state = "failed"
         failures = (f"{type(exc).__name__}: {exc}",)
+    if spec.route == "search_corpus":
+        tool_calls = len(list(directory.glob("corpus-search-*.json")))
+        evidence_fragments = tuple(collected)
+    else:
+        evidence_fragments = tuple(fragment["fragment_id"] for fragment in spec.corpus.fragments())
     write_study_artifact(path, StudyCapture(
         identity=identity, partition=spec.partition, isolation=isolation,
-        evidence_fragments=tuple(fragment["fragment_id"] for fragment in spec.corpus.fragments()),
+        evidence_fragments=evidence_fragments,
         draft=draft, state=state, reasoning_calls=recorder.attempted_calls,
         tool_calls=tool_calls, runtime_seconds=time.monotonic() - started, failures=failures,
         provenance_path="draft-observations.json" if (directory / "draft-observations.json").exists() else None,

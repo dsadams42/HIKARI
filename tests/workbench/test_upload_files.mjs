@@ -300,3 +300,13 @@ test("recommends project context already staged without a role", () => {
   assert.deepEqual(uploads.contextFilesForAssessment(resources).map(({resource_id}) => resource_id),
     ["context-old", "context-explicit"]);
 });
+
+test("pairs explicitly named JSON and Parquet table products", () => {
+  for (const extension of ["json", "parquet"]) {
+    const input = {file: {name: "input.json", size: 34}, path: "study/trial/input.json"};
+    const output = {file: {name: `output.${extension}`, size: 48}, path: `study/trial/output.${extension}`};
+    const {suggested} = uploads.suggestHistoricalPairs([input, output]);
+    assert.deepEqual(suggested.get(input), {role: "input", pair: "study/trial"});
+    assert.deepEqual(suggested.get(output), {role: "output", pair: "study/trial"});
+  }
+});

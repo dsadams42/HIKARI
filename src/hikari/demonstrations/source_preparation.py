@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -27,6 +28,7 @@ from hikari.demonstrations.sources import (
     load_source_packet,
     require_public_http_uri,
 )
+from hikari.demonstrations.tabular_products import PRODUCT_FILENAMES, as_csv
 from hikari.evidence.store import ArtifactStore
 
 if TYPE_CHECKING:
@@ -101,11 +103,9 @@ def _contains_only_urls(value: str) -> bool:
 
 
 def _read_rows(path: Path) -> list[dict[str, str]]:
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        return [
-            {str(key): str(value or "") for key, value in row.items()}
-            for row in csv.DictReader(handle)
-        ]
+    text = as_csv(path.read_bytes(), path.suffix[1:])
+    return [{str(key): str(value or "") for key, value in row.items()}
+            for row in csv.DictReader(io.StringIO(text, newline=""))]
 
 
 def _observation_id(row_index: int, row: dict[str, str]) -> str:
@@ -152,8 +152,8 @@ def _existing_packet(folder: Path) -> HistoricalSourcePacket | None:
     return load_source_packet(folder)
 
 
-def _prepare_folder(folder: Path) -> tuple[HistoricalSourcePacket, int, int]:
-    rows = _read_rows(folder / "output.csv")
+def _prepare_folder(folder: Path, product: Path) -> tuple[HistoricalSourcePacket, int, int]:
+    rows = _read_rows(product)
     existing_packet = _existing_packet(folder)
     existing = (
         {source.cited_uri: source for source in existing_packet.sources}
@@ -264,16 +264,23 @@ def prepare_source_packets(root: Path) -> SourcePreparationReport:
         for folder in root.iterdir()
         if folder.is_dir()
         and (folder / "input.json").is_file()
-        and (folder / "output.csv").is_file()
     )
+    pairs = []
+    for folder in folders:
+        products = [folder / name for name in PRODUCT_FILENAMES if (folder / name).is_file()]
+        if not products:
+            continue
+        if len(products) != 1:
+            raise ValueError(f"Choose one historical product for source preparation in {folder.name}.")
+        pairs.append((folder, products[0]))
     paths: list[str] = []
     total_rows = 0
     indexed_rows = 0
     unique_uris: set[str] = set()
     claim_count = 0
     warnings: list[str] = []
-    for folder in folders:
-        packet, sourced, indexed = _prepare_folder(folder)
+    for folder, product in pairs:
+        packet, sourced, indexed = _prepare_folder(folder, product)
         manifest_path, index_path = write_source_packet(folder, packet)
         paths.extend((str(manifest_path), str(index_path)))
         total_rows += sourced
@@ -283,7 +290,7 @@ def prepare_source_packets(root: Path) -> SourcePreparationReport:
         if sourced != indexed:
             warnings.append(f"{folder.name}: indexed {indexed} of {sourced} sourced rows")
     return SourcePreparationReport(
-        demonstration_count=len(folders),
+        demonstration_count=len(pairs),
         output_rows_with_sources=total_rows,
         indexed_output_rows=indexed_rows,
         unique_source_count=len(unique_uris),

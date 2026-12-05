@@ -63,7 +63,7 @@ class ReasoningTreatmentExecutor:
                 max_reasoning_calls=int(budget_value.get("max_reasoning_calls", 1)),
                 max_tool_calls=int(budget_value.get("max_tool_calls", 0)),
                 max_retries=0,
-                timeout_seconds=180,
+                timeout_seconds=float(budget_value.get("timeout_seconds", 180)),
             ),
         )
         started = time.monotonic()

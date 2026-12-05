@@ -6,24 +6,52 @@ import argparse
 import hashlib
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal, TypedDict
 
-from pydantic import Field, model_validator
+from pydantic import Field, JsonValue, model_validator
 
-from hikari.evaluation.matching import MatchingConfig, match_records
-from hikari.evaluation.metrics import EvaluationMetrics, calculate_metrics, citation_fragment_ids
+from hikari.evaluation.corpus_search import CorpusSearcher, SearchReceipt
+from hikari.evaluation.matching import (
+    MatchingConfig,
+    MatchingResult,
+    compare_record_fields,
+    match_records,
+)
+from hikari.evaluation.metrics import (
+    EvaluationMetrics,
+    calculate_metrics,
+    citation_fragment_ids,
+)
+from hikari.evaluation.references import NumericInterval, ReferenceAuthority
 from hikari.evaluation.study import (
     Identifier,
     StudyCapture,
     StudyModel,
+    StudyPreparation,
     StudyRecords,
     StudyReviewCapture,
     StudyRunIdentity,
     StudyRunSpec,
-    StudyPreparation,
     canonical_digest,
     write_study_artifact,
 )
+
+ReferenceKey = tuple[str | int | float | bool | None, ...]
+
+
+class SetValuedRecord(StudyModel):
+    kind: Literal["set_valued"]
+    key: ReferenceKey
+    alternatives: tuple[Annotated[dict[str, JsonValue], Field(min_length=1)], ...] = Field(min_length=1)
+
+
+class ConstrainedRecord(StudyModel):
+    kind: Literal["constraint_based"]
+    key: ReferenceKey
+    intervals: dict[str, NumericInterval] = Field(min_length=1)
+
+
+RecordCriterion = Annotated[SetValuedRecord | ConstrainedRecord, Field(discriminator="kind")]
 
 
 class ReferenceTask(StudyModel):
@@ -31,6 +59,38 @@ class ReferenceTask(StudyModel):
     matching: MatchingConfig
     records: tuple[dict[str, Any], ...]
     expected_abstentions: tuple[tuple[str | int | float | bool, ...], ...] | None = None
+    reference_semantics: Literal["exact", "partial"] = "exact"
+    record_criteria: tuple[RecordCriterion, ...] = ()
+    reference_authority: ReferenceAuthority | None = None
+
+    @model_validator(mode="after")
+    def validate_criteria(self) -> ReferenceTask:
+        if not self.record_criteria:
+            return self
+        if self.reference_authority is None:
+            raise ValueError("Set-valued and constraint-based criteria require a reference authority.")
+        key_fields = self.matching.key_fields
+        eligible_fields = set(self.matching.evaluated_fields).difference(
+            key_fields, self.matching.ignored_fields, {"evidence_fragment_ids", "supported"},
+        )
+        try:
+            keys = {tuple(record[field] for field in key_fields) for record in self.records}
+        except (KeyError, TypeError) as exc:
+            raise ValueError("Reference records need complete scalar matching keys to define criteria.") from exc
+        seen: set[ReferenceKey] = set()
+        for criterion in self.record_criteria:
+            if criterion.key not in keys:
+                raise ValueError("A criterion key must identify an existing reference record.")
+            if criterion.key in seen:
+                raise ValueError("A reference record can declare only one criterion.")
+            seen.add(criterion.key)
+            criterion_fields = (
+                {field for alternative in criterion.alternatives for field in alternative}
+                if isinstance(criterion, SetValuedRecord) else set(criterion.intervals)
+            )
+            if not criterion_fields <= eligible_fields:
+                raise ValueError("Criteria can only change evaluated scientific fields outside the matching key.")
+        return self
 
 
 class StudyReferences(StudyModel):
@@ -44,10 +104,20 @@ class StudyReferences(StudyModel):
         return self
 
 
+class _RecordCounts(TypedDict):
+    record_count: int
+    schema_valid_count: int | None
+    unprojected_observation_count: int
+
+
 class ScoredStudyRecords(StudyModel):
     record_count: int
     schema_valid_count: int | None
     unprojected_observation_count: int = Field(default=0, ge=0)
+    unexpected_record_count: int | None = Field(default=None, ge=0)
+    unassessed_record_count: int | None = Field(default=None, ge=0)
+    assessed_record_correctness: float | None = Field(default=None, ge=0, le=1)
+    reference_records_with_unretrieved_evidence: int | None = Field(default=None, ge=0)
     metrics: EvaluationMetrics | None = None
     error: str | None = None
 
@@ -55,6 +125,8 @@ class ScoredStudyRecords(StudyModel):
 class StudyScore(StudyModel):
     identity: StudyRunIdentity
     capture_state: str
+    reference_semantics: Literal["exact", "partial"] = "exact"
+    reference_authority: ReferenceAuthority | None = None
     draft: ScoredStudyRecords
     reviewed: ScoredStudyRecords | None
     review_seconds: float | None = None
@@ -73,10 +145,43 @@ class StudyScoreReport(StudyModel):
     limitations: tuple[str, ...]
 
 
+def _match_reference_records(records: StudyRecords, reference: ReferenceTask) -> MatchingResult:
+    matching = reference.matching
+    result = match_records(records.records, reference.records, matching)
+    if not reference.record_criteria:
+        return result
+    criteria = {criterion.key: criterion for criterion in reference.record_criteria}
+    matches = []
+    for match in result.matches:
+        criterion = criteria.get(match.key)
+        if isinstance(criterion, SetValuedRecord):
+            candidate = records.records[match.prediction_index]
+            baseline = reference.records[match.reference_index]
+            fields = max(
+                (compare_record_fields(candidate, baseline | alternative, matching)
+                 for alternative in criterion.alternatives),
+                key=lambda option: sum(field.correct for field in option),
+            )
+        elif isinstance(criterion, ConstrainedRecord):
+            fields = tuple(
+                field.model_copy(update={
+                    "reference_value": interval.model_dump(exclude_none=True),
+                    "correct": interval.contains(field.predicted_value),
+                    "absolute_error": None,
+                }) if (interval := criterion.intervals.get(field.field)) is not None else field
+                for field in match.fields
+            )
+        else:
+            matches.append(match)
+            continue
+        matches.append(match.model_copy(update={"fields": fields, "record_correct": all(field.correct for field in fields)}))
+    return result.model_copy(update={"matches": tuple(matches)})
+
+
 def _score(
-    records: StudyRecords, reference: ReferenceTask, capture: StudyCapture,
+    records: StudyRecords, reference: ReferenceTask, capture: StudyCapture, corpus_evidence: frozenset[str],
 ) -> ScoredStudyRecords:
-    base = {
+    base: _RecordCounts = {
         "record_count": len(records.records),
         "schema_valid_count": records.schema_valid,
         "unprojected_observation_count": records.unprojected_observation_count,
@@ -94,11 +199,11 @@ def _score(
     for index, record in enumerate(reference.records):
         if "evidence_fragment_ids" in record:
             ids = citation_fragment_ids(record["evidence_fragment_ids"])
-            if not ids or not ids <= evidence:
-                raise ValueError("Evaluator annotations must use exposed study fragment IDs")
+            if not ids or not ids <= corpus_evidence:
+                raise ValueError("Evaluator annotations must use study corpus fragment IDs")
             annotated[index] = ids
     try:
-        matched = match_records(records.records, reference.records, matching)
+        matched = _match_reference_records(records, reference)
         metrics = calculate_metrics(
             matched, predictions=records.records, reference_count=len(reference.records),
             exposed_fragment_ids=evidence, reference_evidence=annotated,
@@ -111,7 +216,42 @@ def _score(
         )
     except (TypeError, ValueError) as exc:
         return ScoredStudyRecords(**base, error=str(exc))
-    return ScoredStudyRecords(**base, metrics=metrics)
+    unlisted = len(matched.unmatched_prediction_indices)
+    unexpected = unlisted if reference.reference_semantics == "exact" else 0
+    assessed = metrics.matched_records + unexpected
+    correct = sum(match.record_correct for match in matched.matches)
+    return ScoredStudyRecords(
+        **base, metrics=metrics,
+        unexpected_record_count=unexpected,
+        unassessed_record_count=unlisted - unexpected,
+        assessed_record_correctness=correct / assessed if assessed else None,
+        reference_records_with_unretrieved_evidence=sum(not ids <= evidence for ids in annotated.values()),
+    )
+
+
+def _validate_exposure(spec: StudyRunSpec, capture: StudyCapture, directory: Path) -> frozenset[str]:
+    fragments = spec.corpus.fragments()
+    corpus_ids = tuple(item["fragment_id"] for item in fragments)
+    if spec.route == "search_corpus":
+        receipts = sorted(directory.glob("corpus-search-*.json"))
+        if len(receipts) != capture.tool_calls or len(receipts) > spec.budget.max_tool_calls:
+            raise ValueError("The corpus search receipts do not match the captured budget and call count.")
+        searcher = CorpusSearcher(fragments)
+        retrieved: dict[str, None] = {}
+        for number, path in enumerate(receipts, 1):
+            if path.name != f"corpus-search-{number:02}.json":
+                raise ValueError("Corpus search receipt sequence is incomplete.")
+            receipt = SearchReceipt.model_validate_json(path.read_bytes())
+            expected = tuple(fragment["fragment_id"] for fragment in searcher.search(receipt.query))
+            if receipt.fragment_ids != expected:
+                raise ValueError("Corpus search receipt does not match the frozen evidence.")
+            retrieved.update(dict.fromkeys(expected))
+        exposed = tuple(retrieved)
+    else:
+        exposed = corpus_ids
+    if capture.evidence_fragments != exposed:
+        raise ValueError("Capture fragment IDs do not match its declared evidence exposure")
+    return frozenset(corpus_ids)
 
 
 def score_study_runs(
@@ -170,9 +310,7 @@ def score_study_runs(
         )
         if replicate_settings.setdefault(arm, settings) != settings:
             raise ValueError("Replicates of one treatment must keep the same framework, model, and context")
-        expected = tuple(item["fragment_id"] for item in spec.corpus.fragments())
-        if capture.evidence_fragments != expected:
-            raise ValueError("Capture fragment IDs do not match its declared evidence corpus")
+        corpus_evidence = _validate_exposure(spec, capture, path.parent)
         reference = by_task[identity.task_id]
         reviewed_path = path.parent / "reviewed.json"
         reviewed = None
@@ -181,8 +319,10 @@ def score_study_runs(
             if reviewed.identity != identity:
                 raise ValueError("Reviewed artifacts must match the original capture identity")
         result.append(StudyScore(
-            identity=identity, capture_state=capture.state, draft=_score(capture.draft, reference, capture),
-            reviewed=_score(reviewed.reviewed, reference, capture) if reviewed else None,
+            identity=identity, capture_state=capture.state, draft=_score(capture.draft, reference, capture, corpus_evidence),
+            reference_semantics=reference.reference_semantics,
+            reference_authority=reference.reference_authority,
+            reviewed=_score(reviewed.reviewed, reference, capture, corpus_evidence) if reviewed else None,
             review_seconds=reviewed.review_seconds if reviewed else None, preparations=spec.preparations,
             review_workflow_state=reviewed.workflow_state if reviewed else None,
             remaining_review_observation_count=(
@@ -197,6 +337,7 @@ def score_study_runs(
         limitations=(
             "Technical schema validity, record accuracy and provenance coverage measure different properties.",
             "Citation annotations are evaluator judgments and may omit valid alternative evidence.",
+            "Unlisted records have separately reported scientific assessment status. Provenance checks use all predictions.",
             *limitations,
         ),
     )

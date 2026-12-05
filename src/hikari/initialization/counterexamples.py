@@ -7,13 +7,31 @@ import json
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    StringConstraints,
+    model_serializer,
+    model_validator,
+)
 
 from hikari.backends.base import ReasoningBackend
-from hikari.core.contracts import ReasoningRequest, ReasoningResult, ReasoningStatus, ValidationReport
+from hikari.core.contracts import (
+    ReasoningRequest,
+    ReasoningResult,
+    ReasoningStatus,
+    ValidationReport,
+)
+from hikari.evaluation.references import NumericInterval, ReferenceAuthority
 from hikari.evidence.models import Observation
 from hikari.initialization.design_replay import (
-    MAX_DESIGN_REPLAY_REASONING_CALLS, DesignReplayCase, ReplayStopReason, execute_design_replay, replay_clears,
+    MAX_DESIGN_REPLAY_REASONING_CALLS,
+    DesignReplayCase,
+    ReplayStopReason,
+    execute_design_replay,
+    replay_clears,
 )
 from hikari.persistence.repository import ScientificRepository
 from hikari.projects.models import ProjectPackage
@@ -33,11 +51,28 @@ class ExpectedCitation(DevelopmentModel):
     quote: Text
 
 
+class AcceptableMeasurement(DevelopmentModel):
+    value: Scalar
+    unit: Text | None = None
+
+
+class SetValuedExpectation(DevelopmentModel):
+    kind: Literal["set_valued"]
+    options: tuple[AcceptableMeasurement, ...] = Field(min_length=1, max_length=8)
+
+
+class IntervalExpectation(NumericInterval):
+    kind: Literal["constraint_based"]
+
+
+ValueExpectation = Annotated[SetValuedExpectation | IntervalExpectation, Field(discriminator="kind")]
+
+
 class ExpectedObservation(DevelopmentModel):
     entity_label: Text
     attribute_id: Identifier
     outcome: Literal["supported", "abstain"]
-    value: Scalar | None = None
+    value: Scalar | ValueExpectation | None = None
     unit: Text | None = None
     citations: tuple[ExpectedCitation, ...] = Field(default=(), max_length=4)
 
@@ -47,6 +82,8 @@ class ExpectedObservation(DevelopmentModel):
             raise ValueError("A supported expectation needs a value and at least one exact source citation.")
         if self.outcome == "abstain" and (self.value is not None or self.unit is not None or not self.citations):
             raise ValueError("An abstention needs a source and quote to inspect, with no expected value or unit.")
+        if isinstance(self.value, SetValuedExpectation) and self.unit is not None:
+            raise ValueError("Declare the unit separately for each acceptable measurement.")
         return self
 
 
@@ -55,6 +92,7 @@ class DevelopmentCase(DevelopmentModel):
     reference_semantics: Literal["partial", "exact"] = "partial"
     expectations: tuple[ExpectedObservation, ...] = Field(min_length=1, max_length=8)
     accepted_stop_reasons: tuple[ReplayStopReason, ...] = Field(default=(), max_length=3)
+    reference_authority: ReferenceAuthority | None = None
 
     @model_validator(mode="after")
     def validate_case(self) -> DevelopmentCase:
@@ -65,7 +103,19 @@ class DevelopmentCase(DevelopmentModel):
         keys = {(_label(item.entity_label), item.attribute_id) for item in self.expectations}
         if len(keys) != len(self.expectations):
             raise ValueError("Expectations must identify distinct entity and attribute pairs within a case.")
+        if self.reference_authority is None and any(
+            isinstance(item.value, (SetValuedExpectation, IntervalExpectation)) for item in self.expectations
+        ):
+            raise ValueError("Set-valued and constraint-based expectations require a reference authority.")
         return self
+
+    @model_serializer(mode="wrap")
+    def serialize_case(self, serialize: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = serialize(self)
+        # Keep pinned development-suite digests stable for legacy cases.
+        if self.reference_authority is None:
+            data.pop("reference_authority", None)
+        return data
 
 
 class DevelopmentSuite(DevelopmentModel):
@@ -109,12 +159,23 @@ def _label(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
-def _value_matches(observation: Observation, expected: ExpectedObservation) -> bool:
-    value = observation.value
-    same_type = type(value) is type(expected.value) or (
-        type(value) in {int, float} and type(expected.value) in {int, float}
+def _same_value(value: Any, expected: Scalar | None) -> bool:
+    same_type = type(value) is type(expected) or (
+        type(value) in {int, float} and type(expected) in {int, float}
     )
-    return same_type and value == expected.value and observation.unit == expected.unit
+    return same_type and value == expected
+
+
+def _value_matches(observation: Observation, expected: ExpectedObservation) -> bool:
+    criterion = expected.value
+    value = observation.value
+    if isinstance(criterion, SetValuedExpectation):
+        return any(_same_value(value, option.value) and observation.unit == option.unit for option in criterion.options)
+    if observation.unit != expected.unit:
+        return False
+    if isinstance(criterion, IntervalExpectation):
+        return criterion.contains(value)
+    return _same_value(value, criterion)
 
 
 def _score_expectation(
@@ -189,7 +250,8 @@ def evaluate_development_suite(
     for number, case in enumerate(suite.cases, 1):
         case_output = output / f"case-{number}"
         reasoning = DevelopmentReasoning(backend)
-        replay, app = execute_design_replay(package, case.task, corpus, output=case_output, backend=reasoning)
+        execution_task = case.task.model_copy(update={"expected_stop_reason": None})
+        replay, app = execute_design_replay(package, execution_task, corpus, output=case_output, backend=reasoning)
         rounds = replay.get("rounds", [])
         inspected: dict[str, list[str]] = {}
         for fragment_id in sorted(reasoning.inspected_fragments):
@@ -203,16 +265,13 @@ def evaluate_development_suite(
                 check["code"] = "missing_workflow_field"
         failures = [{"code": check["code"], **({"attribute": check["attribute"]} if check["attribute"] in fields else {})}
                     for check in checks if check["code"]]
-        if case.reference_semantics == "exact":
-            expected_keys = {(_label(item.entity_label), item.attribute_id) for item in case.expectations}
-            unlisted = [
-                item.observation_id for item in observations
-                if item.value is not None and _unlisted_observation(app.repository, item, expected_keys)
-            ]
-            if unlisted:
-                failures.append({"code": "unexpected_observation"})
-        else:
-            unlisted = []
+        expected_keys = {(_label(item.entity_label), item.attribute_id) for item in case.expectations}
+        extras = [item.observation_id for item in observations
+                  if item.value is not None and _unlisted_observation(app.repository, item, expected_keys)]
+        unlisted = extras if case.reference_semantics == "exact" else []
+        unassessed = extras if case.reference_semantics == "partial" else []
+        if unlisted:
+            failures.append({"code": "unexpected_observation"})
         stops = case.accepted_stop_reasons or ((case.task.expected_stop_reason,) if case.task.expected_stop_reason else ())
         clears = replay_clears(replay["state"], replay["stop_reason"], stops)
         if not clears:
@@ -221,13 +280,19 @@ def evaluate_development_suite(
         # Persist the observed runtime receipt without the legacy replay gate or reference labels.
         receipt = {key: value for key, value in replay.items()
                    if key not in {"expected_stop_reason", "matches_expectation", "supports_clearance"}}
-        (case_output / "evaluation.json").write_text(json.dumps({"replay": receipt, "checks": checks,
-                                                                  "reasoning_calls_attempted": reasoning.calls,
-                                                                  "inspected_fragments": sorted(reasoning.inspected_fragments),
-                                                                  "unlisted_observations": unlisted,
-                                                                  "failures": failures,
-                                                                  "passed": not failures}, indent=2),
-                                                     encoding="utf-8")
+        case_evaluation = {
+            "replay": receipt,
+            "checks": checks,
+            "reasoning_calls_attempted": reasoning.calls,
+            "inspected_fragments": sorted(reasoning.inspected_fragments),
+            "unlisted_observations": unlisted,
+            "unassessed_observations": unassessed,
+            "failures": failures,
+            "passed": not failures,
+        }
+        if case.reference_authority is not None:
+            case_evaluation["reference_authority"] = case.reference_authority.model_dump(mode="json", exclude_none=True)
+        (case_output / "evaluation.json").write_text(json.dumps(case_evaluation, indent=2), encoding="utf-8")
         cases.append({"case": number, "reference_semantics": case.reference_semantics, "passed": not failures, "rounds": len(rounds),
                       "provider_requests": replay["provider_requests"], "reasoning_calls": reasoning.calls,
                       "failures": failures})

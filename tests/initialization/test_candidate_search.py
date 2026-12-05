@@ -1,17 +1,28 @@
 import json
+from pathlib import Path
 
 import pytest
+from test_counterexample_induction import suite
+from test_reviewed_induction import FIXTURES, reviewed_case
 
 from hikari.backends.base import ReasoningBackend
 from hikari.core.contracts import ReasoningResult, ReasoningStatus, ValidationReport
 from hikari.initialization import guided
+from hikari.initialization.active_elicitation import derive_active_elicitation
 from hikari.initialization.candidate_search import run_candidate_search
-from hikari.initialization.workflow_feasibility import require_candidate_workflow_review, review_candidate_workflow
+from hikari.initialization.workflow_feasibility import (
+    require_candidate_workflow_review,
+    review_candidate_workflow,
+)
 from hikari.persistence.database import Database
-from hikari.projects.lifecycle import InvalidPackageTransition, PackageLifecycleRegistry, PackageState
-from hikari.projects.loader import package_digest
-from test_counterexample_induction import suite
-from test_reviewed_induction import FIXTURES, reviewed_case
+from hikari.projects.lifecycle import (
+    InvalidPackageTransition,
+    PackageLifecycleRegistry,
+    PackageState,
+)
+from hikari.projects.loader import load_project_package, package_digest
+from hikari.projects.models import ProjectPackage
+from hikari.validation.models import QuoteRequirement, ScientificValidationPolicy
 
 
 def install_search(monkeypatch, proposals, *, handlers=None, rewrite=None, runtime_override=None):
@@ -155,6 +166,7 @@ def test_duplicate_configuration_is_archived_without_claiming_an_alternative(tmp
     assert second["decision"] == "duplicate"
     assert second["duplicate_of"] == first["candidate_id"]
     assert result["selected_package_digest"] == package_digest(package)
+    assert result["active_elicitation"] == {"status": "no_comparable_alternatives", "questions": []}
 
 
 def test_failed_design_is_archived_and_does_not_prevent_selection(tmp_path, monkeypatch):
@@ -183,6 +195,105 @@ def test_different_budget_policies_with_equal_observed_results_surface_ambiguity
     assert result["ambiguity_kind"] == "indistinguishable_on_development"
     assert result["selected_package_digest"] is None
     assert not (tmp_path / "candidate" / "project-package.json").exists()
+    elicitation = result["active_elicitation"]
+    assert elicitation["status"] == "questions_available"
+    question, = elicitation["questions"]
+    assert question["dimension"] == "acquisition_budget"
+    assert question["scope"] == {"project_id": "stations"}
+    assert question["scientific_impact"] == "operational"
+    assert question["expert_effort"] == "policy_choice"
+    assert [item["candidate_ids"] for item in question["alternatives"]] == [
+        [first["candidate_id"]], [second["candidate_id"]],
+    ]
+    assert [item["decision"] for item in question["alternatives"]] == [
+        {"max_rounds": 3, "max_requests": 8}, {"max_rounds": 4, "max_requests": 8},
+    ]
+    assert question["probe_intent"]["kind"] == "stopping_boundary"
+    assert question["probe_intent"]["reference_status"] == "required"
+
+
+def test_evidence_admissibility_questions_precede_acquisition_budget_questions(tmp_path, monkeypatch):
+    def require_citation(version, outcome):
+        package = outcome.package
+        policy = package.validation_policy.model_copy(update={"minimum_evidence_fragments": version})
+        return outcome.model_copy(update={"package": package.model_copy(update={"validation_policy": policy})})
+
+    cases = suite()
+    cases = cases.model_copy(update={"cases": cases.cases[:2]})
+    install_search(monkeypatch, (3, 4), rewrite=require_citation)
+    with pytest.raises(ValueError, match="ambiguity"):
+        run_search(tmp_path, cases=cases)
+
+    questions = archive(tmp_path)["active_elicitation"]["questions"]
+    assert [question["dimension"] for question in questions] == ["evidence_sufficiency", "acquisition_budget"]
+    assert questions[0]["scientific_impact"] == "evidence_admissibility"
+    assert [item["decision"]["minimum_evidence_fragments"] for item in questions[0]["alternatives"]] == [0, 1]
+
+
+def test_completion_question_names_the_task_case_and_groups_equivalent_field_sets():
+    base = load_project_package(Path(__file__).parents[2] / "examples" / "projects" / "environmental-monitoring.json")
+
+    def candidate(*survey_fields):
+        return ProjectPackage.model_validate({
+            **base.model_dump(),
+            "required_capabilities": (*base.required_capabilities, "coverage_assessment",
+                                      "information_discovery", "information_acquisition"),
+            "coverage_objective": {"required_attributes": ["temperature_c"]},
+            "collection_policy": {
+                "max_rounds": 3, "max_requests": 8,
+                "completion_rules": [
+                    {"case_values": ["survey"], "required_fields": survey_fields},
+                    {"case_values": ["audit"], "required_fields": ["temperature_c"]},
+                ],
+            },
+            "extensions": {**base.extensions, "demonstration_scope": {"fields": ["mode"], "cases": [
+                {"values": ["survey"], "demonstration_ids": ["demo-survey"]},
+                {"values": ["audit"], "demonstration_ids": ["demo-audit"]},
+            ]}},
+        })
+
+    result = derive_active_elicitation((
+        ("temperature", candidate("temperature_c")),
+        ("both", candidate("temperature_c", "station_id")),
+        ("both-reordered", candidate("station_id", "temperature_c")),
+    )).model_dump(mode="json", exclude_none=True)
+
+    question, = result["questions"]
+    assert question["dimension"] == "row_completion"
+    assert question["scope"]["task_binding"] == {"mode": "survey"}
+    assert [alternative["candidate_ids"] for alternative in question["alternatives"]] == [
+        ["temperature"], ["both", "both-reordered"],
+    ]
+    assert [alternative["decision"] for alternative in question["alternatives"]] == [
+        {"sufficient_field_sets": [["temperature_c"]]},
+        {"sufficient_field_sets": [["station_id", "temperature_c"]]},
+    ]
+    follow_up = derive_active_elicitation((
+        ("single", base), ("complete", candidate("temperature_c")),
+    )).model_dump(mode="json", exclude_none=True)
+    question, = follow_up["questions"]
+    assert question["dimension"] == "follow_up_policy"
+    assert question["expert_effort"] == "example_annotation"
+    assert [alternative["decision"] for alternative in question["alternatives"]] == [
+        {"complete_row_follow_up": False}, {"complete_row_follow_up": True},
+    ]
+
+
+def test_a_quote_disagreement_scopes_the_question_to_the_affected_field():
+    base = load_project_package(Path(__file__).parents[2] / "examples" / "projects" / "environmental-monitoring.json")
+    policy = ScientificValidationPolicy(policy_id="quoted-evidence", version="1.0.0", quote_requirements=(
+        QuoteRequirement(attribute_id="temperature_c", require_literal_value=True),
+    ))
+    strict = base.model_copy(update={"validation_policy": policy})
+
+    result = derive_active_elicitation((("standard", base), ("quoted", strict))).model_dump(mode="json", exclude_none=True)
+
+    question, = result["questions"]
+    assert question["dimension"] == "evidence_quotation"
+    assert question["scope"] == {"project_id": "environmental-monitoring", "attribute_id": "temperature_c"}
+    assert [alternative["decision"] for alternative in question["alternatives"]] == [
+        {"quote_requirement": "none"}, {"quote_requirement": "literal_value"},
+    ]
 
 
 def test_no_clearing_candidate_keeps_a_review_that_still_blocks_approval(tmp_path, monkeypatch):
@@ -267,5 +378,7 @@ def test_runtime_visible_configuration_text_prevents_deduplication(tmp_path, mon
     install_search(monkeypatch, (3, 3), rewrite=change_runtime_description)
     with pytest.raises(ValueError, match="ambiguity"):
         run_search(tmp_path, cases=cases)
-    first, second = [family["attempts"][0] for family in archive(tmp_path)["families"]]
+    result = archive(tmp_path)
+    first, second = [family["attempts"][0] for family in result["families"]]
     assert first["behavior_digest"] != second["behavior_digest"]
+    assert result["active_elicitation"] == {"status": "no_typed_disagreement", "questions": []}

@@ -2,7 +2,7 @@ import {compiledWorkflowDiagram, runDiagramReport, workflowDiagram} from "./work
 import {artifactWorkbench} from "./artifact-workbench.mjs";
 import {assessmentFileIds, historicalSourceTurn, initialAssessmentSelection, intakeConversation, newFileAssessmentChoices,
   requestsFileReassessment, webRunApproval, workflowStages} from "./intake-conversation.mjs";
-import {contextFilesForAssessment, droppedFiles, hidesIntakeUpload, intakeFolderGroups, intakeRole, intakeUploadPath, ISOLATED_ROLES,
+import {contextFilesForAssessment, droppedFiles, hidesIntakeUpload, intakeFolderGroups, intakeRole, intakeUploadPath, ISOLATED_ROLES, isHistoricalOutput,
   MAX_INTAKE_FILES, recommendedForAssessment, selectedFiles, stageUploads, suggestedUploadSelection, suggestHistoricalPairs,
   validateIntakeUpload} from "./upload-files.mjs";
 
@@ -1516,11 +1516,11 @@ function pairEditor(current) {
     .flatMap((pair) => pair.resource_ids));
   const candidates = current.intake.resources.filter(({resource, resource_id}) => !paired.has(resource_id) &&
     !resource.roles.some((role) => ISOLATED_ROLES.includes(role)));
-  const options = (suffix) => [["", "Select a file"], ...candidates
-    .filter(({resource}) => resource.name.toLowerCase().endsWith(suffix))
+  const options = (accepts) => [["", "Select a file"], ...candidates
+    .filter(({resource}) => accepts(resource.name))
     .map(({resource_id, resource}) => [resource_id, resource.source_path || resource.name])];
-  const inputs = options(".json");
-  const outputs = options(".csv");
+  const inputs = options((name) => /\.json$/i.test(name));
+  const outputs = options(isHistoricalOutput);
   if (inputs.length === 1 || outputs.length === 1) return null;
   const form = element("form", "", {className: "form"});
   const input = select("Historical task configuration", inputs);
@@ -1630,7 +1630,7 @@ function learningMaterialSummary(current, busy, openSettings) {
     const title = {preview: "Intent assessment", recommendation: "File recommendations", workflow: "Workflow induction"}[key] || labelize(key);
     const details = [element("p", `${title} · ${stage.resource_count} files`), element("p", stage.description)];
     if (key === "workflow") details.push(element("p",
-      `${stage.historical_input_source_bytes.toLocaleString()} bytes of original historical JSON before redaction · ${stage.output_records_profiled.toLocaleString()} CSV rows profiled · ${stage.representative_output_records.toLocaleString()} representative rows selected.`));
+      `${stage.historical_input_source_bytes.toLocaleString()} bytes of original historical JSON before redaction · ${stage.output_records_profiled.toLocaleString()} output rows profiled · ${stage.representative_output_records.toLocaleString()} representative rows selected.`));
     const entry = element("li", "", {className: "material-stage"});
     entry.append(...details);
     return entry;

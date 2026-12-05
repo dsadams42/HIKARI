@@ -20,7 +20,9 @@ from hikari.adaptation.single_pass import _redact, _redact_text, _safe_input_pro
 from hikari.backends.base import ReasoningBackend
 from hikari.core.capability_registry import default_capability_registry
 from hikari.core.contracts import ExecutionBudget, ReasoningRequest, ReasoningStatus
+from hikari.demonstrations.ingestion import validate_historical_output
 from hikari.demonstrations.profiling import profile_csv
+from hikari.demonstrations.tabular_products import PRODUCT_SUFFIXES
 from hikari.evidence.models import ArtifactType, SourceArtifact
 from hikari.evidence.parsing import EvidenceParseError, parse_evidence
 from hikari.initialization.elicitation_models import (
@@ -50,6 +52,7 @@ from hikari.projects.output_design import OutputDesign
 _MEDIA_TYPES = {
     ".txt": "text/plain", ".log": "text/plain", ".md": "text/markdown", ".json": "application/json",
     ".geojson": "application/json", ".csv": "text/csv", ".tsv": "text/tab-separated-values",
+    ".parquet": "application/vnd.apache.parquet",
     ".pdf": "application/pdf", ".html": "text/html", ".htm": "text/html",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
@@ -828,7 +831,11 @@ class Elicitation:
             content = self._read_resource(record)
             preview = ""
             try:
-                if media_type == "application/json":
+                if "historical_output" in resource.roles and suffix in {".json", ".parquet"}:
+                    if len(content) <= 128_000:
+                        profile = validate_historical_output(resource.name, content, max_representative_records=1)
+                        preview = json.dumps(_safe_table_profile(profile), ensure_ascii=False)
+                elif media_type == "application/json":
                     preview = json.dumps(_redact(json.loads(content)), ensure_ascii=False)
                 elif media_type in {"text/csv", "text/tab-separated-values"}:
                     text = content[:32_000].decode("utf-8-sig", errors="replace")
@@ -909,14 +916,13 @@ class Elicitation:
             profile = ""
             if artifact.media_type and allowance:
                 content = self._read_resource(record)
-                if artifact.media_type == "text/csv":
+                if artifact.media_type == "text/csv" or ("historical_output" in roles and suffix in PRODUCT_SUFFIXES):
                     classification = "structured"
                     if len(content) <= 128_000:
                         try:
-                            profile = json.dumps(
-                                _safe_table_profile(profile_csv(content, max_representative_records=4)),
-                                ensure_ascii=False,
-                            )
+                            table = (validate_historical_output(record.resource.name, content, max_representative_records=4)
+                                     if "historical_output" in roles else profile_csv(content, max_representative_records=4))
+                            profile = json.dumps(_safe_table_profile(table), ensure_ascii=False)
                         except (ValueError, TypeError, AttributeError):
                             classification += "_profile_unavailable"
                     else:
@@ -976,14 +982,16 @@ class Elicitation:
         session = self.load(session_id)
         if session.revision != revision or session.pending_call is not None:
             raise ValueError("Review the latest intake revision before pairing files.")
+        if input_id == output_id:
+            raise ValueError("Choose a separate task configuration and output table.")
         records = {item.resource_id: item for item in session.resources}
         pair = "example-" + hashlib.sha256(f"{input_id}:{output_id}".encode()).hexdigest()[:12]
         updates: dict[str, ResourceRecord] = {}
-        for resource_id, suffix, role in ((input_id, ".json", "historical_input"),
-                                          (output_id, ".csv", "historical_output")):
+        for resource_id, suffixes, role in ((input_id, (".json",), "historical_input"),
+                                           (output_id, PRODUCT_SUFFIXES, "historical_output")):
             record = records.get(resource_id)
-            if record is None or self._isolated(record) or Path(record.resource.name).suffix.lower() != suffix:
-                raise ValueError("Select one JSON configuration and its corresponding CSV result from this intake.")
+            if record is None or self._isolated(record) or Path(record.resource.name).suffix.lower() not in suffixes:
+                raise ValueError("Select a JSON configuration and its corresponding CSV, JSON, or Parquet table.")
             if record.resource.pair and any(
                 item.resource_id not in {input_id, output_id}
                 and HISTORICAL_ROLES.intersection(item.resource.roles)
@@ -1127,7 +1135,7 @@ class Elicitation:
                 "blocking issue. Avoid asking for a whole rulebook.",
                 "Treat confirmed project conventions as constraints. Surface conflicts as blocking requirements.",
                 "For observation tasks, propose output_design_proposal with a stable entity identifier when useful "
-                "and the smallest set of substantive measurement fields supported by the task. Map historical CSV "
+                "and the smallest set of substantive measurement fields supported by the task. Map historical table "
                 "columns where appropriate and use an individual source column for each evidenced value. "
                 "Setting include_source generates a <field>_source column. Do not list that source column as a field. "
                 "Keep all output names distinct and map each historical measurement column at most once. "

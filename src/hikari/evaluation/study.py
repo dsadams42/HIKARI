@@ -24,8 +24,9 @@ StudyTreatment = Literal[
     "t0_external_reference", "t1_schema_only", "t2_raw_demonstrations", "t3_learned_package",
     "t5_explicit_rule_reference",
 ]
-StudyRoute = Literal["compiled", "bounded_codex", "captured_external"]
+StudyRoute = Literal["compiled", "bounded_codex", "search_corpus", "captured_external"]
 ComparisonKind = Literal["mechanistic", "practical"]
+MAX_CORPUS_SEARCH_FRAGMENT_CHARS = 2_000
 
 
 def canonical_digest(value: object) -> str:
@@ -208,10 +209,20 @@ class StudyRunSpec(StudyModel):
             return self
         if self.treatment == "t0_external_reference" or self.external_capture is not None:
             raise ValueError("T0 uses the external capture route")
-        if self.model_configuration is None or self.model_configuration.tool_permissions:
-            raise ValueError("The built-in execution routes require a bounded, tool-free reasoning configuration")
-        if self.budget.max_tool_calls != 0:
-            raise ValueError("The fixed-evidence execution routes cannot use a tool-call budget")
+        if self.route == "search_corpus":
+            if (self.treatment not in {"t1_schema_only", "t2_raw_demonstrations"} or self.comparison != "practical"
+                    or self.model_configuration is None or self.model_configuration.tool_permissions != ("search_corpus",)
+                    or not 1 <= self.budget.max_tool_calls <= min(8, self.budget.max_reasoning_calls - 1)):
+                raise ValueError("A search_corpus arm requires T1 or T2, practical comparison, declared corpus search, "
+                                 "one to eight tool calls and one additional reasoning call for the answer")
+            if any(len(line.strip()) > MAX_CORPUS_SEARCH_FRAGMENT_CHARS
+                   for source in self.corpus.sources for line in source.text.splitlines()):
+                raise ValueError("Split frozen corpus passages into lines of at most 2,000 characters before the study.")
+        else:
+            if self.model_configuration is None or self.model_configuration.tool_permissions:
+                raise ValueError("This execution route requires a bounded, tool-free reasoning configuration")
+            if self.budget.max_tool_calls != 0:
+                raise ValueError("This fixed-evidence route cannot use a tool-call budget")
         if (self.treatment == "t2_raw_demonstrations") != bool(self.demonstrations):
             raise ValueError("T2 requires demonstrations, and the other routes exclude raw demonstrations")
         requires_package = self.route == "compiled" or self.treatment in (

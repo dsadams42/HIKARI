@@ -143,5 +143,56 @@ def test_reference_completeness_controls_unlisted_observations(tmp_path, semanti
     )
     record = trace['attempts'][0]['development_evaluation']
     assert record['supports_clearance'] is clears
+    detail = json.loads((tmp_path / 'candidate/development-1/case-1/evaluation.json').read_text(encoding='utf-8'))
     if not clears:
         assert record['cases'][0]['failures'] == [{'code': 'unexpected_observation'}]
+        assert len(detail['unlisted_observations']) == 1
+        assert detail['unassessed_observations'] == []
+    else:
+        assert detail['unlisted_observations'] == []
+        assert len(detail['unassessed_observations']) == 1
+
+
+@pytest.mark.parametrize('criterion,unit,clears', [
+    ({'kind': 'set_valued', 'options': [{'value': 53.6, 'unit': 'F'}, {'value': 12, 'unit': 'C'}]}, None, True),
+    ({'kind': 'set_valued', 'options': [{'value': 12, 'unit': 'F'}, {'value': 53.6, 'unit': 'C'}]}, None, False),
+    ({'kind': 'constraint_based', 'minimum': 11, 'maximum': 12}, 'C', True),
+    ({'kind': 'constraint_based', 'minimum': 13}, 'C', False),
+    ({'kind': 'constraint_based', 'maximum': 12}, 'F', False),
+])
+def test_development_scores_referenced_alternatives_and_constraints(tmp_path, criterion, unit, clears):
+    cases = suite().model_dump(mode='json')
+    case = cases['cases'][0]
+    case['expectations'][0].update(value=criterion, unit=unit)
+    case['reference_authority'] = {
+        'kind': 'expert_adjudicated', 'reference_id': 'private-adjudication-73', 'reviewer_id': 'scientist-1',
+    }
+    cases = DevelopmentSuite.model_validate_json(json.dumps(cases))
+    requests = []
+    _, _, trace = reviewed_case(
+        tmp_path, premature_clearance=True, methods_require_collection=False,
+        development_suite=(cases, FIXTURES / 'station-replay.json'), observe_request=requests.append,
+    )
+    score = trace['attempts'][1]['development_evaluation']['cases'][0]
+    assert score['passed'] is clears
+    assert score['failures'] == ([] if clears else [{'attribute': 'temperature', 'code': 'value_or_unit_mismatch'}])
+    detail = json.loads((tmp_path / 'candidate/development-2/case-1/evaluation.json').read_text(encoding='utf-8'))
+    assert detail['reference_authority'] == case['reference_authority']
+    assert all('private-adjudication-73' not in request.model_dump_json() for request in requests)
+
+
+@pytest.mark.parametrize('value,authority', [
+    ({'kind': 'constraint_based'}, {'kind': 'deterministic', 'reference_id': 'numeric-specification'}),
+    ({'kind': 'constraint_based', 'minimum': 13, 'maximum': 12}, {'kind': 'deterministic', 'reference_id': 'spec'}),
+    ({'kind': 'set_valued', 'options': [{'value': 12, 'unit': 'C'}]}, None),
+    (12, {'kind': 'expert_adjudicated', 'reference_id': 'decision-without-expert'}),
+])
+def test_development_rejects_invalid_open_world_references(value, authority):
+    case = suite().cases[0].model_dump(mode='json')
+    case['expectations'][0]['value'] = value
+    if isinstance(value, dict) and value['kind'] == 'set_valued':
+        case['expectations'][0]['unit'] = None
+    if authority is not None:
+        case['reference_authority'] = authority
+    with pytest.raises(ValidationError):
+        DevelopmentSuite.model_validate_json(json.dumps({'partition': 'development', 'cases': [case]}))

@@ -60,6 +60,12 @@ def test_record_matching_ignores_order_and_generated_ids_and_honors_tolerance() 
     assert all(match.record_correct for match in result.matches)
     assert result.unmatched_reference_indices == (2,)
     assert result.unmatched_prediction_indices == (2,)
+    compared = match_records(
+        [{"station": "s-1", "value": True}],
+        [{"station": "s-1", "value": 1}],
+        MatchingConfig(key_fields=("station",), evaluated_fields=("value",)),
+    )
+    assert not compared.matches[0].record_correct
 
 
 def test_metrics_jointly_report_correctness_coverage_evidence_abstention_and_cost() -> None:

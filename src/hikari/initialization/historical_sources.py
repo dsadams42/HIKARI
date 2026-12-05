@@ -17,6 +17,10 @@ if TYPE_CHECKING:
     from hikari.initialization.material_review import HistoricalPair
 
 
+def _output_filename(pair: HistoricalPair) -> str:
+    return "output" + Path(pair.task_output.resource.name).suffix.lower()
+
+
 def historical_corpus_path(
     engine: Elicitation, session: IntakeSession, pairs: tuple[HistoricalPair, ...],
 ) -> Path:
@@ -37,7 +41,7 @@ def materialize_historical_pairs(
         folder = corpus / f"example-{index:03d}"
         folder.mkdir()
         (folder / "input.json").write_bytes(engine.approved_content(pair.task_input))
-        (folder / "output.csv").write_bytes(engine.approved_content(pair.task_output))
+        (folder / _output_filename(pair)).write_bytes(engine.approved_content(pair.task_output))
 
 
 def reviewed_historical_corpus(
@@ -54,7 +58,7 @@ def reviewed_historical_corpus(
     reviewed = []
     for index, pair in enumerate(pairs, 1):
         folder = corpus / f"example-{index:03d}"
-        for filename, record in (("input.json", pair.task_input), ("output.csv", pair.task_output)):
+        for filename, record in (("input.json", pair.task_input), (_output_filename(pair), pair.task_output)):
             if (folder / filename).read_bytes() != engine.approved_content(record):
                 raise ValueError("A reviewed historical pair differs from the approved upload.")
         packet = load_source_packet(folder)

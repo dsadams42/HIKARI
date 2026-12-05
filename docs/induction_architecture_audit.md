@@ -72,3 +72,10 @@ Priorities express experimental dependencies. P0 protects scientific authority a
 The branch slice adds the opt-in `prepare-episodes` command, with annotations for reference semantics and supervision provenance. Guided intake can select reproducible episode subsets and product or grounded exposure, and can run a bounded competition over reviewed candidate families on a frozen development suite. Candidate selection returns to the standard approval path. The separate `discover-development-counterexample` command runs supplied, adjudication-referenced probes against development replay and freezes empirical failures. Analyst provenance still depends on the supplied records. The OASIS inventory characterizes available training material. A learned OASIS methodology, a full supervision ablation and independent transfer remain unmeasured. [Episode preparation](../src/hikari/demonstrations/episodes.py), [episode selection](../src/hikari/demonstrations/episode_selection.py), [candidate competition](../src/hikari/initialization/candidate_search.py), [development probes](../src/hikari/initialization/development_probes.py), [OASIS intake assessment](oasis_episode_preparation_assessment.md)
 
 The focused audit run on the implementation worktree passed 62 non-browser regressions across source linking, package adaptation, compiler composition, runtime, transfer scope, study scoring and local replay. The sandbox denied loopback binding during setup for five browser pilot tests. The baseline browser call path in this audit is grounded in source inspection and existing test contracts. [Browser pilot tests](../tests/workbench/test_guided_pilot_collection.py)
+
+The current branch also prepares CSV, JSON and Parquet products, serves
+independent sidecar modalities to adaptation, ranks typed disagreements,
+repeats matched development comparisons, scores open-world evaluator
+references, and captures a bounded corpus-search baseline. The implementation
+assessment records the results and the remaining dependency on independent,
+evaluator-owned material. [Current scope](episode_induction_assessment.md)
