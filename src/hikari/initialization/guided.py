@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from hikari.adaptation.induced_rules import InductionSources
 from hikari.adaptation.single_pass import SinglePassAdapter, _context
 from hikari.backends.base import ReasoningBackend
-from hikari.core.capability_registry import default_capability_registry
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES
+from hikari.core.capability_registry import default_capability_registry
 from hikari.core.contracts import ReasoningRequest, ReasoningResult
 from hikari.demonstrations.episode_selection import (
     PreparedLearningView,
@@ -23,13 +23,21 @@ from hikari.demonstrations.episode_selection import (
 )
 from hikari.demonstrations.episodes import EpisodeAnnotations, prepare_episodes
 from hikari.demonstrations.ingestion import ingest_collection
-from hikari.evidence.store import ArtifactStore
 from hikari.demonstrations.models import DemonstrationCollection
+from hikari.demonstrations.preparation_report import write_preparation_report
+from hikari.evidence.store import ArtifactStore
 from hikari.initialization.brief import validate_task_brief
-from hikari.initialization.design_review import DesignReviewOptions, REVIEW_KEY, run_design_review
+from hikari.initialization.design_review import (
+    REVIEW_KEY,
+    DesignReviewOptions,
+    run_design_review,
+)
 from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.elicitation_models import (
-    Dimension, Interpretation, ScientificIssue, ScientificTaskBrief,
+    Dimension,
+    Interpretation,
+    ScientificIssue,
+    ScientificTaskBrief,
 )
 from hikari.initialization.formulation import ProjectFormulationService
 from hikari.initialization.historical_sources import (
@@ -37,11 +45,21 @@ from hikari.initialization.historical_sources import (
     materialize_historical_pairs,
     reviewed_historical_corpus,
 )
-from hikari.initialization.material_review import HistoricalPair, example_coverage, validated_historical_pairs
+from hikari.initialization.hypothesis_generation import HypothesisStrategy
+from hikari.initialization.material_review import (
+    HistoricalPair,
+    example_coverage,
+    validated_historical_pairs,
+)
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
-from hikari.initialization.service import InitializationOutcome, ProjectInitializationService
+from hikari.initialization.service import (
+    InitializationOutcome,
+    ProjectInitializationService,
+)
 from hikari.initialization.workflow_feasibility import (
-    reconcile_unplanned_calculations, require_candidate_workflow_review, review_candidate_workflow,
+    reconcile_unplanned_calculations,
+    require_candidate_workflow_review,
+    review_candidate_workflow,
 )
 from hikari.initialization.workflow_plan_models import WorkflowFeasibilityReport
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
@@ -49,11 +67,14 @@ from hikari.projects.loader import package_digest
 from hikari.projects.models import ProjectPackage
 
 if TYPE_CHECKING:
-    from hikari.initialization.counterexamples import DevelopmentSuite
     from hikari.acquisition.base import AcquisitionProvider
+    from hikari.initialization.counterexamples import DevelopmentSuite
     from hikari.initialization.design_replay import DesignReplayCase
     from hikari.initialization.domain_research import PublicResearchScope
     from hikari.initialization.elicitation_models import IntakeSession
+
+
+_DEFAULT_DESIGN_REVIEW_OPTIONS = DesignReviewOptions()
 
 
 class _ReviewedScopeBackend(ReasoningBackend):
@@ -101,7 +122,7 @@ def build_guided_workflow(
     backend: ReasoningBackend,
     expected_revision: int | None = None,
     rebuild_of: ProjectPackage | None = None,
-    design_review_options: DesignReviewOptions | dict[str, Any] | None = DesignReviewOptions(),
+    design_review_options: DesignReviewOptions | dict[str, Any] | None = _DEFAULT_DESIGN_REVIEW_OPTIONS,
     research_provider: AcquisitionProvider | None = None,
     research_scope: PublicResearchScope | None = None,
     refresh_parent: InitializationOutcome | None = None,
@@ -109,6 +130,7 @@ def build_guided_workflow(
     development_suite: tuple[DevelopmentSuite, Path | bytes] | None = None,
     progress: Callable[[str], None] = lambda _: None,
     candidate_population: int | None = None,
+    hypothesis_strategy: HypothesisStrategy = "predefined",
     training_selection: TrainingSelection | None = None,
     training_annotations: EpisodeAnnotations | None = None,
     training_annotations_root: Path | None = None,
@@ -151,6 +173,8 @@ def build_guided_workflow(
                 and prior.project_id == brief.intent.project_id
                 and intent.get("brief_sha256") == hashlib.sha256(brief.model_dump_json().encode()).hexdigest()):
             raise ValueError("Refresh research from the same reviewed scientific brief, an existing regional policy, and a new public research scope.")
+    if candidate_population is None and hypothesis_strategy != "predefined":
+        raise ValueError("Choose a hypothesis strategy only for candidate competition.")
     if candidate_population is not None and (
         candidate_population not in {2, 3} or design_review_options is None or development_suite is None
         or any(value is not None for value in (research_provider, research_scope, design_replay, refresh_parent))
@@ -187,6 +211,8 @@ def build_guided_workflow(
         collection, annotations=training_annotations, artifact_store=training_store,
         annotations_root=training_annotations_root,
     ) if pairs and collection is not None else None
+    if manifest is not None and collection is not None:
+        write_preparation_report(collection, manifest, output)
     if expected_training_dataset_sha256 is not None and (
         manifest is None or manifest.digest != expected_training_dataset_sha256
     ):
@@ -296,7 +322,7 @@ def build_guided_workflow(
             brief=brief, backend=reviewed_backend, output=output, options=DesignReviewOptions.model_validate(design_review_options),
             build=build, progress=progress, current_scope=lambda: engine.assert_current_transfer_scope(session),
             development_suite=development_suite, policy_owner="adaptation" if collection is not None else "formulation",
-            population_size=candidate_population,
+            population_size=candidate_population, hypothesis_strategy=hypothesis_strategy, training_view=collection,
         )
     elif design_review_options is not None:
         outcome = run_design_review(

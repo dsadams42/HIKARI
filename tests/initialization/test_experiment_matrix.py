@@ -12,6 +12,7 @@ from hikari.application.experiment_matrix import (
     run_experiment_matrix,
 )
 from hikari.backends.mock import MockReasoningBackend
+from hikari.initialization.counterexamples import DevelopmentSuite
 from hikari.initialization.elicitation import Elicitation, IntakeInput
 from hikari.initialization.elicitation_models import IntakeResource
 
@@ -26,11 +27,14 @@ def arm(arm_id, supervision="grounded", count=None, *, strategy="single_pass", *
     }, **kwargs}
 
 
-def prepared_intake(directory, *, observe=lambda _: None, mixed=False):
+def prepared_intake(directory, *, observe=lambda _: None, mixed=False, route="replay"):
     def respond(request):
         observe(request)
         identifier = request.request_id
         if "-feasibility-" in identifier:
+            if route == "local":
+                return plan(step("parse", "document_parsing"), step("read", "evidence_extraction", "parse"),
+                            evidence_mode="local")
             return plan(
                 step("discover", "information_discovery"), step("fetch", "information_acquisition", "discover"),
                 step("parse", "document_parsing", "fetch"), step("read", "evidence_extraction", "parse"),
@@ -100,7 +104,7 @@ def prepared_intake(directory, *, observe=lambda _: None, mixed=False):
                 pair=f"station-{index}", transfer_allowed=True,
             ), content)
     session = engine.advance(session.session_id, authorized=True)
-    session = engine.set_evidence_route(session.session_id, "replay", revision=session.revision)
+    session = engine.set_evidence_route(session.session_id, route, revision=session.revision)
     session = engine.assess_feasibility(session.session_id, authorized=True)
     return engine, session, backend
 
@@ -112,6 +116,25 @@ def run_matrix(output, spec, engine, session, backend, *, cases=None, corpus=Non
         backend=backend, authorized=authorized, acknowledge_pilot_assumptions=False,
         expected_revision=session.revision, development_suite=(cases, corpus or FIXTURES / "station-replay.json"),
     )
+
+
+def test_matrix_distinguishes_fixed_inputs_and_execution_repeats(tmp_path):
+    engine, session, backend = prepared_intake(tmp_path / "intake", route="local")
+    data = suite().model_dump(mode="json")
+    data["cases"] = data["cases"][:1]
+    data["cases"][0]["task"] = {"fixed_source_uris": ["https://station.example/temperature"]}
+    data["evaluation"] = {"execution_replicates": 2, "minimum_completion_rate": 1}
+    spec = matrix_spec(arm("reflective", strategy="reflective", max_revisions=0))
+    report = run_matrix(tmp_path / "matrix", spec, engine, session, backend,
+                        cases=DevelopmentSuite.model_validate_json(json.dumps(data)))
+    assert report.environment == "frozen_fixed_input_development_replay"
+    assert report.spec.replicates == 1
+    run, = report.runs
+    assert run.evaluation is not None
+    assert run.evaluation.scientific_evaluation is not None
+    assert run.evaluation.scientific_evaluation.execution_replicates == 2
+    assert run.evaluation.scientific_evaluation.completion_rate == 1
+    assert run.evaluation.scientific_evaluation.cost.provider_requests == 0
 
 
 def test_matrix_repeats_matched_subsets_and_keeps_training_cost_separate(tmp_path):

@@ -3,14 +3,21 @@ import json
 
 import pytest
 from pydantic import ValidationError
+from test_reviewed_induction import FIXTURES, reviewed_case, station_extraction
 
 from hikari.backends.mock import MockReasoningBackend
 from hikari.cli import main
 from hikari.initialization import development_probes
-from hikari.initialization.counterexamples import DevelopmentSuite, evaluate_development_suite, load_development_suite
-from hikari.initialization.development_probes import discover_development_counterexamples, load_development_probes
+from hikari.initialization.counterexamples import (
+    DevelopmentSuite,
+    evaluate_development_suite,
+    load_development_suite,
+)
+from hikari.initialization.development_probes import (
+    discover_development_counterexamples,
+    load_development_probes,
+)
 from hikari.projects.loader import package_digest
-from test_reviewed_induction import FIXTURES, reviewed_case, station_extraction
 
 
 @pytest.fixture
@@ -44,9 +51,8 @@ def test_new_replayed_false_positive_expands_the_suite(tmp_path, candidate, inpu
 
     def false_positive(request):
         result = station_extraction(request)
-        if rows := result.get('observations'):
-            if rows[0]['entity_label'] == 'Station Pine':
-                rows[0].update(attribute_id='conductance', value_json='65', unit='uS/cm')
+        if (rows := result.get('observations')) and rows[0]['entity_label'] == 'Station Pine':
+            rows[0].update(attribute_id='conductance', value_json='65', unit='uS/cm')
         assert 'synthetic-review-001' not in request.model_dump_json()
         return result
 
@@ -171,6 +177,83 @@ def test_evidence_removal_freezes_a_new_deterministic_private_probe(tmp_path, in
     assert expected.citations[0].source_uri == search['uri']
     assert expected.citations[0].quote == mutated['documents'][search['uri']]['content']
     assert probe.reference_authority.kind == 'deterministic'
+
+
+def _intervention_manifest(tmp_path, baseline, corpus, *, kind, changes, probe_case):
+    path = tmp_path / 'intervention.json'
+    path.write_text(json.dumps({
+        'partition': 'development', 'intervention_id': 'controlled-variant', 'kind': kind,
+        'baseline_suite_sha256': hashlib.sha256(baseline.model_dump_json().encode()).hexdigest(),
+        'corpus_sha256': hashlib.sha256(corpus).hexdigest(), 'changes': changes, 'probe_case': probe_case,
+    }), encoding='utf-8')
+    return path
+
+
+@pytest.mark.parametrize('original_matches', [True, False])
+def test_adjudicated_unit_intervention_preserves_unedited_evidence_and_private_reference(tmp_path, inputs, original_matches):
+    baseline, corpus, _ = inputs
+    uri = 'https://station.example/temperature'
+    original = json.loads(corpus)
+    before = original['documents'][uri]['content'].strip()
+    after = before.replace('12 C', '12 mm')
+    case = baseline.cases[0].model_dump(mode='json')
+    case['expectations'][0].update(outcome='abstain', value=None, unit=None, citations=[{'source_uri': uri, 'quote': after}])
+    case['reference_authority'] = {
+        'kind': 'expert_adjudicated', 'reference_id': 'private-unit-decision', 'reviewer_id': 'synthetic-reviewer',
+    }
+    path = _intervention_manifest(tmp_path, baseline, corpus, kind='incompatible_unit', probe_case=case,
+                                  changes=[{'source_uri': uri, 'original_line': before if original_matches else 'Other report',
+                                            'replacement_lines': [after]}])
+    intervention = development_probes.load_development_intervention(path)
+    output = tmp_path / 'variant'
+    if not original_matches:
+        with pytest.raises(ValueError, match='exact frozen source line'):
+            development_probes.generate_adjudicated_development_probe(
+                baseline, corpus, case_number=1, output=output, intervention=intervention,
+            )
+        assert not output.exists()
+        return
+    receipt = development_probes.generate_adjudicated_development_probe(
+        baseline, corpus, case_number=1, output=output, intervention=intervention,
+    )
+
+    updated = json.loads((output / 'design-replay-corpus.json').read_bytes())
+    assert before not in updated['documents'][uri]['content']
+    assert after in updated['documents'][uri]['content']
+    for other_uri, document in original['documents'].items():
+        if other_uri != uri:
+            assert updated['documents'][other_uri] == document
+    assert updated['searches'] == original['searches']
+    assert 'private-unit-decision' not in json.dumps(updated)
+    assert receipt['reference_origin'] == 'adjudicated'
+    assert receipt['mutation'] == 'incompatible_unit'
+    assert load_development_suite(output / 'development-suite.json').cases[0].expectations[0].outcome == 'abstain'
+
+
+def test_adjudicated_completion_probe_can_discriminate_on_observed_stopping(tmp_path, candidate, inputs):
+    baseline, corpus, _ = inputs
+    case = baseline.cases[0].model_dump(mode='json')
+    case['accepted_stop_reasons'] = ['single_pass']
+    case['reference_authority'] = {
+        'kind': 'expert_adjudicated', 'reference_id': 'private-stop-decision', 'reviewer_id': 'synthetic-reviewer',
+    }
+    path = _intervention_manifest(tmp_path, baseline, corpus, kind='completion_condition', probe_case=case, changes=[])
+    intervention = development_probes.load_development_intervention(path)
+
+    def extract(request):
+        assert 'private-stop-decision' not in request.model_dump_json()
+        return station_extraction(request)
+
+    report = development_probes.evaluate_generated_development_probe(
+        (candidate,), baseline, corpus, case_number=1, output=tmp_path / 'comparison',
+        backend=MockReasoningBackend(extract), intervention=intervention,
+    )
+
+    result, = report['candidates']
+    assert report['control_corpus_sha256'] == report['probe_corpus_sha256']
+    assert result['control']['passed'] and result['reference_evidence_inspected']
+    assert result['probe']['failures'] == [{'code': 'stop_mismatch'}]
+    assert result['status'] == 'failed'
 
 
 @pytest.mark.parametrize('invalid', ['case number', 'no supported observation', 'exact quote', 'unreachable source',

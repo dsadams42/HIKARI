@@ -31,6 +31,10 @@ _SCIENTIFIC_FIELDS: dict[Dimension, tuple[str, tuple[str, ...]]] = {
     "conditional_requirements": ("K", ("conditional_requirements",)),
 }
 _OPERATIONAL_FIELDS = {("P", "collection_policy")}
+_CONSEQUENTIAL_FIELDS = {
+    ("K", "conditional_requirements"), ("K", "knowledge_rules"), ("R", "declarative_rules"), ("R", "induced_scientific_rules"),
+    ("V", "coverage_objective"), ("V", "completion_rules"), ("V", "validation_policy"),
+}
 
 
 def configuration_components(package: ProjectPackage, compiled: dict[str, Any]) -> Components:
@@ -117,6 +121,18 @@ def compare_configurations(representatives: list[EvaluatedConfiguration]) -> dic
 
 def configuration_digests(components: Components) -> tuple[str, dict[str, str]]:
     return package_content_digest(components), {key: package_content_digest(value) for key, value in components.items()}
+
+
+def unclassified_scientific_differences(
+    comparison: dict[str, Any], viable_ids: set[str],
+) -> list[dict[str, Any]]:
+    """Flag known scientific configuration slots when no typed question classified the actual difference."""
+    return [
+        {"candidate_ids": pair["candidate_ids"], "component": component, "field": change["field"]}
+        for pair in comparison["pairwise"] if set(pair["candidate_ids"]) <= viable_ids
+        for component, changes in pair["components"].items() for change in changes
+        if change["classification"] == "unclassified" and (component, change["field"]) in _CONSEQUENTIAL_FIELDS
+    ]
 
 
 def consequential_question_ids(elicitation: ActiveElicitation) -> list[str]:

@@ -60,9 +60,37 @@ the abstention result inconclusive. The probe discriminates
 between candidates when at least one interpretable pair passes and another
 fails. A comparative result does not select, adapt, approve, or replace a package.
 
+## Expert-adjudicated interventions
+
+Use a development intervention manifest when the perturbed input requires an
+independently adjudicated reference. Its `kind` identifies partial evidence
+removal, conflicting evidence, an incompatible date or unit, an entity mismatch,
+an invalid substitution, or a changed completion condition. The manifest pins
+the normalized development suite and replay corpus fingerprints and includes the
+expert-adjudicated `probe_case`, with its reviewer and reference identifiers.
+
+For evidence interventions, specify each changed `source_uri`, its exact
+`original_line`, and `replacement_lines`. Partial removal uses an empty
+replacement array and keeps some source content. Each changed source must be
+reachable in the frozen replay and have a citation to inspect in the variant
+reference. In a conflict case, cite both sides as witness evidence. For a
+completion intervention, use an empty `changes` array and change the row target
+or acceptable stop in `probe_case`. Keep task parameters and evidence inputs
+matched. The requesting scientist adjudicates the meaning of the change and its
+reference.
+
+In process, load the manifest with `load_development_intervention`, call
+`generate_adjudicated_development_probe` to freeze it, and pass it as
+`intervention` to `evaluate_generated_development_probe` to compare packages.
+The comparison checks the control and whether extraction inspected all declared
+variant witness evidence. A changed stopping requirement can yield a failure
+even when the observed values are scientifically supported. With repeated
+execution, each variant repeat must inspect the declared witness evidence for
+the comparison to be conclusive.
+
 ## Provenance and limits
 
-Generated cases declare a deterministic reference origin. The separate
+The total-removal probe has a deterministic reference. The separate
 adjudicated-probe manifest can identify a submitter-declared `observed_historical`
 case that still requires a distinct adjudication identifier. Existing submitted
 probes default to `adjudicated`. Evaluation observations come from development
@@ -73,9 +101,6 @@ Whole-corpus replacement tests abstention when the sole retrievable record
 contains no source material. A candidate unable to reach the record yields
 no evidence about its abstention behavior. Workflow-level identity checks can
 prevent an ungrounded proposal from becoming a draft observation. The score
-therefore describes the package's execution, including those checks. The
-procedure covers a single source and total evidence removal. Testing ambiguous
-identities, conflicting measurements, temporal conditions, or compatible and
-incompatible units needs separate controlled cases with a defensible reference.
-Treat these development results as diagnostic evidence within the supplied
-replay environment.
+therefore describes the package's execution, including those checks. Other
+intervention kinds use references supplied by the evaluator. Treat all probe
+results as development evidence within the supplied replay environment.

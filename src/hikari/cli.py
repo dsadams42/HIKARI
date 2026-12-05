@@ -48,6 +48,8 @@ from hikari.geocoding.models import ForwardGeocodeRequest, ReverseGeocodeRequest
 from hikari.geocoding.nominatim import NominatimConfig, NominatimProvider
 from hikari.initialization.counterexamples import load_development_suite
 from hikari.initialization.development_probes import (
+    generate_adjudicated_development_probe,
+    load_development_intervention,
     discover_development_counterexamples,
     evaluate_generated_development_probe,
     generate_development_evidence_removal,
@@ -109,6 +111,7 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--development-suite", type=Path, required=True)
         command.add_argument("--development-replay", type=Path, required=True)
         command.add_argument("--case", type=int, required=True, help="One-based source case number.")
+        command.add_argument("--intervention", type=Path, help="Frozen expert-adjudicated intervention manifest.")
         command.add_argument("--output", type=Path, required=True)
     evaluate_probe.add_argument("--workspace", type=Path, required=True)
     evaluate_probe.add_argument("--package", type=Path, action="append", required=True)
@@ -724,10 +727,16 @@ def main(
                 output=arguments.output, backend=reasoning_backend or _codex_backend(arguments),
             )
         elif arguments.command == "generate-development-probe":
-            payload = generate_development_evidence_removal(
-                load_development_suite(arguments.development_suite), arguments.development_replay,
-                case_number=arguments.case, output=arguments.output,
-            )
+            suite = load_development_suite(arguments.development_suite)
+            if arguments.intervention is None:
+                payload = generate_development_evidence_removal(
+                    suite, arguments.development_replay, case_number=arguments.case, output=arguments.output,
+                )
+            else:
+                payload = generate_adjudicated_development_probe(
+                    suite, arguments.development_replay, case_number=arguments.case, output=arguments.output,
+                    intervention=load_development_intervention(arguments.intervention),
+                )
         elif arguments.command == "evaluate-generated-development-probe":
             if reasoning_backend is None and not arguments.authorize_external_transfer:
                 raise ValueError("Authorize the reasoning backend for controlled development replay.")
@@ -736,6 +745,7 @@ def main(
                 load_development_suite(arguments.development_suite), arguments.development_replay,
                 case_number=arguments.case, output=arguments.output,
                 backend=reasoning_backend or _codex_backend(arguments),
+                intervention=load_development_intervention(arguments.intervention) if arguments.intervention else None,
             )
         elif arguments.command == "review-demonstration-sources":
             preparation = prepare_source_packets(arguments.demonstrations)

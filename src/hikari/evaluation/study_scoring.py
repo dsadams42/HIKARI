@@ -9,7 +9,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 
-from pydantic import Field, JsonValue, SerializerFunctionWrapHandler, model_serializer, model_validator
+from pydantic import (
+    Field,
+    JsonValue,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from hikari.evaluation.corpus_search import CorpusSearcher, SearchReceipt
 from hikari.evaluation.matching import (
@@ -108,14 +114,18 @@ class StudyReferences(StudyModel):
 
     @model_validator(mode="after")
     def check_tasks(self) -> StudyReferences:
-        tasks = {item.task_id for item in self.tasks}
+        tasks = {item.task_id: item for item in self.tasks}
         if len(tasks) != len(self.tasks):
             raise ValueError("Duplicate evaluator reference task ID")
         if len({item.comparison_id for item in self.paired_comparisons}) != len(self.paired_comparisons):
             raise ValueError("Duplicate evaluator paired comparison ID")
         for comparison in self.paired_comparisons:
-            if not set(comparison.task_ids) <= tasks:
+            if not set(comparison.task_ids) <= tasks.keys():
                 raise ValueError("A paired comparison may only name declared evaluator reference tasks.")
+            if comparison.attainment is not None and any(
+                not comparison.attainment.applies_to(tasks[task_id]) for task_id in comparison.task_ids
+            ):
+                raise ValueError("Every paired task needs a reference applicable to an attainment threshold.")
         return self
 
 
@@ -123,6 +133,12 @@ class _RecordCounts(TypedDict):
     record_count: int
     schema_valid_count: int | None
     unprojected_observation_count: int
+
+
+class AbstentionCounts(StudyModel):
+    appropriate: int = Field(ge=0)
+    incorrect: int = Field(ge=0)
+    missed: int = Field(ge=0)
 
 
 class ScoredStudyRecords(StudyModel):
@@ -133,6 +149,7 @@ class ScoredStudyRecords(StudyModel):
     unassessed_record_count: int | None = Field(default=None, ge=0)
     assessed_record_correctness: float | None = Field(default=None, ge=0, le=1)
     reference_records_with_unretrieved_evidence: int | None = Field(default=None, ge=0)
+    abstention: AbstentionCounts | None = None
     metrics: EvaluationMetrics | None = None
     error: str | None = None
 
@@ -225,15 +242,14 @@ def _score(
             if not ids or not ids <= corpus_evidence:
                 raise ValueError("Evaluator annotations must use study corpus fragment IDs")
             annotated[index] = ids
+    expected_abstentions = set(reference.expected_abstentions) if reference.expected_abstentions is not None else None
+    actual_abstentions = set(records.abstention_keys)
     try:
         matched = _match_reference_records(records, reference)
         metrics = calculate_metrics(
             matched, predictions=records.records, reference_count=len(reference.records),
             exposed_fragment_ids=evidence, reference_evidence=annotated,
-            expected_abstention_keys=(
-                set(reference.expected_abstentions) if reference.expected_abstentions is not None else None
-            ),
-            actual_abstention_keys=set(records.abstention_keys),
+            expected_abstention_keys=expected_abstentions, actual_abstention_keys=actual_abstentions,
             reasoning_calls=capture.reasoning_calls or 0, tool_calls=capture.tool_calls or 0,
             runtime_seconds=capture.runtime_seconds or 0.0,
         )
@@ -249,6 +265,10 @@ def _score(
         unassessed_record_count=unlisted - unexpected,
         assessed_record_correctness=correct / assessed if assessed else None,
         reference_records_with_unretrieved_evidence=sum(not ids <= evidence for ids in annotated.values()),
+        abstention=AbstentionCounts(
+            appropriate=len(actual_abstentions & expected_abstentions),
+            incorrect=len(actual_abstentions - expected_abstentions), missed=len(expected_abstentions - actual_abstentions),
+        ) if expected_abstentions is not None else None,
     )
 
 
@@ -286,8 +306,8 @@ def score_study_runs(
     limitations: tuple[str, ...] = (),
 ) -> StudyScoreReport:
     """Keep task, arm and replicate identity for every capture."""
-    if not paths:
-        raise ValueError("Supply at least one study capture")
+    if not paths and not references.paired_comparisons:
+        raise ValueError("Supply a study capture or an evaluator-declared comparison schedule.")
     by_task = {item.task_id: item for item in references.tasks}
     matched_inputs = {}
     replicate_settings = {}
@@ -364,8 +384,13 @@ def score_study_runs(
     paired_limitations = (
         "Paired results are descriptive estimates for the declared, scoreable task episodes.",
         "Each cluster contributes equally after averaging paired replicates within tasks and scored tasks within clusters.",
-        "Missing and unscoreable pairs are reported and excluded from the point estimate.",
+        "Missing and unscoreable pairs are reported separately from the conditional quality estimate.",
     ) if paired_comparisons else ()
+    if any(comparison.attainment is not None for comparison in paired_comparisons):
+        paired_limitations += (
+            "Declared attainment means confirmed task success across all scheduled cells, including missing captures.",
+            "Attainment outcome counts retain distinct scientific, integrity, technical, and unscoreable outcomes.",
+        )
     report = StudyScoreReport(
         experiment_id=references.experiment_id,
         runs=tuple(result),
@@ -386,7 +411,7 @@ def score_study_runs(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--references", required=True, type=Path)
-    parser.add_argument("--capture", required=True, action="append", type=Path)
+    parser.add_argument("--capture", action="append", type=Path, default=[])
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--evaluator-canary", type=Path)
     options = parser.parse_args()
@@ -399,6 +424,8 @@ def main() -> int:
     ):
         parser.error("Keep evaluator references, canary, and score report outside the runtime archive")
     references = StudyReferences.model_validate_json(options.references.read_bytes())
+    if not options.capture and not references.paired_comparisons:
+        parser.error("Supply --capture or an evaluator reference file with paired comparisons")
     score_study_runs(options.capture, references, options.output, evaluator_canary=options.evaluator_canary)
     return 0
 

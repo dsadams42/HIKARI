@@ -18,12 +18,18 @@ from hikari.initialization.candidate_comparison import (
     configuration_components,
     configuration_digests,
     consequential_question_ids,
+    unclassified_scientific_differences,
 )
 from hikari.initialization.counterexamples import (
     DevelopmentSuite,
+    development_allows_review,
     record_development_inputs,
 )
-from hikari.initialization.design_replay import snapshot_replay
+from hikari.initialization.design_replay import (
+    snapshot_replay,
+    validate_fixed_inputs,
+    validate_replay_route,
+)
 from hikari.initialization.design_review import (
     REVIEW_KEY,
     DesignReviewOptions,
@@ -31,6 +37,12 @@ from hikari.initialization.design_review import (
     run_design_review,
 )
 from hikari.initialization.elicitation_models import ScientificTaskBrief
+from hikari.initialization.hypothesis_generation import (
+    PREDEFINED_HYPOTHESES,
+    HypothesisStrategy,
+    characterize_task,
+    conditioned_hypotheses,
+)
 from hikari.initialization.workflow_feasibility import review_candidate_workflow
 from hikari.projects.loader import (
     package_content_digest,
@@ -41,21 +53,17 @@ from hikari.projects.models import ProjectPackage
 from hikari.projects.output_design import OUTPUT_DESIGN_KEY
 
 if TYPE_CHECKING:
+    from hikari.demonstrations.models import DemonstrationCollection
     from hikari.initialization.service import InitializationOutcome
 
 
-_HYPOTHESES = (
-    ("direct-evidence", "Test the simplest supported workflow that satisfies every reviewed requirement."),
-    ("targeted-follow-up", "Test a bounded, field-targeted evidence acquisition policy where missing evidence matters."),
-    ("evidence-verification", "Test a workflow that allocates effort to evidence verification and conflict handling."),
-)
 _MAX_FAMILY_REVISIONS = 1
 
 
 class _CompetitionBackend(ReasoningBackend):
     def __init__(self, backend: ReasoningBackend) -> None:
         self.backend = backend
-        self.hypothesis: dict[str, str] = {}
+        self.hypothesis: dict[str, Any] = {}
         self.methods_request: ReasoningRequest | None = None
         self.methods_result: ReasoningResult | None = None
         self.learning_calls = 0
@@ -108,16 +116,46 @@ def _cost(entry: dict[str, Any]) -> tuple[int, int, int, int]:
             entry["configuration_size"]["operations"], entry["configuration_size"]["rules"])
 
 
-def _dominates(left: dict[str, Any], right: dict[str, Any]) -> bool:
-    paired = tuple(zip(_cost(left), _cost(right), strict=True))
+def _performance(entry: dict[str, Any]) -> tuple[float | None, ...]:
+    score = entry["development"]["scientific_evaluation"]
+    return (
+        score["correct_coverage"], score["appropriate_abstention"], score["completion_rate"],
+        -score["technical_failure_rate"], -len(score["unstable_cases"]),
+        -score["incorrect_abstention"] if score["incorrect_abstention"] is not None else None,
+    )
+
+
+def _dominates(left: dict[str, Any], right: dict[str, Any], *, graded: bool) -> bool:
+    paired: list[tuple[float, float]] = list(zip(_cost(left), _cost(right), strict=True))
+    if graded:
+        for a, b in zip(_performance(left), _performance(right), strict=True):
+            if a is None or b is None:
+                if a != b:
+                    return False
+            else:
+                paired.append((-a, -b))
     return all(a <= b for a, b in paired) and any(a < b for a, b in paired)
 
 
-def _unstable_behaviors(seen: dict[str, list[dict[str, Any]]]) -> list[str]:
+def _scored_verdict(score: dict[str, Any], *, graded: bool) -> dict[str, Any]:
+    if not graded:
+        return {"cases": [(case["passed"], case["failures"]) for case in score["cases"]]}
+    return {"cases": [
+        sorted(
+            package_content_digest({key: repeat[key] for key in (
+                "status", "correct_coverage", "appropriate_abstention", "incorrect_abstention", "integrity_failures",
+            )})
+            for repeat in case["replicates"]
+        )
+        for case in score["scientific_evaluation"]["cases"]
+    ]}
+
+
+def _unstable_behaviors(seen: dict[str, list[dict[str, Any]]], *, graded: bool) -> list[str]:
     unstable = []
     for digest, entries in seen.items():
         verdicts = {
-            package_content_digest({"cases": [(case["passed"], case["failures"]) for case in score["cases"]]})
+            package_content_digest(_scored_verdict(score, graded=graded))
             for entry in entries if (score := entry["development"]) is not None
         }
         if len(verdicts) > 1:
@@ -226,18 +264,31 @@ def run_candidate_search(
     development_suite: tuple[DevelopmentSuite, Path | bytes],
     policy_owner: Literal["formulation", "adaptation"],
     population_size: int,
+    hypothesis_strategy: HypothesisStrategy = "predefined",
+    training_view: DemonstrationCollection | None = None,
 ) -> InitializationOutcome:
     """Compare up to three reflective families under the same frozen development supervision."""
-    if type(population_size) is not int or not 2 <= population_size <= len(_HYPOTHESES):
+    if type(population_size) is not int or not 2 <= population_size <= len(PREDEFINED_HYPOTHESES):
         raise ValueError("Candidate competition requires two or three design families.")
-    if development_suite is None or not brief.feasibility or brief.feasibility.proposal.evidence_mode not in {"replay", "live"}:
-        raise ValueError("Candidate competition requires a frozen development suite and discovery replay.")
+    if development_suite is None or brief.feasibility is None:
+        raise ValueError("Candidate competition requires a frozen development suite and reviewed evidence route.")
     current_scope()
     suite = DevelopmentSuite.model_validate_json(development_suite[0].model_dump_json())
+    route = brief.feasibility.proposal.evidence_mode
+    validate_replay_route(route, (case.task for case in suite.cases))
+    task = None
+    if hypothesis_strategy == "task_conditioned":
+        task = characterize_task(brief, training_view)
+        hypotheses = [item.model_dump(mode="json") for item in conditioned_hypotheses(task)]
+    elif hypothesis_strategy == "predefined":
+        hypotheses = [{"id": identifier, "direction": direction} for identifier, direction in PREDEFINED_HYPOTHESES]
+    else:
+        raise ValueError("Unknown candidate hypothesis strategy.")
     root = output / "candidate-search"
     root.mkdir(parents=True, exist_ok=False)
     corpus = snapshot_replay(development_suite[1], root, strict_shape=True)
     frozen_replay = corpus.read_bytes()
+    validate_fixed_inputs((case.task for case in suite.cases), frozen_replay)
     record_development_inputs(suite, corpus, output)
     inputs = json.loads((output / "development-inputs.json").read_text(encoding="utf-8"))
     brief_digest = hashlib.sha256(brief.model_dump_json().encode("utf-8")).hexdigest()
@@ -245,7 +296,8 @@ def run_candidate_search(
     archive = {
         "archive_version": "1.0.0", "strategy": "bounded_candidate_competition",
         "brief_sha256": brief_digest, "development_inputs": inputs,
-        "environment": "frozen_query_keyed_development_replay", "population_size": population_size,
+        "environment": ("frozen_fixed_input_development_replay" if route == "local"
+                        else "frozen_query_keyed_development_replay"), "population_size": population_size,
         "requested_revisions_per_family": options.max_revisions, "revisions_per_family": revisions,
         "status": "in_progress", "selection_criteria": [
             "normal guided scientific admissibility", "all frozen scientific development checks pass",
@@ -254,6 +306,16 @@ def run_candidate_search(
         ],
         "selected_package_digest": None, "families": [],
     }
+    graded = suite.evaluation is not None
+    if suite.evaluation is not None:
+        archive["evaluation_contract"] = suite.evaluation.model_dump(mode="json")
+        archive["selection_criteria"][1] = "scientific integrity and frozen execution reliability floor"
+        archive["selection_criteria"].append(
+            "Pareto comparison of correct coverage, abstention, completion, technical failures and repeat instability"
+        )
+    if task is not None:
+        archive["hypothesis_strategy"] = hypothesis_strategy
+        archive["task_characterization"] = task.model_dump(mode="json")
     archive_path = output / "candidate-archive.json"
     _write_json(archive_path, archive)
     runner = _CompetitionBackend(backend)
@@ -261,13 +323,13 @@ def run_candidate_search(
     evaluated: dict[str, EvaluatedConfiguration] = {}
     admissible: dict[str, tuple[InitializationOutcome, dict[str, Any], Path]] = {}
     blocked: list[tuple[InitializationOutcome, dict[str, Any], Path]] = []
-    for index, (identifier, hypothesis) in enumerate(_HYPOTHESES[:population_size]):
+    for index, hypothesis in enumerate(hypotheses[:population_size]):
         current_scope()
         family_id = f"family-{index + 1}"
         directory = root / family_id
         directory.mkdir()
         receipt = directory / "induction-review.json"
-        runner.hypothesis = {"id": identifier, "direction": hypothesis}
+        runner.hypothesis = hypothesis
         runner.learning_calls = runner.execution_calls = 0
         family = {"id": family_id, "hypothesis": runner.hypothesis, "attempts": [],
                   "trace_artifact": str(receipt.relative_to(output))}
@@ -306,7 +368,8 @@ def run_candidate_search(
                                   outcome=outcome, seen=seen, evaluated=evaluated)
         if outcome is not None and entry is not None:
             development = entry["development"]
-            if development and development["supports_clearance"] and _admissible(outcome.package, brief, brief_digest):
+            if (trace["status"] == "ready_for_scientist" and development_allows_review(development, suite)
+                    and _admissible(outcome.package, brief, brief_digest)):
                 digest = entry["behavior_digest"]
                 if digest in admissible:
                     entry["decision"] = "duplicate"
@@ -320,7 +383,8 @@ def run_candidate_search(
                 entry["decision_reason"] = (
                     "compilation_blocked" if entry["compiler_blockers"] else
                     "development_not_evaluated" if development is None else
-                    "development_checks_failed" if not development["supports_clearance"] else
+                    "development_checks_failed" if not development_allows_review(development, suite) else
+                    "design_review_blocked" if trace["status"] != "ready_for_scientist" else
                     "scientific_admissibility_failed"
                 )
                 if trace["status"] == "blocked":
@@ -328,21 +392,31 @@ def run_candidate_search(
         _write_json(archive_path, archive)
 
     current_scope()
-    unstable = _unstable_behaviors(seen)
+    unstable = _unstable_behaviors(seen, graded=graded)
     viable = [item for digest, item in admissible.items() if digest not in unstable]
-    frontier = [item for item in viable if not any(_dominates(other[1], item[1]) for other in viable)]
+    frontier = [item for item in viable if not any(_dominates(other[1], item[1], graded=graded) for other in viable)]
     representatives: dict[str, EvaluatedConfiguration] = {}
     for evaluated_entry, package, components in evaluated.values():
         representatives.setdefault(evaluated_entry["behavior_digest"], (evaluated_entry, package, components))
     for _, entry, _ in viable:
         representatives[entry["behavior_digest"]] = evaluated[entry["candidate_id"]]
-    archive["configuration_comparison"] = compare_configurations(list(representatives.values()))
+    comparison = compare_configurations(list(representatives.values()))
+    archive["configuration_comparison"] = comparison
+    unclassified = unclassified_scientific_differences(comparison, {entry["candidate_id"] for _, entry, _ in viable})
+    if graded or task is not None:
+        archive["unclassified_scientific_differences"] = unclassified
+    requires_classification = bool(unclassified) and (graded or task is not None)
     archive["methods_reasoning_calls"] = int(runner.methods_result is not None)
     archive["frontier"] = [item[1]["candidate_id"] for item in frontier]
+    archive["earlier_attempts_for_review"] = [
+        entry["candidate_id"]
+        for family in archive["families"] for entry in family["attempts"][:-1]
+        if entry["decision"] == "revised" and development_allows_review(entry.get("development"), suite)
+    ]
     elicitation = derive_active_elicitation([(entry["candidate_id"], outcome.package) for outcome, entry, _ in viable])
     unresolved = consequential_question_ids(elicitation)
     archive["unresolved_scientific_question_ids"] = unresolved
-    if not unresolved and len(frontier) != len(viable):
+    if not (unresolved or requires_classification) and len(frontier) != len(viable):
         elicitation = derive_active_elicitation([
             (entry["candidate_id"], outcome.package) for outcome, entry, _ in frontier
         ])
@@ -350,13 +424,13 @@ def run_candidate_search(
     archive["unstable_behaviors"] = unstable
     disputed = any(entry["stop_reason"] == "scientist_decision" for entry in archive["families"])
     for _, entry, _ in viable:
-        if disputed or unresolved:
+        if disputed or unresolved or requires_classification:
             entry["decision_reason"] = "scientist_adjudication_required"
         elif entry["candidate_id"] not in archive["frontier"]:
-            entry["decision_reason"] = "resource_cost_dominated"
+            entry["decision_reason"] = "quality_cost_dominated" if graded else "resource_cost_dominated"
         elif len(frontier) > 1:
-            entry["decision_reason"] = "no_unique_resource_frontier"
-    if len(frontier) == 1 and not disputed and not unresolved:
+            entry["decision_reason"] = "no_unique_quality_cost_frontier" if graded else "no_unique_resource_frontier"
+    if len(frontier) == 1 and not (disputed or unresolved or requires_classification):
         outcome, entry, receipt = frontier[0]
         entry["decision"] = "selected"
         entry["decision_reason"] = "unique_admissible_frontier"
@@ -367,18 +441,21 @@ def run_candidate_search(
             ambiguity = "expert_adjudication_required"
         elif unresolved:
             ambiguity = "unresolved_scientific_assumptions"
+        elif requires_classification:
+            ambiguity = "unclassified_scientific_difference"
         elif len(frontier) > 1:
-            costs = {_cost(item[1]) for item in frontier}
-            ambiguity = "indistinguishable_on_development" if len(costs) == 1 else "resource_tradeoff"
+            tradeoffs = {(_cost(entry), _performance(entry) if graded else ()) for _, entry, _ in frontier}
+            ambiguity = ("indistinguishable_on_development" if len(tradeoffs) == 1
+                         else "quality_cost_tradeoff" if graded else "resource_tradeoff")
         else:
             ambiguity = None
         if ambiguity:
             archive.update(status="scientific_ambiguity", ambiguity_kind=ambiguity,
-                           stop_reason="scientist_decision" if disputed or unresolved else "unresolved_frontier")
+                           stop_reason="scientist_decision" if disputed or unresolved or requires_classification else "unresolved_frontier")
         else:
             reason = "inconsistent_duplicate_evaluation" if unstable else "no_candidate_passed_admissibility"
             archive.update(status="no_admissible_candidate", stop_reason=reason)
-        if unresolved or not blocked:
+        if unresolved or requires_classification or not blocked:
             _write_json(archive_path, archive)
             message = "Scientific ambiguity remains" if ambiguity else "No admissible candidate was produced"
             raise ValueError(f"{message}. See {archive_path}.")

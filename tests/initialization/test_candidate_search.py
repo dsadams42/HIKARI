@@ -9,7 +9,10 @@ from hikari.backends.base import ReasoningBackend
 from hikari.core.contracts import ReasoningResult, ReasoningStatus, ValidationReport
 from hikari.initialization import guided
 from hikari.initialization.active_elicitation import derive_active_elicitation
-from hikari.initialization.candidate_search import run_candidate_search
+from hikari.initialization.candidate_comparison import unclassified_scientific_differences
+from hikari.initialization.candidate_search import _unstable_behaviors, run_candidate_search
+from hikari.initialization.counterexamples import DevelopmentSuite
+from hikari.initialization.hypothesis_generation import TaskCharacterization, conditioned_hypotheses
 from hikari.initialization.workflow_feasibility import (
     require_candidate_workflow_review,
     review_candidate_workflow,
@@ -110,6 +113,81 @@ def test_guided_build_dispatches_candidate_competition_through_the_normal_entry_
     assert result["selected_package_digest"] == package_digest(package)
     assert review["status"] == "ready_for_scientist"
     assert require_candidate_workflow_review(package, review_candidate_workflow(package)["digest"])
+
+
+def test_conditioned_search_records_supported_hypotheses_and_compiled_configurations(tmp_path):
+    reviewed_case(
+        tmp_path, premature_clearance=True, methods_require_collection=False, candidate_population=2,
+        hypothesis_strategy="task_conditioned",
+        development_suite=(suite(), FIXTURES / "station-replay.json"),
+    )
+    result = archive(tmp_path)
+    assert result["hypothesis_strategy"] == "task_conditioned"
+    assert result["task_characterization"]["evidence_route"] == "replay"
+    first, second = [family["hypothesis"] for family in result["families"]]
+    assert (first["id"], second["id"]) == ("single-pass-discovery", "field-targeted-discovery")
+    assert "information_acquisition" in second["capabilities"]
+    assert first["components"] != second["components"]
+    assert all(family["attempts"][-1]["configuration_digest"] for family in result["families"])
+
+
+def test_fixed_input_competition_exercises_local_runtime_without_queries(tmp_path):
+    cases = suite().model_dump(mode="json")
+    cases["cases"] = cases["cases"][:1]
+    cases["cases"][0]["task"] = {"fixed_source_uris": ["https://station.example/temperature"]}
+    cases["cases"][0]["accepted_stop_reasons"] = ["single_pass"]
+    _, _, review = reviewed_case(
+        tmp_path, revise=False, premature_clearance=True, methods_require_collection=False,
+        evidence_route="local", candidate_population=2, hypothesis_strategy="task_conditioned",
+        development_suite=(DevelopmentSuite.model_validate_json(json.dumps(cases)), FIXTURES / "station-replay.json"),
+    )
+    result = archive(tmp_path)
+    assert result["environment"] == "frozen_fixed_input_development_replay"
+    assert result["families"][0]["hypothesis"]["id"] == "direct-local-analysis"
+    assert review["status"] == "ready_for_scientist"
+    assert result["families"][0]["attempts"][0]["development"]["cases"][0]["provider_requests"] == 0
+
+
+def test_selected_contrast_changes_the_two_hypothesis_population_for_a_local_derivation():
+    task = TaskCharacterization(
+        evidence_route="local", reviewed_capabilities=("evidence_extraction", "deterministic_transformation"),
+        conditional_requirement_ids=("compatible-interval",), open_scientific_issue_ids=(),
+        complete_rows=False, example_ids=("demonstration-1",), output_formats=("csv",), supervision_modalities=(),
+    )
+    control = conditioned_hypotheses(task)
+    conditioned = conditioned_hypotheses(task.model_copy(update={"supervision_modalities": ("contrast",)}))
+    assert [item.id for item in control[:2]] == ["explicit-derivation", "scope-guarded-derivation"]
+    assert [item.id for item in conditioned[:2]] == ["explicit-derivation", "verified-derivation"]
+    assert conditioned[1].capabilities == ("deterministic_transformation",)
+    assert "episode:demonstration-1" in conditioned[1].motivators
+    assert "supervision:contrast" in conditioned[1].motivators
+
+
+def test_graded_duplicate_verdicts_include_repeat_frequencies():
+    completed = {"status": "completed", "correct_coverage": 1, "appropriate_abstention": None,
+                 "incorrect_abstention": 0, "integrity_failures": []}
+    failed = {**completed, "status": "technical_failure", "correct_coverage": None, "incorrect_abstention": None}
+    entries = [{"development": {
+        "cases": [{"passed": False, "failures": [{"code": "execution_unavailable"}]}],
+        "scientific_evaluation": {"cases": [{"replicates": repeats}]},
+    }} for repeats in ([completed, completed, failed], [failed, completed, failed])]
+    assert _unstable_behaviors({"same": entries}, graded=False) == []
+    assert _unstable_behaviors({"same": entries}, graded=True) == ["same"]
+
+
+def test_unclassified_material_differences_flag_only_viable_candidates():
+    comparison = {"pairwise": [{
+        "candidate_ids": ["first", "second"],
+        "components": {
+            "G": [{"field": "workflow", "classification": "unclassified"}],
+            "R": [{"field": "induced_scientific_rules", "classification": "unclassified"}],
+            "V": [{"field": "validation_policy", "classification": "scientific"}],
+        },
+    }]}
+    assert unclassified_scientific_differences(comparison, {"first", "second"}) == [
+        {"candidate_ids": ["first", "second"], "component": "R", "field": "induced_scientific_rules"}
+    ]
+    assert unclassified_scientific_differences(comparison, {"first"}) == []
 
 
 def test_competition_executes_candidates_under_one_rubric_and_returns_the_reviewed_winner(tmp_path, monkeypatch):

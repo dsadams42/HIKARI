@@ -11,10 +11,21 @@ from pathlib import Path
 from statistics import mean
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from hikari.adaptation.single_pass import AdaptationError
-from hikari.application.isolated_intake import ExperimentAuthority, IsolatedExperimentIntake, prepare_experiment_corpus
+from hikari.application.isolated_intake import (
+    ExperimentAuthority,
+    IsolatedExperimentIntake,
+    prepare_experiment_corpus,
+)
 from hikari.backends.base import ReasoningBackend
 from hikari.core.contracts import (
     ReasoningRequest,
@@ -31,6 +42,7 @@ from hikari.demonstrations.episode_selection import (
 )
 from hikari.demonstrations.episodes import EpisodeAnnotations
 from hikari.evaluation.study import Digest, canonical_digest, write_study_artifact
+from hikari.initialization.candidate_evaluation import DevelopmentScientificEvaluation
 from hikari.initialization.counterexamples import (
     DevelopmentSuite,
     evaluate_development_suite,
@@ -39,6 +51,8 @@ from hikari.initialization.counterexamples import (
 from hikari.initialization.design_replay import (
     MAX_DESIGN_REPLAY_REASONING_CALLS,
     snapshot_replay,
+    validate_fixed_inputs,
+    validate_replay_route,
 )
 from hikari.initialization.design_review import (
     MAX_DESIGN_REVISIONS,
@@ -47,6 +61,7 @@ from hikari.initialization.design_review import (
 from hikari.initialization.elicitation import Elicitation
 from hikari.initialization.formulation import FormulationError
 from hikari.initialization.guided import build_guided_workflow
+from hikari.initialization.hypothesis_generation import HypothesisStrategy
 from hikari.initialization.workflow_feasibility import review_candidate_workflow
 from hikari.projects.loader import package_digest
 
@@ -70,6 +85,7 @@ class ExperimentArm(MatrixModel):
     training_selection: TrainingSelection = TrainingSelection()
     max_revisions: int | None = Field(default=None, ge=0, le=MAX_DESIGN_REVISIONS, strict=True)
     candidate_population: Annotated[int, Field(ge=2, le=3, strict=True)] | None = None
+    hypothesis_strategy: HypothesisStrategy = "predefined"
     max_adaptation_reasoning_calls: int = Field(default=150, ge=1, le=150, strict=True)
     max_evaluation_reasoning_calls: int = Field(
         default=_MAX_EVALUATION_CALLS, ge=1, le=_MAX_EVALUATION_CALLS, strict=True,
@@ -79,9 +95,19 @@ class ExperimentArm(MatrixModel):
     def validate_strategy_parameters(self) -> ExperimentArm:
         if (self.strategy == "candidate") != (self.candidate_population is not None):
             raise ValueError("Set candidate_population only for the candidate strategy.")
+        if self.strategy != "candidate" and self.hypothesis_strategy != "predefined":
+            raise ValueError("Set hypothesis_strategy only for the candidate strategy.")
         if self.strategy == "single_pass" and self.max_revisions is not None:
             raise ValueError("The single-pass strategy does not take max_revisions.")
         return self
+
+
+    @model_serializer(mode="wrap")
+    def serialize_arm(self, serialize: SerializerFunctionWrapHandler) -> dict:
+        data = serialize(self)
+        if self.hypothesis_strategy == "predefined":
+            data.pop("hypothesis_strategy", None)
+        return data
 
 
 class ExperimentMatrixSpec(MatrixModel):
@@ -134,6 +160,14 @@ class ExperimentEvaluation(MatrixModel):
     cost: ExperimentCost
     passed_cases: int
     cases: tuple[ExperimentCase, ...]
+    scientific_evaluation: DevelopmentScientificEvaluation | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_evaluation(self, serialize: SerializerFunctionWrapHandler) -> dict:
+        data = serialize(self)
+        if self.scientific_evaluation is None:
+            data.pop("scientific_evaluation", None)
+        return data
 
 
 class ExperimentConfigurationSize(MatrixModel):
@@ -173,7 +207,9 @@ class ExperimentArmSummary(MatrixModel):
 class ExperimentMatrixReport(MatrixModel):
     schema_version: Literal[1] = 1
     partition: Literal["development"] = "development"
-    environment: Literal["frozen_query_keyed_development_replay"] = "frozen_query_keyed_development_replay"
+    environment: Literal["frozen_query_keyed_development_replay", "frozen_fixed_input_development_replay"] = (
+        "frozen_query_keyed_development_replay"
+    )
     independent_evaluation: Literal[False] = False
     exposure_scope: Literal["direct_adaptation_context_after_shared_intake", "fresh_intake_and_adaptation"] = (
         "direct_adaptation_context_after_shared_intake"
@@ -296,16 +332,19 @@ def run_experiment_matrix(
     check_scope()
     if brief is not None and brief.revision != revision:
         raise ValueError("The approved intake revision changed. Review it before running the matrix.")
-    if brief is not None and (brief.feasibility is None or brief.feasibility.proposal.evidence_mode != "replay"):
-        raise ValueError("Review a replay evidence route for the intake before running the matrix.")
+    if brief is not None and (brief.feasibility is None or brief.feasibility.proposal.evidence_mode == "live"):
+        raise ValueError("Review a local or replay evidence route for the intake before running the matrix.")
     intent = authority.intent if authority is not None else session.intent
     if intent.require_complete_rows and any(arm.strategy == "single_pass" for arm in spec.arms):
         raise ValueError("The reviewed brief requires complete-row discovery and cannot use a single-pass build.")
 
     suite = DevelopmentSuite.model_validate_json(development_suite[0].model_dump_json())
+    route = brief.feasibility.proposal.evidence_mode if brief and brief.feasibility else intent.evidence_route or "replay"
+    validate_replay_route(route, (case.task for case in suite.cases))
     output.mkdir(parents=True, exist_ok=False)
     snapshot = snapshot_replay(development_suite[1], output, strict_shape=True)
     frozen_corpus = snapshot.read_bytes()
+    validate_fixed_inputs((case.task for case in suite.cases), frozen_corpus)
     corpus_digest = hashlib.sha256(frozen_corpus).hexdigest()
     record_development_inputs(suite, snapshot, output)
     training_digest = None
@@ -394,7 +433,7 @@ def run_experiment_matrix(
                     acknowledge_pilot_assumptions=acknowledge_pilot_assumptions, output=run_output, backend=adaptation,
                     design_review_options=options,
                     development_suite=(suite, frozen_corpus) if options is not None else None,
-                    candidate_population=arm.candidate_population,
+                    candidate_population=arm.candidate_population, hypothesis_strategy=arm.hypothesis_strategy,
                     training_selection=selection if authority is None else None,
                     training_annotations=training_annotations if authority is None else None,
                     training_annotations_root=training_annotations_root if authority is None else None,
@@ -447,6 +486,9 @@ def run_experiment_matrix(
                     )
                     evaluation = ExperimentEvaluation(
                         cost=evaluation_backend.cost(), passed_cases=score["passed_cases"], cases=tuple(score["cases"]),
+                        scientific_evaluation=DevelopmentScientificEvaluation.model_validate_json(json.dumps(
+                            score["scientific_evaluation"],
+                        )) if suite.evaluation is not None else None,
                     )
 
             check_scope()
@@ -462,6 +504,7 @@ def run_experiment_matrix(
         runs.extend(arm_runs)
 
     report = ExperimentMatrixReport(
+        environment="frozen_fixed_input_development_replay" if route == "local" else "frozen_query_keyed_development_replay",
         session_id=session_id, intake_revision=revision, brief_sha256=brief_sha256,
         authority_sha256=authority_digest,
         exposure_scope="fresh_intake_and_adaptation" if authority is not None else "direct_adaptation_context_after_shared_intake",

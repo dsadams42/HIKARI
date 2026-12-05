@@ -36,13 +36,16 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                   confirm_fields=False, review_options=None, unresolved_across_revisions=False,
                   development_suite=None, observe_request=lambda request: None,
                   extraction=station_extraction, methods_require_collection=True, evidence_route='replay',
-                  scoped=False, prepare_history=None, candidate_population=None):
+                  scoped=False, prepare_history=None, candidate_population=None, hypothesis_strategy="predefined"):
     calls = []
 
     def respond(request):
         observe_request(request)
         identifier = request.request_id
         if '-feasibility-' in identifier:
+            if evidence_route == 'local':
+                return plan(step('parse', 'document_parsing'), step('read', 'evidence_extraction', 'parse'),
+                            evidence_mode='local')
             return plan(
                 step('discover', 'information_discovery'), step('fetch', 'information_acquisition', 'discover'),
                 step('parse', 'document_parsing', 'fetch'), step('read', 'evidence_extraction', 'parse'),
@@ -57,7 +60,8 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                 'collection_requirement': 'complete_rows' if methods_require_collection and not unchanged else 'single_pass_or_unspecified',
                 'modules': [{
                 'module_id': 'complete-records', 'purpose': 'Complete cited station rows.',
-                'capabilities': ['coverage_assessment', 'information_discovery'],
+                'capabilities': (['coverage_assessment', 'information_discovery']
+                                 if evidence_route != 'local' else ['evidence_extraction']),
                 'inputs': ['Station report', 'Required fields'], 'outputs': ['Complete rows'],
                 'failure_behavior': 'Report a shortfall after bounded searches.',
                 'source_ids': [item['source_id'] for item in request.context['methods_sources']['sources']],
@@ -111,7 +115,8 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                                                   'tradeoffs': ['Limited by reported evidence.']},
                                                  {'alternative_id': 'abstain', 'description': 'Report missing values.',
                                                   'tradeoffs': ['Lower row coverage.']}],
-                    'required_capabilities': ['evidence_extraction', 'entity_resolution'],
+                    'required_capabilities': (['evidence_extraction', 'entity_resolution']
+                                              if evidence_route != 'local' else ['evidence_extraction']),
                 },
                 'collection_policy': {'max_rounds': 3, 'max_requests': 8}
                 if needs_follow_up and not unchanged and not scoped else None,
@@ -181,7 +186,7 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
         design_review_options=review_options if review_options is not None else {'max_revisions': int(revise)},
         research_provider=methods_provider,
         design_replay=design_replay,
-        candidate_population=candidate_population,
+        candidate_population=candidate_population, hypothesis_strategy=hypothesis_strategy,
         **({'development_suite': development_suite} if development_suite else {}),
     )
     return outcome.package, calls, json.loads((output / 'induction-review.json').read_text(encoding='utf-8'))

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from hashlib import sha256
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -23,10 +23,13 @@ from hikari.evaluation.study import (
     StudyRunSpec,
     StudySource,
 )
-from hikari.evaluation.study_scoring import ReferenceTask, StudyReferences, score_study_runs
+from hikari.evaluation.study_scoring import (
+    ReferenceTask,
+    StudyReferences,
+    score_study_runs,
+)
 from hikari.projects.models import ProjectPackage
 from hikari.validation.models import ScientificValidationPolicy
-
 
 _SCHEMA = {
     "type": "object",
@@ -242,6 +245,7 @@ def test_paired_study_averages_replicates_tasks_and_clusters_separately(tmp_path
             "left": {"treatment": left, "route": "bounded_codex"},
             "right": {"treatment": right, "route": "bounded_codex"},
             "task_ids": tasks, "replicates": [1, 2], "metric": "correct_coverage",
+            "attainment": {"minimum_correct_coverage": 1},
         }],
     })
 
@@ -259,6 +263,70 @@ def test_paired_study_averages_replicates_tasks_and_clusters_separately(tmp_path
     assert single.tasks[0].replicates[1].right_status == "failed_capture"
     assert entirely_missing.tasks[0].replicates[0].left_status == "missing_capture"
     assert entirely_missing.tasks[0].replicates[0].right_status == "missing_capture"
+    assert comparison.failed_pair_count == 1
+    assert comparison.left_status_counts.missing_capture == 2
+    assert comparison.right_status_counts.missing_capture == 3
+    assert comparison.right_status_counts.failed_capture == 1
+    attainment = comparison.attainment
+    assert attainment.left_rate == pytest.approx(1 / 6)
+    assert attainment.right_rate == pytest.approx(1 / 6)
+    assert attainment.mean_difference == 0
+    assert attainment.left_outcomes.scientific_failure == 5
+    assert attainment.right_outcomes.scientific_failure == 2
+    assert attainment.right_outcomes.failed_capture == 1
+    assert attainment.right_outcomes.missing_capture == 3
+
+
+def test_paired_study_reports_scheduled_attainment_when_every_capture_is_missing(tmp_path: Path) -> None:
+    references = StudyReferences.model_validate({
+        "experiment_id": "controlled-study",
+        "tasks": [{
+            "task_id": "station", "matching": {"key_fields": ["entity_id"], "evaluated_fields": ["value"]},
+            "records": [], "expected_abstentions": [["station"]],
+        }],
+        "paired_comparisons": [{
+            "comparison_id": "abstention-paired", "comparison": "practical", "task_ids": ["station"], "replicates": [1, 2],
+            "left": {"treatment": "t1_schema_only", "route": "bounded_codex"},
+            "right": {"treatment": "t2_raw_demonstrations", "route": "bounded_codex"},
+            "metric": "appropriate_abstention", "attainment": {"minimum_appropriate_abstention": 1},
+        }],
+    })
+
+    report = score_study_runs((), references, tmp_path / "evaluator/scores.json")
+    comparison, = report.paired_comparisons
+    assert not report.runs and comparison.mean_difference is None
+    assert comparison.attainment.expected_pairs == 2
+    assert comparison.attainment.left_rate == comparison.attainment.right_rate == 0
+    assert comparison.attainment.left_outcomes.missing_capture == comparison.attainment.right_outcomes.missing_capture == 2
+
+
+def test_paired_attainment_and_run_diagnostics_distinguish_appropriate_abstention(tmp_path: Path) -> None:
+    left = _spec("t1_schema_only", "bounded_codex", abstention_key_fields=("entity_id",))
+    right = _spec("t2_raw_demonstrations", "bounded_codex", abstention_key_fields=("entity_id",))
+    paths = [capture_study_run(spec, tmp_path / "runtime", backend=MockReasoningBackend({
+        "records": [], "abstention_keys": [[key]],
+    })) for spec, key in ((left, "other-station"), (right, "station-a"))]
+    references = StudyReferences.model_validate({
+        "experiment_id": left.experiment_id,
+        "tasks": [{
+            "task_id": left.task.task_id, "matching": {"key_fields": ["entity_id"], "evaluated_fields": ["value"]},
+            "records": [], "expected_abstentions": [["station-a"]],
+        }],
+        "paired_comparisons": [{
+            "comparison_id": "abstention-paired", "comparison": "practical", "task_ids": [left.task.task_id],
+            "replicates": [1], "left": {"treatment": left.treatment, "route": left.route},
+            "right": {"treatment": right.treatment, "route": right.route}, "metric": "appropriate_abstention",
+            "attainment": {"minimum_appropriate_abstention": 1},
+        }],
+    })
+
+    report = score_study_runs(paths, references, tmp_path / "evaluator/scores.json")
+    comparison, = report.paired_comparisons
+    assert comparison.attainment.left_outcomes.scientific_failure == comparison.attainment.right_outcomes.attained == 1
+    assert comparison.attainment.mean_difference == 1
+    left_abstention, right_abstention = (run.draft.abstention for run in report.runs)
+    assert (left_abstention.appropriate, left_abstention.incorrect, left_abstention.missed) == (0, 1, 1)
+    assert (right_abstention.appropriate, right_abstention.incorrect, right_abstention.missed) == (1, 0, 0)
 
 
 @pytest.mark.parametrize('semantics,expected_counts,assessed_correctness', [

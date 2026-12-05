@@ -14,19 +14,49 @@ from hikari.acquisition.base import AcquisitionError, AcquisitionProvider
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget, RetrievalRequest, SearchRequest
 from hikari.backends.base import ReasoningBackend
-from hikari.core.contracts import ExecutionBudget, ReasoningRequest, ReasoningResult, ReasoningStatus
+from hikari.core.contracts import (
+    ExecutionBudget,
+    ReasoningRequest,
+    ReasoningResult,
+    ReasoningStatus,
+)
 from hikari.discovery.regional import RegionalDiscoveryPolicy
 from hikari.initialization.brief import _redact, task_brief_context
-from hikari.initialization.counterexamples import DevelopmentSuite, evaluate_development_suite, record_development_inputs
-from hikari.initialization.design_replay import DesignReplayCase, rehearse_design, snapshot_replay
+from hikari.initialization.counterexamples import (
+    DevelopmentSuite,
+    development_allows_review,
+    development_feedback,
+    evaluate_development_suite,
+    record_development_inputs,
+)
+from hikari.initialization.design_replay import (
+    DesignReplayCase,
+    rehearse_design,
+    snapshot_replay,
+    validate_fixed_inputs,
+    validate_replay_route,
+)
 from hikari.initialization.domain_research import (
-    MAX_DOMAIN_BYTES, MAX_DOMAIN_REQUESTS, MAX_DOMAIN_RESULTS, DomainEvidenceClaim, PublicResearchScope,
-    assess_domain_research, collect_domain_sources,
+    MAX_DOMAIN_BYTES,
+    MAX_DOMAIN_REQUESTS,
+    MAX_DOMAIN_RESULTS,
+    DomainEvidenceClaim,
+    PublicResearchScope,
+    assess_domain_research,
+    collect_domain_sources,
 )
 from hikari.initialization.elicitation_models import ScientificTaskBrief
-from hikari.initialization.workflow_feasibility import planning_context, review_candidate_workflow
+from hikari.initialization.workflow_feasibility import (
+    planning_context,
+    review_candidate_workflow,
+)
 from hikari.projects.loader import package_digest
-from hikari.projects.models import INDUCTION_REVIEW_KEY as REVIEW_KEY, CompleteRowCollectionPolicy, ProjectPackage, TaskCompletionRule
+from hikari.projects.models import INDUCTION_REVIEW_KEY as REVIEW_KEY
+from hikari.projects.models import (
+    CompleteRowCollectionPolicy,
+    ProjectPackage,
+    TaskCompletionRule,
+)
 
 if TYPE_CHECKING:
     from hikari.initialization.service import InitializationOutcome
@@ -308,7 +338,7 @@ def run_design_review(
     from hikari.adaptation.single_pass import AdaptationError
     from hikari.initialization.formulation import FormulationError
 
-    trace = {"status": "in_progress", "attempts": [], "max_revisions": options.max_revisions,
+    trace: dict[str, Any] = {"status": "in_progress", "attempts": [], "max_revisions": options.max_revisions,
              "brief_revision": brief.revision}
     if research_refresh_of:
         trace["research_refresh_of"] = research_refresh_of
@@ -332,12 +362,21 @@ def run_design_review(
     context.pop("feasibility", None)
     assert brief.feasibility is not None
     route = brief.feasibility.proposal.evidence_mode
-    if design_replay is not None and route != "replay":
-        raise ValueError("Design rehearsal requires a verified replay evidence route.")
-    if development_suite is not None and (route not in {"replay", "live"} or design_replay is not None):
-        raise ValueError("Use the development suite by itself with a verified discovery workflow.")
+    if design_replay is not None:
+        if route == "live":
+            raise ValueError("Design rehearsal requires a verified local or replay evidence route.")
+        validate_replay_route(route, (design_replay[0],))
+    if development_suite is not None:
+        if design_replay is not None:
+            raise ValueError("Use the development suite separately from a single rehearsal.")
+        validate_replay_route(route, (case.task for case in development_suite[0].cases))
     replay = development_suite or design_replay
     replay_corpus = snapshot_replay(replay[1], output) if replay is not None else None
+    if replay_corpus is not None:
+        cases = tuple(case.task for case in development_suite[0].cases) if development_suite else (
+            (design_replay[0],) if design_replay else ()
+        )
+        validate_fixed_inputs(cases, replay_corpus.read_bytes())
     if development_suite is not None and replay_corpus is not None:
         record_development_inputs(development_suite[0], replay_corpus, output)
         trace["development_case_count"] = len(development_suite[0].cases)
@@ -437,7 +476,7 @@ def run_design_review(
                                    timeout=brief.intent.limits.timeout_seconds,
                                    require_policy=brief.intent.require_complete_rows or bool(number and requires_collection),
                                    policy_owner=policy_owner)
-        attempt = {"number": number + 1, "designer_calls": designer.calls}
+        attempt: dict[str, Any] = {"number": number + 1, "designer_calls": designer.calls}
         trace["attempts"].append(attempt)
         save()
         try:
@@ -539,7 +578,7 @@ def run_design_review(
                      {"brief": context, "methods": trace["methods"], "compiled": attempt["compiled"],
                       "domain_research": trace.get("domain_research"),
                       "development_rehearsal": attempt.get("rehearsal"),
-                      "development_evaluation": evaluation,
+                      "development_evaluation": development_feedback(evaluation),
                       "available_references": sorted(refs)}, critique_schema)
         attempt["review_call"] = _receipt(result)
         try:
@@ -563,13 +602,13 @@ def run_design_review(
             checked.append(item)
         attempt["review"] = _redact(critique.model_copy(update={"checks": tuple(checked)}).model_dump(mode="json"))
         previous = {**attempt["review"], "compiler_findings": attempt["compiled"]["blockers"],
-                    "development_rehearsal": attempt.get("rehearsal"), "development_evaluation": evaluation}
+                    "development_rehearsal": attempt.get("rehearsal"), "development_evaluation": development_feedback(evaluation)}
         previous_compiled = attempt["compiled"]
         save()
         dispositions = {item.disposition for item in checked}
         if (dispositions <= {"satisfied", "pilot_check"} and not compiled["blockers"]
                 and (rehearsal is None or rehearsal["supports_clearance"])
-                and (development_suite is None or (evaluation is not None and evaluation["supports_clearance"]))):
+                and (development_suite is None or development_allows_review(evaluation, development_suite[0]))):
             stop = "checks_satisfied"
             break
         if research_blockers:

@@ -6,24 +6,38 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from hikari.backends.base import ReasoningBackend
 from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
 from hikari.acquisition.models import AcquisitionBudget
 from hikari.acquisition.replay import ReplayAcquisitionProvider
 from hikari.adaptation.ledger import KnowledgeLedger
+from hikari.backends.base import ReasoningBackend
 from hikari.demonstrations.episode_selection import TrainingSelection
 from hikari.demonstrations.episodes import EpisodeAnnotations
-from hikari.demonstrations.supervision import SupervisionKind
-from hikari.initialization.elicitation import Elicitation, MAX_ARTIFACT_BYTES
-from hikari.initialization.elicitation_models import (
-    IntakeInput, IntakeResource, IntakeSession, ProjectConventions, ScientistResponse,
-)
-from hikari.initialization.guided import approve_workflow_candidate, build_guided_workflow, require_current_intake_for_approval
-from hikari.initialization.design_review import MAX_DESIGN_REVISIONS, DesignReviewOptions, methods_research_budget, methods_web_provider
-from hikari.initialization.design_replay import DesignReplayCase
+from hikari.demonstrations.supervision import SupervisionKind, SupervisionRepresentation
 from hikari.initialization.counterexamples import load_development_suite
+from hikari.initialization.design_replay import DesignReplayCase
+from hikari.initialization.design_review import (
+    MAX_DESIGN_REVISIONS,
+    DesignReviewOptions,
+    methods_research_budget,
+    methods_web_provider,
+)
 from hikari.initialization.domain_research import PublicResearchScope
+from hikari.initialization.elicitation import MAX_ARTIFACT_BYTES, Elicitation
+from hikari.initialization.elicitation_models import (
+    IntakeInput,
+    IntakeResource,
+    IntakeSession,
+    ProjectConventions,
+    ScientistResponse,
+)
 from hikari.initialization.exploration import explore_intake
+from hikari.initialization.guided import (
+    approve_workflow_candidate,
+    build_guided_workflow,
+    require_current_intake_for_approval,
+)
+from hikari.initialization.hypothesis_generation import HYPOTHESIS_STRATEGIES
 from hikari.initialization.service import InitializationOutcome
 from hikari.persistence.database import Database
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
@@ -86,8 +100,14 @@ def add_intake_cli(parser: argparse.ArgumentParser) -> None:
             command.add_argument("--development-replay", type=Path, help="Authorized evidence corpus for the development suite.")
             command.add_argument("--candidate-population", type=int, choices=(2, 3),
                                  help="Compete reviewed candidates on the same authorized development replay.")
+            command.add_argument("--hypothesis-strategy", choices=HYPOTHESIS_STRATEGIES, default="predefined",
+                                 help="Choose how reviewed candidate directions are proposed.")
             command.add_argument("--episode-supervision", choices=("objective", "products", "grounded"),
                                  help="Choose historical evidence exposure for a controlled build.")
+            command.add_argument("--supervision-representation", choices=tuple(SupervisionRepresentation),
+                                 default=SupervisionRepresentation.EXCERPT)
+            command.add_argument("--supervision-total-characters", type=int)
+            command.add_argument("--supervision-artifact-characters", type=int)
             command.add_argument("--additional-supervision", action="append", choices=tuple(SupervisionKind), default=[])
             command.add_argument("--training-annotations", type=Path, help="Episode declarations bound to approved pair hashes.")
             command.add_argument("--training-annotations-root", type=Path, help="Local directory of declared episode sidecars.")
@@ -202,7 +222,10 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
             args.session_id, acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions,
         ).model_dump(mode="json")
     elif command == "experiment":
-        from hikari.application.experiment_matrix import ExperimentMatrixSpec, run_experiment_matrix
+        from hikari.application.experiment_matrix import (
+            ExperimentMatrixSpec,
+            run_experiment_matrix,
+        )
         from hikari.application.isolated_intake import ExperimentAuthority
 
         if backend is None or not args.authorize_external_transfer:
@@ -254,18 +277,26 @@ def run_intake_cli(args: argparse.Namespace, backend: ReasoningBackend | None) -
             provider = ReplayAcquisitionProvider(args.methods_replay, cache_root=cache,
                 budget=methods_research_budget(scope))
         annotations = _episode_annotations(args)
+        limits = {
+            field: value for field, value in (
+                ("supervision_total_characters", args.supervision_total_characters),
+                ("supervision_artifact_characters", args.supervision_artifact_characters),
+            ) if value is not None
+        }
         selection = TrainingSelection(
             supervision=args.episode_supervision or "grounded",
             max_episodes=args.max_training_episodes, seed=args.episode_seed,
             additional_supervision=tuple(args.additional_supervision),
+            supervision_representation=args.supervision_representation, **limits,
         ) if (args.episode_supervision or args.max_training_episodes is not None or args.episode_seed
-              or args.additional_supervision or annotations is not None) else None
+              or args.additional_supervision or annotations is not None or limits
+              or args.supervision_representation != SupervisionRepresentation.EXCERPT) else None
         outcome, _ = build_guided_workflow(
             engine, args.session_id, project_name=args.project_name, authorized=args.authorize_external_transfer,
             acknowledge_pilot_assumptions=args.acknowledge_pilot_assumptions, output=args.output, backend=backend,
             design_review_options=None if args.single_pass else DesignReviewOptions(max_revisions=args.max_design_revisions),
             research_provider=provider, design_replay=replay, development_suite=development, research_scope=scope, refresh_parent=refresh,
-            candidate_population=args.candidate_population, training_selection=selection,
+            candidate_population=args.candidate_population, hypothesis_strategy=args.hypothesis_strategy, training_selection=selection,
             training_annotations=annotations, training_annotations_root=args.training_annotations_root,
         )
         if refresh is not None:

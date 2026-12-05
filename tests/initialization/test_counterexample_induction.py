@@ -2,12 +2,19 @@ import json
 
 import pytest
 from pydantic import ValidationError
-
-from hikari.initialization.counterexamples import DevelopmentSuite
-from hikari.initialization.design_replay import validate_replay
-from hikari.initialization.workflow_feasibility import require_candidate_workflow_review, review_candidate_workflow
-from hikari.projects.loader import load_project_package
 from test_reviewed_induction import FIXTURES, reviewed_case, station_extraction
+
+from hikari.backends.mock import MockReasoningBackend
+from hikari.initialization.counterexamples import (
+    DevelopmentSuite,
+    evaluate_development_suite,
+)
+from hikari.initialization.design_replay import validate_replay
+from hikari.initialization.workflow_feasibility import (
+    require_candidate_workflow_review,
+    review_candidate_workflow,
+)
+from hikari.projects.loader import load_project_package
 
 
 def suite():
@@ -66,6 +73,49 @@ def test_wrong_value_and_a_false_positive_block_clearance(tmp_path):
         require_candidate_workflow_review(package, review_candidate_workflow(package)['digest'])
     with pytest.raises(ValidationError):
         load_project_package(tmp_path / 'candidate' / 'candidate-attempt-1.json')
+
+
+@pytest.mark.parametrize('second_repeat,eligible,coverage,completion,technical', [
+    ('incomplete', True, 0.5, 0.5, 0), ('contradicts_reference', False, 0.5, 1, 0),
+    ('technical_failure', True, 1, 0.5, 0.5),
+])
+def test_repeated_replay_separates_incomplete_scientific_and_technical_outcomes(
+    tmp_path, second_repeat, eligible, coverage, completion, technical,
+):
+    corpus = FIXTURES / 'station-replay.json'
+    package, _, _ = reviewed_case(tmp_path / 'build', premature_clearance=True, methods_require_collection=False,
+                                  development_suite=(suite(), corpus))
+    payload = suite().model_dump(mode='json')
+    payload['cases'] = payload['cases'][:1]
+    payload['evaluation'] = {'execution_replicates': 2}
+    calls = 0
+
+    def extraction(request):
+        nonlocal calls
+        result = station_extraction(request)
+        if request.request_id.startswith('extract-') and 'temperature' in result['observations'][0]['observation_id']:
+            calls += 1
+            if calls == 2 and second_repeat == 'incomplete':
+                return {'observations': []}
+            if calls == 2 and second_repeat == 'technical_failure':
+                raise TimeoutError('Simulated execution timeout')
+            if calls == 2:
+                result['observations'][0]['value_json'] = '999'
+        return result
+
+    cases = DevelopmentSuite.model_validate_json(json.dumps(payload))
+    output = tmp_path / 'evaluation'
+    evaluation = evaluate_development_suite(package, cases, corpus, output=output, backend=MockReasoningBackend(extraction))
+    assert not evaluation['supports_clearance']
+    score = evaluation['scientific_evaluation']
+    assert score['supports_selection'] is eligible
+    assert score['integrity_failure_rate'] == (0 if eligible else 0.5)
+    assert score['correct_coverage'] == coverage
+    assert score['completion_rate'] == completion
+    assert score['technical_failure_rate'] == technical
+    assert score['unstable_cases'] == [1]
+    assert score['cost']['reasoning_calls'] >= 2
+    assert (output / 'case-1/replicate-2/evaluation.json').is_file()
 
 
 def test_absent_evidence_does_not_pass_an_abstention_check(tmp_path):

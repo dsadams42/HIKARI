@@ -9,7 +9,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, SerializerFunctionWrapHandler, StringConstraints, model_serializer
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    StringConstraints,
+    model_serializer,
+    model_validator,
+)
 
 from hikari.backends.base import ReasoningBackend
 from hikari.evaluation.references import ReferenceAuthority
@@ -21,6 +27,7 @@ from hikari.initialization.counterexamples import (
     ExpectedCitation,
     ExpectedObservation,
     Identifier,
+    Text,
     evaluate_development_suite,
     parse_development_suite,
 )
@@ -39,6 +46,11 @@ OBSERVED_FAILURES = frozenset({
 })
 UNVERIFIABLE_FAILURES = frozenset({"execution_unavailable", "unreached_evidence"})
 EMPTY_RECORD = "This record contains no source material."
+InterventionKind = Literal[
+    "partial_evidence_removal", "conflicting_evidence", "incompatible_date", "incompatible_unit", "entity_mismatch",
+    "invalid_substitution", "completion_condition",
+]
+PlainTextLine = Annotated[str, StringConstraints(pattern=r"^[^\r\n]+$", max_length=800)]
 
 
 class DevelopmentProbe(DevelopmentModel):
@@ -62,12 +74,58 @@ class DevelopmentProbeSet(DevelopmentModel):
     corpus_sha256: Sha256 | None = None
 
 
+class EvidenceLineChange(DevelopmentModel):
+    source_uri: Text
+    original_line: PlainTextLine
+    replacement_lines: tuple[PlainTextLine, ...] = Field(max_length=4)
+
+    @model_validator(mode="after")
+    def require_effect(self) -> EvidenceLineChange:
+        if self.replacement_lines == (self.original_line,):
+            raise ValueError("An evidence change must modify the source line.")
+        return self
+
+
+class AdjudicatedDevelopmentIntervention(DevelopmentModel):
+    partition: Literal["development"]
+    intervention_id: Identifier
+    kind: InterventionKind
+    baseline_suite_sha256: Sha256
+    corpus_sha256: Sha256
+    changes: tuple[EvidenceLineChange, ...] = Field(max_length=4)
+    probe_case: DevelopmentCase
+
+    @model_validator(mode="after")
+    def require_adjudicated_reference(self) -> AdjudicatedDevelopmentIntervention:
+        authority = self.probe_case.reference_authority
+        if authority is None or authority.kind != "expert_adjudicated":
+            raise ValueError("A controlled intervention requires an expert-adjudicated probe reference.")
+        if self.kind == "completion_condition" and self.changes:
+            raise ValueError("A completion-condition probe keeps the evidence unchanged.")
+        if self.kind != "completion_condition" and not self.changes:
+            raise ValueError("An evidence intervention requires at least one source change.")
+        if self.kind == "partial_evidence_removal" and any(change.replacement_lines for change in self.changes):
+            raise ValueError("Partial evidence removal only deletes the declared lines.")
+        targets = {(change.source_uri, change.original_line) for change in self.changes}
+        if len(targets) != len(self.changes):
+            raise ValueError("An intervention can target each original source line once.")
+        return self
+
+
 def load_development_probes(path: Path) -> DevelopmentProbeSet:
     with path.open("rb") as stream:
         content = stream.read(MAX_DEVELOPMENT_SUITE_BYTES + 1)
     if len(content) > MAX_DEVELOPMENT_SUITE_BYTES:
         raise ValueError("A development probe manifest must be under 64 KiB.")
     return DevelopmentProbeSet.model_validate_json(content.decode("utf-8-sig"))
+
+
+def load_development_intervention(path: Path) -> AdjudicatedDevelopmentIntervention:
+    with path.open("rb") as stream:
+        content = stream.read(MAX_DEVELOPMENT_SUITE_BYTES + 1)
+    if len(content) > MAX_DEVELOPMENT_SUITE_BYTES:
+        raise ValueError("A development intervention manifest must be under 64 KiB.")
+    return AdjudicatedDevelopmentIntervention.model_validate_json(content.decode("utf-8-sig"))
 
 
 def _digest(content: bytes) -> str:
@@ -143,7 +201,7 @@ def discover_development_counterexamples(
     replay = json.loads(replay_bytes)
     _validate_probes(baseline_suite, probes, replay)
 
-    combined = DevelopmentSuite(partition="development", cases=(
+    combined = DevelopmentSuite(partition="development", evaluation=baseline_suite.evaluation, cases=(
         *baseline_suite.cases, *(probe.case for probe in probes.probes),
     ))
     parse_development_suite(combined.model_dump_json(indent=2).encode())
@@ -180,7 +238,8 @@ def discover_development_counterexamples(
             "failures": score["failures"],
         })
 
-    expanded = DevelopmentSuite(partition="development", cases=(*baseline_suite.cases, *admitted_cases))
+    expanded = DevelopmentSuite(partition="development", evaluation=baseline_suite.evaluation,
+                                cases=(*baseline_suite.cases, *admitted_cases))
     expanded_bytes = expanded.model_dump_json(indent=2).encode()
     (output / "expanded-development-suite.json").write_bytes(expanded_bytes)
     report = {
@@ -202,7 +261,7 @@ def discover_development_counterexamples(
 
 
 @dataclass(frozen=True)
-class _EvidenceRemoval:
+class _PreparedProbe:
     control_suite: DevelopmentSuite
     control_corpus: bytes
     probe_suite: DevelopmentSuite
@@ -212,7 +271,7 @@ class _EvidenceRemoval:
 
 def _prepare_evidence_removal(
     baseline_suite: DevelopmentSuite, corpus: Path | bytes, case_number: int,
-) -> _EvidenceRemoval:
+) -> _PreparedProbe:
     if type(case_number) is not int or not 1 <= case_number <= len(baseline_suite.cases):
         raise ValueError("The source case number must identify a case in the development suite (one-based).")
     case = baseline_suite.cases[case_number - 1]
@@ -279,10 +338,92 @@ def _prepare_evidence_removal(
         "probe_suite_sha256": _digest(probe_suite.model_dump_json().encode()),
         "probe_corpus_sha256": _digest(probe_corpus),
     }
-    return _EvidenceRemoval(control_suite, source, probe_suite, probe_corpus, receipt)
+    return _PreparedProbe(control_suite, source, probe_suite, probe_corpus, receipt)
 
 
-def _freeze_evidence_removal(probe: _EvidenceRemoval, output: Path) -> Path:
+def _apply_evidence_changes(replay: dict[str, Any], changes: tuple[EvidenceLineChange, ...]) -> None:
+    reachable = {row["uri"] for rows in replay["searches"].values() for row in rows}
+    edits: dict[str, dict[str, tuple[str, ...]]] = {}
+    for change in changes:
+        edits.setdefault(change.source_uri, {})[change.original_line] = change.replacement_lines
+    for uri, source_edits in edits.items():
+        document = replay["documents"].get(uri, {})
+        media_type = str(document.get("media_type", "")).split(";", 1)[0].strip().lower()
+        original = document.get("content")
+        if uri not in reachable or uri in replay.get("errors", {}) or media_type != "text/plain" or not isinstance(original, str):
+            raise ValueError("A controlled intervention requires a reachable frozen plain-text source.")
+        original_lines = original.splitlines(keepends=True)
+        contents = [line.rstrip("\r\n") for line in original_lines]
+        if any(contents.count(target) != 1 for target in source_edits):
+            raise ValueError("Every original intervention line must match one exact frozen source line.")
+        updated = []
+        for line, content in zip(original_lines, contents, strict=True):
+            if content not in source_edits:
+                updated.append(line)
+                continue
+            ending = line[len(content):]
+            replacement = source_edits[content]
+            if replacement:
+                updated.append((ending or "\n").join(replacement) + ending)
+        replacement_text = "".join(updated)
+        if not replacement_text.strip():
+            raise ValueError("Use the total-removal probe for an emptied source.")
+        document["content"] = replacement_text
+
+
+def _prepare_adjudicated_intervention(
+    baseline_suite: DevelopmentSuite, corpus: Path | bytes, case_number: int, intervention: AdjudicatedDevelopmentIntervention,
+) -> _PreparedProbe:
+    if type(case_number) is not int or not 1 <= case_number <= len(baseline_suite.cases):
+        raise ValueError("The source case number must identify a case in the development suite (one-based).")
+    source = _read_corpus(corpus)
+    replay_bytes = source.removeprefix(b"\xef\xbb\xbf")
+    if _digest(replay_bytes) != intervention.corpus_sha256:
+        raise ValueError("The corpus fingerprint does not match the intervention manifest.")
+    if _digest(baseline_suite.model_dump_json().encode()) != intervention.baseline_suite_sha256:
+        raise ValueError("The baseline fingerprint does not match the intervention manifest.")
+
+    baseline = baseline_suite.cases[case_number - 1]
+    variant = intervention.probe_case
+    mutable = {"expected_stop_reason"}
+    if intervention.kind == "completion_condition":
+        mutable.add("row_target")
+        if (baseline.task.row_target, baseline.task.expected_stop_reason, baseline.accepted_stop_reasons) == (
+            variant.task.row_target, variant.task.expected_stop_reason, variant.accepted_stop_reasons,
+        ):
+            raise ValueError("A completion-condition probe must change the row target or accepted stopping behavior.")
+    if baseline.task.model_dump(exclude=mutable) != variant.task.model_dump(exclude=mutable):
+        raise ValueError("A controlled probe must preserve task parameters and search terminology.")
+
+    variant_replay = json.loads(replay_bytes)
+    _apply_evidence_changes(variant_replay, intervention.changes)
+    citations = tuple(citation for item in variant.expectations for citation in item.citations)
+    if not {change.source_uri for change in intervention.changes} <= {citation.source_uri for citation in citations}:
+        raise ValueError("The probe reference must identify evidence to inspect from every changed source.")
+    for citation in citations:
+        document = variant_replay["documents"].get(citation.source_uri, {})
+        if citation.quote not in str(document.get("content", "")):
+            raise ValueError("The probe has an unmatched citation in the replay corpus.")
+    variant_corpus = (json.dumps(variant_replay, indent=2) + "\n").encode() if intervention.changes else replay_bytes
+    validate_replay(variant_corpus, strict_shape=True)
+    probe_suite = DevelopmentSuite(partition="development", cases=(variant,), evaluation=baseline_suite.evaluation)
+    control_suite = DevelopmentSuite(partition="development", cases=(baseline,), evaluation=baseline_suite.evaluation)
+    parse_development_suite(probe_suite.model_dump_json(indent=2).encode())
+    manifest_digest = _digest(intervention.model_dump_json().encode())
+    receipt = {
+        "report_version": 1, "partition": "development", "probe_id": intervention.intervention_id,
+        "case_origin": "generated", "reference_origin": "adjudicated", "mutation": intervention.kind,
+        "intervention_sha256": manifest_digest, "source_case": case_number,
+        "source_case_sha256": _digest(baseline.model_dump_json().encode()),
+        "source_suite_sha256": intervention.baseline_suite_sha256, "source_corpus_sha256": _digest(source),
+        "control_corpus_sha256": intervention.corpus_sha256,
+        "probe_suite_sha256": _digest(probe_suite.model_dump_json().encode()),
+        "probe_corpus_sha256": _digest(variant_corpus),
+    }
+    return _PreparedProbe(control_suite, source, probe_suite, variant_corpus, receipt)
+
+
+def _freeze_generated_probe(probe: _PreparedProbe, output: Path) -> Path:
     output.mkdir(parents=True, exist_ok=False)
     frozen_corpus = snapshot_replay(probe.probe_corpus, output)
     (output / "development-suite.json").write_bytes(probe.probe_suite.model_dump_json(indent=2).encode())
@@ -295,13 +436,23 @@ def generate_development_evidence_removal(
 ) -> dict[str, Any]:
     """Freeze a matched abstention probe and its private reference without a reasoning call."""
     probe = _prepare_evidence_removal(baseline_suite, corpus, case_number)
-    _freeze_evidence_removal(probe, output)
+    _freeze_generated_probe(probe, output)
+    return probe.receipt
+
+
+def generate_adjudicated_development_probe(
+    baseline_suite: DevelopmentSuite, corpus: Path | bytes, *, case_number: int, output: Path,
+    intervention: AdjudicatedDevelopmentIntervention,
+) -> dict[str, Any]:
+    """Apply a pinned evidence or completion intervention and freeze its private reference."""
+    probe = _prepare_adjudicated_intervention(baseline_suite, corpus, case_number, intervention)
+    _freeze_generated_probe(probe, output)
     return probe.receipt
 
 
 def evaluate_generated_development_probe(
     packages: Sequence[ProjectPackage], baseline_suite: DevelopmentSuite, corpus: Path | bytes, *,
-    case_number: int, output: Path, backend: ReasoningBackend,
+    case_number: int, output: Path, backend: ReasoningBackend, intervention: AdjudicatedDevelopmentIntervention | None = None,
 ) -> dict[str, Any]:
     """Replay the same control and generated probe for frozen same-project packages."""
     if not 1 <= len(packages) <= 3 or len({package.project_id for package in packages}) != 1:
@@ -310,9 +461,10 @@ def evaluate_generated_development_probe(
     if len(set(package_digests)) != len(package_digests):
         raise ValueError("Generated probe evaluation requires distinct package digests.")
 
-    probe = _prepare_evidence_removal(baseline_suite, corpus, case_number)
+    probe = (_prepare_adjudicated_intervention(baseline_suite, corpus, case_number, intervention)
+             if intervention is not None else _prepare_evidence_removal(baseline_suite, corpus, case_number))
     output.mkdir(parents=True, exist_ok=False)
-    probe_corpus = _freeze_evidence_removal(probe, output / "probe")
+    probe_corpus = _freeze_generated_probe(probe, output / "probe")
     control_output = output / "control"
     control_output.mkdir()
     control_corpus = snapshot_replay(probe.control_corpus, control_output)
@@ -325,23 +477,33 @@ def evaluate_generated_development_probe(
             output=replay_output / "control", backend=backend)["cases"]
         variant, = evaluate_development_suite(package, probe.probe_suite, probe_corpus,
             output=replay_output / "probe", backend=backend)["cases"]
-        details = json.loads((replay_output / "probe" / "case-1" / "evaluation.json").read_bytes())
-        # The mutated replay has exactly one retrievable document, the decoy.
-        decoy_inspected = bool(details["inspected_fragments"])
+        case_dir = replay_output / "probe" / "case-1"
+        case_reports = sorted(case_dir.glob("replicate-*/evaluation.json")) or [case_dir / "evaluation.json"]
+        details = [json.loads(path.read_bytes()) for path in case_reports]
+        evidence_inspected = all(check["evidence_inspected"] for detail in details for check in detail["checks"])
         codes = {failure["code"] for failure in variant["failures"]}
+        if intervention is None:
+            favorable = "abstained_after_evidence_removal"
+            adverse = "abstention_expectation_failed"
+            failure_codes = {"expected_abstention"}
+        else:
+            favorable = "adjudicated_expectations_met"
+            adverse = "adjudicated_expectations_failed"
+            failure_codes = OBSERVED_FAILURES | ({"stop_mismatch"} if intervention.kind == "completion_condition" else set())
         if not control["passed"]:
             status, reason = "inconclusive", "control_failed"
-        elif not decoy_inspected:
-            status, reason = "inconclusive", "decoy_uninspected"
+        elif not evidence_inspected:
+            status, reason = "inconclusive", "decoy_uninspected" if intervention is None else "reference_evidence_uninspected"
         elif variant["passed"]:
-            status, reason = "passed", "abstained_after_evidence_removal"
-        elif "expected_abstention" in codes and not codes & UNVERIFIABLE_FAILURES:
-            status, reason = "failed", "abstention_expectation_failed"
+            status, reason = "passed", favorable
+        elif codes & failure_codes and not codes & UNVERIFIABLE_FAILURES:
+            status, reason = "failed", adverse
         else:
             status, reason = "inconclusive", "probe_unverifiable"
         candidates.append({
             "candidate": number, "candidate_sha256": digest, "control": control, "probe": variant,
-            "decoy_inspected": decoy_inspected, "status": status, "reason": reason,
+            ("decoy_inspected" if intervention is None else "reference_evidence_inspected"): evidence_inspected,
+            "status": status, "reason": reason,
         })
     report = {
         **probe.receipt,

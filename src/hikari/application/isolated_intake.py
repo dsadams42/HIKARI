@@ -46,8 +46,8 @@ class ExperimentAuthority(IntakeModel):
 
     @model_validator(mode="after")
     def review_constraints(self) -> ExperimentAuthority:
-        if not self.intent.objective or self.intent.allow_live_evidence or self.intent.evidence_route not in (None, "replay"):
-            raise ValueError("Isolated experiments require a fixed objective and use replay evidence.")
+        if not self.intent.objective or self.intent.allow_live_evidence or self.intent.evidence_route not in (None, "local", "replay"):
+            raise ValueError("Isolated experiments require a fixed objective and frozen local or replay evidence.")
         if any(not part.strip() for field in self.historical_input_fields for part in field.split(".")):
             raise ValueError("Use nonempty dotted historical input field paths.")
         if any(not field.strip() for field in self.historical_product_fields):
@@ -80,7 +80,7 @@ class IsolatedExperimentIntake(Elicitation):
         return context
 
     def begin_authority(self, authority: ExperimentAuthority) -> IntakeSession:
-        intent = authority.intent.model_copy(update={"evidence_route": "replay"})
+        intent = authority.intent.model_copy(update={"evidence_route": authority.intent.evidence_route or "replay"})
         if authority.conventions.rules:
             self.confirm_conventions(intent.project_id, authority.conventions.model_copy(update={"version": 0}))
         return self.start(intent)
