@@ -5,6 +5,18 @@ from hikari.evidence.models import Observation
 from hikari.projects.output_design import OutputDesign
 
 
+def test_quoted_public_entity_label_may_contain_typographic_dashes():
+    label = "Lakeside Station – Northern Network"
+    match = identify_search_row(
+        collection_id="monitoring", label=label, proposed_id="lakeside", geography={},
+        fragments={"release": f"The {label} reported a new measurement."},
+        target=None, approved_identities={}, required_ids=(),
+    )
+    assert match is not None
+    assert match.label == label
+    assert match.evidence_fragment_ids == ("release",)
+
+
 def test_only_compatible_observations_satisfy_per_entity_corroboration():
     requirement = CoverageObjective(required_attributes=("measurement",), minimum_source_families_per_attribute=2)
     records = tuple(

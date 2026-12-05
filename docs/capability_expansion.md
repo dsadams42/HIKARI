@@ -188,3 +188,22 @@ artifact export. Its evidence and reader responses are synthetic.
 5. Compare the new artifact library on held-out independently designed objectives after freezing the version, including reproducibility, scientist review burden, missing capability detection, and cases where a simpler deterministic workflow performs equally well.
 
 The [operator runbook](operator_runbook.md#artifact-workflows) gives commands, and the [machine-readable inventory](capability_inventory.json) records capability versions, bindings, configuration schemas, and verification scope. Rebuild the inventory with `uv run python scripts/capability_inventory.py` and check it with `uv run python scripts/capability_inventory.py --check`.
+
+### Dated geographic reference resolution
+
+Phase VII adds `geographic_reference_resolution` for a scientific table with
+reported references and an explicitly supplied CRS84 polygon release. The
+policy names the observation identifiers, reporting grain, observation
+period, exact scope fields, register and validity evidence. A supplied
+identifier is matched exactly. A name is matched by canonical Unicode,
+case and whitespace normalization within the declared scope. Unmatched or
+ambiguous identities, missing or incompatible dates and grain, and
+unusable geometry remain reviewable with nullable relationship keys.
+
+The adapter emits geographic features keyed by `reference_id`, a typed
+relationship table for downstream joins, and a diagnostic report with
+input hashes and candidates. The existing Parquet and GeoParquet writers
+and paired structural readback consume those ports. Geographic extent is
+separate from source membership, measurement attribution, disclosure and
+allocation. Independent scientific review remains required.
+[Phase VII audit and controlled receipts](phase_vii_geographic_audit.md)

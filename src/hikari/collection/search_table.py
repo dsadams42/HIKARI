@@ -17,7 +17,7 @@ from hikari.projects.loader import package_content_digest
 
 def public_search_text(value: str) -> bool:
     return bool(
-        value and len(value) <= 160 and re.fullmatch(r"[\w .,()'’%\-]+", value)
+        value and len(value) <= 160 and re.fullmatch(r"[\w .,()'’%\-–—]+", value)
         and not re.search(r"\b(?:AND|OR|NOT)\b", value)
     )
 

@@ -7,6 +7,7 @@ from hikari.datasets.aggregation import SCIENTIFIC_AGGREGATION_OPERATORS
 from hikari.datasets.comparison import DATASET_COMPARISON_OPERATORS
 from hikari.datasets.construction import GEOGRAPHIC_CONSTRUCTION_OPERATORS
 from hikari.datasets.fitness import DATASET_FITNESS_OPERATORS
+from hikari.datasets.geographic_reference import GEOGRAPHIC_REFERENCE_OPERATORS
 from hikari.datasets.harmonization import DATASET_HARMONIZATION_OPERATORS
 from hikari.datasets.parquet import PARQUET_OPERATORS
 from hikari.datasets.profile import DATASET_PROFILE_OPERATORS
@@ -28,6 +29,7 @@ ARTIFACT_OPERATORS = MappingProxyType({
     **DATASET_PROFILE_OPERATORS,
     **PARQUET_OPERATORS,
     **GEOGRAPHIC_CONSTRUCTION_OPERATORS,
+    **GEOGRAPHIC_REFERENCE_OPERATORS,
     **ARTIFACT_READBACK_OPERATORS,
     **SCIENTIFIC_RECORD_ASSEMBLY_OPERATORS,
     **DATASET_ACCESS_OPERATORS,

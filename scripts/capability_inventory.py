@@ -19,6 +19,8 @@ METHODS_TEST = f"{ARTIFACT_TESTS}::test_document_vector_sampling_and_uncertainty
 RELATED_PRODUCTS_TEST = f"{ARTIFACT_TESTS}::test_constructed_geography_and_tabular_products_can_be_read_back"
 RECORD_ASSEMBLY_TEST = ("tests/integration/test_scientific_record_assembly.py"
                         "::test_materialized_record_assembly_reaches_review_and_exports_related_products")
+GEOGRAPHIC_REFERENCE_TEST = ("tests/integration/test_geographic_reference_resolution.py"
+                            "::test_reference_resolution_compiles_to_related_parquet_drafts")
 CLAIMS_TEST = ("tests/integration/test_scientific_assessment_workflows.py"
                "::test_persisted_documentary_assessments_preserve_conflict_and_review_scope")
 REVIEWED_INTEGRATION = {
@@ -62,6 +64,8 @@ REVIEWED_INTEGRATION = {
                           "Published and reopened a CRS84 layer with WKB geometries, feature IDs and lineage."),
     "geographic_dataset_construction": (RELATED_PRODUCTS_TEST,
                                         "Constructed CRS84 features from coordinates and WKT while preserving string IDs."),
+    "geographic_reference_resolution": (GEOGRAPHIC_REFERENCE_TEST,
+                                        "Matched supplied geographic reporting units and retained unresolved related rows."),
     "scientific_record_assembly": (RECORD_ASSEMBLY_TEST,
                                    "Assembled scoped observation views, retained field evidence, and reviewed a table and map."),
     "artifact_readback": (RELATED_PRODUCTS_TEST,
@@ -120,6 +124,9 @@ ROADMAP = {
     "VI": {
         "scientific_record_assembly": "Assemble evidenced fields under explicit scientific correspondence policies.",
     },
+    "VII": {
+        "geographic_reference_resolution": "Ground reported references in a supplied, scoped polygon reference release.",
+    },
 }
 
 LIMITATIONS = {
@@ -142,6 +149,10 @@ LIMITATIONS = {
         "Exact declared identifiers, scope, and compatible measurement metadata. Scientific correspondence requires review.",
         "Uses supplied observation and evidence references. Unresolved conflicts and missing associations remain visible.",
     ],
+    "geographic_reference_resolution": [
+        "Supplied CRS84 polygons and declared reference authority, grain and validity. Exact identifiers or scoped normalized names.",
+        "Ambiguity, unknown periods and invalid geometry remain visible. Measurement attribution and geographic disclosure require separate review.",
+    ],
     "artifact_readback": ["Structural verification of one or two WKB GeoParquet or Parquet products. Scientific approval is separate."],
 }
 
@@ -149,6 +160,7 @@ FAMILIES = {
     "I": "scientific_artifact_adapters", "II": "dataset_intelligence",
     "III": "scientific_synthesis_and_assessment", "IV": "extended_scientific_operators",
     "V": "compositional_scientific_products", "VI": "operational_scientific_records",
+    "VII": "geographic_grounding",
 }
 REHEARSALS = (
     {

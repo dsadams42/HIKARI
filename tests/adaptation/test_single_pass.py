@@ -195,6 +195,11 @@ def test_adaptation_assembles_provisional_research_policies(tmp_path: Path) -> N
     query_schema = backend.request.output_schema["$defs"]["SearchProbePolicy"]["properties"]["query_templates"]
     assert all("{" + name + "}" in query_schema["description"]
                for name in ("terminology", "geography", "temporal", "attributes"))
+    research_schema = backend.request.output_schema["$defs"]["DemonstrationResearchPolicyProposal"]["properties"]
+    quote_schema = backend.request.output_schema["$defs"]["QuoteRequirement"]["properties"]
+    fields = set(outcome.package.output_schema["properties"])
+    assert set(research_schema["entity_evidence_alternatives"]["items"]["items"]["enum"]) == fields
+    assert set(quote_schema["attribute_id"]["enum"]) == fields
 
     package = outcome.package
     assert package.validation_policy.quote_requirements[0].require_literal_value

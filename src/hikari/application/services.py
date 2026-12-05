@@ -1319,6 +1319,7 @@ class ResearchApplication:
                 "bounded evidence extraction failed: " + "; ".join(result.errors)
             )
         observations: list[Observation] = []
+        extraction_diagnostics: list[dict[str, str]] = []
         seen_model_ids: set[str] = set()
         entity_types: dict[str, str] = {}
         entity_labels: dict[str, str] = {}
@@ -1353,6 +1354,7 @@ class ResearchApplication:
                     + ", ".join(sorted(unavailable_fragment_ids))
                 )
             parsed_value = json.loads(proposal["value_json"])
+            missing_reason = proposal["missing_reason"].strip() or None
             identity = None
             if table_mode and scope is not None:
                 coverage = resources.package.coverage_objective
@@ -1380,6 +1382,12 @@ class ResearchApplication:
                 for field in matching_fields:
                     field_value = parsed_value[field]
                     local_id = f"{model_id}-{field}"
+                    if field_value is None and missing_reason is None:
+                        extraction_diagnostics.append({
+                            "model_local_observation_id": local_id, "attribute_id": field,
+                            "reason": "missing_value_without_reason",
+                        })
+                        continue
                     observation = Observation(
                         observation_id=_extracted_id("observation", context.run_id, local_id),
                         entity_id=entity_id,
@@ -1401,11 +1409,7 @@ class ResearchApplication:
                             for identifier in proposal["evidence_fragment_ids"]
                             if identifier in interpretations
                         ),
-                        missing_reason=(
-                            proposal["missing_reason"] or None
-                            if field_value is None
-                            else None
-                        ),
+                        missing_reason=missing_reason if field_value is None else None,
                         conflict_group=conflict_id,
                         geographic_context=self._observation_context(proposal, "geographic"),
                         temporal_context=self._observation_context(proposal, "temporal"),
@@ -1432,6 +1436,12 @@ class ResearchApplication:
                 and proposal["attribute_id"] not in output_properties
             ):
                 continue
+            if (parsed_value is None) != (missing_reason is not None):
+                extraction_diagnostics.append({
+                    "model_local_observation_id": model_id, "attribute_id": proposal["attribute_id"],
+                    "reason": "missing_value_without_reason" if parsed_value is None else "value_and_missing_reason",
+                })
+                continue
             observation = Observation(
                 observation_id=_extracted_id("observation", context.run_id, model_id),
                 entity_id=identity.entity_id if identity else proposal["entity_id"],
@@ -1449,7 +1459,7 @@ class ResearchApplication:
                     for identifier in proposal["evidence_fragment_ids"]
                     if identifier in interpretations
                 ),
-                missing_reason=proposal["missing_reason"] or None,
+                missing_reason=missing_reason,
                 conflict_group=conflict_id,
                 geographic_context=self._observation_context(proposal, "geographic"),
                 temporal_context=self._observation_context(proposal, "temporal"),
@@ -1477,6 +1487,8 @@ class ResearchApplication:
             )
         record_context = self._record_context(context, origin=RecordOrigin.EXTRACTED)
         state.update(self._state(observations=observations))
+        if extraction_diagnostics:
+            state["extraction_diagnostics"] = extraction_diagnostics
         state["observation_id_aliases"] = aliases
         state["language_identifications"] = state.get("language_identifications", {})
         state["multilingual_fragments"] = state.get("multilingual_fragments", {})

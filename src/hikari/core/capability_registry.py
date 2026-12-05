@@ -224,6 +224,8 @@ _DATASET_CAPABILITIES = {
     "geoparquet_export": ("Preserve an authorized CRS84 geographic dataset as GeoParquet", "publish vector features as WKB"),
     "geographic_dataset_construction": ("Construct reviewable CRS84 vector features from explicitly declared tabular fields",
                                         "construct geometry from coordinates, WKT, or GeoJSON"),
+    "geographic_reference_resolution": ("Resolve dated geographic references against a scoped polygon release",
+                                        "link exact identifiers or context-constrained normalized names"),
     "scientific_record_assembly": (
         "Assemble evidence-linked scientific records under explicit grouping, field and scope requirements",
         "assemble compatible observations and preserve unresolved alternatives",

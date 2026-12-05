@@ -410,6 +410,44 @@ def test_recurring_runs_keep_model_local_observation_ids_separate(
         assert app.export(tmp_path / run_id, workflow_run_id=run_id).counts["accepted"] == 1
 
 
+def test_extraction_retains_supported_fields_when_other_proposals_have_invalid_missingness(tmp_path: Path) -> None:
+    valid_backend = _backend()
+
+    def extract(request):
+        output = valid_backend.reason(request).structured_output
+        assert output is not None
+        output["observations"].append({
+            **output["observations"][1],
+            "observation_id": "contradictory-duration",
+            "value_json": "10",
+            "missing_reason": "No compatible duration is available.",
+        })
+        output["observations"].append({
+            **output["observations"][0],
+            "observation_id": "unexplained-absence",
+            "value_json": "null",
+        })
+        return output
+
+    package = _package()
+    app = ResearchApplication(
+        tmp_path, extraction_backend=MockReasoningBackend(extract), allow_unregistered_experimental=True,
+    )
+    execution = app.execute_local(
+        package, ScientificTask(task_id="partial-fields-task", objective=package.objective, parameters={}),
+        _evidence(), run_id="partial-fields", approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    extraction = execution.workflow.operations["evidence-extraction"]
+    assert extraction.state is WorkflowState.COMPLETED
+    assert set(_extracted_ids(app)) == {"obs-capacity", "obs-duration"}
+    assert extraction.output["extraction_diagnostics"] == [
+        {"model_local_observation_id": "contradictory-duration", "attribute_id": "duration",
+         "reason": "value_and_missing_reason"},
+        {"model_local_observation_id": "unexplained-absence", "attribute_id": "capacity",
+         "reason": "missing_value_without_reason"},
+    ]
+
+
 def test_extraction_recovers_without_reasoning_again_after_observations_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
