@@ -131,29 +131,29 @@ class ReviewService:
                 )
             fragments = tuple(self.repository.get_fragment(fragment_id)
                               for fragment_id in dict.fromkeys(observation.evidence_fragment_ids))
+            artifacts = {
+                identifier: self.repository.get_artifact(identifier)
+                for identifier in {fragment.artifact_id for fragment in fragments}
+            } if policy.minimum_independent_sources or policy.quote_requirements else {}
             report = DeterministicObservationValidator().validate(
-                observation, policy, fragments, task_parameters=run.workflow.task.parameters
+                observation, policy, fragments, task_parameters=run.workflow.task.parameters, source_artifacts=artifacts,
             )
             if not report.valid:
                 raise InvalidReviewTransition(
                     "Failed technical validation prevents acceptance: " + " ".join(report.errors)
                 )
-            artifacts = {
-                identifier: self.repository.get_artifact(identifier)
-                for identifier in {fragment.artifact_id for fragment in fragments}
-            } if policy.minimum_independent_sources else {}
             if (shortfall := evidence_shortfall(policy, fragments, artifacts)) is not None:
                 raise InvalidReviewTransition(shortfall)
             return
         # Older stored workflows carried exact quote rules without the full policy.
         requirement = self.quote_requirement(observation)
         if requirement is not None:
+            fragments = tuple(self.repository.get_fragment(fragment_id) for fragment_id in observation.evidence_fragment_ids)
+            artifacts = {identifier: self.repository.get_artifact(identifier)
+                         for identifier in {fragment.artifact_id for fragment in fragments}}
             quote_check = verify_quote(
-                observation.extensions.get("supporting_quote"),
-                (self.repository.get_fragment(fragment_id)
-                 for fragment_id in observation.evidence_fragment_ids),
-                require_literal_value=requirement.require_literal_value,
-                value=observation.value,
+                observation.extensions.get("supporting_quote"), fragments,
+                require_literal_value=requirement.require_literal_value, value=observation.value, source_artifacts=artifacts,
             )
             if not quote_check.matched:
                 raise InvalidReviewTransition(

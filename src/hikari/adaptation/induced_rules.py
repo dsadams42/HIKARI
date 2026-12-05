@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeOrigin
 from hikari.compiler.conditions import matches_task_type, validate_task_condition
 from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.core.units import scientific_unit_registry
 from hikari.projects.models import CapabilityGap, InducedScientificRule, KnowledgeStatus, TaskVariable, UnresolvedKnowledge
 from hikari.transformations.models import DeclarativeRule, RuleOperator
 from hikari.validation.models import ConstraintStatus, ValueConstraint
@@ -144,7 +145,7 @@ def materialize_induced_methods(
     assertions = []
     unresolved = []
     gaps = []
-    unit_registry = UnitRegistry() if any(item.output_unit for item in proposals) or any(
+    unit_registry = scientific_unit_registry() if any(item.output_unit for item in proposals) or any(
         item.target_unit for item in constraints
     ) else None
     types = {item.input_path: item.data_type for item in variables}

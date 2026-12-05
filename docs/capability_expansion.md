@@ -110,10 +110,64 @@ provenance interpretation remain review decisions.
 group rows, calculation or abstention status, exact values, measurement
 metadata, and operand row references. Its companion report carries the
 complete method and exclusions. Scope-compatible aggregation requires a
-declared policy. Dataset staging and exact-key integration operate on
-already declared rows and relationships. Assembling separately evidenced
-fields into a single observation and adjudicating identities across sources
-remain open.
+declared policy.
+
+### Scientific record assembly
+
+Phase VI adds `scientific_record_assembly` for sources that evidence distinct
+attributes of a scientific record in separate observations. Dataset
+harmonization can normalize an explicitly supplied unit or identifier.
+Dataset integration joins rows whose keys and grain already exist, and claim
+reconciliation reports competing comparisons within a stated scope. Record
+assembly uses the same scoped observation handoff and dataset reader to
+construct those rows while preserving the distinctions among different
+dates, geographic areas, aggregation scopes, and measurement definitions.
+
+The `observations` port consumes a bounded `scientific_dataset` with the
+observation handoff columns, including observation and entity IDs, serialized
+value and citations, unit, and review and validation status. Supply exact
+scalar context columns using the handoff's `fields` projections. The
+`entity_key` defaults to the normalized entity ID and may refer to a
+projected, evidence-supported relationship identifier. The required
+`group_keys` policy lists the remaining columns that establish the record
+grain. Every declared key must be present. A supplied `reference_date`
+separates dated assertions from other dates and undated assertions. An
+explicit malformed source date remains unresolved. Use projected period
+bounds, geographic identifiers or group identifiers when
+those facets define correspondence. The assembly capability uses supplied
+relationships and exact keys. Unit conversion, date normalization,
+aggregation, and identity determination remain separate operations.
+
+The `fields` map declares which source attributes can supply each required
+or optional output field. Alternative attributes are eligible under the
+same declared unit and scalar context constraints. Identical typed values with the
+same unit retain all distinct supporting observations. Differing values
+or units and flagged conflicts survive as alternatives with citations.
+An observation with missing keys, incompatible field metadata, absent
+evidence or an ineligible review status appears in the unresolved list.
+Separate scope keys can yield several records for one entity. An
+aggregate belongs on its declared group record unless evidence supports
+another relationship.
+
+The `dataset` output contains stable record IDs, scope keys, configured
+fields, completion status, and field-to-observation and citation lineage.
+The `report` output of type `scientific_record_assembly_report` carries
+record findings, competing candidates, unresolved observations, and
+source and policy metadata. A missing required field or a conflict makes
+the record partial. The dataset includes partial records only with
+`include_partial`. With zero staged rows it carries an empty schema that
+downstream steps can refine using their declared field types. The operator
+qualifies input from the supplied snapshot, with an optional
+`accepted_only` policy for already accepted observations.
+
+The artifact learner sees the capability through the versioned registry
+with its typed bindings and policy schema. The execution is deterministic,
+with no reasoning backend or acquisition provider. Human review still
+covers source admissibility, scientific correspondence, scope, and product
+release. The local integration test exercises observation materialization
+through field assembly, geographic construction, source review, and
+artifact export. Its evidence and reader responses are synthetic.
+[Record assembly tests](../tests/integration/test_scientific_record_assembly.py)
 
 ## Verification and experimental scope
 

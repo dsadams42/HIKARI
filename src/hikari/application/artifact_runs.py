@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Annotated, Any
 from pydantic import Field, StringConstraints
 
 from hikari.acquisition.base import AcquisitionBudgetExceeded, AcquisitionProvider
+from hikari.collection.models import FINALIZABLE_COLLECTION_STATES
+from hikari.collection.store import CollectionStore
 from hikari.compiler.artifact_composition import (
     ARTIFACT_EXTENSION,
     INPUT_OPERATION,
@@ -161,9 +163,43 @@ class ArtifactWorkflowService:
             raise ValueError("This run does not have an artifact workflow.")
         return run
 
+    def _finalize_collection(self, collection_id: str, *, max_operations: int | None = None) -> WorkflowRun:
+        """Compile or resume the deterministic tail while the caller holds the collection lock."""
+        collection = CollectionStore(self.app.database).get(collection_id)
+        if collection.state not in FINALIZABLE_COLLECTION_STATES:
+            raise ValueError("Collection artifacts require a stopped observation collection.")
+        package = ProjectPackage.model_validate(collection.package_content)
+        self.app.authorize_saved_collection(package, collection)
+        compilation = ProjectExecutionCompiler(self.app._capability_registry(package)).compile(
+            package, collection.task, approval=collection.approval, budget=ExecutionBudget(),
+            externally_satisfied_capabilities=("information_discovery", "information_acquisition", "document_parsing"),
+            package_digest_override=collection.package_digest, finalize_collection_id=collection_id,
+        )
+        if compilation.workflow is None:
+            details = (*compilation.report.errors, *(gap.reason for gap in compilation.report.capability_gaps))
+            raise ValueError("Collection artifact workflow is not executable. " + " ".join(details))
+        run_id = f"{collection_id}-artifacts"
+        try:
+            run = self.app.workflow_store.get_run(run_id)
+        except KeyError:
+            return self.app.runtime.start(compilation.workflow, run_id=run_id, max_operations=max_operations)
+        if run.workflow != compilation.workflow:
+            raise ValueError("The finalization run ID is already bound to a different workflow.")
+        if run.operations[REVIEW_OPERATION].state is WorkflowState.REQUIRES_HUMAN_INPUT:
+            return run
+        return self.app.runtime.resume(run_id, max_operations=max_operations)
+
     def resume(self, run_id: str, *, provider: AcquisitionProvider | None = None,
                max_operations: int | None = None, reasoning_authorized: bool = False) -> WorkflowRun:
         run = self._run(run_id)
+        transfer = next((operation for operation in run.workflow.operations
+                         if operation.capability_id == MATERIALIZATION_CAPABILITY), None)
+        collection_id = transfer.configuration.get("collection_id") if transfer is not None else None
+        if collection_id is not None:
+            if run_id != f"{collection_id}-artifacts":
+                raise ValueError("The artifact workflow is outside the collection scope.")
+            with CollectionStore(self.app.database).exclusive(collection_id):
+                return self._finalize_collection(collection_id, max_operations=max_operations)
         if run.operations[REVIEW_OPERATION].state is WorkflowState.REQUIRES_HUMAN_INPUT:
             return run
         if registry := self.app.lifecycle_registry:
@@ -273,16 +309,34 @@ class ArtifactWorkflowService:
 
     def inspect(self, run_id: str) -> dict:
         run = self._run(run_id)
+        collection = (run.operations[INPUT_OPERATION].output or {}).get("collection")
+        if collection is not None and collection["complete"]:
+            from hikari.application.observation_artifacts import current_collection_coverage
+
+            collection = {**collection, **current_collection_coverage(
+                self.app, _scope(run_id, run.workflow), run.workflow, collection["collection_id"],
+            )}
         return {"run": run.model_dump(mode="json"),
                 "artifacts": [ref.model_dump(mode="json") for ref in self.store.list_run(_scope(run_id, run.workflow))],
                 "deliverables": {name: ref.model_dump(mode="json") for name, ref in self._deliverables(run).items()},
-                "review": run.operations[REVIEW_OPERATION].output}
+                "review": run.operations[REVIEW_OPERATION].output,
+                **({"collection": collection} if collection is not None else {})}
 
     def _require_accepted_sources(self, run: WorkflowRun) -> None:
         transfer = next((item for item in run.workflow.operations if item.capability_id == MATERIALIZATION_CAPABILITY), None)
         if transfer is None:
             return
         output = run.operations[transfer.operation_id].output or {}
+        if collection_id := transfer.configuration.get("collection_id"):
+            from hikari.application.observation_artifacts import current_collection_coverage
+
+            if output.get("collection", {}).get("complete") is not True:
+                raise ValueError("An incomplete collection is available for draft review only.")
+            current = current_collection_coverage(
+                self.app, _scope(run.run_id, run.workflow), run.workflow, collection_id, authorize=True,
+            )
+            if not current["complete"]:
+                raise ValueError("Current collection coverage is incomplete. The artifact is available for draft review only.")
         review_ids = output.get("required_review_observation_ids")
         if review_ids is None or any(self.app.review.status(identifier) is not ReviewStatus.ACCEPTED for identifier in review_ids):
             raise ValueError("Accept the source observations individually before accepting or exporting these artifacts.")

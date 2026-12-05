@@ -8,6 +8,7 @@ import pytest
 from hikari.acquisition.base import AcquisitionProviderError
 from hikari.acquisition.models import AcquisitionBudget, SearchRequest, SearchResponse
 from hikari.acquisition.replay import ReplayAcquisitionProvider
+from hikari.application.artifact_runs import ArtifactReview
 from hikari.application.services import EvidenceInput, ResearchApplication
 from hikari.backends.mock import MockReasoningBackend
 from hikari.collection.models import CollectionBudget, CollectionRunState
@@ -21,10 +22,13 @@ from hikari.geocoding.models import (
     GeocodeDisposition,
     GeocodeResponse,
 )
+from hikari.persistence.database import Database
+from hikari.projects.lifecycle import PackageLifecycleRegistry
 from hikari.projects.loader import package_content_digest
-from hikari.projects.models import ProjectPackage
+from hikari.projects.models import CompleteRowCollectionPolicy, ProjectPackage
 from hikari.validation.models import ScientificValidationPolicy
 from hikari.workflow.models import WorkflowState
+from hikari.workflow.scientific_artifacts import ArtifactScope
 
 
 def _package() -> ProjectPackage:
@@ -529,6 +533,371 @@ def test_collection_resumes_after_one_round_without_repeating_completed_work(
     assert [item.round_number for item in completed.rounds] == [1, 2]
     assert repeated_resume == completed
     assert len(reopened_application.observations()) == 2
+
+
+def _composed_monitoring_package() -> ProjectPackage:
+    package = _package()
+    return ProjectPackage.model_validate({
+        **package.model_dump(),
+        "required_capabilities": (*package.required_capabilities, "parquet_export"),
+        "extensions": {
+            "observation_handoff": {"version": "1.0", "datasets": {
+                "measurements": {"attributes": ["nitrogen", "phosphorus"]},
+            }},
+            "artifact_workflow": {"version": "1.0", "inputs": {"measurements": "scientific_dataset"},
+                "steps": [{"operation_id": "publish", "capability_id": "parquet_export", "bindings": {
+                    "dataset": {"source": "input", "port": "measurements"},
+                }}], "deliverables": {"measurements": {"source": "publish", "port": "dataset"}},
+            },
+        },
+    })
+
+
+@pytest.mark.parametrize("max_rounds", [1, 3])
+def test_composed_collection_finalizes_only_after_collection_stops(tmp_path, max_rounds):
+    from pyarrow import BufferReader, parquet
+
+    corpus = _corpus(tmp_path / "corpus.json")
+    workspace = tmp_path / "workspace"
+    provider = _provider(corpus, tmp_path / "cache")
+    app = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                              allow_unregistered_experimental=True)
+    coordinator = CollectionCoordinator(app)
+    first = coordinator.start(
+        _composed_monitoring_package(), _task(), provider=provider, objective=_objective(),
+        collection_id="composed", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=max_rounds, max_follow_up_objectives=3,
+                                max_reasoning_calls=6, max_tool_calls=0), max_rounds_per_call=1,
+    )
+    complete = max_rounds > 1
+    if complete:
+        assert first.state is CollectionRunState.PARTIALLY_COMPLETED
+        assert first.artifact_run_id is None
+        # An otherwise eligible observation from a separate run cannot enter the collection handoff.
+        app.execute_local(_composed_monitoring_package(), _task(), (EvidenceInput(
+            source_uri="https://official.synthetic/unrelated", media_type="text/plain",
+            content=b"Station 1 reported Phosphorus 0.4 mg/L.",
+        ),), run_id="unrelated", approval=ExecutionApproval.EXPERIMENTAL)
+        app = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                                  allow_unregistered_experimental=True)
+        coordinator = CollectionCoordinator(app)
+    result = coordinator.resume("composed", provider=provider)
+    assert result.state is (CollectionRunState.COMPLETED if complete else CollectionRunState.BUDGET_EXHAUSTED)
+    assert result.artifact_run_id == "composed-artifacts"
+    assert result.artifact_finalization_error is None
+    rounds = [item.workflow_run_id for item in result.rounds]
+    assert all("artifact-review" not in app.workflow_store.get_run(run_id).operations for run_id in rounds)
+    assert result == coordinator.resume("composed", provider=provider)
+    assert provider.budget.requests == (4 if complete else 2)
+
+    service = app.artifact_workflows
+    artifact_run = app.workflow_store.get_run(result.artifact_run_id)
+    assert artifact_run.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert artifact_run.workflow.package_digest == result.package_digest
+    assert artifact_run.workflow.task == result.task
+    assert artifact_run.reasoning_calls == artifact_run.tool_calls == 0
+    details = service.inspect(result.artifact_run_id)
+    assert details["collection"]["complete"] is complete
+    assert details["collection"]["stop_reason"] == result.stop_reason
+    assert details["collection"]["round_workflow_run_ids"] == rounds
+    transfer = artifact_run.operations["artifact-inputs"].output
+    source_ids = {identifier for item in result.rounds for identifier in item.observation_ids}
+    assert set(transfer["observation_ids"]) == source_ids
+    assert set(transfer["source_observation_run_ids"].values()) == set(rounds)
+    assert details["deliverables"]["measurements"]["input_ids"] == [transfer["artifacts"]["measurements"]]
+
+    decision = ArtifactReview(accepted=True, actor="reviewer", rationale="Verified the synthetic source records.")
+    for identifier in source_ids:
+        app.review.accept(identifier, reviewer_id="reviewer", rationale="Verified the synthetic source.")
+    if complete:
+        service.review(result.artifact_run_id, decision=decision)
+        content = service.export(result.artifact_run_id, "measurements")
+        rows = parquet.read_table(BufferReader(content)).to_pylist()
+        assert {row["attribute_id"] for row in rows} == {"nitrogen", "phosphorus"}
+        assert {json.loads(row["evidence_json"])[0]["source_uri"] for row in rows} == {
+            "https://official.synthetic/round-one", "https://official.synthetic/round-two",
+        }
+    else:
+        assert details["collection"]["coverage_gaps"]
+        assert transfer["row_counts"] == {"measurements": 1}
+        with pytest.raises(ValueError, match="incomplete collection"):
+            service.review(result.artifact_run_id, decision=decision)
+        with pytest.raises(ValueError, match="accepted"):
+            service.export(result.artifact_run_id, "measurements")
+
+
+def test_collection_resumes_an_interrupted_artifact_tail_without_rediscovery(tmp_path, monkeypatch):
+    corpus = _corpus(tmp_path / "corpus.json")
+    workspace = tmp_path / "workspace"
+    provider = _provider(corpus, tmp_path / "cache")
+    app = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                              allow_unregistered_experimental=True)
+    coordinator = CollectionCoordinator(app)
+    start_workflow = app.runtime.start
+
+    def interrupt_after_materialization(workflow, *, run_id, max_operations=None):
+        if run_id == "interrupted-artifacts":
+            start_workflow(workflow, run_id=run_id, max_operations=1)
+            raise KeyboardInterrupt
+        return start_workflow(workflow, run_id=run_id, max_operations=max_operations)
+
+    monkeypatch.setattr(app.runtime, "start", interrupt_after_materialization)
+    with pytest.raises(KeyboardInterrupt):
+        coordinator.start(
+            _composed_monitoring_package(), _task(), provider=provider, objective=_objective(),
+            collection_id="interrupted", approval=ExecutionApproval.EXPERIMENTAL,
+            budget=CollectionBudget(max_rounds=3, max_follow_up_objectives=3,
+                                    max_reasoning_calls=6, max_tool_calls=0),
+        )
+
+    checkpoint = coordinator.store.get("interrupted")
+    assert checkpoint.state is CollectionRunState.COMPLETED
+    assert checkpoint.artifact_run_id is None
+    assert provider.budget.requests == 4
+    app = ResearchApplication(workspace, extraction_backend=MockReasoningBackend({}),
+                              allow_unregistered_experimental=True)
+    resumed = CollectionCoordinator(app).resume("interrupted")
+    assert resumed.artifact_run_id == "interrupted-artifacts"
+    assert resumed.rounds == checkpoint.rounds
+    assert provider.budget.requests == 4
+    run = app.workflow_store.get_run(resumed.artifact_run_id)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert run.operations["artifact-inputs"].attempts == 1
+    assert run.operations["publish"].attempts == 1
+
+
+def test_composed_collection_keeps_the_reviewed_complete_row_quota(tmp_path):
+    corpus = _corpus(tmp_path / "corpus.json")
+    payload = json.loads(corpus.read_text(encoding="utf-8"))
+    payload["documents"]["https://official.synthetic/round-one"]["content"] += " Station 1 Phosphorus 0.4 mg/L."
+    corpus.write_text(json.dumps(payload), encoding="utf-8")
+    draft = _composed_monitoring_package()
+    package = ProjectPackage.model_validate({
+        **draft.model_dump(),
+        "required_capabilities": (*draft.required_capabilities, "information_discovery", "information_acquisition"),
+        "collection_policy": CompleteRowCollectionPolicy(max_rounds=2, max_requests=6),
+    })
+    provider = _provider(corpus, tmp_path / "cache")
+    app = ResearchApplication(tmp_path / "workspace", extraction_backend=MockReasoningBackend(_backend),
+                              allow_unregistered_experimental=True)
+    result = CollectionCoordinator(app).start(
+        package, _task(), provider=provider, objective=_objective(), row_quota=1,
+        collection_id="reviewed-quota", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=2, max_follow_up_objectives=3, max_reasoning_calls=6,
+                                max_tool_calls=0, max_acquisition_requests=6),
+    )
+    assert result.state is CollectionRunState.COMPLETED
+    assert result.stop_reason == "row_quota_reached"
+    assert provider.budget.requests == 2
+    assert result.artifact_run_id is not None, result.artifact_finalization_error
+    details = app.artifact_workflows.inspect(result.artifact_run_id)
+    assert details["collection"]["complete"] is True
+    assert details["collection"]["row_quota_progress"] == {"target": 1, "complete_rows": 1, "shortfall": 0}
+
+
+def test_collection_cli_reviews_the_round_and_finalization_graphs(tmp_path, capsys):
+    from hikari.cli import main
+
+    package = _composed_monitoring_package()
+    graph = package.extensions["artifact_workflow"]
+    capability = "scientific_record_assembly"
+    graph["steps"][0]["bindings"]["dataset"] = {"source": "assemble", "port": "dataset"}
+    graph["steps"].insert(0, {
+        "operation_id": "assemble", "capability_id": capability,
+        "bindings": {"observations": {"source": "input", "port": "measurements"}},
+        "configuration": {"group_keys": ["reference_date"], "fields": {
+            "nitrogen": {"attributes": ["nitrogen"], "unit": "milligram/liter"},
+            "phosphorus": {"attributes": ["phosphorus"], "unit": "milligram/liter"},
+        }},
+    })
+    graph["deliverables"]["assembly"] = {"source": "assemble", "port": "report"}
+    package = package.model_copy(update={"required_capabilities": (*package.required_capabilities, capability)})
+    package_path = tmp_path / "package.json"
+    package_path.write_text(package.model_dump_json(), encoding="utf-8")
+    task_path = tmp_path / "task.json"
+    task_path.write_text(_task().model_dump_json(), encoding="utf-8")
+    corpus = _corpus(tmp_path / "corpus.json")
+    workspace = tmp_path / "workspace"
+    package_args = ["--package", str(package_path), "--task", str(task_path)]
+    assert main(["artifacts", "preview", *package_args, "--collection"]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["evidence_route"] == "collection"
+    assert {item["operation_id"] for item in receipt["round_operations"]} >= {"evidence-extraction", "human-review"}
+    assert [item["operation_id"] for item in receipt["operations"]] == [
+        "artifact-inputs", "assemble", "publish", "artifact-review",
+    ]
+
+    assert main(["artifacts", "approve", *package_args, "--collection", "--workspace", str(workspace),
+                 "--graph-digest", receipt["graph_digest"], "--actor", "reviewer",
+                 "--rationale", "Reviewed both synthetic execution stages."]) == 0
+    capsys.readouterr()
+    args = ["--workspace", str(workspace)]
+
+    def dated_backend(request):
+        response = _backend(request)
+        for item in response["observations"]:
+            item["temporal_context_json"] = '{"reference_date":"2025-01-31"}'
+        return response
+
+    assert main(["run-collection", *package_args, *args, "--terminology", "nitrogen",
+                 "--preferred-category", "institutional_report", "--collection-id", "cli-collection",
+                 "--replay-corpus", str(corpus), "--max-rounds-per-call", "1"],
+                reasoning_backend=MockReasoningBackend(dated_backend)) == 0
+    paused = json.loads(capsys.readouterr().out)
+    assert paused["collection_review_digest"] == receipt["graph_digest"]
+    assert paused["state"] == "partially_completed"
+    registry = PackageLifecycleRegistry(Database(workspace / "lifecycle.sqlite3"))
+    app = ResearchApplication(workspace, extraction_backend=MockReasoningBackend({}), lifecycle_registry=registry)
+    different_provider = _provider(corpus, tmp_path / "unused-cache")
+    different_provider.evidence_route = "codex-web"
+    coordinator = CollectionCoordinator(app)
+    with pytest.raises(ValueError, match="original acquisition route"):
+        coordinator.resume("cli-collection", provider=different_provider)
+    assert different_provider.budget.requests == 0
+    checkpoint = coordinator.store.get("cli-collection")
+    coordinator.store.save(checkpoint.model_copy(update={"collection_review_digest": "f" * 64}))
+    provider = _provider(corpus, tmp_path / "unused-cache")
+    with pytest.raises(ValueError, match="exact composed collection"):
+        coordinator.resume("cli-collection", provider=provider)
+    assert provider.budget.requests == 0
+    coordinator.store.save(checkpoint)
+    assert main(["resume-collection", *args, "--collection-id", "cli-collection", "--replay-corpus", str(corpus)],
+                reasoning_backend=MockReasoningBackend(dated_backend)) == 0
+    collection = json.loads(capsys.readouterr().out)
+    assert collection["state"] == "completed"
+    assert main(["artifacts", "status", *args, "--run-id", collection["artifact_run_id"]]) == 0
+    inspection = json.loads(capsys.readouterr().out)
+    assert inspection["collection"]["complete"] is True
+    assert inspection["run"]["state"] == "requires_human_input"
+    assert main(["resume-collection", *args, "--collection-id", "cli-collection"]) == 0
+    assert json.loads(capsys.readouterr().out)["artifact_run_id"] == collection["artifact_run_id"]
+    draft = inspection["deliverables"]["assembly"]
+    scope = ArtifactScope(project_id=package.project_id, package_digest=collection["package_digest"],
+                          task_id=_task().task_id, run_id=collection["artifact_run_id"])
+    report = json.loads(app.artifact_workflows.store.read(draft["artifact_id"], scope=scope))
+    assert report["complete_record_count"] == 1
+    assert report["partial_record_count"] == 0
+
+
+@pytest.mark.parametrize("review_route", ["local", "fixed", "different-task", "different-provider"])
+def test_collection_cli_requires_review_of_the_exact_collection(tmp_path, capsys, review_route):
+    from hikari.cli import main
+
+    package_path = tmp_path / "package.json"
+    package_path.write_text(_composed_monitoring_package().model_dump_json(), encoding="utf-8")
+    task_path = tmp_path / "task.json"
+    task_path.write_text(_task().model_dump_json(), encoding="utf-8")
+    review_task = tmp_path / "review-task.json"
+    task = _task().model_copy(update={"task_id": "different-task"}) if review_route == "different-task" else _task()
+    review_task.write_text(task.model_dump_json(), encoding="utf-8")
+    review_flags = {"local": [], "fixed": ["--fixed-evidence"], "different-task": ["--collection"],
+                    "different-provider": ["--collection", "--collection-evidence-route", "codex-web"]}[review_route]
+    review_args = ["--package", str(package_path), "--task", str(review_task), *review_flags]
+    assert main(["artifacts", "preview", *review_args]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    workspace = tmp_path / "workspace"
+    assert main(["artifacts", "approve", *review_args, "--workspace", str(workspace),
+                 "--graph-digest", receipt["graph_digest"], "--actor", "reviewer",
+                 "--rationale", "Reviewed the declared synthetic graph."]) == 0
+    capsys.readouterr()
+    corpus = _corpus(tmp_path / "corpus.json")
+    assert main(["run-collection", "--package", str(package_path), "--task", str(task_path),
+                 "--workspace", str(workspace), "--terminology", "nitrogen", "--collection-id", "cli-collection",
+                 "--replay-corpus", str(corpus)], reasoning_backend=MockReasoningBackend(_backend)) == 1
+    assert "review the exact composed collection" in capsys.readouterr().err.lower()
+
+
+@pytest.mark.parametrize("reject_after_acceptance", [False, True])
+def test_rejected_unprojected_coverage_support_keeps_the_collection_artifact_draft(tmp_path, reject_after_acceptance):
+    package = _composed_monitoring_package()
+    package.extensions["observation_handoff"]["datasets"]["measurements"]["attributes"] = ["nitrogen"]
+    corpus = _corpus(tmp_path / "corpus.json")
+    app = ResearchApplication(tmp_path / "workspace", extraction_backend=MockReasoningBackend(_backend),
+                              allow_unregistered_experimental=True)
+    result = CollectionCoordinator(app).start(
+        package, _task(), provider=_provider(corpus, tmp_path / "cache"), objective=_objective(),
+        collection_id="coverage-review", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=3, max_follow_up_objectives=3, max_reasoning_calls=6, max_tool_calls=0),
+    )
+    service = app.artifact_workflows
+    run_id = result.artifact_run_id
+    assert service.inspect(run_id)["collection"]["complete"] is True
+    ids = {item.attribute_id: item.observation_id for item in app.observations()}
+    app.review.accept(ids["nitrogen"], reviewer_id="reviewer", rationale="Measured nitrogen.")
+    decision = ArtifactReview(accepted=True, actor="reviewer", rationale="Reviewed the synthetic artifact.")
+    if reject_after_acceptance:
+        service.review(run_id, decision=decision)
+        assert service.export(run_id, "measurements")
+    app.review.reject(ids["phosphorus"], reviewer_id="reviewer", rationale="Phosphorus evidence was incorrect.")
+    with pytest.raises(ValueError, match="collection coverage"):
+        if reject_after_acceptance:
+            service.export(run_id, "measurements")
+        else:
+            service.review(run_id, decision=decision)
+    details = service.inspect(run_id)
+    assert details["collection"]["complete"] is False
+    assert any(gap["attribute_id"] == "phosphorus" for gap in details["collection"]["coverage_gaps"])
+    assert "measurements" in details["deliverables"]
+
+
+def test_collection_resumes_a_saved_satisfied_round_at_the_round_limit(tmp_path, monkeypatch):
+    corpus = _corpus(tmp_path / "corpus.json")
+    provider = _provider(corpus, tmp_path / "cache")
+    app = ResearchApplication(tmp_path / "workspace", extraction_backend=MockReasoningBackend(_backend),
+                              allow_unregistered_experimental=True)
+    coordinator = CollectionCoordinator(app)
+    stop = coordinator._stop
+
+    def interrupt_on_completion(run, state, reason, *, error=None):
+        if state is CollectionRunState.COMPLETED:
+            raise KeyboardInterrupt
+        return stop(run, state, reason, error=error)
+
+    monkeypatch.setattr(coordinator, "_stop", interrupt_on_completion)
+    with pytest.raises(KeyboardInterrupt):
+        coordinator.start(
+            _composed_monitoring_package(), _task(), provider=provider, objective=_objective(),
+            collection_id="saved-final-round", approval=ExecutionApproval.EXPERIMENTAL,
+            budget=CollectionBudget(max_rounds=2, max_follow_up_objectives=3, max_reasoning_calls=6, max_tool_calls=0),
+        )
+    interrupted = coordinator.store.get("saved-final-round")
+    assert interrupted.state is CollectionRunState.RUNNING
+    assert interrupted.rounds[-1].coverage_report.satisfied
+    result = CollectionCoordinator(app).resume("saved-final-round", provider=provider)
+    assert result.state is CollectionRunState.COMPLETED
+    assert result.stop_reason == "objective_satisfied"
+    assert result.rounds == interrupted.rounds
+    assert app.artifact_workflows.inspect(result.artifact_run_id)["collection"]["complete"] is True
+    assert provider.budget.requests == 4
+
+
+@pytest.mark.parametrize("collection_round", [False, True])
+def test_automatic_observation_tail_rejects_accepted_only_record_assembly(collection_round):
+    from hikari.compiler.compiler import ProjectExecutionCompiler
+    from hikari.core.capability_registry import default_capability_registry
+
+    package = _composed_monitoring_package()
+    graph = package.extensions["artifact_workflow"]
+    capability = "scientific_record_assembly"
+    graph["steps"] = [{
+        "operation_id": "assemble", "capability_id": capability,
+        "bindings": {"observations": {"source": "input", "port": "measurements"}},
+        "configuration": {"group_keys": [], "fields": {"nitrogen": {"attributes": ["nitrogen"]}}, "accepted_only": True},
+    }]
+    graph["deliverables"]["measurements"] = {"source": "assemble", "port": "dataset"}
+    package = package.model_copy(update={"required_capabilities": (*package.required_capabilities[:-1], capability)})
+    result = ProjectExecutionCompiler(default_capability_registry()).compile(
+        package, _task(), approval=ExecutionApproval.EXPERIMENTAL, collection_round=collection_round,
+    )
+    assert result.workflow is None
+    assert any("accepted_only" in message for message in result.report.errors)
+    standalone = package.model_copy(update={
+        "extensions": {"artifact_workflow": graph}, "workflow": {}, "coverage_objective": None,
+        "validation_policy": None, "required_capabilities": (capability,),
+    })
+    result = ProjectExecutionCompiler(default_capability_registry()).compile(standalone, _task(),
+                                                                             approval=ExecutionApproval.EXPERIMENTAL)
+    assert result.workflow is not None
 
 
 def test_guided_collection_keeps_scientific_objective_during_gap_follow_up(tmp_path):

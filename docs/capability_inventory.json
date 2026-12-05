@@ -3230,6 +3230,188 @@
       "version": "1.0.0"
     },
     {
+      "artifact_contract": {
+        "configuration_schema": {
+          "$defs": {
+            "RecordField": {
+              "additionalProperties": false,
+              "properties": {
+                "attributes": {
+                  "description": "Declared equivalent source attributes for this field under the configured constraints.",
+                  "items": {
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                    "type": "string"
+                  },
+                  "maxItems": 12,
+                  "minItems": 1,
+                  "title": "Attributes",
+                  "type": "array"
+                },
+                "constraints": {
+                  "description": "Exact scalar requirements on projected observation columns, such as measurement definition or scope.",
+                  "maxProperties": 16,
+                  "patternProperties": {
+                    "^[A-Za-z0-9][A-Za-z0-9._-]*$": {
+                      "anyOf": [
+                        {
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "propertyNames": {
+                    "maxLength": 128
+                  },
+                  "title": "Constraints",
+                  "type": "object"
+                },
+                "required": {
+                  "default": true,
+                  "description": "The record requires a resolved value for this field.",
+                  "title": "Required",
+                  "type": "boolean"
+                },
+                "unit": {
+                  "anyOf": [
+                    {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Exact required unit. Without a prescribed unit, all eligible alternatives must share a unit.",
+                  "title": "Unit"
+                }
+              },
+              "required": [
+                "attributes"
+              ],
+              "title": "RecordField",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "accepted_only": {
+              "default": false,
+              "description": "Restrict input to observations already accepted in the supplied snapshot.",
+              "title": "Accepted Only",
+              "type": "boolean"
+            },
+            "entity_key": {
+              "default": "entity_id",
+              "description": "Use the normalized entity ID or a projected, evidence-supported correspondence identifier.",
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+              "title": "Entity Key",
+              "type": "string"
+            },
+            "fields": {
+              "maxProperties": 40,
+              "minProperties": 1,
+              "patternProperties": {
+                "^[A-Za-z0-9][A-Za-z0-9._-]*$": {
+                  "$ref": "#/$defs/RecordField"
+                }
+              },
+              "propertyNames": {
+                "maxLength": 128
+              },
+              "title": "Fields",
+              "type": "object"
+            },
+            "group_keys": {
+              "description": "Exact non-null observation columns declaring compatible periods, geography, or aggregation scope. A supplied reference_date always separates records.",
+              "items": {
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                "type": "string"
+              },
+              "maxItems": 12,
+              "title": "Group Keys",
+              "type": "array"
+            },
+            "include_partial": {
+              "default": false,
+              "description": "Include explicitly labeled partial records in the dataset as well as the report.",
+              "title": "Include Partial",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "group_keys",
+            "fields"
+          ],
+          "title": "ScientificRecordAssemblyPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "observations": [
+            "scientific_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "dataset": "scientific_dataset",
+          "report": "scientific_record_assembly_report"
+        }
+      },
+      "capability_family": "operational_scientific_records",
+      "capability_id": "scientific_record_assembly",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "VI",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Exact declared identifiers, scope, and compatible measurement metadata. Scientific correspondence requires review.",
+        "Uses supplied observation and evidence references. Unresolved conflicts and missing associations remain visible."
+      ],
+      "purpose": "Assemble evidence-linked scientific records under explicit grouping, field and scope requirements",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "assemble compatible observations and preserve unresolved alternatives"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "injected_reasoning_integration",
+          "observation": "Assembled scoped observation views, retained field evidence, and reviewed a table and map.",
+          "reference": "tests/integration/test_scientific_record_assembly.py::test_materialized_record_assembly_reaches_review_and_exports_related_products"
+        },
+        {
+          "level": "deterministic_standalone",
+          "observation": "Separated dates and aggregation scopes, preserved alternative evidence, and flagged ineligible rows.",
+          "reference": "tests/integration/test_scientific_record_assembly.py::test_assembly_preserves_field_lineage_and_resolves_only_exact_scientific_groups"
+        }
+      ],
+      "verification_status": "injected_reasoning_integration",
+      "version": "1.0.0"
+    },
+    {
       "capability_family": "observation_collection",
       "capability_id": "scientific_validation",
       "dependencies": [],

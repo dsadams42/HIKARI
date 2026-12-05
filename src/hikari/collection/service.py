@@ -16,6 +16,7 @@ from hikari.acquisition.base import (
 from hikari.application.services import ResearchApplication
 from hikari.backends.base import ReasoningBackend
 from hikari.collection.models import (
+    FINALIZABLE_COLLECTION_STATES,
     TERMINAL_COLLECTION_STATES,
     CollectionBudget,
     CollectionRound,
@@ -25,12 +26,14 @@ from hikari.collection.models import (
     OperationalAction,
     OperationalDecision,
     ReviewedPilotPlan,
+    RowQuotaProgress,
 )
 from hikari.collection.pilot import assess_pilot_runs
 from hikari.collection.planning import PlanningObservation, plan_follow_up
 from hikari.collection.search_table import SearchTable, build_search_table, target_table_gap
 from hikari.collection.store import CollectionStore
 from hikari.collection.working_state import WorkingObservationSet
+from hikari.compiler.artifact_composition import OBSERVATION_HANDOFF
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.core.contracts import ExecutionBudget
 from hikari.coverage.models import CoverageGap, CoverageGapKind, CoverageObjective, CoverageRecord, CoverageReport
@@ -118,10 +121,18 @@ class CollectionCoordinator:
             raise ValueError("Use the reviewed pilot's counting and discovery controls.")
         self._require_evidence_route(package, approval, provider, budget, reviewed_pilot)
         content = package_document(package)
+        digest = package_content_digest(content)
+        requires_review = self.application.lifecycle_registry is not None and OBSERVATION_HANDOFF in package.extensions
+        collection_route = provider.evidence_route if requires_review else None
+        review_digest = None
+        if requires_review:
+            review_digest = self.application.authorize_collection(
+                package, approval, digest, task=task, evidence_route=collection_route,
+            )
         run = CollectionRun(
             collection_id=collection_id,
             project_id=package.project_id,
-            package_digest=package_content_digest(content),
+            package_digest=digest,
             package_content=content,
             task=task,
             discovery_objective=objective,
@@ -132,30 +143,63 @@ class CollectionCoordinator:
             table_as_search=table_as_search,
             row_quota=row_quota,
             table_search_evidence_route=provider.evidence_route if table_as_search else None,
+            collection_evidence_route=collection_route,
+            collection_review_digest=review_digest,
         )
         with self.store.exclusive(run.collection_id):
             self.store.create(run)
-            return self._advance(run, package, provider, max_rounds_per_call)
+            return self._finalize(self._advance(run, package, provider, max_rounds_per_call))
 
     def resume(
         self,
         collection_id: str,
         *,
-        provider: AcquisitionProvider,
+        provider: AcquisitionProvider | None = None,
         max_rounds_per_call: int | None = None,
     ) -> CollectionRun:
         run = self.store.get(collection_id)
         with self.store.exclusive(run.collection_id):
             run = self.store.get(run.collection_id)
             if run.state in TERMINAL_COLLECTION_STATES:
-                return run
+                return self._finalize(run)
+            if provider is None:
+                raise ValueError("An active collection needs its authorized acquisition provider to resume discovery.")
             if run.table_as_search and run.table_search_evidence_route != provider.evidence_route:
                 raise ValueError("Resume Table-as-Search with the original evidence route.")
             package = ProjectPackage.model_validate(run.package_content)
+            if OBSERVATION_HANDOFF in package.extensions:
+                self.application.authorize_saved_collection(package, run, evidence_route=provider.evidence_route)
             self._validate_location_provider(package)
             self._validate_spatial_objective(package, run.discovery_objective)
             self._require_evidence_route(package, run.approval, provider, run.budget, run.reviewed_pilot)
-            return self._advance(run, package, provider, max_rounds_per_call)
+            return self._finalize(self._advance(run, package, provider, max_rounds_per_call))
+
+    def _finalize(self, run: CollectionRun) -> CollectionRun:
+        if (run.state not in FINALIZABLE_COLLECTION_STATES
+                or OBSERVATION_HANDOFF not in run.package_content.get("extensions", {})
+                or not run.rounds or not any(item.workflow_run_id for item in run.rounds)):
+            return run
+        if run.artifact_run_id is not None:
+            existing = self.application.workflow_store.get_run(run.artifact_run_id)
+            if existing.state not in {
+                WorkflowState.PENDING, WorkflowState.RUNNING, WorkflowState.PARTIALLY_COMPLETED,
+                WorkflowState.RETRYABLE_FAILURE,
+            }:
+                return run
+        artifact_run_id = run.artifact_run_id
+        try:
+            workflow = self.application.artifact_workflows._finalize_collection(run.collection_id)
+            artifact_run_id = workflow.run_id
+            error = workflow.error
+        except (KeyError, OSError, ValueError, sqlite3.Error) as exc:
+            error = str(exc)
+        if (artifact_run_id, error) == (run.artifact_run_id, run.artifact_finalization_error):
+            return run
+        updated = run.model_copy(update={
+            "artifact_run_id": artifact_run_id, "artifact_finalization_error": error, "updated_at": _now(),
+        })
+        self.store.save(updated)
+        return updated
 
     def _require_evidence_route(
         self, package: ProjectPackage, approval: ExecutionApproval, provider: AcquisitionProvider,
@@ -222,6 +266,13 @@ class CollectionCoordinator:
         provider: AcquisitionProvider,
         max_rounds_per_call: int | None,
     ) -> CollectionRun:
+        if (run.rounds and run.rounds[-1].coverage_report.satisfied
+                and run.rounds[-1].workflow_state in {
+                    WorkflowState.COMPLETED, WorkflowState.REQUIRES_HUMAN_INPUT, WorkflowState.SKIPPED,
+                }
+                and (run.row_quota_progress is None or not run.row_quota_progress.shortfall)):
+            self.application.authorize_saved_collection(package, run, evidence_route=provider.evidence_route)
+            return self._stop_completed(run)
         permitted = (
             run.budget.max_rounds - len(run.rounds)
             if max_rounds_per_call is None
@@ -246,7 +297,7 @@ class CollectionCoordinator:
             pending, retained_discovery = self.store.acquisition_checkpoint(current.collection_id, round_number)
             spent = _with_acquisition_usage(current, pending)
             try:
-                self.application.authorize_collection(package, current.approval, current.package_digest)
+                self.application.authorize_saved_collection(package, current, evidence_route=provider.evidence_route)
             except (KeyError, ValueError) as exc:
                 return self._stop(spent, CollectionRunState.FAILED, "package_authorization_changed", error=str(exc))
             workflow_run_id = f"{current.collection_id}-round-{round_number}"
@@ -413,21 +464,9 @@ class CollectionCoordinator:
                 working=working if current.table_as_search else None, attempted=frozenset(attempted),
                 row_quota=current.row_quota,
             )
-            pilot_count = None
-            if pilot := current.reviewed_pilot:
-                assessed = assess_pilot_runs(
-                    self.application, coverage, coverage_run_ids,
-                    counting_unit=pilot.counting_unit, target=pilot.target,
-                    excluded_ids=set(working_state.revalidation_required_ids),
-                    require_compatible_scope=bool(package.collection_policy and package.collection_policy.completion_rules),
-                )
-                pilot_count = assessed.count
-                if current.table_as_search:
-                    gaps = {gap.gap_id: gap for gap in (*report.gaps, *assessed.gaps)}
-                    report = report.model_copy(update={"satisfied": report.satisfied and assessed.satisfied,
-                                                        "gaps": tuple(gaps.values())})
-                else:
-                    report = report.model_copy(update={"satisfied": assessed.satisfied, "gaps": assessed.gaps})
+            report, pilot_count = self._apply_reviewed_pilot(
+                current, package, coverage, coverage_run_ids, report, set(working_state.revalidation_required_ids),
+            )
             table_progress = search_table is not None and search_table.advanced(prior_table, coverage)
             collection_round = CollectionRound(
                 round_number=round_number,
@@ -511,13 +550,7 @@ class CollectionCoordinator:
             if quota is not None and quota.shortfall and fixed_entities and quota.complete_rows == len(fixed_entities):
                 return self._stop(current, CollectionRunState.NO_NEW_INFORMATION, "row_quota_scope_exhausted")
             if report.satisfied:
-                return self._stop(
-                    current,
-                    CollectionRunState.COMPLETED,
-                    "pilot_target_reached" if current.reviewed_pilot else (
-                        "row_quota_reached" if current.row_quota is not None else "objective_satisfied"
-                    ),
-                )
+                return self._stop_completed(current)
             if continue_probing:
                 continue
             if search_table is not None and next_gap_ids:
@@ -745,11 +778,51 @@ class CollectionCoordinator:
             }
         )
 
+    def coverage_for_release(
+        self, run: CollectionRun, package: ProjectPackage, round_ids: tuple[str, ...],
+        working: WorkingObservationSet, eligible_ids: set[str],
+    ) -> tuple[CoverageReport, RowQuotaProgress | None]:
+        coverage = package.coverage_for_task(run.task.parameters)
+        if coverage is None:
+            raise ValueError("The collection has no recorded coverage objective.")
+        report, _, table = self._coverage_for_run_ids(
+            package, coverage, round_ids, excluded_ids=set(), working=working if run.table_as_search else None,
+            row_quota=run.row_quota, eligible_ids=eligible_ids,
+        )
+        report, _ = self._apply_reviewed_pilot(
+            run, package, coverage, round_ids, report, set(working.observations) - eligible_ids,
+        )
+        quota = None
+        if run.row_quota is not None and table is not None:
+            quota = RowQuotaProgress(target=run.row_quota, complete_rows=table.complete_rows,
+                                     shortfall=max(0, run.row_quota - table.complete_rows))
+        return report, quota
+
+    def _apply_reviewed_pilot(
+        self, run: CollectionRun, package: ProjectPackage, objective: CoverageObjective, run_ids: tuple[str, ...],
+        report: CoverageReport, excluded_ids: set[str],
+    ) -> tuple[CoverageReport, int | None]:
+        if run.reviewed_pilot is None:
+            return report, None
+        pilot = run.reviewed_pilot
+        assessed = assess_pilot_runs(
+            self.application, objective, run_ids, counting_unit=pilot.counting_unit, target=pilot.target,
+            excluded_ids=excluded_ids,
+            require_compatible_scope=bool(package.collection_policy and package.collection_policy.completion_rules),
+        )
+        gaps = assessed.gaps
+        satisfied = assessed.satisfied
+        if run.table_as_search:
+            gaps = tuple({gap.gap_id: gap for gap in (*report.gaps, *gaps)}.values())
+            satisfied = report.satisfied and satisfied
+        return report.model_copy(update={"satisfied": satisfied, "gaps": gaps}), assessed.count
+
     def _coverage_for_run_ids(
         self, package: ProjectPackage, objective: CoverageObjective, run_ids: tuple[str, ...], *, excluded_ids: set[str],
         working: WorkingObservationSet | None = None,
         attempted: frozenset[tuple[str, str]] = frozenset(),
         row_quota: int | None = None,
+        eligible_ids: set[str] | None = None,
     ) -> tuple[CoverageReport, bool, SearchTable | None]:
         digest = package_content_digest(package_document(package))
         records: dict[str, CoverageRecord] = {}
@@ -771,7 +844,8 @@ class CollectionCoordinator:
             for observation in self.application.repository.list_observations(
                 workflow_run_id=run_id, package_digest=digest,
             ):
-                if observation.observation_id in superseded:
+                if (observation.observation_id in superseded
+                        or eligible_ids is not None and observation.observation_id not in eligible_ids):
                     continue
                 validations = self.application.repository.validations_for(
                     observation.observation_id
@@ -910,6 +984,12 @@ class CollectionCoordinator:
             "required_entity_attribute_pairs": len(covered_cells),
             "covered_entity_attribute_pairs": covered,
         }), has_new_evidence, table
+
+    def _stop_completed(self, run: CollectionRun) -> CollectionRun:
+        reason = "pilot_target_reached" if run.reviewed_pilot else (
+            "row_quota_reached" if run.row_quota is not None else "objective_satisfied"
+        )
+        return self._stop(run, CollectionRunState.COMPLETED, reason)
 
     def _stop(
         self,

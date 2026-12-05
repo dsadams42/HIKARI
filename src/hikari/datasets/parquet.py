@@ -66,8 +66,8 @@ def _columns(dataset: DatasetRead, declarations: Mapping[str, ScalarType]) -> di
             for name in fields}
 
 
-def empty_scalar_dataset(declarations: Mapping[str, ScalarType]) -> ArtifactPayload:
-    """Preserve declared tabular field types when a staged dataset has no rows."""
+def empty_scalar_dataset(declarations: Mapping[str, ScalarType | None]) -> ArtifactPayload:
+    """Preserve columns in an empty dataset, using null types for undeclared fields."""
     return _publish(pa.table({name: _scalar_array([], name, kind) for name, kind in declarations.items()}))
 
 

@@ -7,8 +7,9 @@ from collections.abc import Iterable, Mapping
 from pint import UndefinedUnitError, UnitRegistry
 
 from hikari.compiler.conditions import value_at_path
+from hikari.core.units import scientific_unit_registry
 from hikari.evidence.applicability import is_scope_value, scope_values_match
-from hikari.evidence.models import EvidenceFragment, Observation
+from hikari.evidence.models import EvidenceFragment, Observation, SourceArtifact
 from hikari.validation.quotes import verify_quote
 from hikari.validation.models import (
     ConstraintStatus,
@@ -20,7 +21,7 @@ from hikari.validation.models import (
 
 class DeterministicObservationValidator:
     def __init__(self, unit_registry: UnitRegistry | None = None) -> None:
-        self.units = unit_registry or UnitRegistry()
+        self.units = unit_registry or scientific_unit_registry()
 
     def validate(
         self,
@@ -29,6 +30,7 @@ class DeterministicObservationValidator:
         fragments: Iterable[EvidenceFragment],
         *,
         task_parameters: Mapping[str, object] | None = None,
+        source_artifacts: Mapping[str, SourceArtifact] | None = None,
     ) -> TechnicalValidationReport:
         fragment_by_id = {fragment.fragment_id: fragment for fragment in fragments}
         errors = [
@@ -51,6 +53,7 @@ class DeterministicObservationValidator:
                 ),
                 require_literal_value=requirement.require_literal_value,
                 value=observation.value,
+                source_artifacts=source_artifacts,
             )
             if not quote_check.quote_fragment_ids:
                 errors.append("Required exact supporting quote was not found in cited fragments.")

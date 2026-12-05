@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
@@ -129,6 +130,17 @@ _SELECTION_EVENT_SCHEMA = (
     )""",
 )
 
+_COLLECTION_REVIEW_SCHEMA = (
+    """CREATE TABLE package_collection_graph_reviews (
+        package_digest TEXT NOT NULL REFERENCES package_lifecycle_versions(package_digest),
+        graph_digest TEXT NOT NULL,
+        actor TEXT NOT NULL,
+        rationale TEXT NOT NULL,
+        reviewed_at TEXT NOT NULL,
+        PRIMARY KEY(package_digest, graph_digest)
+    )""",
+)
+
 
 _TRANSITIONS = {
     PackageState.CANDIDATE: {PackageState.VALIDATED, PackageState.REJECTED},
@@ -154,6 +166,7 @@ class PackageLifecycleRegistry:
         self.database = database
         self.database.migrate("package_lifecycle", 1, _SCHEMA)
         self.database.migrate("package_lifecycle", 2, _SELECTION_EVENT_SCHEMA)
+        self.database.migrate("package_lifecycle", 3, _COLLECTION_REVIEW_SCHEMA)
 
     def register(
         self, package: ProjectPackage, *, parent_digest: str | None = None
@@ -374,6 +387,30 @@ class PackageLifecycleRegistry:
         if row is None:
             raise KeyError(project_id)
         return self.describe(row["package_digest"])
+
+    def record_collection_graph_review(self, digest: str, graph_digest: str, *, actor: str, rationale: str) -> None:
+        if re.fullmatch(r"[a-f0-9]{64}", graph_digest) is None or not actor.strip() or not rationale.strip():
+            raise ValueError("A collection graph review requires its digest, reviewer and rationale.")
+        with self.database.transaction() as connection:
+            row = connection.execute(
+                "SELECT state FROM package_lifecycle_versions WHERE package_digest = ?", (digest,),
+            ).fetchone()
+            if row is None or row["state"] not in {
+                PackageState.APPROVED_PILOT.value, PackageState.APPROVED_SUPERVISED.value,
+                PackageState.FROZEN_EVALUATION.value,
+            }:
+                raise ValueError("Collection graph review requires an approved package version.")
+            connection.execute(
+                "INSERT OR IGNORE INTO package_collection_graph_reviews VALUES (?, ?, ?, ?, ?)",
+                (digest, graph_digest, actor, rationale, datetime.now(timezone.utc).isoformat()),
+            )
+
+    def has_collection_graph_review(self, digest: str, graph_digest: str) -> bool:
+        with self.database.connect() as connection:
+            return connection.execute(
+                "SELECT 1 FROM package_collection_graph_reviews WHERE package_digest = ? AND graph_digest = ?",
+                (digest, graph_digest),
+            ).fetchone() is not None
 
     def associate_run(
         self, *, run_id: str, run_kind: str, package_digest: str

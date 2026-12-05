@@ -17,9 +17,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from hikari.acquisition.base import AcquisitionProvider
 from hikari.acquisition.models import RetrievedArtifact
 from hikari.backends.base import ReasoningBackend
+from hikari.collection.models import CollectionRun
 from hikari.collection.search_table import identify_search_row
 from hikari.collection.store import CollectionStore
 from hikari.collection.working_state import ScientificCollectionScope, WorkingObservationSet
+from hikari.compiler.artifact_composition import OBSERVATION_HANDOFF
+from hikari.compiler.artifact_review import collection_graph_review
 from hikari.compiler.compiler import ProjectExecutionCompiler
 from hikari.compiler.conditions import evaluate_condition
 from hikari.compiler.models import (
@@ -451,7 +454,7 @@ class ResearchApplication:
             raise ValueError("controlled local execution requires evidence")
         approval, authorized_digest = self._authorize_package(package, approval)
         self.require_evidence_route(package, approval, _evidence_route, max_rounds=1, allow_live_pilot=_allow_live_pilot)
-        collection_scope = self._collection_scope(_collection_id, run_id, task, authorized_digest)
+        collection_scope = self._collection_scope(_collection_id, run_id, task, authorized_digest, _evidence_route)
         if package.collection_policy is not None and collection_scope is None and frozen_corpus is None:
             raise ValueError("Use the reviewed complete-row collection controller or a declared fixed-evidence experiment.")
         fixed_evidence = None
@@ -474,6 +477,7 @@ class ResearchApplication:
                 *externally_satisfied_capabilities, "document_parsing",
             ))),
             package_digest_override=authorized_digest,
+            collection_round=collection_scope is not None,
         )
         if compilation.workflow is None:
             gap_details = tuple(
@@ -678,7 +682,7 @@ class ResearchApplication:
         _, digest = self._authorize_package(package, approval)
         if errors := scope_errors(package.extensions, task.parameters):
             raise ValueError(" ".join(errors))
-        collection_scope = self._collection_scope(_collection_id, run_id, task, digest)
+        collection_scope = self._collection_scope(_collection_id, run_id, task, digest, provider.evidence_route)
         if package.collection_policy is not None and (collection_scope is None or not collection_scope.table_as_search):
             raise ValueError("Use the reviewed complete-row collection controller for this workflow.")
         self.require_evidence_route(package, approval, provider.evidence_route, max_rounds=1, allow_live_pilot=allow_live_pilot)
@@ -778,6 +782,7 @@ class ResearchApplication:
                 package, task, approval=approval, budget=budget,
                 externally_satisfied_capabilities=("information_discovery", "information_acquisition", "document_parsing"),
                 package_digest_override=digest,
+                collection_round=True,
             )
             if compilation.workflow is None:
                 raise ValueError("the archived discovery round no longer compiles")
@@ -786,10 +791,34 @@ class ResearchApplication:
             raise ValueError("Archived workflow task does not match this scientific collection round.")
         return self.resume(run_id)
 
-    def authorize_collection(self, package: ProjectPackage, approval: ExecutionApproval, digest: str) -> None:
-        _, authorized_digest = self._authorize_package(package, approval)
+    def authorize_collection(
+        self, package: ProjectPackage, approval: ExecutionApproval, digest: str, *,
+        task: ScientificTask, evidence_route: str | None,
+    ) -> str | None:
+        approval, authorized_digest = self._authorize_package(package, approval)
         if authorized_digest != digest:
             raise ValueError("The collection no longer matches the lifecycle-selected package digest.")
+        registry = self.lifecycle_registry
+        if registry is None or OBSERVATION_HANDOFF not in package.extensions:
+            return None
+        if evidence_route is None:
+            raise ValueError("Review the exact composed collection task and acquisition route before execution.")
+        receipt = collection_graph_review(package, task, approval, evidence_route=evidence_route)
+        if not registry.has_collection_graph_review(digest, receipt["graph_digest"]):
+            raise ValueError("Review the exact composed collection task and acquisition route before execution.")
+        return receipt["graph_digest"]
+
+    def authorize_saved_collection(
+        self, package: ProjectPackage, run: CollectionRun, *, evidence_route: str | None = None,
+    ) -> None:
+        if (run.collection_evidence_route is not None and evidence_route is not None
+                and run.collection_evidence_route != evidence_route):
+            raise ValueError("Resume the composed collection with its original acquisition route.")
+        digest = self.authorize_collection(
+            package, run.approval, run.package_digest, task=run.task, evidence_route=run.collection_evidence_route,
+        )
+        if digest != run.collection_review_digest:
+            raise ValueError("Review the exact composed collection task and acquisition route before execution.")
 
     def require_evidence_route(
         self, package: ProjectPackage, approval: ExecutionApproval,
@@ -816,6 +845,7 @@ class ResearchApplication:
 
     def _collection_scope(
         self, collection_id: str | None, run_id: str, task: ScientificTask, digest: str,
+        evidence_route: str | None = None,
     ) -> ScientificCollectionScope | None:
         if collection_id is None:
             return None
@@ -828,6 +858,9 @@ class ResearchApplication:
             or task != collection.task.model_copy(update={"task_id": f"{collection.task.task_id}-round-{number}"})
         ):
             raise ValueError("Scientific working state must match the collection task and approved package.")
+        if self.lifecycle_registry is not None and OBSERVATION_HANDOFF in collection.package_content.get("extensions", {}):
+            self.authorize_saved_collection(ProjectPackage.model_validate(collection.package_content), collection,
+                                            evidence_route=evidence_route)
         discovery = store.acquisition_checkpoint(collection_id, number)[1] if collection.table_as_search else None
         table = collection.rounds[-1].search_table if collection.row_quota is not None and collection.rounds else None
         return ScientificCollectionScope(

@@ -17,6 +17,8 @@ DATASET_WORKFLOW_TEST = f"{ARTIFACT_TESTS}::test_dataset_discovery_stages_a_boun
 DATASET_ASSESSMENT_TEST = f"{ARTIFACT_TESTS}::test_release_comparison_and_fitness_on_a_bounded_profile"
 METHODS_TEST = f"{ARTIFACT_TESTS}::test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts"
 RELATED_PRODUCTS_TEST = f"{ARTIFACT_TESTS}::test_constructed_geography_and_tabular_products_can_be_read_back"
+RECORD_ASSEMBLY_TEST = ("tests/integration/test_scientific_record_assembly.py"
+                        "::test_materialized_record_assembly_reaches_review_and_exports_related_products")
 CLAIMS_TEST = ("tests/integration/test_scientific_assessment_workflows.py"
                "::test_persisted_documentary_assessments_preserve_conflict_and_review_scope")
 REVIEWED_INTEGRATION = {
@@ -60,6 +62,8 @@ REVIEWED_INTEGRATION = {
                           "Published and reopened a CRS84 layer with WKB geometries, feature IDs and lineage."),
     "geographic_dataset_construction": (RELATED_PRODUCTS_TEST,
                                         "Constructed CRS84 features from coordinates and WKT while preserving string IDs."),
+    "scientific_record_assembly": (RECORD_ASSEMBLY_TEST,
+                                   "Assembled scoped observation views, retained field evidence, and reviewed a table and map."),
     "artifact_readback": (RELATED_PRODUCTS_TEST,
                           "Read related Parquet and GeoParquet graph outputs and reported matched and unresolved links."),
     "vector_spatial_analysis": (METHODS_TEST, "Verified a point correspondence, missing geometry, and an unmatched feature."),
@@ -68,6 +72,12 @@ REVIEWED_INTEGRATION = {
     "uncertainty_propagation": (METHODS_TEST, "Computed exact interval division and abstained for a denominator containing zero."),
 }
 REVIEWED_STANDALONE = {
+    "scientific_record_assembly": {
+        "level": "deterministic_standalone",
+        "reference": ("tests/integration/test_scientific_record_assembly.py"
+                      "::test_assembly_preserves_field_lineage_and_resolves_only_exact_scientific_groups"),
+        "observation": "Separated dates and aggregation scopes, preserved alternative evidence, and flagged ineligible rows.",
+    },
     "dataset_profiling": {
         "level": "deterministic_standalone",
         "reference": "tests/application/test_dataset_profiling.py::test_profile_operator_serializes_the_same_result_without_source_path",
@@ -107,6 +117,9 @@ ROADMAP = {
         "geographic_dataset_construction": "Construct reviewable vector features from declared source fields.",
         "artifact_readback": "Validate declared structure and relationships across published products.",
     },
+    "VI": {
+        "scientific_record_assembly": "Assemble evidenced fields under explicit scientific correspondence policies.",
+    },
 }
 
 LIMITATIONS = {
@@ -125,13 +138,17 @@ LIMITATIONS = {
     "sampling_design": ["Probability statements concern the declared supplied frame."],
     "uncertainty_propagation": ["Two-operand exact intervals. No probabilistic or covariance models."],
     "geographic_dataset_construction": ["Bounded two-dimensional CRS84 only. Explicit source fields and any feature identifier required."],
+    "scientific_record_assembly": [
+        "Exact declared identifiers, scope, and compatible measurement metadata. Scientific correspondence requires review.",
+        "Uses supplied observation and evidence references. Unresolved conflicts and missing associations remain visible.",
+    ],
     "artifact_readback": ["Structural verification of one or two WKB GeoParquet or Parquet products. Scientific approval is separate."],
 }
 
 FAMILIES = {
     "I": "scientific_artifact_adapters", "II": "dataset_intelligence",
     "III": "scientific_synthesis_and_assessment", "IV": "extended_scientific_operators",
-    "V": "compositional_scientific_products",
+    "V": "compositional_scientific_products", "VI": "operational_scientific_records",
 }
 REHEARSALS = (
     {
@@ -197,7 +214,8 @@ def inventory() -> dict[str, object]:
         evidence = []
         if reviewed := REVIEWED_INTEGRATION.get(capability_id):
             reference, observation = reviewed
-            level = "injected_reasoning_integration" if reference == DATASET_WORKFLOW_TEST else "deterministic_integration"
+            injected_reasoning = reference in {DATASET_WORKFLOW_TEST, RECORD_ASSEMBLY_TEST}
+            level = "injected_reasoning_integration" if injected_reasoning else "deterministic_integration"
             evidence.append({
                 "level": level, "reference": reference, "observation": observation,
             })

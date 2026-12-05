@@ -37,7 +37,7 @@ class ScientificValidationService:
         task_parameters: Mapping[str, object] | None = None,
     ) -> ObservationValidationResult:
         technical = self.deterministic.validate(
-            observation, policy, fragments, task_parameters=task_parameters
+            observation, policy, fragments, task_parameters=task_parameters, source_artifacts=source_artifacts
         )
         if not technical.valid:
             scientific = ScientificValidationReport(

@@ -189,9 +189,12 @@ def test_adaptation_assembles_provisional_research_policies(tmp_path: Path) -> N
             "query_attribute": "station", "scope": {"country_code": "US"}, "max_lookups": 2,
         },
     }
-    outcome = SinglePassAdapter(
-        MockReasoningBackend(proposal), default_capability_registry()
-    ).adapt(collection, project_name="Station research")
+    backend = CapturingBackend(proposal)
+    outcome = SinglePassAdapter(backend, default_capability_registry()).adapt(collection, project_name="Station research")
+
+    query_schema = backend.request.output_schema["$defs"]["SearchProbePolicy"]["properties"]["query_templates"]
+    assert all("{" + name + "}" in query_schema["description"]
+               for name in ("terminology", "geography", "temporal", "attributes"))
 
     package = outcome.package
     assert package.validation_policy.quote_requirements[0].require_literal_value

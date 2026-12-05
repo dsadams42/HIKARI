@@ -34,7 +34,7 @@ from hikari.compiler.models import (
 )
 from hikari.core.capability_registry import CapabilityGapDefinition, CapabilityRegistry, CapabilityStatus
 from hikari.core.capabilities import ARTIFACT_CAPABILITIES
-from hikari.core.contracts import ExecutionBudget
+from hikari.core.contracts import IDENTIFIER_PATTERN, ExecutionBudget
 from hikari.coverage.models import CoverageObjective, SpatialPolicyStatus
 from hikari.demonstrations.coverage import scope_errors
 from hikari.projects.loader import package_digest
@@ -98,8 +98,15 @@ class ProjectExecutionCompiler:
         externally_satisfied_capabilities: tuple[str, ...] = (),
         package_digest_override: str | None = None,
         artifact_inputs: dict[str, str] | None = None,
+        collection_round: bool = False,
+        finalize_collection_id: str | None = None,
     ) -> CompilationResult:
         errors: list[str] = []
+        if finalize_collection_id is not None and (
+            collection_round or OBSERVATION_HANDOFF not in package.extensions
+            or re.fullmatch(IDENTIFIER_PATTERN, finalize_collection_id) is None
+        ):
+            raise ValueError("Collection finalization requires a composed package and a valid collection ID.")
         try:
             ordered_scientific_rules(package.declarative_rules)
         except ValueError as exc:
@@ -211,7 +218,10 @@ class ProjectExecutionCompiler:
                     "and was not promoted to authoritative policy."
                 )
 
-        gaps = self.capabilities.gaps_for(package.required_capabilities) + tuple(
+        required = package.required_capabilities if finalize_collection_id is None else tuple(
+            capability for capability in package.required_capabilities if capability in ARTIFACT_CAPABILITIES
+        )
+        gaps = self.capabilities.gaps_for(required) + tuple(
             CapabilityGapDefinition(
                 capability_id=gap.capability_id,
                 known_capability=gap.known_capability,
@@ -264,15 +274,19 @@ class ProjectExecutionCompiler:
         if OBSERVATION_HANDOFF in package.extensions:
             steps, step_errors = _workflow_steps(
                 package, self.capabilities, externally_satisfied_capabilities=externally_satisfied_capabilities,
-                requires_review=False, artifact_capabilities=ARTIFACT_CAPABILITIES,
+                requires_review=collection_round and requires_review, artifact_capabilities=ARTIFACT_CAPABILITIES,
             )
-            steps = tuple(step for step in steps if step != "human_review")
+            if not collection_round:
+                steps = tuple(step for step in steps if step != "human_review")
             try:
-                if artifact_inputs is not None or package.collection_policy is not None:
-                    raise ValueError("Composed workflows take a single evidence scope with generated artifact inputs.")
+                if artifact_inputs is not None:
+                    raise ValueError("Composed workflows use generated artifact inputs.")
                 if not {"evidence_extraction", "scientific_validation"} <= set(steps):
                     raise ValueError("Observation handoff requires extraction and scientific validation before materialization.")
                 graph = ArtifactWorkflow.model_validate(package.extensions.get(ARTIFACT_EXTENSION))
+                if any(step.capability_id == "scientific_record_assembly" and step.configuration.get("accepted_only") is True
+                       for step in graph.steps):
+                    raise ValueError("Automatic observation materialization supplies drafts. Use accepted_only only with reviewed standalone inputs.")
                 handoff = ObservationHandoff.model_validate(package.extensions[OBSERVATION_HANDOFF])
                 if graph.inputs != dict.fromkeys(handoff.datasets, "scientific_dataset"):
                     raise ValueError("Artifact inputs must match the declared observation datasets and their types.")
@@ -291,12 +305,17 @@ class ProjectExecutionCompiler:
                 observations = _build_operations(package, steps, actual_budget, task_coverage)
                 if {item.operation_id for item in observations} & {item.operation_id for item in tail}:
                     raise ValueError("Artifact operation identifiers overlap scientific operation identifiers.")
-                transfer = tail[0].model_copy(update={
-                    "capability_id": MATERIALIZATION_CAPABILITY,
-                    "dependencies": (observations[-1].operation_id,),
-                    "configuration": handoff.model_dump(mode="json"),
-                })
-                artifact_operations = (*observations, transfer, *tail[1:])
+                if not collection_round:
+                    config = handoff.model_dump(mode="json")
+                    if finalize_collection_id is not None:
+                        config = {"collection_id": finalize_collection_id, "handoff": config}
+                    transfer = tail[0].model_copy(update={
+                        "capability_id": MATERIALIZATION_CAPABILITY,
+                        "dependencies": (observations[-1].operation_id,) if finalize_collection_id is None else (),
+                        "configuration": config,
+                    })
+                    prefix = observations if finalize_collection_id is None else ()
+                    artifact_operations = (*prefix, transfer, *tail[1:])
             except ValueError as exc:
                 step_errors.append(str(exc))
         elif ARTIFACT_EXTENSION in package.extensions:
@@ -359,10 +378,11 @@ class ProjectExecutionCompiler:
             )
         ) or ("Complete the compiled scientific task.",)
         digest = package_digest_override or package_digest(package)
+        identity = f"{digest}:{task.task_id}:{json.dumps(bound, sort_keys=True)}"
+        if finalize_collection_id is not None:
+            identity += f":collection-artifacts:{finalize_collection_id}"
         workflow = WorkflowDefinition(
-            workflow_id=_portable_identifier(
-                "workflow", f"{digest}:{task.task_id}:{json.dumps(bound, sort_keys=True)}"
-            ),
+            workflow_id=_portable_identifier("workflow", identity),
             project_id=package.project_id,
             package_version=package.package_version,
             package_digest=digest,

@@ -74,14 +74,20 @@ class DiscoveryObjective(DiscoveryModel):
     expand_entity_discovery: bool = False
 
 
-_QUERY_PLACEHOLDER = re.compile(r"\{(terminology|geography|temporal|attributes)\}")
+_QUERY_FIELDS = ("terminology", "geography", "temporal", "attributes")
+_QUERY_PLACEHOLDER = re.compile(r"\{(" + "|".join(_QUERY_FIELDS) + r")\}")
+_QUERY_FIELDS_DESCRIPTION = ", ".join(f"{{{field}}}" for field in _QUERY_FIELDS)
 
 
 class SearchProbePolicy(DiscoveryModel):
     """Ordered project-authored search variants for each discovery objective."""
 
-    query_templates: tuple[Annotated[str, Field(min_length=1, max_length=500)], ...] = (
-        Field(min_length=1, max_length=10)
+    query_templates: tuple[Annotated[str, Field(min_length=1, max_length=500)], ...] = Field(
+        min_length=1, max_length=10,
+        description=(
+            f"Literal query text with optional placeholders {_QUERY_FIELDS_DESCRIPTION}. "
+            "The discovery objective supplies those values. Do not place custom task field names inside braces."
+        ),
     )
 
     @field_validator("query_templates")

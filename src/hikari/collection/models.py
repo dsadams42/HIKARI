@@ -78,6 +78,8 @@ TERMINAL_COLLECTION_STATES = {
     CollectionRunState.CANCELLED,
 }
 
+FINALIZABLE_COLLECTION_STATES = TERMINAL_COLLECTION_STATES - {CollectionRunState.FAILED, CollectionRunState.CANCELLED}
+
 
 class CollectionBudget(CollectionModel):
     max_rounds: int = Field(ge=1)
@@ -144,6 +146,8 @@ class CollectionRun(CollectionModel):
     table_as_search: bool = False
     row_quota: int | None = Field(default=None, ge=1, strict=True)
     table_search_evidence_route: str | None = None
+    collection_evidence_route: str | None = None
+    collection_review_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     stalled_table_gap_ids: tuple[str, ...] = ()
     planning_decisions: tuple[OperationalDecision, ...] = ()
     state: CollectionRunState = CollectionRunState.PENDING
@@ -159,6 +163,8 @@ class CollectionRun(CollectionModel):
     acquisition_bytes: int = Field(default=0, ge=0)
     stop_reason: str | None = None
     error: str | None = None
+    artifact_run_id: str | None = Field(default=None, pattern=IDENTIFIER_PATTERN)
+    artifact_finalization_error: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -177,6 +183,7 @@ __all__ = [
     "CollectionRun",
     "CollectionRunState",
     "CollectionStrategy",
+    "FINALIZABLE_COLLECTION_STATES",
     "OperationalAction",
     "OperationalDecision",
     "ReviewedPilotPlan",

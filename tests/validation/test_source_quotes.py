@@ -52,3 +52,31 @@ def test_exact_quote_must_appear_in_a_cited_fragment() -> None:
     )
     assert verified.technical.valid
     assert verified.scientific.supported
+
+
+def test_literal_grouped_count_requires_an_explicit_english_source():
+    from hikari.evidence.models import ArtifactType, SourceArtifact
+
+    source = SourceArtifact(
+        artifact_id="artifact", source_uri="https://public.example/report", artifact_type=ArtifactType.DOCUMENT,
+        content_hash="a" * 64, local_path="report.txt", language="en",
+    )
+    quote = "The passage reports 18,055 people."
+    observation = Observation(
+        observation_id="count", entity_id="group", attribute_id="population", value=18055,
+        evidence_fragment_ids=("cited",), extensions={"supporting_quote": quote},
+    )
+    policy = ScientificValidationPolicy(
+        policy_id="reported-count", version="1.0.0", semantic_validation_required=False,
+        quote_requirements=(QuoteRequirement(attribute_id="population", require_literal_value=True),),
+    )
+    fragments = (fragment("cited", quote),)
+    validator = ScientificValidationService()
+    assert validator.validate(observation, policy, fragments, source_artifacts={"artifact": source}).technical.valid
+    assert not validator.validate(observation, policy, fragments).technical.valid
+    assert not validator.validate(
+        observation, policy, fragments, source_artifacts={"artifact": source.model_copy(update={"language": "de"})},
+    ).technical.valid
+    assert not validator.validate(
+        observation.model_copy(update={"value": 18}), policy, fragments, source_artifacts={"artifact": source},
+    ).technical.valid

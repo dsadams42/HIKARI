@@ -25,7 +25,7 @@ from hikari.application.services import (
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.codex_cli import CodexCliBackend, CodexCliConfig
 from hikari.backends.mock import MockReasoningBackend
-from hikari.collection.models import CollectionBudget, CollectionStrategy
+from hikari.collection.models import TERMINAL_COLLECTION_STATES, CollectionBudget, CollectionStrategy
 from hikari.collection.service import CollectionCoordinator
 from hikari.collection.store import CollectionStore
 from hikari.compiler.models import ExecutionApproval, ScientificTask
@@ -1089,40 +1089,39 @@ def main(
             )
             payload = event.model_dump(mode="json")
         elif arguments.command in {"run-collection", "resume-collection"}:
-            backend = reasoning_backend or _codex_backend(arguments)
             workspace = arguments.workspace.resolve()
+            stopped = (arguments.command == "resume-collection" and CollectionStore(
+                Database(workspace / "hikari.sqlite3"),
+            ).get(arguments.collection_id).state in TERMINAL_COLLECTION_STATES)
+            backend = reasoning_backend or (_offline_backend() if stopped else _codex_backend(arguments))
             collection_package = (
                 load_project_package(arguments.package)
                 if arguments.command == "run-collection"
                 else None
             )
+            needs_multilingual = arguments.enable_multilingual or (
+                collection_package is not None and collection_package.language_policy is not None
+            )
             multilingual = (
-                _runtime_multilingual(
-                    arguments, provider_override=translation_provider
-                )
-                if arguments.enable_multilingual
-                or (
-                    collection_package is not None
-                    and collection_package.language_policy is not None
-                )
+                _runtime_multilingual(arguments, provider_override=translation_provider)
+                if not stopped and needs_multilingual
                 else None
             )
             application = ResearchApplication(
                 workspace,
                 extraction_backend=backend,
-                geocoding_provider=_workflow_geocoder(arguments, geocoding_provider),
+                geocoding_provider=None if stopped else _workflow_geocoder(arguments, geocoding_provider),
                 lifecycle_registry=PackageLifecycleRegistry(
                     Database(workspace / "lifecycle.sqlite3")
                 ),
                 language_detector=multilingual[0] if multilingual else None,
                 translation_provider=multilingual[1] if multilingual else None,
             )
-            provider = _collection_provider(arguments, workspace)
             coordinator = CollectionCoordinator(application, planning_backend=backend)
             if arguments.command == "resume-collection":
                 collection_result = coordinator.resume(
                     arguments.collection_id,
-                    provider=provider,
+                    provider=None if stopped else _collection_provider(arguments, workspace),
                     max_rounds_per_call=arguments.max_rounds_per_call,
                 )
             else:
@@ -1136,7 +1135,7 @@ def main(
                 collection_result = coordinator.start(
                     package,
                     _task(arguments.task),
-                    provider=provider,
+                    provider=_collection_provider(arguments, workspace),
                     objective=DiscoveryObjective(
                         scientific_need=_task(arguments.task).objective,
                         terminology=tuple(arguments.terminology),

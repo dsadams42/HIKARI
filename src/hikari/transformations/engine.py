@@ -11,6 +11,7 @@ from typing import Any
 from pint import DimensionalityError, UndefinedUnitError, UnitRegistry
 
 from hikari.compiler.conditions import ConditionEvaluationError, evaluate_condition, value_at_path
+from hikari.core.units import scientific_unit_registry
 from hikari.evidence.applicability import is_scope_value, scope_values_match
 from hikari.evidence.models import Derivation, Observation
 from hikari.transformations.models import (
@@ -30,7 +31,7 @@ class IncompatibleObservationUnits(RuleExecutionError):
 
 class ScientificRuleEngine:
     def __init__(self, unit_registry: UnitRegistry | None = None) -> None:
-        self.units = unit_registry or UnitRegistry(autoconvert_offset_to_baseunit=True)
+        self.units = unit_registry or scientific_unit_registry(autoconvert_offset_to_baseunit=True)
 
     def execute(
         self,

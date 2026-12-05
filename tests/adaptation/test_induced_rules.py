@@ -215,3 +215,29 @@ def test_computed_field_cannot_enter_as_evidence_when_rule_applies(tmp_path, con
         assert len(derivation.input_observation_ids) == 2
     else:
         assert derivation is None
+
+
+def test_reported_count_units_bind_without_equating_persons_and_components():
+    from hikari.adaptation.induced_rules import InductionSources, ValidationConstraintProposal, materialize_induced_methods
+    from hikari.evidence.models import Observation
+    from hikari.validation.deterministic import DeterministicObservationValidator
+    from hikari.validation.models import ConstraintStatus, ScientificValidationPolicy
+
+    induced = materialize_induced_methods(
+        (), (ValidationConstraintProposal(
+            rule_id="count-domain", description="Count people at the reported scope.",
+            attribute="population", expected_type="integer", target_unit="person", minimum=0,
+            supporting_demonstration_ids=("example-one",),
+        ),), properties={"population": {"type": "integer"}}, variables=(), package_version="0.1.0",
+        sources=InductionSources(demonstration_ids=frozenset({"example-one"})),
+    )
+    assert not induced.gaps
+    constraint, = induced.constraints
+    policy = ScientificValidationPolicy(policy_id="count", version="1.0.0", constraints=(
+        constraint.model_copy(update={"status": ConstraintStatus.AUTHORITATIVE}),
+    ))
+    observation = Observation(observation_id="count", entity_id="group", attribute_id="population", value=12, unit="people")
+    validator = DeterministicObservationValidator()
+    assert validator.validate(observation, policy, ()).valid
+    for unit in ("room", "site", "dimensionless"):
+        assert not validator.validate(observation.model_copy(update={"unit": unit}), policy, ()).valid

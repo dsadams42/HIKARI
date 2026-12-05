@@ -297,7 +297,7 @@ def propose_composed_workflow(
     training_view: PreparedLearningView | None = None,
 ) -> ComposedFormulationResult:
     """Propose named views and a deterministic artifact tail for an existing observation draft."""
-    if request.inputs or ARTIFACT_EXTENSION in package.extensions or package.collection_policy is not None:
+    if request.inputs or ARTIFACT_EXTENSION in package.extensions:
         return ComposedFormulationResult(unresolved=(
             "Use an observation-stage package and leave typed inputs empty so the learner can propose dataset views.",
         ))
@@ -476,6 +476,12 @@ def _propose(
             "attributes": observation_package.output_schema.get("properties", {}),
             "materialized_columns": MATERIALIZED_COLUMNS,
             "view_artifact_type": "scientific_dataset",
+            "empty_products": (
+                "Named observation views can have zero rows and still expose their declared columns. "
+                "geographic_dataset_construction can construct an empty CRS84 FeatureCollection from an empty view. "
+                "geoparquet_export can publish that collection as a typed zero-row GeoParquet dataset. "
+                "A zero-row product indicates that no publishable geometry was supplied."
+            ),
             "approval": "Only supported observations are staged. Each artifact remains a draft pending explicit review.",
         }
     if len(json.dumps(context, ensure_ascii=False).encode("utf-8")) > _MAX_CONTEXT_BYTES:
@@ -495,7 +501,9 @@ def _propose(
             "Human approval and provider authorization are separate launch checks. Omit launch authorization questions from the draft."
             + (" First propose observation_views from the declared attributes. Each view is a named scientific_dataset "
                "available at source input with that view's name as the port. Choose separate views for distinct measurement "
-               "grains. Each optional projection maps a column name to a source-stated scalar path under scientific_context, "
+               "grains. A view contains individual attribute observations. If an output row needs several attributes, "
+               "consider scientific_record_assembly with explicitly evidenced shared keys and scope. "
+               "Each optional projection maps a column name to a source-stated scalar path under scientific_context, "
                "temporal_context or geographic_context. A foreign key is structural, not scientific identity. Preserve "
                "nullable links and group-level measurements. Keep observations and downstream product validation distinct. "
                "Related training products, when supplied, describe example schemas and declared relationships. "

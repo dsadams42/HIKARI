@@ -7,13 +7,18 @@ from collections import Counter
 from functools import cache
 from typing import TYPE_CHECKING, Any
 
+from hikari.collection.models import FINALIZABLE_COLLECTION_STATES, CollectionRun, CollectionRunState
+from hikari.collection.store import CollectionStore
+from hikari.collection.working_state import WorkingObservationSet
 from hikari.compiler.artifact_composition import (
     MATERIALIZATION_CAPABILITY,
     MATERIALIZED_COLUMNS,
     ObservationHandoff,
 )
+from hikari.compiler.models import WorkflowDefinition
 from hikari.evidence.models import Observation
 from hikari.persistence.models import RecordOrigin
+from hikari.projects.models import ProjectPackage
 from hikari.review.models import ReviewStatus
 from hikari.validation.models import ValidationDisposition
 from hikari.workflow.models import OperationContext, OperationResult
@@ -81,12 +86,89 @@ def _row(app: ResearchApplication, observation: Observation, status: str, fields
     }
 
 
+def _collection_working_set(
+    app: ResearchApplication, scope: ArtifactScope, workflow: WorkflowDefinition, collection_id: str,
+) -> tuple[CollectionRun, dict[str, str], WorkingObservationSet, set[str]]:
+    run = CollectionStore(app.database).get(collection_id)
+    if (scope.run_id != f"{collection_id}-artifacts" or workflow.task != run.task
+            or (scope.project_id, scope.package_digest) != (run.project_id, run.package_digest)
+            or run.state not in FINALIZABLE_COLLECTION_STATES or not run.rounds):
+        raise ValueError("The artifact handoff does not match a stopped collection in this scope.")
+    last_round = run.rounds[-1]
+    recorded = last_round.working_state
+    if recorded is None:
+        raise ValueError("The collection has no recorded scientific working state.")
+    round_tasks = {item.workflow_run_id: item.task_id for item in run.rounds if item.workflow_run_id is not None}
+    for round_run_id, task_id in round_tasks.items():
+        round_workflow = app.workflow_store.get_run(round_run_id).workflow
+        if ((round_workflow.project_id, round_workflow.package_digest) != (scope.project_id, scope.package_digest)
+                or round_workflow.task != run.task.model_copy(update={"task_id": task_id})):
+            raise ValueError("A recorded collection round is outside the current workflow scope.")
+    working = WorkingObservationSet(
+        app.repository, app.review, prior_run_ids=tuple(round_tasks), package_digest=scope.package_digest,
+    )
+    eligible_ids = set(recorded.eligible_observation_ids) & working.eligible.keys()
+    for identifier in eligible_ids:
+        record = app.repository.get_observation_context(identifier)
+        if (record.collection_id != collection_id or record.project_id != scope.project_id
+                or round_tasks.get(record.workflow_run_id) != record.task_id):
+            raise ValueError("A collection observation is outside the artifact handoff scope.")
+    return run, round_tasks, working, eligible_ids
+
+
+def _collection_state(
+    app: ResearchApplication, scope: ArtifactScope, context: OperationContext, collection_id: str,
+) -> tuple[dict[str, Any], dict[str, str], dict[str, Any]]:
+    run, round_tasks, _, retained_ids = _collection_working_set(app, scope, context.workflow, collection_id)
+    last_round = run.rounds[-1]
+    recorded = last_round.working_state
+    assert recorded is not None
+    dispositions = dict.fromkeys(recorded.observation_ids, "ineligible_collection_observation")
+    dispositions.update(dict.fromkeys(recorded.revalidation_required_ids, "collection_revalidation_required"))
+    dispositions.update(dict.fromkeys(retained_ids, ValidationDisposition.SUPPORTED_DRAFT.value))
+    state = {"observation_ids": recorded.observation_ids, "validation_dispositions": dispositions}
+    receipt = {
+        "collection_id": collection_id, "state": run.state.value, "stop_reason": run.stop_reason,
+        "collection_review_digest": run.collection_review_digest,
+        "complete": (run.state is CollectionRunState.COMPLETED and last_round.coverage_report.satisfied
+                     and len(retained_ids) == len(recorded.eligible_observation_ids)),
+        "round_workflow_run_ids": list(round_tasks),
+        "coverage_gaps": [gap.model_dump(mode="json") for gap in last_round.coverage_report.gaps],
+        "row_quota_progress": progress.model_dump(mode="json") if (progress := run.row_quota_progress) else None,
+    }
+    return state, round_tasks, receipt
+
+
+def current_collection_coverage(
+    app: ResearchApplication, scope: ArtifactScope, workflow: WorkflowDefinition, collection_id: str,
+    *, authorize: bool = False,
+) -> dict[str, Any]:
+    from hikari.collection.service import CollectionCoordinator
+
+    run, round_tasks, working, eligible_ids = _collection_working_set(app, scope, workflow, collection_id)
+    package = ProjectPackage.model_validate(run.package_content)
+    if authorize:
+        app.authorize_saved_collection(package, run)
+    coverage, quota = CollectionCoordinator(app).coverage_for_release(run, package, tuple(round_tasks), working, eligible_ids)
+    return {"complete": coverage.satisfied and (quota is None or quota.shortfall == 0),
+            "coverage_gaps": [gap.model_dump(mode="json") for gap in coverage.gaps],
+            "row_quota_progress": quota.model_dump(mode="json") if quota is not None else None}
+
+
 def materialize(
     app: ResearchApplication, store: ScientificArtifactStore, scope: ArtifactScope,
     context: OperationContext, inputs: dict[str, object],
 ) -> OperationResult:
-    handoff = ObservationHandoff.model_validate(context.operation.configuration)
-    state = app._input_state(inputs)
+    config = context.operation.configuration
+    collection_id = config.get("collection_id")
+    receipt = None
+    if collection_id is None:
+        handoff = ObservationHandoff.model_validate(config)
+        state = app._input_state(inputs)
+        scoped_tasks = {scope.run_id: scope.task_id}
+    else:
+        handoff = ObservationHandoff.model_validate(config["handoff"])
+        state, scoped_tasks, receipt = _collection_state(app, scope, context, collection_id)
     identifiers = tuple(dict.fromkeys(state["observation_ids"]))
     if len(identifiers) > _MAX_OBSERVATIONS:
         raise ValueError("The observation handoff exceeds its bounded row allowance.")
@@ -98,9 +180,9 @@ def materialize(
     @cache
     def scoped_observation(identifier: str) -> tuple[Observation, RecordOrigin]:
         record = app.repository.get_observation_context(identifier)
-        if (record.workflow_run_id, record.project_id, record.task_id, record.package_digest) != (
-            scope.run_id, scope.project_id, scope.task_id, scope.package_digest,
-        ):
+        if ((record.project_id, record.package_digest) != (scope.project_id, scope.package_digest)
+                or scoped_tasks.get(record.workflow_run_id) != record.task_id
+                or collection_id is not None and record.collection_id != collection_id):
             raise ValueError("An observation is outside the current materialization scope.")
         return app.repository.get_observation(identifier), record.origin
 
@@ -164,6 +246,8 @@ def materialize(
             })
     artifacts, counts = {}, {}
     retained: set[str] = set()
+    if receipt is not None and (not admitted or omissions.get("unsupported_derivation_input")):
+        receipt["complete"] = False
     for name, view in handoff.datasets.items():
         rows = [_row(app, observation, status, view.fields) for observation, status in admitted
                 if observation.attribute_id in view.attributes]
@@ -173,13 +257,22 @@ def materialize(
         ref = store.put(
             content, artifact_type="scientific_dataset", media_type=media_type, capability_id=MATERIALIZATION_CAPABILITY,
             capability_version="1.0.0", producing_operation=context.operation.operation_id,
-            configuration={"dataset": name, **view.model_dump(mode="json")}, **scope.model_dump(),
+            configuration={"dataset": name, **view.model_dump(mode="json"),
+                           **({"collection": receipt} if receipt is not None else {})}, **scope.model_dump(),
         )
         artifacts[name] = ref.artifact_id
         counts[name] = len(rows)
+    collection_output = {} if receipt is None else {
+        "collection": receipt,
+        "source_observation_run_ids": {
+            identifier: app.repository.get_observation_context(identifier).workflow_run_id
+            for identifier in sorted(review_dependencies)
+        },
+    }
     return OperationResult.completed({
         "artifacts": artifacts, "observation_ids": sorted(retained), "row_counts": counts,
         "required_review_observation_ids": sorted(review_dependencies),
         "superseded_lineage_observation_ids": sorted(superseded_dependencies - review_dependencies),
         "omitted_by_disposition": dict(omissions), "excluded_observations": excluded,
+        **collection_output,
     })
