@@ -220,6 +220,8 @@ _DATASET_CAPABILITIES = {
     "structured_table_extraction": ("Preserve workbook cells and bounded PDF candidate tables for scientific review", "extract spreadsheet cells or ruled PDF candidates"),
     "vector_spatial_analysis": ("Measure compatible polygon intersection or find point membership", "intersection or point-in-polygon"),
     "raster_spatial_analysis": ("Inspect a bounded ASCII raster and sample declared coordinates in its grid CRS", "grid inspection and cell sampling"),
+    "parquet_export": ("Preserve an authorized scientific table as bounded Parquet", "publish a scalar table without joins"),
+    "geoparquet_export": ("Preserve an authorized CRS84 geographic dataset as GeoParquet", "publish vector features as WKB"),
     "sampling_design": ("Draw a reproducible bounded sample from an explicit frame", "random, stratified, systematic, or targeted selection"),
     "uncertainty_propagation": ("Propagate explicit intervals through approved simple arithmetic", "interval arithmetic"),
 }

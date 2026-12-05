@@ -1669,6 +1669,57 @@
       "version": "1.0.0"
     },
     {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "description": "Serialize without modifying scientific values or deriving relationships.",
+          "properties": {},
+          "title": "ParquetExportPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "dataset": [
+            "geographic_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "dataset": "geoparquet_dataset"
+        }
+      },
+      "capability_family": "scientific_artifact_adapters",
+      "capability_id": "geoparquet_export",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "I",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Preserve an authorized CRS84 geographic dataset as GeoParquet",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "publish vector features as WKB"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Published and reopened a CRS84 layer with WKB geometries, feature IDs and lineage.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_related_parquet_deliverables_preserve_separate_scope_and_review"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
       "capability_family": "observation_collection",
       "capability_id": "information_acquisition",
       "dependencies": [],
@@ -2047,6 +2098,57 @@
         "Retain observable execution metadata."
       ],
       "verification_status": "not_recorded",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "description": "Serialize without modifying scientific values or deriving relationships.",
+          "properties": {},
+          "title": "ParquetExportPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "dataset": [
+            "scientific_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "dataset": "parquet_table"
+        }
+      },
+      "capability_family": "scientific_artifact_adapters",
+      "capability_id": "parquet_export",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "I",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order."
+      ],
+      "purpose": "Preserve an authorized scientific table as bounded Parquet",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "publish a scalar table without joins"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Published and reopened a separate typed table, preserving unresolved scope and review.",
+          "reference": "tests/integration/test_artifact_workflows.py::test_related_parquet_deliverables_preserve_separate_scope_and_review"
+        }
+      ],
+      "verification_status": "deterministic_integration",
       "version": "1.0.0"
     },
     {

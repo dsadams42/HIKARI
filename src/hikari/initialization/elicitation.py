@@ -1331,7 +1331,8 @@ class Elicitation:
             constraints=(
                 "Use only selectable_step_ids and system_step_ids for executable steps. Follow the supplied artifact "
                 "contracts. Report each required scientific operation that lacks a supported step in "
-                "unavailable_requirements with its descriptive capability ID and the scientific need.",
+                "unavailable_requirements with its descriptive capability ID and the scientific need. For a capability "
+                "listed under artifact_workflow_only, report its registered ID there and describe the artifact handoff.",
                 "For a plan revision, address the scientist's direction and the previous findings within the "
                 "confirmed scientific decisions and output scope. Preserve any remaining unsupported requirement.",
                 "Task binding is built in. Task parameters are supplied at launch. Include task_binding only "

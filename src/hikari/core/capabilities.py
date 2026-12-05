@@ -8,7 +8,7 @@ ARTIFACT_CAPABILITIES = frozenset({
     "dataset_comparison", "fitness_for_use_assessment", "scientific_aggregation",
     "source_relationship_assessment", "claim_reconciliation",
     "document_structure_assessment", "structured_table_extraction", "vector_spatial_analysis",
-    "raster_spatial_analysis", "sampling_design", "uncertainty_propagation",
+    "raster_spatial_analysis", "sampling_design", "uncertainty_propagation", "parquet_export", "geoparquet_export",
 })
 
 KNOWN_CAPABILITIES = ARTIFACT_CAPABILITIES | frozenset(

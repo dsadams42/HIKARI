@@ -360,3 +360,76 @@ def test_document_vector_sampling_and_uncertainty_deliver_scientific_artifacts(t
     result = json.loads(service.export("repeat", "uncertainty"))["bound"]
     assert result["lower"] == {"numerator": 7, "denominator": 10}
     assert result["upper"] == {"numerator": 7, "denominator": 4}
+
+
+def test_related_parquet_deliverables_preserve_separate_scope_and_review(tmp_path):
+    from pyarrow import BufferReader, parquet
+    from shapely import from_wkb
+
+    pkg = package([
+        step("write_layer", "geoparquet_export", {"dataset": binding("input", "sites")}),
+        step("write_measurements", "parquet_export", {"dataset": binding("input", "measurements")}),
+    ], {"sites": "geographic_dataset", "measurements": "scientific_dataset"}, {
+        "site_layer": binding("write_layer", "dataset"), "measurement_table": binding("write_measurements", "dataset"),
+    })
+    sites = json_resource({
+        "type": "FeatureCollection", "features": [
+            {"id": "station-a", "type": "Feature", "properties": {"group_id": "network-1"},
+             "geometry": {"type": "Point", "coordinates": [10, 20]}},
+            {"id": "station-b", "type": "Feature", "properties": {"group_id": "network-1"},
+             "geometry": {"type": "Polygon", "coordinates": [[[10, 20], [11, 20], [11, 21], [10, 20]]]}},
+        ],
+    }, "application/geo+json")
+    measurements = json_resource([
+        {"measurement_id": "m-1", "group_id": "network-1", "sample_count": 35},
+        {"measurement_id": "m-2", "group_id": None, "sample_count": 12},
+    ])
+    service = app(tmp_path).artifact_workflows
+    run = service.start(pkg, TASK, {"sites": sites, "measurements": measurements}, run_id="publish",
+                        approval=PILOT, budget=ExecutionBudget(max_tool_calls=0, max_reasoning_calls=1))
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert run.tool_calls == run.reasoning_calls == 0
+    info = service.inspect("publish")
+    assert len(info["deliverables"]["site_layer"]["input_ids"]) == 1
+    assert info["deliverables"]["site_layer"]["input_ids"] != info["deliverables"]["measurement_table"]["input_ids"]
+    with pytest.raises(ValueError, match="accepted"):
+        service.export("publish", "site_layer")
+    service.review("publish", decision=REVIEW)
+    layer = parquet.read_table(BufferReader(service.export("publish", "site_layer")))
+    table = parquet.read_table(BufferReader(service.export("publish", "measurement_table")))
+    geo = json.loads(layer.schema.metadata[b"geo"])
+    assert geo["version"] == "1.1.0"
+    primary = geo["primary_column"]
+    assert geo["columns"][primary]["geometry_types"] == ["Point", "Polygon"]
+    assert layer["feature_id"].to_pylist() == ["station-a", "station-b"]
+    assert from_wkb(layer[primary][0].as_py()).wkt == "POINT (10 20)"
+    assert "sample_count" not in layer.column_names
+    assert table.to_pylist() == [
+        {"measurement_id": "m-1", "group_id": "network-1", "sample_count": 35},
+        {"measurement_id": "m-2", "group_id": None, "sample_count": 12},
+    ]
+
+
+@pytest.mark.parametrize(("addition", "why"), [
+    ({"crs": None}, "requires an OGC:CRS84"),
+    ({"crs": {"type": "name", "properties": {"name": "EPSG:3857"}}}, "requires an OGC:CRS84"),
+    ({"feature_override": {"properties": {"geometry": "retained-source-field"}}}, "collides"),
+    ({"feature_override": {"geometry": {"type": "Point", "coordinates": [181, 20]}}}, "longitude and latitude"),
+    ({"feature_override": {"geometry": {"type": "Point", "coordinates": [10, 20, 1]}}}, "two-dimensional"),
+])
+def test_geoparquet_publication_fails_closed_for_unrepresentable_geometry(tmp_path, addition, why):
+    from hikari.datasets.parquet import PARQUET_OPERATORS, ParquetExportPolicy
+
+    layer = {
+        "type": "FeatureCollection", "features": [{
+            "type": "Feature", "geometry": {"type": "Point", "coordinates": [10, 20]}, "properties": {"label": "A"},
+        }],
+        **{key: value for key, value in addition.items() if key != "feature_override"},
+    }
+    layer["features"][0].update(addition.get("feature_override", {}))
+    source = tmp_path / "layer.geojson"
+    source.write_text(json.dumps(layer), encoding="utf-8")
+    with pytest.raises(ValueError, match=why):
+        PARQUET_OPERATORS["geoparquet_export"].execute(
+            ParquetExportPolicy(), {"dataset": source}, workspace=tmp_path, provider=None,
+        )

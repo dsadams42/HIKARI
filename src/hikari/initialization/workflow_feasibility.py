@@ -325,6 +325,13 @@ def _has_operator_contract(definition: CapabilityDefinition) -> bool:
     )
 
 
+def _artifact_workflow_outputs(definition: CapabilityDefinition | None) -> dict[str, str]:
+    if (definition is None or definition.status is not CapabilityStatus.IMPLEMENTED
+            or "artifact_workflow" not in definition.execution_modes or definition.capability_id in _CONTRACTS):
+        return {}
+    return dict(definition.artifact_outputs)
+
+
 def planning_context(*, for_reasoning: bool = False, evidence_mode: EvidenceRoute | None = None) -> dict[str, Any]:
     registry = default_capability_registry()
     context = {
@@ -346,6 +353,10 @@ def planning_context(*, for_reasoning: bool = False, evidence_mode: EvidenceRout
               and item.status in {CapabilityStatus.IMPLEMENTED, CapabilityStatus.OPERATOR_ONLY}),
         )
         context["system_step_ids"] = ("task_binding", "human_review")
+        context["artifact_workflow_only"] = {
+            item.capability_id: outputs for item in registry.definitions()
+            if (outputs := _artifact_workflow_outputs(item))
+        }
     return context
 
 
@@ -455,9 +466,19 @@ def verify_workflow_plan(
             finding("scientific_decision" if issue.severity == "blocking" else "missing_input",
                     f"Resolve before the pilot: {issue.question}")
 
+    def artifact_route_message(capability: str) -> str | None:
+        outputs = _artifact_workflow_outputs(registry.get(capability))
+        if not outputs:
+            return None
+        return (f"{capability} produces {', '.join(dict.fromkeys(outputs.values()))} through a typed artifact workflow. "
+                "Use a separately reviewed artifact workflow with the required input artifacts.")
+
     for unavailable in proposal.unavailable_requirements:
-        finding("missing_capability", f"Provide an available implementation of {unavailable.capability_id}. "
-                f"{unavailable.requirement}")
+        capability = unavailable.capability_id
+        if message := artifact_route_message(capability):
+            finding("compiler_gap", f"{message} {unavailable.requirement}")
+        else:
+            finding("missing_capability", f"Provide an available implementation of {capability}. {unavailable.requirement}")
 
     for step in proposal.steps:
         if step.step_id in seen:
@@ -487,7 +508,8 @@ def verify_workflow_plan(
             execution = "application" if capability in PRE_WORKFLOW_CAPABILITY_ORDER else "compiled"
         else:
             execution = "unavailable"
-            finding("compiler_gap", f"Connect and validate an execution adapter for {capability}.", step_id=step.step_id)
+            finding("compiler_gap", artifact_route_message(capability) or
+                    f"Connect and validate an execution adapter for {capability}.", step_id=step.step_id)
         inputs, outputs = (contract.inputs, contract.outputs) if contract else ((), ())
         manual = set(contract.operator_inputs) if contract else set()
         if capability == "task_binding":

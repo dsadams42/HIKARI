@@ -7,7 +7,7 @@ from hikari.cli import main
 from hikari.initialization.elicitation import Elicitation, IntakeInput
 from hikari.initialization.elicitation_models import IntakeLimits, IntakeResource, ScientistResponse, WorkflowFeedbackTurn
 from hikari.initialization.guided import build_guided_workflow
-from hikari.initialization.workflow_feasibility import verify_workflow_plan
+from hikari.initialization.workflow_feasibility import planning_context, verify_workflow_plan
 from hikari.initialization.workflow_plan_models import ProposedWorkflow
 
 
@@ -66,6 +66,26 @@ def test_verifier_rejects_unavailable_or_uncomposable_plans(tmp_path, steps, iss
     checked = verify_workflow_plan(collected(engine), ProposedWorkflow.model_validate(plan(*steps)))
     assert checked.verdict == "blocked"
     assert any(item.kind == issue_kind for item in checked.findings)
+
+
+@pytest.mark.parametrize("as_step", [False, True])
+def test_distinguishes_artifact_only_outputs_from_unknown_capabilities(tmp_path, as_step):
+    engine = Elicitation(tmp_path, MockReasoningBackend(assessment()))
+    steps = (step("parse", "document_parsing"), step("read", "evidence_extraction", "parse"))
+    if as_step:
+        proposal = plan(*steps, step("publish", "geoparquet_export", "read"))
+    else:
+        proposal = plan(*steps)
+        proposal["unavailable_requirements"] = [{"capability_id": "geoparquet_export",
+                                                 "requirement": "Publish the geographic layer."}]
+    checked = verify_workflow_plan(collected(engine), ProposedWorkflow.model_validate(proposal))
+    assert checked.verdict == "blocked"
+    finding, = [item for item in checked.findings if "artifact workflow" in item.message]
+    assert finding.blocking and finding.kind == "compiler_gap"
+    assert "geoparquet_dataset" in finding.message
+    context = planning_context(for_reasoning=True)
+    assert "geoparquet_export" not in context["selectable_step_ids"]
+    assert context["artifact_workflow_only"]["geoparquet_export"] == {"dataset": "geoparquet_dataset"}
 
 
 def test_live_route_respects_scope_and_never_creates_authorization(tmp_path):
