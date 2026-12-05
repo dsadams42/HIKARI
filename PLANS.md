@@ -427,3 +427,13 @@ See the [Phase IX assessment](docs/phase_ix_scientific_assessment.md) and
   and record its separate AI-assisted review. [Experiment 001](benchmarks/phase_ix/experiment_001/README.md)
 - [ ] Obtain human adjudication for the two projection-affected records and
   consequential findings from Experiment 001.
+
+## Experiment 002 learned scientific specialization
+
+- [x] Verify historical custody, equal masked-product exposure, and the native checkpoint.
+- [x] Prepare independent learner requests, investigator-selected test cases, and evaluation criteria.
+- [x] Correct objective-only formula intake and reproduce the evaluator date projection defect.
+- [ ] Complete the open resource decision, outstanding rehearsal gates, and final freeze.
+- [ ] Measure comparative configurations and scientific outcomes and prepare the blinded output package.
+
+[Preparation and comparison limits](benchmarks/phase_ix/experiment_002/README.md)

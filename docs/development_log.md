@@ -1,5 +1,16 @@
 # HIKARI Development Log
 
+## 2026-12-05 — Experiment 002 preparation
+
+- Shared the typed formula catalog and binding schema across objective-only
+  formulation and demonstration adaptation. The catalog remains external
+  scientific authority, and model-selected bindings remain provisional.
+- Constrained research policy selectors to confirmed measurement fields so
+  generated identity and source fields stay outside the measurement schema.
+- Recovered the six historical OASIS episodes and prepared the approved masked
+  subset. Kept comparative scheduling, native availability, and independent
+  assessment explicit. [Experiment 002 preparation](../benchmarks/phase_ix/experiment_002/README.md)
+
 ## 2026-12-05 — Phase IX scientific yield and reliability
 
 - Started Phase IX from the inspected Phase VIII feature checkout and preserved

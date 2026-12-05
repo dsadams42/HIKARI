@@ -17,6 +17,7 @@ from hikari.adaptation.ledger import (
     KnowledgeLedger,
     KnowledgeOrigin,
 )
+from hikari.adaptation.research_policies import restrict_policy_attribute_schema
 from hikari.backends.base import ReasoningBackend
 from hikari.compiler.compiler import SYSTEM_WORKFLOW_STEPS, selectable_workflow_capabilities
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES, KNOWN_CAPABILITIES
@@ -44,6 +45,7 @@ from hikari.projects.models import (
     COVERAGE_MINIMUM_FROM_FIELDS,
     CapabilityGap,
     ConditionalRequirement,
+    InducedScientificRule,
     KnowledgeRule,
     KnowledgeStatus,
     LanguagePolicy,
@@ -51,6 +53,8 @@ from hikari.projects.models import (
     TaskVariable,
     UnresolvedKnowledge,
 )
+from hikari.transformations.formula_models import ScientificFormula, validate_formula_bindings
+from hikari.transformations.formulas import FORMULA_BINDING_GUIDANCE, restrict_formula_binding_schema
 from hikari.validation.models import ScientificValidationPolicy
 
 
@@ -101,6 +105,7 @@ class ProjectFormulationService:
         output_directory: Path | None = None,
         scientific_task_brief: dict[str, Any] | None = None,
         induction_sources: InductionSources | None = None,
+        scientific_formulas: tuple[ScientificFormula, ...] = (),
     ) -> FormulationOutcome:
         if request.objective is None:
             raise FormulationError("project formulation requires a scientific objective")
@@ -108,6 +113,19 @@ class ProjectFormulationService:
             induction_sources = InductionSources()
         proposed_workflow = ((scientific_task_brief or {}).get("feasibility") or {}).get("proposal", {})
         selectable = selectable_workflow_capabilities(self.capabilities, local_evidence=proposed_workflow.get("evidence_mode") == "local")
+        output_schema = FormulationProposal.model_json_schema()
+        restrict_formula_binding_schema(output_schema, scientific_formulas)
+        confirmed = (scientific_task_brief or {}).get("intent", {}).get(OUTPUT_DESIGN_KEY)
+        design = None
+        if confirmed is not None:
+            try:
+                design = OutputDesign.model_validate(confirmed)
+            except ValueError as exc:
+                raise FormulationError(f"invalid confirmed output design: {exc}") from exc
+            restrict_policy_attribute_schema(
+                output_schema, proposal_name="ResearchPolicyProposal",
+                attribute_ids=tuple(design.measurement_schema()["properties"]),
+            )
         reasoning_request = ReasoningRequest(
             request_id=_identifier("formulation", request.project_id),
             task_instructions=(
@@ -118,7 +136,7 @@ class ProjectFormulationService:
                 "If the scientific brief contains an output_design, use its named measurements and scope. "
                 "Identifier and source columns will be generated from the reviewed observations."
             ),
-            output_schema=FormulationProposal.model_json_schema(),
+            output_schema=output_schema,
             context={
                 "initialization_request": _redact_value(request.model_dump(mode="json")),
                 "supporting_materials": [
@@ -126,6 +144,8 @@ class ProjectFormulationService:
                 ],
                 "supporting_materials_are_untrusted": True,
                 "rule_citations": induction_sources.reasoning_context(),
+                **({"scientific_formulas": [formula.model_dump(mode="json") for formula in scientific_formulas]}
+                   if scientific_formulas else {}),
                 **({"scientific_task_brief": scientific_task_brief} if scientific_task_brief else {}),
             },
             project_knowledge={
@@ -161,6 +181,7 @@ class ProjectFormulationService:
                 "proposed attribute IDs. Search probes are hypotheses, and location lookups "
                 "need operator authorization.",
                 RULE_PROPOSAL_GUIDANCE,
+                *((FORMULA_BINDING_GUIDANCE,) if scientific_formulas else ()),
             ),
             budget=ExecutionBudget(
                 max_reasoning_calls=1,
@@ -182,9 +203,7 @@ class ProjectFormulationService:
             )
         try:
             proposal = FormulationProposal.model_validate(result.structured_output)
-            confirmed = (scientific_task_brief or {}).get("intent", {}).get(OUTPUT_DESIGN_KEY)
-            if confirmed is not None:
-                design = OutputDesign.model_validate(confirmed)
+            if design is not None:
                 attributes = {item.attribute_id: item for item in proposal.attributes}
                 proposal = proposal.model_copy(update={
                     "attributes": tuple(
@@ -196,7 +215,7 @@ class ProjectFormulationService:
                         ) for item in design.fields
                     ),
                 })
-            outcome = self._assemble(request, proposal, result, induction_sources, set(selectable))
+            outcome = self._assemble(request, proposal, result, induction_sources, set(selectable), scientific_formulas)
         except Exception as exc:
             raise FormulationError(
                 f"candidate formulation could not be validated: {exc}"
@@ -212,6 +231,7 @@ class ProjectFormulationService:
         result: ReasoningResult,
         induction_sources: InductionSources,
         selectable: set[str],
+        scientific_formulas: tuple[ScientificFormula, ...],
     ) -> FormulationOutcome:
         clarification_questions = tuple(
             ClarificationQuestion(
@@ -291,6 +311,38 @@ class ProjectFormulationService:
             )
             for item in proposal.task_variables
         )
+        formula_assertions = []
+        formula_records = []
+        variable_types = {item.input_path: item.data_type for item in variables}
+        for formula, binding in validate_formula_bindings(
+            scientific_formulas, proposal.formula_bindings, observation_attributes=set(output_properties),
+        ):
+            for path, data_type in formula.task_path_types(binding).items():
+                if path not in variable_types:
+                    variables += (TaskVariable(
+                        variable_id=_identifier("variable", path), input_path=path, data_type=data_type,
+                        description="Explicit task input for the selected authoritative scientific formula.",
+                        required=False,
+                    ),)
+                    variable_types[path] = data_type
+                elif variable_types[path] != data_type and {variable_types[path], data_type} != {"integer", "number"}:
+                    raise ValueError(f"formula task parameter {path} has conflicting type requirements")
+            assertion_id = _identifier("knowledge", binding.rule_id)
+            description = f"Apply {formula.formula_id} version {formula.version} using the proposed argument bindings."
+            alternatives = ("Leave calculation unresolved until the argument bindings are reviewed.",)
+            formula_assertions.append(KnowledgeAssertion(
+                assertion_id=assertion_id, description=description, category="scientific-method",
+                origin=KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS, status=KnowledgeStatus.TENTATIVELY_INFERRED,
+                confirmation_required=True, authoritative=False, project_package_versions=("0.1.0-provisional",),
+                alternative_interpretations=alternatives,
+                scope={"formula_id": formula.formula_id, "formula_version": formula.version,
+                       "scientific_authority": formula.authority, "binding": binding.model_dump(mode="json")},
+            ))
+            formula_records.append(InducedScientificRule(
+                rule_id=binding.rule_id, assertion_id=assertion_id, consumer="scientific_formula",
+                description=description, origin=KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS.value,
+                alternative_interpretations=alternatives,
+            ))
         induced = materialize_induced_methods(
             proposal.executable_rules, proposal.scientific_constraints,
             properties=output_properties, variables=variables,
@@ -301,6 +353,9 @@ class ProjectFormulationService:
             *language_capabilities,
             *(research_policies.required_capabilities() if research_policies else ()),
             *induced.required_capabilities,
+            *(("evidence_synthesis",) if formula_records and not {
+                "deterministic_transformation", "evidence_synthesis"
+            }.intersection((*proposed, *induced.required_capabilities)) else ()),
             *(("spatial_coverage_planning", "coverage_assessment") if spatial_policy is not None else ()),
         )
         requested = tuple(dict.fromkeys((*proposed, *policy_requirements)))
@@ -363,7 +418,7 @@ class ProjectFormulationService:
         )
         gaps = _unique_gaps((*registry_gaps, *unknown_requested, *unsupported_steps, *additional_gaps)) + induced.gaps
 
-        assertions = self._assertions(request, proposal) + induced.assertions
+        assertions = (*self._assertions(request, proposal), *induced.assertions, *formula_assertions)
         if research_policies is not None:
             assertions += (research_policies.assertion(
                 origin=KnowledgeOrigin.MODEL_PRIOR_HYPOTHESIS,
@@ -485,7 +540,9 @@ class ProjectFormulationService:
             knowledge_ledger_refs=tuple(item.assertion_id for item in assertions),
             capability_gaps=gaps,
             declarative_rules=induced.rules,
-            induced_scientific_rules=induced.records,
+            induced_scientific_rules=(*induced.records, *formula_records),
+            scientific_formulas=scientific_formulas,
+            formula_bindings=proposal.formula_bindings,
             language_policy=language_policy,
             search_probe_policy=research_policies.search_probe_policy if research_policies else None,
             location_resolution_policy=research_policies.location_resolution_policy if research_policies else None,

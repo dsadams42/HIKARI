@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -12,6 +13,19 @@ from hikari.coverage.models import CoverageObjective
 from hikari.discovery.service import SearchProbePolicy
 from hikari.projects.models import KnowledgeStatus, LocationResolutionPolicy
 from hikari.validation.models import QuoteRequirement
+
+
+def restrict_policy_attribute_schema(
+    schema: dict[str, Any], *, proposal_name: str, attribute_ids: Sequence[str],
+) -> None:
+    """Only measurements may be referenced by a proposed research policy."""
+    if not attribute_ids:
+        return
+    options = sorted(attribute_ids)
+    definitions = schema["$defs"]
+    properties = definitions[proposal_name]["properties"]
+    properties["entity_evidence_alternatives"]["items"]["items"]["enum"] = options
+    definitions["QuoteRequirement"]["properties"]["attribute_id"]["enum"] = options
 
 
 class ResearchPolicyProposal(BaseModel):

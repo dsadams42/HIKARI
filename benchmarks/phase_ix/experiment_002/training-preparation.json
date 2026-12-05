@@ -1,0 +1,171 @@
+{
+  "collection": [
+    {
+      "decision": "withheld",
+      "eligibility": "archive_only",
+      "episode_id": "demo_01_germany_stadiums",
+      "original_rows": 10,
+      "reason": "No approved masked pair. The archival curation removed 90 stadium claim associations for row/event mismatches. Remaining archived attendance links have no verified contemporaneous sources.",
+      "scientific_coverage": "event attendance, venue attribution, scope and measurement distinctions"
+    },
+    {
+      "decision": "use_exact_previously_approved_masked_pair",
+      "eligibility": "historical_draft",
+      "episode_id": "demo_02_germany_restaurants",
+      "masked_pair_sha256": {
+        "input.json": "656403fcd44c702fe43ac1a0cc36edd96080a9cd25163d5095454fd6e433d76e",
+        "output.csv": "1a3da478a80ec79d6064d9ee9273305b6d83ca87180b15d6a1d54ea39224af42"
+      },
+      "nominal_masked_rows": 6,
+      "original_rows": 8,
+      "scientific_coverage": "event-scoped direct observation, disjoint subgroup aggregation, collection across aliases"
+    },
+    {
+      "decision": "withheld",
+      "eligibility": "archive_only",
+      "episode_id": "demo_03_germany_light_manufacturing",
+      "original_rows": 8,
+      "reason": "No approved masked pair or authority for project-specific facility profiles. Existing records do not establish which figures measure site headcount, regional/HQ totals, FTE or realized shift presence.",
+      "scientific_coverage": "facility inventory variables, employment definitions, shift-period attribution"
+    },
+    {
+      "decision": "use_exact_previously_approved_masked_pair",
+      "eligibility": "historical_draft",
+      "episode_id": "demo_04_germany_hotel_motel",
+      "masked_pair_sha256": {
+        "input.json": "df87744c8f67fb58f3d65521962c8b437ade5b2456a4374348fbbdd2051e99bf",
+        "output.csv": "80c35126887e515c931242318ff6bcfe610ddfd8fd8cac1be3e8d2b0a21ec509"
+      },
+      "nominal_masked_rows": 8,
+      "original_rows": 10,
+      "scientific_coverage": "room inventory as a dimensioned formula argument; facility aliases and multiple-entity collection"
+    },
+    {
+      "decision": "withheld",
+      "eligibility": "archive_only",
+      "episode_id": "demo_05_germany_school_d_12",
+      "original_rows": 6,
+      "reason": "No approved masked pair or authority to release school facility details. Drafts mix actual and projected enrollment and require alignment of school year, campus, staffing subgroups and pathway eligibility.",
+      "scientific_coverage": "qualified component counts, temporal compatibility, projected versus realized inventory"
+    },
+    {
+      "decision": "withheld",
+      "eligibility": "archive_only",
+      "episode_id": "demo_06_germany_hospital_with_beds",
+      "original_rows": 8,
+      "reason": "No approved masked pair or authority to release hospital facility profiles. The drafts need site/affiliate, timeframe and population reconciliation across bed, patient and staffing evidence.",
+      "scientific_coverage": "multi-source component bundles and incomplete/misaligned evidence"
+    }
+  ],
+  "curation_aggregate": {
+    "excluded_claim_associations": 90,
+    "historical_source_entries": 45,
+    "later_quote_checks": {
+      "not_found_in_later_provisional_extract": 62,
+      "retrieval_failed_quote_unresolved": 11
+    },
+    "record_count": 50,
+    "retained_claim_associations": 73,
+    "scientist_decisions": 0
+  },
+  "definitions": {
+    "episode": "paired task and draft output product; product rows are nested observations",
+    "historical_draft": "exploratory schema and recorded values pending evidence and scientific review"
+  },
+  "exposure": {
+    "T1": {
+      "nominal_episodes": 0,
+      "nominal_rows": 0,
+      "nominal_sidecars": 0
+    },
+    "T2": {
+      "nominal_episodes": 2,
+      "nominal_rows": 14,
+      "nominal_sidecars": 0
+    },
+    "T3": {
+      "nominal_episodes": 2,
+      "nominal_rows": 14,
+      "nominal_sidecars": 6,
+      "offline_exposed_sidecar_characters": 5814,
+      "sidecars": [
+        {
+          "kind": "constraint",
+          "origin": "reconstructed",
+          "same_as_experiment_001": true,
+          "sha256": "e701e1fa103adcb3131f7409a63c5d4b845e8dab3035440c2de60220175f2bf5"
+        },
+        {
+          "kind": "contrast",
+          "origin": "observed",
+          "same_as_experiment_001": true,
+          "sha256": "72b7150dea8793ab7fb3a8b89ae52eb7748d8d37a9aa7f64daef295a55607c3a"
+        },
+        {
+          "kind": "procedure",
+          "origin": "synthetic",
+          "same_as_experiment_001": false,
+          "sha256": "15ffd04e78002d2ac7465571049af03cf492a767b351f10e175dd02e010472e3"
+        },
+        {
+          "kind": "constraint",
+          "origin": "reconstructed",
+          "same_as_experiment_001": true,
+          "sha256": "99d2880469604ad11c51f37a855eeb9f620b625549e1a46b21633d305a8b035d"
+        },
+        {
+          "kind": "contrast",
+          "origin": "observed",
+          "same_as_experiment_001": true,
+          "sha256": "85320cbd5031788d931fd08472ed8209cc30dd598d3220e7b6e7d9ad16742f61"
+        },
+        {
+          "kind": "procedure",
+          "origin": "synthetic",
+          "same_as_experiment_001": false,
+          "sha256": "ff4115bee1905694bdd630f22dfacec8255a9e3bd5c53b9f7ab5763a207ba9b8"
+        }
+      ]
+    },
+    "offline_exp002_draft_preflight": {
+      "authority_sha256": "f1d9523cc7390e7b0b2ec03263a1a325ca48178f1cb72f2644d56b935b144cce",
+      "formula_authority_sha256": "74b952bf1f9c196ec0df90c4ab2dfb755a5180a6b2cb9a5e2b8c6423f4a5d372",
+      "historical_projection_equality": true,
+      "notes": "Offline request capture using Experiment 002 draft common authority and the typed formula. No external model calls.",
+      "request_fingerprints": {
+        "T2": "a53cfda3b8761d1968ad73047ea87bbe2388f44789b66cc0f68d84225089063c",
+        "T3": "b3f4d87a4c57c3b148802de6dbcc4168e6fc017d85fb7410e0696b8d3cc144cb"
+      }
+    },
+    "offline_preflight": {
+      "historical_projection_equality": true,
+      "notes": "Projection-only backend capture with Experiment 001 common authority. Actual Experiment 002 request fingerprints belong to the per-replicate receipts.",
+      "request_fingerprints": {
+        "T2": "bf2ce3e43e006d88bd1b48640ecdff73e309f922e02544725bcdba1a222ef8d3",
+        "T3": "72949ccd0ef33f033ec0b9ae3e3ec36cf418c10114bd5120a09b0a7247e6a564"
+      }
+    }
+  },
+  "native_oasis_checkpoint": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "partition_audit_against_fixed_roster_draft": {
+    "distinct_draft_evaluation_document_urls": 22,
+    "draft_cases_at_audit": 12,
+    "exact_private_historical_source_overlaps": 0,
+    "exact_public_supervision_source_overlaps": 0,
+    "historical_citations_compared_locally": 45,
+    "public_training_documents": 3,
+    "scope": "Normalized web host, path and query. Compare entity keys and source documents again against the frozen roster.",
+    "shared_publisher_families_with_public_supervision": []
+  },
+  "partition_audit_against_live_roster_draft": {
+    "distinct_draft_reference_or_discovery_fixture_urls": 0,
+    "draft_cases_at_audit": 6,
+    "exact_private_historical_source_overlaps": 0,
+    "exact_public_supervision_source_overlaps": 0,
+    "scope": "Live candidate discovery can encounter different sources. The draft comparison covers the public URLs present at audit and does not represent actual live runs.",
+    "shared_publisher_families_with_public_supervision": []
+  },
+  "published_here": true,
+  "schema_version": 1,
+  "scope": "publication-safe training preparation metadata"
+}

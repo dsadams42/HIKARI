@@ -31,6 +31,32 @@ from hikari.transformations.formula_models import (
 from hikari.transformations.models import DeclarativeRule, RuleExecutionResult, RuleOperator
 
 
+FORMULA_BINDING_GUIDANCE = (
+    "Use formula_bindings to select each applicable authoritative scientific formula by exact "
+    "identity/version. Map each argument to a source and selector permitted by the formula. "
+    "Choose a declared output measurement attribute for an observation or derivation selector, "
+    "and the exact allowed task path for a task input or analyst assumption. Approved embedded "
+    "values use no selector. Bind all required arguments; missing caller values abstain at runtime. "
+    "Do not duplicate a catalog formula in executable_rules, extract or require a literal source "
+    "quote for its calculated result, or propose a search for any argument ineligible for search. "
+    "Formula authority, arithmetic, applicability and units are supplied in scientific_formulas."
+)
+
+
+def restrict_formula_binding_schema(
+    schema: dict[str, Any], formulas: tuple[ScientificFormula, ...],
+) -> None:
+    """Restrict the learner to approved formula identifiers and versions."""
+    if not formulas:
+        schema["properties"].pop("formula_bindings")
+        return
+    for formula in formulas:
+        validate_formula_units(formula)
+    selector = schema["$defs"]["FormulaBinding"]["properties"]
+    selector["formula_id"]["enum"] = sorted({item.formula_id for item in formulas})
+    selector["formula_version"]["enum"] = sorted({item.version for item in formulas})
+
+
 @lru_cache(maxsize=1)
 def _formula_rule_engine() -> ScientificRuleEngine:
     return ScientificRuleEngine()

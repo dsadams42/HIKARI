@@ -15,6 +15,7 @@ from hikari.initialization.formulation import FormulationError, ProjectFormulati
 from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
 from hikari.projects.models import KnowledgeStatus
 from hikari.coverage.models import SpatialPolicyStatus
+from hikari.transformations.formula_models import ScientificFormula
 
 
 def _proposal() -> dict[str, object]:
@@ -322,3 +323,61 @@ def test_failed_formulation_persists_backend_result_for_reproducibility(
     assert payload["backend_name"] == "mock"
     assert payload["errors"]
 
+
+def test_objective_formulation_can_select_and_bind_supplied_scientific_formula() -> None:
+    catalog = Path(__file__).resolve().parents[2] / "benchmarks/phase_viii/oasis/scientific-formulas.json"
+    formula = ScientificFormula.model_validate(json.loads(catalog.read_bytes())[0])
+    proposal = _proposal()
+    proposal["attributes"] = [
+        {"attribute_id": "measure_value", "description": "Publisher room count", "json_type": "integer"},
+        {"attribute_id": formula.output.attribute_id, "description": "Scenario estimate", "json_type": "number"},
+    ]
+    proposal["formula_bindings"] = [{
+        "formula_id": formula.formula_id,
+        "formula_version": formula.version,
+        "arguments": [
+            {"argument_id": "TotalNumberRooms", "source": "source_observation", "selector": "measure_value"},
+            *[
+                {"argument_id": name, "source": "analyst_assumption", "selector": f"scenario_{name}"}
+                for name in ("guestsPerRoom", "percentOccupancy", "empPerRoom", "percentEmpNight")
+            ],
+        ],
+    }]
+
+    def reason(request: ReasoningRequest) -> dict[str, object]:
+        assert request.context["scientific_formulas"] == [formula.model_dump(mode="json")]
+        assert request.output_schema["$defs"]["FormulaBinding"]["properties"]["formula_id"]["enum"] == [
+            formula.formula_id
+        ]
+        return proposal
+
+    service = ProjectFormulationService(MockReasoningBackend(reason), default_capability_registry())
+    outcome = service.formulate(_request(), scientific_formulas=(formula,))
+    assert outcome.package.scientific_formulas == (formula,)
+    assert outcome.package.formula_bindings[0].formula_id == formula.formula_id
+    assert "evidence_synthesis" in outcome.package.required_capabilities
+    assert {"scenario_guestsPerRoom", "scenario_empPerRoom"} <= {
+        item.input_path for item in outcome.package.task_variables if not item.required
+    }
+    assertion = next(item for item in outcome.ledger.assertions if item.scope.get("formula_id") == formula.formula_id)
+    assert assertion.origin is KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS
+    assert not assertion.authoritative
+
+
+def test_formulation_schema_excludes_generated_identity_from_policy_fields() -> None:
+    proposal = _proposal()
+    brief = {"intent": {"output_design": {
+        "historical_entity_column": "facility_alias",
+        "fields": [{"name": "material-category", "data_type": "string", "required": True}],
+    }}}
+
+    def reason(request: ReasoningRequest) -> dict[str, object]:
+        definitions = request.output_schema["$defs"]
+        policy = definitions["ResearchPolicyProposal"]["properties"]
+        assert policy["entity_evidence_alternatives"]["items"]["items"]["enum"] == ["material-category"]
+        assert definitions["QuoteRequirement"]["properties"]["attribute_id"]["enum"] == ["material-category"]
+        return proposal
+
+    service = ProjectFormulationService(MockReasoningBackend(reason), default_capability_registry())
+    outcome = service.formulate(_request(), scientific_task_brief=brief)
+    assert set(outcome.package.output_schema["properties"]) == {"material-category"}

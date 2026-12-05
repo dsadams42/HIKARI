@@ -1,0 +1,52 @@
+{
+  "dollar_cost": null,
+  "dollar_cost_basis": "The Codex CLI does not report a charge for these calls; subscription usage is not per-record billing.",
+  "experiment_001_cells": 12,
+  "experiment_001_reported_tokens": 843135,
+  "fixed_and_live_planning_reported_tokens": {
+    "balanced": [
+      12000000,
+      15000000
+    ],
+    "full": [
+      30000000,
+      33000000
+    ]
+  },
+  "forecast_caveat": "Experiment 002 derivation and multiple-entity validation broaden the call mix; provider latency and usable tokens are uncertain.",
+  "historical_basis": "Experiment 001 treatment-task operational metrics with token telemetry",
+  "historical_stratified_reported_tokens": {
+    "balanced_execution_only": 11240000,
+    "full_execution_only": 29590000,
+    "native_per_reporting_cell": 31373,
+    "productive_hikari_per_reporting_cell": 124836
+  },
+  "mean_per_reporting_execution": 93682,
+  "proposed_caps": {
+    "analysis_note": "Per-call ceilings remain runtime-specific; scheduled whole-task call and elapsed caps are shared.",
+    "fixed_acquisition_requests": 0,
+    "fixed_cell_wall_seconds_direct_or_component": 360,
+    "fixed_cell_wall_seconds_repeated": 540,
+    "fixed_reasoning_calls_per_direct_or_component_cell": 12,
+    "fixed_reasoning_calls_per_repeat_cell": 32,
+    "fixed_retries": 0,
+    "fixed_tool_calls": 0,
+    "hikari_per_call_seconds": 150,
+    "induction_attempts_per_replicate": 2,
+    "induction_wall_seconds_per_attempt": 180,
+    "live_cell_wall_seconds": 540,
+    "live_publisher_bytes_per_cell": 1600000,
+    "live_publisher_provider_requests_per_cell": 5,
+    "live_reasoning_calls_per_cell": 18,
+    "live_requested_result_cap_per_cell": 12,
+    "live_rounds": 2,
+    "maximum_parallel_cells": 3,
+    "native_fixed_caps_match_hikari": true,
+    "native_live": "structural unsupported, no calls; no cross-system matched live claims",
+    "native_per_call_seconds": 110,
+    "reasoning_calls_per_induction_attempt": 1,
+    "second_attempt_reason": "One bounded uniform repair only for failed validation or generalized technical compilation."
+  },
+  "reporting_cells": 9,
+  "status": "planning_forecast_not_authorization_or_billing_quote"
+}

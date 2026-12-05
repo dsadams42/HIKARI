@@ -11,6 +11,7 @@ from hikari.adaptation.induced_rules import ExecutableRuleProposal, ValidationCo
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.multilingual.models import LanguageTag
 from hikari.coverage.models import SpatialCoveragePolicyProposal
+from hikari.transformations.formula_models import FormulaBinding
 
 
 class FormulationModel(BaseModel):
@@ -136,6 +137,7 @@ class FormulationProposal(FormulationModel):
     language_policy: ProposedLanguagePolicy | None = None
     spatial_policy: SpatialCoveragePolicyProposal | None = None
     research_policies: ResearchPolicyProposal | None = None
+    formula_bindings: tuple[FormulaBinding, ...] = Field(default=(), max_length=20)
     executable_rules: tuple[ExecutableRuleProposal, ...] = Field(default=(), max_length=20)
     scientific_constraints: tuple[ValidationConstraintProposal, ...] = Field(default=(), max_length=30)
     additional_capability_requirements: tuple[AdditionalCapabilityRequirement, ...] = ()

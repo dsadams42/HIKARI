@@ -1,5 +1,7 @@
 # HIKARI Architecture
 
+Objective-driven formulation and demonstration adaptation use the same versioned typed formula specifications and binding validation when an investigator supplies catalog authority. Bindings remain provisional, and automatic execution still requires the scoped task, sourced argument values, and review controls.
+
 ## Status key
 
 - **Implemented:** present in the repository and covered by tests.

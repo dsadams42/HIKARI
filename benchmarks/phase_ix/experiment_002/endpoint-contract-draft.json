@@ -1,0 +1,80 @@
+{
+  "contrasts": [
+    "T2–T1 historical products",
+    "T3–T2 richer methodological supervision",
+    "T3–T1 combined supervised exposure",
+    "T1/T2/T3–T0 fixed supported outputs"
+  ],
+  "cost_reporting": [
+    "attempted_calls",
+    "input_tokens",
+    "cached_input_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "coverage_of_usage_telemetry",
+    "provider_search_requests",
+    "publisher_acquisition_requests",
+    "exact_bytes_when_reported",
+    "elapsed_wall_seconds",
+    "monetary_cost_when_reported",
+    "human_minutes_when_observed"
+  ],
+  "costs": [
+    "training_preparation",
+    "model_adaptation",
+    "task_execution",
+    "human_review"
+  ],
+  "induction": {
+    "denominator": 5,
+    "first_pass_and_post_repair_separate": true,
+    "interval": "Wilson score, 95 percent",
+    "outcomes": [
+      "proposed",
+      "schema_valid",
+      "compilable",
+      "pilot_executable",
+      "repair_required",
+      "semantics_bind_formula",
+      "technical_failure"
+    ],
+    "unit": "independent HIKARI configuration replicate"
+  },
+  "quality": {
+    "explicit_abstention": "Score appropriateness against the target evidence and authorization. Report separately from accepted records.",
+    "fixed_t0_structural_exclusions": [
+      "conditional_numeric_derivation",
+      "derived_missing_argument_abstention"
+    ],
+    "fixed_t0_supported_endpoints": [
+      "direct_attendance",
+      "room_inventory",
+      "multi_entity_source_observations"
+    ],
+    "induction_failures": "Count operational failure in scheduled eligible denominators, no record credit or scientific abstention.",
+    "live_cross_system_comparability": "Unavailable at pinned native counterpart under matched caps.",
+    "multiple_targets": "Deduplicate by stable facility, measurement type, scoped time and scientific grain. Cap qualifying records at slots per endpoint. Preserve excess unique records separately.",
+    "native_truth_model": "Independently assess all eligible treatments against sources, never against native outputs by default.",
+    "no_evaluable_records": "Record null for per-produced-record ratios with zero denominator.",
+    "open_quota": "Estimate attained quota and eligible discovered yield; no exhaustive recall claim.",
+    "partial": "Preserve acceptable elements separately; only credit the target when its independent acceptance criteria are met.",
+    "primary": [
+      "accepted_unique_target_records_per_scheduled_eligible_slot",
+      "attained_matched_tasks_per_scheduled_cell",
+      "correct_measurement_and_evidence_per_evaluable_produced_record",
+      "reasoning_calls_per_accepted_unique_record"
+    ],
+    "provider_failures": "Retain observable output and failure, with separate stated operational denominators.",
+    "qualified": "Count qualified only when independently verified, adequate to satisfy the scoped slot, and accepted with its actual qualifier.",
+    "structural_unsupported": "Keep scheduled comparative capability rows. Exclude unsupported output types from that matched endpoint only.",
+    "technical_blocks": "Keep scheduled cells with technical failure if configuration cannot run.",
+    "unit": "paired scientific task cluster and independently induced configuration",
+    "unreviewed": "Leave substantive independent scientific dispositions null. Counts of draft artifacts are not acceptance."
+  },
+  "state": "prespecified_draft_pending_final_experiment_freeze",
+  "uncertainty": {
+    "clustering": "Never treat records nested within a task or package as independent. Report case/replicate entries and exact denominators.",
+    "interval": "Exploratory task-cluster bootstrap; report replicate variability separately and sensitivity to iteration; no claim of population generalizability.",
+    "paired_summary": "Compare same case and paired replicate slot across HIKARI treatments. For native fixed reuse its per-case result without counting it as separate runs."
+  }
+}
