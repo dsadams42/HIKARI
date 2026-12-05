@@ -1,0 +1,97 @@
+{
+  "available_native_endpoints": [
+    "fixed source-backed attendance",
+    "fixed source-backed room inventory"
+  ],
+  "cell_status_by_route_and_treatment": {
+    "fixed": {
+      "T0": {
+        "completed": 11,
+        "failed": 1
+      },
+      "T1": {
+        "completed": 20
+      },
+      "T2": {
+        "completed": 16,
+        "failed": 4
+      },
+      "T3": {
+        "completed": 16,
+        "failed": 4
+      }
+    },
+    "live": {
+      "T0": {
+        "structurally_unavailable": 3
+      },
+      "T1": {
+        "completed": 4,
+        "failed": 5
+      },
+      "T2": {
+        "completed": 3,
+        "failed": 6
+      },
+      "T3": {
+        "completed": 3,
+        "failed": 6
+      }
+    }
+  },
+  "codex_cli_version": "codex-cli 0.173.0",
+  "design": "balanced",
+  "executed_at_utc": "2026-12-05T22:10:45.101436+00:00",
+  "frozen_protocol_sha256": "47894beee95a1bb9e3b4a618b44f1d165d9b9c199c4704a69e7d468926445162",
+  "hikari_execution_commit": "32bd8ec981ed19d0e1e3a1dc98e8c5544d314d88",
+  "independent_scientific_adjudication": "pending",
+  "induction_attempt_receipts": 30,
+  "induction_first_pass": {},
+  "induction_repair_attempts": {
+    "T1": 5,
+    "T2": 5,
+    "T3": 5
+  },
+  "induction_replicates": 15,
+  "native_oasis_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "reasoning_model": "gpt-6.2-sol",
+  "resource_accounting": {
+    "attempted_induction_and_execution_reasoning_calls": 658,
+    "billed_cost": null,
+    "budgeted_live_acquisition_requests": 91,
+    "discovery_model_calls_reporting_usage": 41,
+    "induction_and_execution_reported_tokens": 12515800,
+    "live_discovery_model_reported_tokens": 2566266,
+    "reported_total_tokens": 15082066
+  },
+  "reviewed_scientific_yield": null,
+  "schema_version": 1,
+  "selected_configurations": {
+    "T1": 5,
+    "T2": 4,
+    "T3": 4
+  },
+  "structurally_unavailable_native_endpoints": [
+    "numeric conditional formula derivation",
+    "matched live acquisition"
+  ],
+  "submitted_draft_inventory": {
+    "blinded_manifest_sha256": "b336042378efda2b8374d55fb94b56f6f74ee2f8ebbf748f5877c2988c0d5343",
+    "by_kind": {
+      "coverage": 33,
+      "observation": 108
+    },
+    "explicit_abstentions": 39
+  },
+  "terminal_cell_count": 102,
+  "termination_counts_by_route": {
+    "fixed": {
+      "completed": 11,
+      "failed": 1,
+      "requires_human_input": 52
+    },
+    "live": {
+      "budget_exhausted": 21
+    }
+  }
+}

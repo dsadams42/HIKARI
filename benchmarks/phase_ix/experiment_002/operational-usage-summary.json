@@ -1,0 +1,1264 @@
+{
+  "acquisition_accounting": "Reported outer provider requests, search & retrieval events, and locally retained content-addressed bytes are different quantities.",
+  "aggregates": {
+    "execution/fixed/T0": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 40
+        },
+        "cached_input_tokens": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 207360
+        },
+        "calls_with_reported_usage": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "combined_reported_tokens": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 651763
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "discovery_model_web_events": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 859.933
+        },
+        "input_tokens": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 617105
+        },
+        "output_tokens": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 34658
+        },
+        "provider_cache_hit_events": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "provider_requests": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 0
+        },
+        "provider_search_events": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 0
+        },
+        "publisher_bytes_retained": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "publisher_retrieval_events": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "publisher_stored_hashes": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "reasoning_tokens": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 2017
+        },
+        "reported_total_tokens": {
+          "known_units": 12,
+          "total_units": 12,
+          "value": 651763
+        },
+        "rounds": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        },
+        "unique_retrieved_content": {
+          "known_units": 0,
+          "total_units": 12,
+          "value": null
+        }
+      },
+      "state_counts": {
+        "completed": 11,
+        "failed": 1
+      },
+      "units": 12
+    },
+    "execution/fixed/T1": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 202
+        },
+        "cached_input_tokens": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 1333248
+        },
+        "calls_with_reported_usage": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 202
+        },
+        "combined_reported_tokens": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 3245427
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "discovery_model_web_events": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 2729.966
+        },
+        "input_tokens": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 3152583
+        },
+        "output_tokens": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 92844
+        },
+        "provider_cache_hit_events": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "provider_requests": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "provider_search_events": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "publisher_bytes_retained": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "publisher_retrieval_events": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "publisher_stored_hashes": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 3245427
+        },
+        "rounds": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "unique_retrieved_content": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        }
+      },
+      "state_counts": {
+        "completed": 20
+      },
+      "units": 20
+    },
+    "execution/fixed/T2": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 145
+        },
+        "cached_input_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 1440384
+        },
+        "calls_with_reported_usage": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 145
+        },
+        "combined_reported_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 2325399
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "discovery_model_web_events": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 1873.871
+        },
+        "input_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 2261961
+        },
+        "output_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 63438
+        },
+        "provider_cache_hit_events": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "provider_requests": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "provider_search_events": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "publisher_bytes_retained": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "publisher_retrieval_events": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "publisher_stored_hashes": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 2325399
+        },
+        "rounds": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "unique_retrieved_content": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        }
+      },
+      "state_counts": {
+        "completed": 16,
+        "failed": 4
+      },
+      "units": 20
+    },
+    "execution/fixed/T3": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 147
+        },
+        "cached_input_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 1547520
+        },
+        "calls_with_reported_usage": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 147
+        },
+        "combined_reported_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 2348399
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "discovery_model_web_events": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 1916.934
+        },
+        "input_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 2284651
+        },
+        "output_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 63748
+        },
+        "provider_cache_hit_events": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "provider_requests": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "provider_search_events": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "publisher_bytes_retained": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "publisher_retrieval_events": {
+          "known_units": 20,
+          "total_units": 20,
+          "value": 0
+        },
+        "publisher_stored_hashes": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 16,
+          "total_units": 20,
+          "value": 2348399
+        },
+        "rounds": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        },
+        "unique_retrieved_content": {
+          "known_units": 0,
+          "total_units": 20,
+          "value": null
+        }
+      },
+      "state_counts": {
+        "completed": 16,
+        "failed": 4
+      },
+      "units": 20
+    },
+    "execution/live/T0": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 3,
+          "total_units": 3,
+          "value": 0
+        },
+        "cached_input_tokens": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "calls_with_reported_usage": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "combined_reported_tokens": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "discovery_model_web_events": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "input_tokens": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "output_tokens": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "provider_cache_hit_events": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "provider_requests": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "provider_search_events": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "publisher_bytes_retained": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "publisher_retrieval_events": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "publisher_stored_hashes": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "rounds": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        },
+        "unique_retrieved_content": {
+          "known_units": 0,
+          "total_units": 3,
+          "value": null
+        }
+      },
+      "state_counts": {
+        "structurally_unavailable": 3
+      },
+      "units": 3
+    },
+    "execution/live/T1": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 40
+        },
+        "cached_input_tokens": {
+          "known_units": 4,
+          "total_units": 9,
+          "value": 428544
+        },
+        "calls_with_reported_usage": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 40
+        },
+        "combined_reported_tokens": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 2094685
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 994244
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 15194
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 17
+        },
+        "discovery_model_web_events": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 33
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 969.8589999999999
+        },
+        "input_tokens": {
+          "known_units": 4,
+          "total_units": 9,
+          "value": 1071621
+        },
+        "output_tokens": {
+          "known_units": 4,
+          "total_units": 9,
+          "value": 13626
+        },
+        "provider_cache_hit_events": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 0
+        },
+        "provider_requests": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 39
+        },
+        "provider_search_events": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 17
+        },
+        "publisher_bytes_retained": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 2568357
+        },
+        "publisher_retrieval_events": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 22
+        },
+        "publisher_stored_hashes": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 9
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 9,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 4,
+          "total_units": 9,
+          "value": 1085247
+        },
+        "rounds": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 11
+        },
+        "unique_retrieved_content": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 16
+        }
+      },
+      "state_counts": {
+        "completed": 4,
+        "failed": 5
+      },
+      "units": 9
+    },
+    "execution/live/T2": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 27
+        },
+        "cached_input_tokens": {
+          "known_units": 3,
+          "total_units": 9,
+          "value": 297600
+        },
+        "calls_with_reported_usage": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 27
+        },
+        "combined_reported_tokens": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 1542876
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 799359
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 11168
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 12
+        },
+        "discovery_model_web_events": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 28
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 686.822
+        },
+        "input_tokens": {
+          "known_units": 3,
+          "total_units": 9,
+          "value": 722838
+        },
+        "output_tokens": {
+          "known_units": 3,
+          "total_units": 9,
+          "value": 9511
+        },
+        "provider_cache_hit_events": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 0
+        },
+        "provider_requests": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 26
+        },
+        "provider_search_events": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 12
+        },
+        "publisher_bytes_retained": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 2046612
+        },
+        "publisher_retrieval_events": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 14
+        },
+        "publisher_stored_hashes": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 7
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 9,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 3,
+          "total_units": 9,
+          "value": 732349
+        },
+        "rounds": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 8
+        },
+        "unique_retrieved_content": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 11
+        }
+      },
+      "state_counts": {
+        "completed": 3,
+        "failed": 6
+      },
+      "units": 9
+    },
+    "execution/live/T3": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 9,
+          "total_units": 9,
+          "value": 27
+        },
+        "cached_input_tokens": {
+          "known_units": 3,
+          "total_units": 9,
+          "value": 309504
+        },
+        "calls_with_reported_usage": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 27
+        },
+        "combined_reported_tokens": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 1493380
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 736533
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 9768
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 12
+        },
+        "discovery_model_web_events": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 25
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 653.394
+        },
+        "input_tokens": {
+          "known_units": 3,
+          "total_units": 9,
+          "value": 737602
+        },
+        "output_tokens": {
+          "known_units": 3,
+          "total_units": 9,
+          "value": 9477
+        },
+        "provider_cache_hit_events": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 0
+        },
+        "provider_requests": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 26
+        },
+        "provider_search_events": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 12
+        },
+        "publisher_bytes_retained": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 1698567
+        },
+        "publisher_retrieval_events": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 14
+        },
+        "publisher_stored_hashes": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 7
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 9,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 3,
+          "total_units": 9,
+          "value": 747079
+        },
+        "rounds": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 8
+        },
+        "unique_retrieved_content": {
+          "known_units": 6,
+          "total_units": 9,
+          "value": 11
+        }
+      },
+      "state_counts": {
+        "completed": 3,
+        "failed": 6
+      },
+      "units": 9
+    },
+    "induction/T1": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 10
+        },
+        "cached_input_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 34048
+        },
+        "calls_with_reported_usage": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 10
+        },
+        "combined_reported_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_web_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 796.544
+        },
+        "input_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 405960
+        },
+        "output_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 37078
+        },
+        "provider_cache_hit_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "provider_requests": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "provider_search_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "publisher_bytes_retained": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "publisher_retrieval_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "publisher_stored_hashes": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 443038
+        },
+        "rounds": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "unique_retrieved_content": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        }
+      },
+      "state_counts": {
+        "completed": 5,
+        "failed": 5
+      },
+      "units": 10
+    },
+    "induction/T2": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 10
+        },
+        "cached_input_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 49536
+        },
+        "calls_with_reported_usage": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 10
+        },
+        "combined_reported_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_web_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 719.965
+        },
+        "input_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 426084
+        },
+        "output_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 33452
+        },
+        "provider_cache_hit_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "provider_requests": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "provider_search_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "publisher_bytes_retained": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "publisher_retrieval_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "publisher_stored_hashes": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 459536
+        },
+        "rounds": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "unique_retrieved_content": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        }
+      },
+      "state_counts": {
+        "completed": 4,
+        "failed": 6
+      },
+      "units": 10
+    },
+    "induction/T3": {
+      "reported": {
+        "attempted_reasoning_calls": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 10
+        },
+        "cached_input_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 0
+        },
+        "calls_with_reported_usage": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 10
+        },
+        "combined_reported_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_input_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_output_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_reported_calls": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "discovery_model_web_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "elapsed_wall_seconds": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 725.477
+        },
+        "input_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 443847
+        },
+        "output_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 33716
+        },
+        "provider_cache_hit_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "provider_requests": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "provider_search_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "publisher_bytes_retained": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "publisher_retrieval_events": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "publisher_stored_hashes": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "reasoning_tokens": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "reported_total_tokens": {
+          "known_units": 10,
+          "total_units": 10,
+          "value": 477563
+        },
+        "rounds": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        },
+        "unique_retrieved_content": {
+          "known_units": 0,
+          "total_units": 10,
+          "value": null
+        }
+      },
+      "state_counts": {
+        "completed": 4,
+        "failed": 6
+      },
+      "units": 10
+    }
+  },
+  "billed_dollar_cost": null,
+  "execution_state": "execution_finished",
+  "frozen_manifest_sha256": "47894beee95a1bb9e3b4a618b44f1d165d9b9c199c4704a69e7d468926445162",
+  "human_effort_measured": null,
+  "independent_acceptance": null,
+  "schema_version": 1,
+  "token_accounting": "Input and output reported by the provider; cached input is a reported subset. Null means unavailable."
+}

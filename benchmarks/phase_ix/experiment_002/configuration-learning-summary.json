@@ -1,0 +1,223 @@
+{
+  "arms": {
+    "T1": {
+      "first_pass_executable_wilson_95": [
+        0.0,
+        0.43448246865939283
+      ],
+      "initial_attempts_terminal": 5,
+      "initial_attempts_with_recorded_model_call": 5,
+      "initial_attempts_with_returned_receipt": 5,
+      "initial_candidate_count": 4,
+      "initial_capability_proposal_counts": {
+        "coverage_assessment": 4,
+        "deterministic_transformation": 4,
+        "entity_resolution": 4,
+        "evidence_extraction": 4,
+        "evidence_translation": 4,
+        "information_acquisition": 4,
+        "information_discovery": 4,
+        "language_identification": 4,
+        "scientific_validation": 4
+      },
+      "initial_executable_candidates": 0,
+      "initial_policy_presence_counts": {
+        "collection_policy": 0,
+        "coverage_objective": 4,
+        "language_policy": 4,
+        "location_resolution_policy": 0,
+        "regional_discovery_policy": 0,
+        "search_probe_policy": 4,
+        "validation_policy": 4
+      },
+      "initial_shared_formula_selected_count": 4,
+      "initial_valid_candidates": 4,
+      "post_repair_executable_wilson_95": [
+        0.5655175313406071,
+        1.0
+      ],
+      "repair_attempts_with_recorded_model_call": 5,
+      "repair_attempts_with_returned_receipt": 5,
+      "replicate_selection_receipts": 5,
+      "scheduled_initial_attempts": 5,
+      "selected_candidate_count": 5,
+      "selected_capability_proposal_counts": {
+        "coverage_assessment": 5,
+        "deterministic_transformation": 5,
+        "entity_resolution": 5,
+        "evidence_extraction": 5,
+        "information_acquisition": 5,
+        "information_discovery": 5,
+        "scientific_validation": 5
+      },
+      "selected_executable_candidates": 5,
+      "selected_policy_presence_counts": {
+        "collection_policy": 0,
+        "coverage_objective": 5,
+        "language_policy": 0,
+        "location_resolution_policy": 0,
+        "regional_discovery_policy": 0,
+        "search_probe_policy": 5,
+        "validation_policy": 5
+      },
+      "selected_shared_formula_selected_count": 5
+    },
+    "T2": {
+      "first_pass_executable_wilson_95": [
+        0.0,
+        0.43448246865939283
+      ],
+      "initial_attempts_terminal": 5,
+      "initial_attempts_with_recorded_model_call": 5,
+      "initial_attempts_with_returned_receipt": 5,
+      "initial_candidate_count": 0,
+      "initial_capability_proposal_counts": {},
+      "initial_executable_candidates": 0,
+      "initial_policy_presence_counts": {
+        "collection_policy": 0,
+        "coverage_objective": 0,
+        "language_policy": 0,
+        "location_resolution_policy": 0,
+        "regional_discovery_policy": 0,
+        "search_probe_policy": 0,
+        "validation_policy": 0
+      },
+      "initial_shared_formula_selected_count": 0,
+      "initial_valid_candidates": 0,
+      "post_repair_executable_wilson_95": [
+        0.375534627029995,
+        0.9637758917743693
+      ],
+      "repair_attempts_with_recorded_model_call": 5,
+      "repair_attempts_with_returned_receipt": 5,
+      "replicate_selection_receipts": 5,
+      "scheduled_initial_attempts": 5,
+      "selected_candidate_count": 4,
+      "selected_capability_proposal_counts": {
+        "coverage_assessment": 4,
+        "deterministic_transformation": 4,
+        "entity_resolution": 4,
+        "evidence_extraction": 4,
+        "information_acquisition": 4,
+        "information_discovery": 4,
+        "scientific_validation": 4
+      },
+      "selected_executable_candidates": 4,
+      "selected_policy_presence_counts": {
+        "collection_policy": 0,
+        "coverage_objective": 4,
+        "language_policy": 0,
+        "location_resolution_policy": 0,
+        "regional_discovery_policy": 0,
+        "search_probe_policy": 4,
+        "validation_policy": 4
+      },
+      "selected_shared_formula_selected_count": 4
+    },
+    "T3": {
+      "first_pass_executable_wilson_95": [
+        0.0,
+        0.43448246865939283
+      ],
+      "initial_attempts_terminal": 5,
+      "initial_attempts_with_recorded_model_call": 5,
+      "initial_attempts_with_returned_receipt": 5,
+      "initial_candidate_count": 1,
+      "initial_capability_proposal_counts": {
+        "coverage_assessment": 1,
+        "deterministic_transformation": 1,
+        "entity_resolution": 1,
+        "evidence_extraction": 1,
+        "evidence_translation": 1,
+        "information_acquisition": 1,
+        "information_discovery": 1,
+        "language_identification": 1,
+        "scientific_validation": 1
+      },
+      "initial_executable_candidates": 0,
+      "initial_policy_presence_counts": {
+        "collection_policy": 0,
+        "coverage_objective": 1,
+        "language_policy": 1,
+        "location_resolution_policy": 0,
+        "regional_discovery_policy": 0,
+        "search_probe_policy": 1,
+        "validation_policy": 1
+      },
+      "initial_shared_formula_selected_count": 1,
+      "initial_valid_candidates": 1,
+      "post_repair_executable_wilson_95": [
+        0.375534627029995,
+        0.9637758917743693
+      ],
+      "repair_attempts_with_recorded_model_call": 5,
+      "repair_attempts_with_returned_receipt": 5,
+      "replicate_selection_receipts": 5,
+      "scheduled_initial_attempts": 5,
+      "selected_candidate_count": 4,
+      "selected_capability_proposal_counts": {
+        "coverage_assessment": 4,
+        "deterministic_transformation": 4,
+        "entity_resolution": 4,
+        "evidence_extraction": 4,
+        "information_acquisition": 4,
+        "information_discovery": 4,
+        "scientific_validation": 4
+      },
+      "selected_executable_candidates": 4,
+      "selected_policy_presence_counts": {
+        "collection_policy": 0,
+        "coverage_objective": 4,
+        "language_policy": 0,
+        "location_resolution_policy": 0,
+        "regional_discovery_policy": 0,
+        "search_probe_policy": 4,
+        "validation_policy": 4
+      },
+      "selected_shared_formula_selected_count": 4
+    }
+  },
+  "experiment": "oasis-experiment-002",
+  "interpretation_limits": [
+    "Model-reported origins and verified reference presence do not establish causal learning.",
+    "The model proposes bindings to a common formula. The scientific authority is common across arms. Counts of selected formulas count distinct identity/version bindings, while executable configuration counts count independent replicates.",
+    "The deterministic compiler supplies execution dependencies and review gates.",
+    "Repairs receive recorded generic feedback under a shared rule. A repaired configuration is reported separately from its initial proposal.",
+    "Feature counts describe configured behavior. Structural similarity does not establish equal scientific performance.",
+    "Operational success cannot decide which observations or derivations are scientifically acceptable."
+  ],
+  "schema_version": 1,
+  "scientific_evaluation": "pending_independent_evidence_adjudication",
+  "scope": "aggregate_configuration_analysis",
+  "selected_profile_similarity": {
+    "T1–T1": {
+      "mean_jaccard_similarity": 0.6700766985249744,
+      "selected_configuration_pairs": 10
+    },
+    "T1–T2": {
+      "mean_jaccard_similarity": 0.5751270772238514,
+      "selected_configuration_pairs": 20
+    },
+    "T1–T3": {
+      "mean_jaccard_similarity": 0.5567595307917889,
+      "selected_configuration_pairs": 20
+    },
+    "T2–T2": {
+      "mean_jaccard_similarity": 0.6598512631196005,
+      "selected_configuration_pairs": 6
+    },
+    "T2–T3": {
+      "mean_jaccard_similarity": 0.6502419791230275,
+      "selected_configuration_pairs": 16
+    },
+    "T3–T3": {
+      "mean_jaccard_similarity": 0.6097915828110325,
+      "selected_configuration_pairs": 6
+    }
+  },
+  "status": "induction_receipts_complete",
+  "verified_exposure_checks": {
+    "captured_requests": 30,
+    "observed_adaptation_projection_issues": 0
+  }
+}

@@ -1,0 +1,222 @@
+[
+  {
+    "family": "A-direct-count",
+    "public_publisher_domains": [
+      "gewerbegemeinschaft.org"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "restaurant",
+      "municipality": "Potsdam"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-a01"
+  },
+  {
+    "family": "A-direct-count",
+    "public_publisher_domains": [
+      "www.mynewsdesk.com"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "restaurant",
+      "municipality": "Munich"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-a02"
+  },
+  {
+    "family": "A-direct-count",
+    "public_publisher_domains": [
+      "www.gc-hof.de"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "restaurant",
+      "municipality": "Gattendorf"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-a03"
+  },
+  {
+    "family": "A-direct-count",
+    "public_publisher_domains": [
+      "www.the-ash.com"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "restaurant",
+      "municipality": "Münster"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-a04"
+  },
+  {
+    "family": "B-component-derivation",
+    "public_publisher_domains": [
+      "stories.hilton.com"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Heidelberg"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-b01"
+  },
+  {
+    "family": "B-component-derivation",
+    "public_publisher_domains": [
+      "d21buns5ku92am.cloudfront.net"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Frankfurt am Main"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-b02"
+  },
+  {
+    "family": "B-component-derivation",
+    "public_publisher_domains": [
+      "www.presseportal.de"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Mannheim"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-b03"
+  },
+  {
+    "family": "B-component-derivation",
+    "public_publisher_domains": [
+      "www.premierinn.com"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Berlin"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-b04"
+  },
+  {
+    "family": "C-repeated-collection",
+    "public_publisher_domains": [
+      "www.premierinn.com",
+      "www.motel-one.com"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Hamburg"
+    },
+    "target_count": 3,
+    "task_id": "oasis-p7-e002-c01"
+  },
+  {
+    "family": "C-repeated-collection",
+    "public_publisher_domains": [
+      "www.premierinn.com",
+      "www.presseportal.de"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Berlin"
+    },
+    "target_count": 3,
+    "task_id": "oasis-p7-e002-c02"
+  },
+  {
+    "family": "C-repeated-collection",
+    "public_publisher_domains": [
+      "www.premierinn.com"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Cologne"
+    },
+    "target_count": 3,
+    "task_id": "oasis-p7-e002-c03"
+  },
+  {
+    "family": "C-repeated-collection",
+    "public_publisher_domains": [
+      "www.motel-one.com",
+      "www.premierinn.com",
+      "all.accor.com"
+    ],
+    "route": "fixed",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Leipzig"
+    },
+    "target_count": 3,
+    "task_id": "oasis-p7-e002-c04"
+  },
+  {
+    "family": "L-direct-count",
+    "public_publisher_domains": [
+      "www.tcrw-bad-nauheim.de"
+    ],
+    "route": "live",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "restaurant",
+      "municipality": "Bad Nauheim"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-l01"
+  },
+  {
+    "family": "L-component-derivation",
+    "public_publisher_domains": [
+      "www.leonardo-hotels.com",
+      "www.leonardo-hotels.de",
+      "www.presseportal.de"
+    ],
+    "route": "live",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Mainz"
+    },
+    "target_count": 1,
+    "task_id": "oasis-p7-e002-l03"
+  },
+  {
+    "family": "L-repeated-collection",
+    "public_publisher_domains": [
+      "www.premierinn.com",
+      "www.motel-one.com",
+      "www.leonardo-hotels.com",
+      "www.leonardo-hotels.de",
+      "www.presseportal.de"
+    ],
+    "route": "live",
+    "scope": {
+      "country": "Germany",
+      "facility_class": "hotel_motel",
+      "municipality": "Düsseldorf"
+    },
+    "target_count": 3,
+    "task_id": "oasis-p7-e002-l05"
+  }
+]

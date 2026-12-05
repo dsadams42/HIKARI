@@ -433,7 +433,8 @@ See the [Phase IX assessment](docs/phase_ix_scientific_assessment.md) and
 - [x] Verify historical custody, equal masked-product exposure, and the native checkpoint.
 - [x] Prepare independent learner requests, investigator-selected test cases, and evaluation criteria.
 - [x] Correct objective-only formula intake and reproduce the evaluator date projection defect.
-- [ ] Complete the open resource decision, outstanding rehearsal gates, and final freeze.
-- [ ] Measure comparative configurations and scientific outcomes and prepare the blinded output package.
+- [x] Freeze the authorized balanced study and execute its fixed and live matrix.
+- [x] Report comparative configurations and seal the blinded scientific output package.
+- [ ] Independently assess the submitted scientific records and compare reviewed outcomes.
 
 [Preparation and comparison limits](benchmarks/phase_ix/experiment_002/README.md)
