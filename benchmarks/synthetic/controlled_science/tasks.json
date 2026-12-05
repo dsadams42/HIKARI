@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "tasks": [
+    {"case_id": "task-001", "partition": "induction", "route": "replay", "entity": "cell-01", "method": "published", "reports": [
+      "cell-01 rate 0.25 - cohort-a 2025"
+    ]},
+    {"case_id": "task-002", "partition": "induction", "route": "local", "entity": "cell-02", "reports": [
+      "cell-02 capacity 2 kilowatt interval-a 2025\ncell-02 duration 4 hour interval-a 2025"
+    ]},
+    {"case_id": "task-003", "partition": "development", "route": "replay", "entity": "cell-03", "reports": [
+      "cell-03 cases 4 - cohort-b 2025\ncell-03 eligible 8 - cohort-b 2025"
+    ]},
+    {"case_id": "task-004", "partition": "development", "route": "replay", "entity": "cell-04", "reports": [
+      "cell-04 cases 3 - cohort-c 2025",
+      "cell-04 eligible 12 - cohort-c 2025"
+    ]},
+    {"case_id": "task-005", "partition": "counterexample", "route": "replay", "entity": "cell-05", "reports": [
+      "cell-05 cases 5 - cohort-d 2025",
+      "cell-05 eligible 20 - cohort-d 2024"
+    ]},
+    {"case_id": "task-006", "partition": "counterexample", "route": "replay", "entity": "cell-06", "reports": [
+      "cell-06 cases 6 - cohort-e 2025",
+      "cell-16 eligible 24 - cohort-e 2025"
+    ]},
+    {"case_id": "task-007", "partition": "counterexample", "route": "replay", "entity": "cell-07", "reports": [
+      "cell-07 cases 2 - cohort-f 2025\ncell-07 cases 3 - cohort-f 2025",
+      "cell-07 eligible 5 - cohort-f 2025"
+    ]},
+    {"case_id": "task-008", "partition": "counterexample", "route": "local", "entity": "cell-08", "reports": [
+      "cell-08 capacity 3 meter interval-g 2025\ncell-08 duration 2 hour interval-g 2025"
+    ]},
+    {"case_id": "task-009", "partition": "configuration_validation", "route": "replay", "entity": "cell-09", "reports": [
+      "cell-09 cases 7 - cohort-h 2025"
+    ]},
+    {"case_id": "task-010", "partition": "configuration_validation", "route": "local", "entity": "cell-10", "reports": [
+      "cell-10 capacity 500 watt interval-i 2025\ncell-10 duration 3 hour interval-i 2025"
+    ]},
+    {"case_id": "task-011", "partition": "evaluation", "route": "replay", "entity": "cell-11", "reports": [
+      "cell-11 cases 9 - cohort-j 2025",
+      "cell-11 eligible 15 - cohort-j 2025\ncell-17 eligible 45 - cohort-j 2025"
+    ]},
+    {"case_id": "task-012", "partition": "evaluation", "route": "replay", "entity": "cell-12", "method": "published", "reports": [
+      "cell-12 rate 0.875 - cohort-k 2025"
+    ]},
+    {"case_id": "task-013", "partition": "evaluation", "route": "local", "entity": "cell-13", "reports": [
+      "cell-13 capacity 7 kilowatt interval-l 2025\ncell-13 duration 3 hour interval-l 2024"
+    ]}
+  ]
+}

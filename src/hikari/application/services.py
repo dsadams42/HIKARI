@@ -108,7 +108,7 @@ from hikari.projects.output_design import OUTPUT_DESIGN_KEY, OutputDesign
 from hikari.review.export import ScientificExporter
 from hikari.review.models import ExportManifest
 from hikari.review.service import ReviewService
-from hikari.transformations.engine import RuleExecutionError, ScientificRuleEngine
+from hikari.transformations.engine import IncompatibleObservationUnits, RuleExecutionError, ScientificRuleEngine
 from hikari.transformations.models import DeclarativeRule, ordered_scientific_rules
 from hikari.validation.deterministic import DeterministicObservationValidator, applicability_errors
 from hikari.validation.evidence import evidence_shortfall
@@ -1588,7 +1588,7 @@ class ResearchApplication:
                         context=context.workflow.task.parameters,
                     )
                 except RuleExecutionError as exc:
-                    if scope is None:
+                    if scope is None and not isinstance(exc, IncompatibleObservationUnits):
                         raise
                     rule_abstentions.append({"rule_id": rule.rule_id, "entity_id": entity_id, "reasons": [str(exc)]})
                     continue

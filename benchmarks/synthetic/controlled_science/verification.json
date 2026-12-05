@@ -1,0 +1,383 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "execution": "compiled_point_in_time_runtime_with_injected_fixture_reader",
+  "task_manifest_sha256": "f70e49d81e45ba8fc248e2fa871ed5a6d155a132882cfd84f926bfe2951bb390",
+  "evaluator_references_sha256": "f394d66799ab395571a31f29209dd68f8762875fa69f72bf2e8e5a3729cbe93e",
+  "before_dimensional_abstention": {
+    "score": {
+      "passed": 12,
+      "total": 13
+    },
+    "checks": [
+      {
+        "case_id": "task-001",
+        "partition": "induction",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-002",
+        "partition": "induction",
+        "checks": {
+          "coverage_satisfied": true,
+          "acquisition_requests": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-003",
+        "partition": "development",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-004",
+        "partition": "development",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-005",
+        "partition": "counterexample",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-006",
+        "partition": "counterexample",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-007",
+        "partition": "counterexample",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-008",
+        "partition": "counterexample",
+        "checks": {
+          "coverage_satisfied": true,
+          "acquisition_requests": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": false
+        },
+        "passed": false
+      },
+      {
+        "case_id": "task-009",
+        "partition": "configuration_validation",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-010",
+        "partition": "configuration_validation",
+        "checks": {
+          "coverage_satisfied": true,
+          "acquisition_requests": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-011",
+        "partition": "evaluation",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-012",
+        "partition": "evaluation",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-013",
+        "partition": "evaluation",
+        "checks": {
+          "coverage_satisfied": true,
+          "acquisition_requests": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      }
+    ],
+    "incompatible_unit_case": {
+      "state": "partially_completed",
+      "values": [],
+      "abstentions": [],
+      "operation_failures": {
+        "deterministic-transformation": "RuleExecutionError: dimensional unit error: Cannot convert from 'meter * hour' ([length] * [time]) to 'kilowatt_hour' ([mass] * [length] ** 2 / [time] ** 2)"
+      }
+    }
+  },
+  "after_dimensional_abstention": {
+    "score": {
+      "passed": 13,
+      "total": 13
+    },
+    "checks": [
+      {
+        "case_id": "task-001",
+        "partition": "induction",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-002",
+        "partition": "induction",
+        "checks": {
+          "coverage_satisfied": true,
+          "acquisition_requests": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-003",
+        "partition": "development",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-004",
+        "partition": "development",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-005",
+        "partition": "counterexample",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-006",
+        "partition": "counterexample",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-007",
+        "partition": "counterexample",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-008",
+        "partition": "counterexample",
+        "checks": {
+          "coverage_satisfied": true,
+          "acquisition_requests": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-009",
+        "partition": "configuration_validation",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-010",
+        "partition": "configuration_validation",
+        "checks": {
+          "coverage_satisfied": true,
+          "acquisition_requests": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-011",
+        "partition": "evaluation",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-012",
+        "partition": "evaluation",
+        "checks": {
+          "coverage_satisfied": true,
+          "round_count": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      },
+      {
+        "case_id": "task-013",
+        "partition": "evaluation",
+        "checks": {
+          "coverage_satisfied": true,
+          "acquisition_requests": true,
+          "derivations": true,
+          "value_and_unit": true,
+          "evidence": true,
+          "execution_succeeded": true
+        },
+        "passed": true
+      }
+    ],
+    "incompatible_unit_case": {
+      "state": "requires_human_input",
+      "values": [],
+      "abstentions": [
+        {
+          "entity_id": "cell-08",
+          "reasons": [
+            "dimensional unit error: Cannot convert from 'meter * hour' ([length] * [time]) to 'kilowatt_hour' ([mass] * [length] ** 2 / [time] ** 2)"
+          ],
+          "rule_id": "compute-target"
+        }
+      ],
+      "operation_failures": {}
+    }
+  }
+}

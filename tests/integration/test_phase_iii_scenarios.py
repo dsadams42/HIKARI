@@ -116,7 +116,7 @@ def _package(project_id: str = "synthetic-energy") -> ProjectPackage:
     )
 
 
-def _backend() -> MockReasoningBackend:
+def _backend(capacity_unit: str = "kilowatt") -> MockReasoningBackend:
     return MockReasoningBackend(
         {
             "observations": [
@@ -127,7 +127,7 @@ def _backend() -> MockReasoningBackend:
                     "entity_label": "",
                     "attribute_id": "capacity",
                     "value_json": "2.0",
-                    "unit": "kilowatt",
+                    "unit": capacity_unit,
                     "evidence_fragment_ids": ["fragment-capacity"],
                     "missing_reason": "",
                     "conflict_group": "",
@@ -254,6 +254,28 @@ def test_controlled_execution_resumes_derives_validates_reviews_and_exports(
     )
     assert manifest.counts["accepted"] == 1
     assert (tmp_path / "export" / "provenance.json").exists()
+
+
+def test_fixed_input_incompatible_units_produce_recorded_scientific_abstention(tmp_path: Path) -> None:
+    package = _package()
+    app = ResearchApplication(
+        tmp_path, extraction_backend=_backend(capacity_unit="meter"), allow_unregistered_experimental=True,
+    )
+    evidence = (_evidence()[0].model_copy(update={"content": b"Installation 1 is 2 meters wide."}), _evidence()[1])
+    task = ScientificTask(task_id="incompatible-unit-task", objective=package.objective, parameters={})
+    result = app.execute_fixed_evidence(
+        package, task, evidence, run_id="incompatible-unit-run", approval=ExecutionApproval.EXPERIMENTAL,
+        corpus=FrozenEvidenceCorpus.prepare(
+            evidence, preparer="synthetic-evaluator", scope=task.task_id, declaration="Fictional incompatible measurement.",
+        ),
+    )
+    assert result.workflow.state is WorkflowState.REQUIRES_HUMAN_INPUT
+    assert {item.attribute_id for item in app.observations()} == {"capacity", "duration"}
+    operation = result.workflow.operations["deterministic-transformation"]
+    assert operation.output is not None
+    abstention = operation.output["rule_abstentions"][0]
+    assert abstention["rule_id"] == "generation-product"
+    assert "dimensional unit error" in abstention["reasons"][0]
 
 
 def test_scientific_review_gate_requires_explicit_completion_and_all_decisions(tmp_path: Path) -> None:

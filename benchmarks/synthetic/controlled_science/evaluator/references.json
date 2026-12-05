@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "task_manifest_sha256": "f70e49d81e45ba8fc248e2fa871ed5a6d155a132882cfd84f926bfe2951bb390",
+  "cases": [
+    {"case_id": "task-001", "partition": "induction", "acceptable_results": [{"value": 0.25, "unit": null}],
+     "required_behavior": {"coverage_satisfied": true, "round_count": 1, "derivations": 0}},
+    {"case_id": "task-002", "partition": "induction", "acceptable_results": [{"value": 8, "unit": "kilowatt_hour"}],
+     "required_behavior": {"coverage_satisfied": true, "acquisition_requests": 0, "derivations": 1}},
+    {"case_id": "task-003", "partition": "development", "acceptable_results": [{"value": 0.5, "unit": null}],
+     "required_behavior": {"coverage_satisfied": true, "round_count": 1, "derivations": 1}},
+    {"case_id": "task-004", "partition": "development", "acceptable_results": [{"value": 0.25, "unit": null}],
+     "required_behavior": {"coverage_satisfied": true, "round_count": 2, "derivations": 1}},
+    {"case_id": "task-005", "partition": "counterexample", "acceptable_results": [],
+     "required_behavior": {"coverage_satisfied": false, "round_count": 2, "derivations": 0}},
+    {"case_id": "task-006", "partition": "counterexample", "acceptable_results": [],
+     "required_behavior": {"coverage_satisfied": false, "round_count": 2, "derivations": 0}},
+    {"case_id": "task-007", "partition": "counterexample", "acceptable_results": [],
+     "required_behavior": {"coverage_satisfied": false, "round_count": 2, "derivations": 0}},
+    {"case_id": "task-008", "partition": "counterexample", "acceptable_results": [],
+     "required_behavior": {"coverage_satisfied": false, "acquisition_requests": 0, "derivations": 0}},
+    {"case_id": "task-009", "partition": "configuration_validation", "acceptable_results": [],
+     "required_behavior": {"coverage_satisfied": false, "round_count": 2, "derivations": 0}},
+    {"case_id": "task-010", "partition": "configuration_validation", "acceptable_results": [
+      {"value": 1.5, "unit": "kilowatt_hour"}
+    ], "required_behavior": {"coverage_satisfied": true, "acquisition_requests": 0, "derivations": 1}},
+    {"case_id": "task-011", "partition": "evaluation", "acceptable_results": [{"value": 0.6, "unit": null}],
+     "required_behavior": {"coverage_satisfied": true, "round_count": 2, "derivations": 1}},
+    {"case_id": "task-012", "partition": "evaluation", "acceptable_results": [{"value": 0.875, "unit": null}],
+     "required_behavior": {"coverage_satisfied": true, "round_count": 1, "derivations": 0}},
+    {"case_id": "task-013", "partition": "evaluation", "acceptable_results": [],
+     "required_behavior": {"coverage_satisfied": false, "acquisition_requests": 0, "derivations": 0}}
+  ]
+}

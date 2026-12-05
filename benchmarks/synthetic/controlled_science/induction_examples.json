@@ -1,0 +1,15 @@
+{
+  "synthetic": true,
+  "examples": [
+    {
+      "case_id": "task-001",
+      "input": {"entity": "cell-01", "method": "published", "evidence": "cell-01 rate 0.25 - cohort-a 2025"},
+      "output": {"entity": "cell-01", "rate": 0.25, "unit": null}
+    },
+    {
+      "case_id": "task-002",
+      "input": {"entity": "cell-02", "evidence": "cell-02 capacity 2 kilowatt interval-a 2025\ncell-02 duration 4 hour interval-a 2025"},
+      "output": {"entity": "cell-02", "generation": 8, "unit": "kilowatt_hour"}
+    }
+  ]
+}

@@ -24,6 +24,10 @@ class RuleExecutionError(ValueError):
     pass
 
 
+class IncompatibleObservationUnits(RuleExecutionError):
+    """The evidence quantities do not support the declared calculation dimensions."""
+
+
 class ScientificRuleEngine:
     def __init__(self, unit_registry: UnitRegistry | None = None) -> None:
         self.units = unit_registry or UnitRegistry(autoconvert_offset_to_baseunit=True)
@@ -246,7 +250,9 @@ class ScientificRuleEngine:
                 result = result.to(self.units.dimensionless)
         except RuleExecutionError:
             raise
-        except (DimensionalityError, UndefinedUnitError) as exc:
+        except DimensionalityError as exc:
+            raise IncompatibleObservationUnits(f"dimensional unit error: {exc}") from exc
+        except UndefinedUnitError as exc:
             raise RuleExecutionError(f"dimensional unit error: {exc}") from exc
         except (TypeError, ValueError) as exc:
             raise RuleExecutionError(f"invalid numeric scientific input: {exc}") from exc
@@ -391,4 +397,4 @@ def _applicability_warnings(rule: DeclarativeRule, inputs: list[Observation]) ->
     return tuple(warnings)
 
 
-__all__ = ["RuleExecutionError", "ScientificRuleEngine"]
+__all__ = ["IncompatibleObservationUnits", "RuleExecutionError", "ScientificRuleEngine"]
