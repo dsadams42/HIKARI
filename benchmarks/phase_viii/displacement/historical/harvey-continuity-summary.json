@@ -1,0 +1,279 @@
+{
+  "composition": {
+    "bound_package_sha256": "d75d4278dea565d90ea9769452288998c2f0017f0c2effc6a821fd44c05ed49f",
+    "clarified_disposition": "workflow_proposed",
+    "clarified_request_sha256": "3cb1567d1cb28a2211128a84ada368416787c4f6b01903e9328f54d88887b356",
+    "compilation_executable": true,
+    "first_disposition": "unresolved",
+    "first_request_sha256": "9bc21393c3cec987608ac7cd21945864b943a57ffdae4fe68c216c6b7c42092c",
+    "first_unresolved_requirements": [
+      "Which reviewed observation columns or source-stated scalar projections identify the same shelter or group and its reporting period across attribute observations? How should assembly retain incomplete records when a grouping value is missing?",
+      "Which reviewed fields encode observation identity, grain and reporting dates for historical resolution, and what identifier field, vintage and authority basis are declared for the empty historical reference? How should group-level records and records with incomplete dates be retained as unmatched?",
+      "What are the current product contracts for the population, relationship and geometry outputs, including typed identifiers, primary keys and the nullable many-to-one foreign key? Which two products should the requested readback validate together? The readback capability accepts at most two datasets per step."
+    ],
+    "learned_graph_operators": [
+      "scientific_record_assembly",
+      "geographic_reference_resolution",
+      "parquet_export",
+      "parquet_export",
+      "geoparquet_export",
+      "artifact_readback",
+      "dataset_profiling"
+    ],
+    "operator_declared_task_variables": [
+      "country",
+      "event",
+      "locality",
+      "reference_end",
+      "reference_start"
+    ],
+    "operator_resolved_gap_aliases": {
+      "related_product_export": [
+        "artifact_readback",
+        "geoparquet_export",
+        "parquet_export"
+      ]
+    }
+  },
+  "development_case_sha256": "0a137d19b47d31f850030baed185614180ba68f29acdf129d33d7582226838a9",
+  "execution": {
+    "complete_records": 0,
+    "current_public_reference_profile": {
+      "exact_source_sha256": "f57f734be067d33e5c8ae99e69e2ae0d282822bc2209595ed08167f7a91459c8",
+      "geometry_types": [
+        "Point"
+      ],
+      "normalized_reference_sha256": "7d5599c07252cb5618d64bfbc6011f8b2bba3bc23ddc9245c23ca6baa6a65966",
+      "record_count": 1,
+      "role": "diagnostic current public address-range candidate"
+    },
+    "draft_products": {
+      "assembly": {
+        "sha256": "604616a5d243bd4a453b8259f12af61fd174f7e19503342dc1078d27862523c8",
+        "type": "scientific_record_assembly_report"
+      },
+      "geography": {
+        "sha256": "cfca1bbf49fa3b7adb86fa555ca58d946075ca3eb49b014232756f4d452ba102",
+        "type": "geoparquet_dataset"
+      },
+      "population": {
+        "sha256": "fb909cd2374455b030b5c2b0fb51c5e401ba88b5fac63afec16e9562782b2bde",
+        "type": "parquet_table"
+      },
+      "readback": {
+        "sha256": "2d600033dba0c24d136e2fc10b992e233f24fc1c2bddb8c7193c9c49c8a05f1d",
+        "type": "artifact_readback_report"
+      },
+      "relationships": {
+        "sha256": "9e8c594822e15966fa74393296531ee58bb089ab98ff3f4443197fa108173f2a",
+        "type": "parquet_table"
+      },
+      "resolution": {
+        "sha256": "99ef82eaaf13ad831b0fc99cbaaffcc96c53e07437bcbf7757e0fa6e8d5370f9",
+        "type": "geographic_resolution_report"
+      },
+      "venue_profile": {
+        "sha256": "ac23f5f0de21d1145641b60c62b504857500c11a9a569e339c82b07dff21b4c7",
+        "type": "dataset_profile"
+      }
+    },
+    "draft_rows": {
+      "geography": 0,
+      "population": 0,
+      "relationships": 0
+    },
+    "excluded_by_disposition": {
+      "abstention": 2,
+      "requires_human_review": 3,
+      "unresolved_interpretation": 2
+    },
+    "external_reasoning_calls": 6,
+    "materialized_rows": 0,
+    "operation_errors": {},
+    "qualified_historical_reference_features": 0,
+    "release": "blocked_pending_scientific_review",
+    "remaining_evidence_or_authority": [
+      "A publisher passage that explicitly places the reported count within the requested date and substantiates the measured population.",
+      "Scientifically reviewed correspondence for the historical shelter or group at the source reporting grain.",
+      "A qualified historical reference with defensible operational geometry and temporal validity, plus disclosure review."
+    ],
+    "source_observations": [
+      {
+        "attribute": "measure_kind",
+        "entity_id": "george-r-brown-harvey-shelter",
+        "entity_resolution_requires_human_review": true,
+        "evidence": [
+          {
+            "artifact_id": "artifact-c2dca134-3f1c-47ff-b1af-d243cc1608ff",
+            "fragment_id": "fragment-6fb2c9b3359e7e9f5b6b",
+            "fragment_locator": {
+              "character_end": 120,
+              "character_start": 0
+            },
+            "publisher_locator": "August 30, 2017 council minutes, page 1, Mayor's report",
+            "sha256": "9b14a357542541c2f6ceabe7165f6afdd5e87e7cd64fcba60aeb8e43910ab31d",
+            "source_uri": "https://www.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1"
+          }
+        ],
+        "observation_id": "observation-7ff811f934f4fa1bc39d475f0aa73e96e887ac564469cee436b3209baee23513",
+        "review_status": "draft",
+        "unit": null,
+        "validation_disposition": "requires_human_review",
+        "value": "operational update"
+      },
+      {
+        "attribute": "population_count",
+        "entity_id": "george-r-brown-harvey-shelter",
+        "entity_resolution_requires_human_review": true,
+        "evidence": [
+          {
+            "artifact_id": "artifact-c2dca134-3f1c-47ff-b1af-d243cc1608ff",
+            "fragment_id": "fragment-6fb2c9b3359e7e9f5b6b",
+            "fragment_locator": {
+              "character_end": 120,
+              "character_start": 0
+            },
+            "publisher_locator": "August 30, 2017 council minutes, page 1, Mayor's report",
+            "sha256": "9b14a357542541c2f6ceabe7165f6afdd5e87e7cd64fcba60aeb8e43910ab31d",
+            "source_uri": "https://www.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1"
+          }
+        ],
+        "observation_id": "observation-4c367d1db115d3ed8eb0b3600fdee6b1eb6706af532700ef5aaea4b7c0807152",
+        "review_status": "draft",
+        "unit": "person",
+        "validation_disposition": "unresolved_interpretation",
+        "value": 10000
+      },
+      {
+        "attribute": "population_definition",
+        "entity_id": "george-r-brown-harvey-shelter",
+        "entity_resolution_requires_human_review": true,
+        "evidence": [
+          {
+            "artifact_id": "artifact-c2dca134-3f1c-47ff-b1af-d243cc1608ff",
+            "fragment_id": "fragment-6fb2c9b3359e7e9f5b6b",
+            "fragment_locator": {
+              "character_end": 120,
+              "character_start": 0
+            },
+            "publisher_locator": "August 30, 2017 council minutes, page 1, Mayor's report",
+            "sha256": "9b14a357542541c2f6ceabe7165f6afdd5e87e7cd64fcba60aeb8e43910ab31d",
+            "source_uri": "https://www.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1"
+          }
+        ],
+        "observation_id": "observation-a0a1e06e340c57a5f3c189e0e362a78f0d429ebddbdc3a9b847ad125d72ef246",
+        "review_status": "draft",
+        "unit": null,
+        "validation_disposition": "unresolved_interpretation",
+        "value": "People sheltered at the George R. Brown at the time of the update"
+      },
+      {
+        "attribute": "reference_end",
+        "entity_id": "george-r-brown-harvey-shelter",
+        "entity_resolution_requires_human_review": true,
+        "evidence": [
+          {
+            "artifact_id": "artifact-c2dca134-3f1c-47ff-b1af-d243cc1608ff",
+            "fragment_id": "fragment-6fb2c9b3359e7e9f5b6b",
+            "fragment_locator": {
+              "character_end": 120,
+              "character_start": 0
+            },
+            "publisher_locator": "August 30, 2017 council minutes, page 1, Mayor's report",
+            "sha256": "9b14a357542541c2f6ceabe7165f6afdd5e87e7cd64fcba60aeb8e43910ab31d",
+            "source_uri": "https://www.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1"
+          }
+        ],
+        "observation_id": "observation-ff378f3ee33c591af3adfc87c143e602d8ecd617be9af21d8f036aef5b1c7cbe",
+        "review_status": "draft",
+        "unit": null,
+        "validation_disposition": "insufficient_evidence",
+        "value": null
+      },
+      {
+        "attribute": "reference_start",
+        "entity_id": "george-r-brown-harvey-shelter",
+        "entity_resolution_requires_human_review": true,
+        "evidence": [
+          {
+            "artifact_id": "artifact-c2dca134-3f1c-47ff-b1af-d243cc1608ff",
+            "fragment_id": "fragment-6fb2c9b3359e7e9f5b6b",
+            "fragment_locator": {
+              "character_end": 120,
+              "character_start": 0
+            },
+            "publisher_locator": "August 30, 2017 council minutes, page 1, Mayor's report",
+            "sha256": "9b14a357542541c2f6ceabe7165f6afdd5e87e7cd64fcba60aeb8e43910ab31d",
+            "source_uri": "https://www.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1"
+          }
+        ],
+        "observation_id": "observation-6f640f795a908378d4fda36764f78e10d6abe29c4f7b295ff2c4741d75326d6d",
+        "review_status": "draft",
+        "unit": null,
+        "validation_disposition": "insufficient_evidence",
+        "value": null
+      },
+      {
+        "attribute": "reporting_scope",
+        "entity_id": "george-r-brown-harvey-shelter",
+        "entity_resolution_requires_human_review": true,
+        "evidence": [
+          {
+            "artifact_id": "artifact-c2dca134-3f1c-47ff-b1af-d243cc1608ff",
+            "fragment_id": "fragment-6fb2c9b3359e7e9f5b6b",
+            "fragment_locator": {
+              "character_end": 120,
+              "character_start": 0
+            },
+            "publisher_locator": "August 30, 2017 council minutes, page 1, Mayor's report",
+            "sha256": "9b14a357542541c2f6ceabe7165f6afdd5e87e7cd64fcba60aeb8e43910ab31d",
+            "source_uri": "https://www.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1"
+          }
+        ],
+        "observation_id": "observation-ebcee1664260a0d03c99d125b38608cc29d710a57c443f0522099445194bef1b",
+        "review_status": "draft",
+        "unit": null,
+        "validation_disposition": "requires_human_review",
+        "value": "individual_shelter"
+      },
+      {
+        "attribute": "shelter_name",
+        "entity_id": "george-r-brown-harvey-shelter",
+        "entity_resolution_requires_human_review": true,
+        "evidence": [
+          {
+            "artifact_id": "artifact-c2dca134-3f1c-47ff-b1af-d243cc1608ff",
+            "fragment_id": "fragment-6fb2c9b3359e7e9f5b6b",
+            "fragment_locator": {
+              "character_end": 120,
+              "character_start": 0
+            },
+            "publisher_locator": "August 30, 2017 council minutes, page 1, Mayor's report",
+            "sha256": "9b14a357542541c2f6ceabe7165f6afdd5e87e7cd64fcba60aeb8e43910ab31d",
+            "source_uri": "https://www.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1"
+          }
+        ],
+        "observation_id": "observation-e3cae61e48bc120de77ee62f7c7880af4a00b5487fd77bc4f99175fd46b41cc6",
+        "review_status": "draft",
+        "unit": null,
+        "validation_disposition": "requires_human_review",
+        "value": "George R. Brown"
+      }
+    ],
+    "state": "requires_human_input",
+    "structural_readback_valid": true,
+    "tool_calls": 0
+  },
+  "experiment": "actual_model_learned_source_to_product_historical_shelter_development",
+  "independent_evaluation": false,
+  "observation_formulation": {
+    "initial_capability_gaps": [
+      "geographic_reference_resolution",
+      "related_product_export"
+    ],
+    "model_requested": "gpt-6.2-sol",
+    "package_sha256": "2f91028f55d884898d36c82ca62afc2441ea6f0c2ea9e4bbfb1d42d9120fbd4e",
+    "selected_public_training_episodes": 2
+  },
+  "task_id": "historical-harvey-houston-2017"
+}

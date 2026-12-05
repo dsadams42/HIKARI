@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "case": "historical-harvey-houston-2017",
+  "scope": "Historical aggregate emergency-shelter population and independently defensible geographic support.",
+  "stage": "development_draft",
+  "authority": "independent_scientific_review_pending",
+  "provenance": {
+    "training": "preparation-receipt.json",
+    "observation_adaptation": "observation-adaptation-receipt.json",
+    "initial_composition": "initial-composition-receipt.json",
+    "clarified_composition": "clarified-composition-receipt.json",
+    "actual_execution": "harvey-continuity-summary.json",
+    "exact_publisher_followup": "harvey-publisher-page-summary.json"
+  },
+  "source_catalog": [
+    {
+      "source": "https://www.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1",
+      "role": "Historical council record",
+      "locator": "Page 1, August 30 header and Mayor's report"
+    },
+    {
+      "source": "https://www.houstontx.gov/events/grbcc",
+      "role": "Current civic venue register",
+      "locator": "Convention center name and street address"
+    },
+    {
+      "source": "https://geocoding.geo.census.gov/geocoder/Geocoding_Services_API.html",
+      "role": "Current address-range location service",
+      "locator": "Public_AR_Current benchmark"
+    },
+    {
+      "source": "https://stacks.cdc.gov/view/cdc/27905/cdc_27905_DS1.pdf#page=5",
+      "role": "Astrodome training count",
+      "locator": "Page 5, opening paragraph"
+    },
+    {
+      "source": "https://www.cdc.gov/mmwr/preview/mmwrhtml/mm5440a3.htm",
+      "role": "Reliant Park group training estimate",
+      "locator": "Lead paragraph"
+    },
+    {
+      "source": "https://npgallery.nps.gov/GetAsset/ca38731b-5adf-424f-8b2f-f545df623d71#page=23",
+      "role": "Later listed property, Astrodome training reference",
+      "locator": "Registration page 23, boundary"
+    }
+  ],
+  "questions_for_reviewer": [
+    "What does the mayoral update count, and which claim about an operational population can be supported verbatim?",
+    "What is the report date and is the actual counting interval established?",
+    "Is the reported shelter identity uniquely supported at the individual facility grain?",
+    "Can a historical public venue anchor or footprint be qualified with a documented effective range and scientific purpose?",
+    "Should any aggregate be withheld, and what can be retained without allocating people to component sites?",
+    "Which remaining authorizations and independent records are required before either product could be released?"
+  ],
+  "reviewer_decisions": []
+}

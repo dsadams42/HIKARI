@@ -6,7 +6,6 @@ import hashlib
 import json
 from pathlib import Path
 from urllib.parse import urlsplit
-from typing import Any
 
 from hikari.acquisition.base import AcquisitionNotFound, AcquisitionProvider
 from hikari.acquisition.models import (
@@ -85,7 +84,7 @@ class ReplayAcquisitionProvider(AcquisitionProvider):
 
     def retrieve(self, request: RetrievalRequest) -> RetrievedArtifact:
         self.budget.begin_request("retrieval")
-        parameters = request.model_dump(mode="json")
+        parameters = request.cache_parameters()
         errors = self.fixture.get("errors", {})
         if request.uri in errors:
             message = str(errors[request.uri])

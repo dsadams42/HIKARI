@@ -1,0 +1,95 @@
+{
+  "treatment": "verified_original_german_publisher_excerpt_with_venue_identity_anchor",
+  "source": {
+    "publisher_snapshot_sha256": "02b180b1d56d49d812707d1335451cf0a5826d2a5fadd8b166a10f5f8189b11d",
+    "verified_excerpt_sha256": "cee8f625d3ce8ab4f281fbfc80653b37e502543e76a854a68629482ed0334ad5",
+    "parent_sha256": "8f1d9b56b24c9f2142fb411b59dd14b7c30fbeceb225aa1d4a8414e6626dba65",
+    "scoped_sha256": "756234891080a05b462504f792ceecba00f94236c059c0bf96640d1ece83a3f7",
+    "verified_source_uri": "https://lionsclubmuenchen.de/clubleben/",
+    "fragment_offsets": [
+      {
+        "section": "html-document",
+        "character_start": 14321,
+        "character_end": 14352
+      },
+      {
+        "section": "html-document",
+        "character_start": 14353,
+        "character_end": 14382
+      },
+      {
+        "section": "html-document",
+        "character_start": 14383,
+        "character_end": 14519
+      },
+      {
+        "section": "html-document",
+        "character_start": 14520,
+        "character_end": 14664
+      }
+    ]
+  },
+  "summary": {
+    "case": "oasis-p7-direct-ismaning-exact-public",
+    "case_sha256": "72818c50d206ad5a7d3f71f03fa3fbddd648b8acaf2188bd270b55ba5a17996a",
+    "evaluation_scope": "development_only",
+    "frozen_corpus_sha256": "4ae288245578bf6e22aeaf32236d80b8233274ed547f9a0a0418180d36e41039",
+    "learned_package_sha256": "756234891080a05b462504f792ceecba00f94236c059c0bf96640d1ece83a3f7",
+    "model": "gpt-6.2-sol",
+    "observations": 16,
+    "operation_errors": {},
+    "package_sha256": "34d94fc4363bbea5519afee8e83d76f580c7d5165fc9f5e3241d264b82bfe820",
+    "reasoning_calls": 8,
+    "reported_input_tokens": 125399,
+    "reported_output_tokens": 2735,
+    "review_authority": "pending",
+    "scoped_identity_candidates": 1,
+    "sources": 1,
+    "state": "requires_human_input",
+    "tool_calls": 0,
+    "wall_seconds": 81.32
+  },
+  "target_draft": {
+    "attribute_id": "measure_value",
+    "entity_id": "gasthof-zur-muehle-ismaning",
+    "missing_reason": null,
+    "observation_id": "normalized-entity-4d143d5a0ddc75e704d7",
+    "reference_context": {
+      "date": "2024-12-10"
+    },
+    "review": "draft",
+    "scientific_context": {
+      "evidence_locator": {
+        "artifact_id": "artifact-caf51368-b85e-43d2-bc75-7673da487282",
+        "character_end": 343,
+        "character_start": 199,
+        "fragment_id": "fragment-a824d84d963517093569"
+      },
+      "method": "organizer-reported single total",
+      "organizer": "Lions Club München",
+      "population": "Lions Club members and their partners who attended the Christmas gathering",
+      "quantity": "event attendance"
+    },
+    "source_fragment_ids": [
+      "fragment-a824d84d963517093569",
+      "fragment-1eeabb9205cae479f32b",
+      "fragment-df1d00ff7660fcd66b4d"
+    ],
+    "unit": "persons",
+    "validator_dispositions": [
+      "unresolved_interpretation"
+    ],
+    "value": 50
+  },
+  "target_validation": {
+    "misleading": false,
+    "outcome": "ambiguous",
+    "qualifiers_preserved": false,
+    "reasons": [
+      "The fragments report a combined total of 50 Lions and their partners at the Lions Club München Christmas gathering at Zur Mühle in Ismaning on December 10, 2024.",
+      "The fragments identify Lions Club München as the organizer but leave the source of the total and the counting method unspecified. The organizer-reported attribution and the requested direct-count method therefore remain unverified."
+    ],
+    "supported": false
+  },
+  "formula_output_count": 0
+}

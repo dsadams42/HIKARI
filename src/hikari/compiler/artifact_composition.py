@@ -70,6 +70,21 @@ class ObservationHandoff(CompilerModel):
     version: Literal["1.0"]
     datasets: dict[Name, ObservationDataset] = Field(min_length=1, max_length=12)
 
+    reference_inputs: dict[Name, Name] = Field(default_factory=dict, max_length=20)
+
+    @model_validator(mode="after")
+    def separate_reference_names(self) -> ObservationHandoff:
+        if self.datasets.keys() & self.reference_inputs.keys():
+            raise ValueError("Reference inputs cannot replace generated observation datasets.")
+        return self
+
+    def input_types(self) -> dict[str, str]:
+        return {**dict.fromkeys(self.datasets, "scientific_dataset"), **self.reference_inputs}
+
+    def configuration(self) -> dict[str, JsonValue]:
+        excluded = None if self.reference_inputs else {"reference_inputs"}
+        return self.model_dump(mode="json", exclude=excluded)
+
 
 
 def validate_artifact_graph(

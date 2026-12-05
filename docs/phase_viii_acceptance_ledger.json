@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "phase": "VIII",
+  "classification": "scientific_development_without_independent_acceptance",
+  "phase_vii_checkpoint": "e7183191c8833bf7c283e88a34682a13840f24fa",
+  "native_oasis_checkpoint": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "gates": [
+    {
+      "id": "A",
+      "name": "Configuration repair",
+      "implemented": "Draft-only objective protection, immutable authorities, revision evaluation, schema feedback and retained failed attempts.",
+      "synthetically_verified": "Objective, field paths, contract and lifecycle tests.",
+      "actual_model_reasoning": "Three repair calls. Schema-informed response selected valid bindings and corrected declarations. Two earlier invalid binding encodings were preserved.",
+      "actual_scientific_execution": "Operator-assisted revision of the original complete objective compiled all four tasks. Controlled component execution used a separately scoped variant.",
+      "independent_scientific_evaluation": null,
+      "blocked": "Unassisted repair still retained three mixed scientific and capability gaps. Full original configuration remains a draft.",
+      "deferred": "Freeze and field deployment approval."
+    },
+    {
+      "id": "B",
+      "name": "Task-aware acquisition",
+      "implemented": "Reviewed public intent through discovery and retrieval, scoped bounded follow-up and fidelity separation.",
+      "synthetically_verified": "Provider intent, query, resume and exact-quote regression tests.",
+      "actual_model_reasoning": "Live provider and extraction calls on two public development cases.",
+      "actual_scientific_execution": "Recovered the relevant Ismaning and Conrad passages; direct HTTP independently preserved original bytes and exact text. The direct-count arm on the assisted configuration also retained the exact source count for review.",
+      "independent_scientific_evaluation": null,
+      "blocked": "Provisional model returns did not meet exact citation confidence or reviewed coverage. The source supports the attendance total without describing the tally method.",
+      "deferred": "Prospective full-objective acquisition across a new independent roster."
+    },
+    {
+      "id": "C",
+      "name": "Learned scientific derivation",
+      "implemented": "Versioned formula authority, learned selectors, deterministic typed computation, lineage and explicit abstention.",
+      "synthetically_verified": "Unit, source, date, duplicate, authority, unsupported value and integration regressions.",
+      "actual_model_reasoning": "Two real learning treatments selected the same catalog binding. Six real fixed-evidence interpretation calls entered the complete treatment.",
+      "actual_scientific_execution": "350.92-person hypothetical draft calculated from original Hilton evidence and caller-supplied scenario inputs. Missing one assumption provokes explicit abstention with the 283-room component retained under exact response replay.",
+      "independent_scientific_evaluation": null,
+      "blocked": "Catalog applicability beyond the declared scenario and scientific publication remain unresolved.",
+      "deferred": "Independent scorer and approved scenario export."
+    },
+    {
+      "id": "D",
+      "name": "Repeated scientific collection",
+      "implemented": "Existing controller retains and deduplicates partial results; bounded source revisit and protected argument filtering are added.",
+      "synthetically_verified": "Follow-up gap, duplicate, stopping, scope and resumption checks.",
+      "actual_model_reasoning": "Six HIKARI reasoning calls in the new repeated treatment.",
+      "actual_scientific_execution": "Three rounds, one 94-room draft, explicit Zleep abstention and no duplicates. Phase VII earlier retained 94 and 204 rooms across rounds with one complete row.",
+      "independent_scientific_evaluation": null,
+      "blocked": "Replay follow-up did not retrieve the second source. Target of two complete records unmet.",
+      "deferred": "Repeat on a fresh independently established roster once targeting and review are ready."
+    },
+    {
+      "id": "E",
+      "name": "Continuous geographic grounding",
+      "implemented": "Typed bounded CRS84 polygon qualification, reference-vintage and authority checks, existing geographic resolver.",
+      "synthetically_verified": "Exact IDs, valid geometry, provenance, missing period, scope and ambiguity tests.",
+      "actual_model_reasoning": "Phase VII discovery found the publisher catalog. Phase VIII actual historic composition selected a reference-aware workflow after clarifications.",
+      "actual_scientific_execution": "Four live Census official state features acquired, qualified and profiled. The mixed actual Census and initial Harvey treatments emitted zero eligible historical or reporting geometry links.",
+      "independent_scientific_evaluation": null,
+      "blocked": "Census observation compatibility remains under review and the historic shelter period lacks qualified geographic evidence.",
+      "deferred": "Automatic reference selection and independent scientific geography review."
+    },
+    {
+      "id": "F",
+      "name": "Source-to-product continuity",
+      "implemented": "Typed project-run binding for generated observation views and declared reference inputs, main runtime and collection finalization.",
+      "synthetically_verified": "Complete and partial typed products, foreign-run enforcement, resumed bindings and review gate.",
+      "actual_model_reasoning": "Replayed five archived actual Census responses and executed the live Harvey observation-to-artifact graph.",
+      "actual_scientific_execution": "All 22 Census IDs and validation dispositions matched; four admitted observations made one partial record. Historical drafts reached typed artifact review. Structural readback succeeded.",
+      "independent_scientific_evaluation": null,
+      "blocked": "Populated final scientific products require field-level support, temporal correspondence and review.",
+      "deferred": "Scientific product approval and release."
+    },
+    {
+      "id": "G",
+      "name": "OASIS comparison",
+      "implemented": "Pinned native and HIKARI comparable developmental protocols and reviewer inputs.",
+      "synthetically_verified": "Development runner fixtures, reference and metric separation.",
+      "actual_model_reasoning": "Native frozen Hamburg rerun and HIKARI repeated same-roster replay. Phase VII other paired runs retained.",
+      "actual_scientific_execution": "Pinned native returned two room-count records and HIKARI preserved one plus explicit abstention. Exact replay consumption differs from native frozen-prompt exposure.",
+      "independent_scientific_evaluation": null,
+      "blocked": "Evaluator custody, adjudicated references, and final comparable treatment selection are missing.",
+      "deferred": "Accepted yield, correctness and cost-per-accepted-record comparison."
+    },
+    {
+      "id": "H",
+      "name": "Original displacement application",
+      "implemented": "Existing training preparation and composed workflows developed with two genuine shelter demonstrations and a separate historical development case.",
+      "synthetically_verified": "Mixed-reference strict separation, lineage inspection and related draft/readback checks.",
+      "actual_model_reasoning": "One real shelter adaptation, two composition calls and live Harvey extraction and validation.",
+      "actual_scientific_execution": "On the exact PDF retry six of seven observations entered assembly. The 10,000 count was supported but its full speaker attribution lacked the needed citation. One partial record and typed empty review products resulted. The current public venue point stayed separate.",
+      "independent_scientific_evaluation": null,
+      "blocked": "Exact speaker citation for the count observation, historical geographic authority and independent scientific release.",
+      "deferred": "Adjudicated populated related shelter products."
+    }
+  ],
+  "deliverables": [
+    {
+      "id": 1,
+      "status": "preserved",
+      "file": "phase_vii_scientific_assessment.md"
+    },
+    {
+      "id": 2,
+      "status": "delivered",
+      "file": "../benchmarks/phase_viii/oasis/phase-vii-failure-reproduction.json"
+    },
+    {
+      "id": 3,
+      "status": "delivered_with_operator_assistance",
+      "file": "../benchmarks/phase_viii/oasis/operator-assisted-compilation.json"
+    },
+    {
+      "id": 4,
+      "status": "delivered_for_scoped_development",
+      "file": "phase_viii_formula.md"
+    },
+    {
+      "id": 5,
+      "status": "implemented_and_live_diagnosed",
+      "file": "phase_viii_acquisition.md"
+    },
+    {
+      "id": 6,
+      "status": "delivered_with_scientific_review_pending",
+      "file": "phase_viii_continuity.md"
+    },
+    {
+      "id": 7,
+      "status": "acquired_grounding_partial",
+      "file": "../benchmarks/phase_viii/geography/census-acquisition/run-receipt.json"
+    },
+    {
+      "id": 8,
+      "status": "assisted_development_candidate_scientific_freeze_blocked",
+      "file": "../benchmarks/phase_viii/oasis/operator-assisted-compilation.json"
+    },
+    {
+      "id": 9,
+      "status": "development_drafts",
+      "file": "../benchmarks/phase_viii/oasis/formula-binding-development-receipt.json"
+    },
+    {
+      "id": 10,
+      "status": "executed_with_justified_shortfall",
+      "file": "../benchmarks/phase_viii/oasis/repeated-collection.json"
+    },
+    {
+      "id": 11,
+      "status": "development_execution_only",
+      "file": "../benchmarks/phase_viii/oasis/native-repeated-collection.json"
+    },
+    {
+      "id": 12,
+      "status": "review_inputs_prepared_independent_scoring_pending",
+      "file": "../benchmarks/phase_viii/oasis/comparison-review-inputs.json"
+    },
+    {
+      "id": 13,
+      "status": "continuous_partial",
+      "file": "../benchmarks/phase_viii/displacement/census-continuity-summary.json"
+    },
+    {
+      "id": 14,
+      "status": "genuine_public_historical_drafts_versioned",
+      "file": "../benchmarks/phase_viii/displacement/historical/preparation-receipt.json"
+    },
+    {
+      "id": 15,
+      "status": "learned_composition_with_operator_binding",
+      "file": "../benchmarks/phase_viii/displacement/historical/clarified-binding-receipt.json"
+    },
+    {
+      "id": 16,
+      "status": "partial_assembly_and_empty_related_drafts",
+      "file": "../benchmarks/phase_viii/displacement/historical/harvey-publisher-page-summary.json"
+    },
+    {
+      "id": 17,
+      "status": "delivered_for_review",
+      "file": "../benchmarks/phase_viii/displacement/historical/review-packet.json"
+    },
+    {
+      "id": 18,
+      "status": "technical_costs_recorded_human_effort_unknown",
+      "file": "../benchmarks/phase_viii/reasoning-accounting.json"
+    },
+    {
+      "id": 19,
+      "status": "delivered",
+      "file": "phase_viii_acceptance_ledger.json"
+    },
+    {
+      "id": 20,
+      "status": "delivered",
+      "file": "phase_viii_scientific_assessment.md"
+    }
+  ],
+  "verification": {
+    "python_passed": 1300,
+    "python_skipped": 13,
+    "workbench_javascript_passed": 43
+  }
+}

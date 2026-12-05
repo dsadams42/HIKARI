@@ -1,0 +1,11 @@
+{
+  "authority": "development_compilation_only_pending_controlled_execution_and_scientific_review",
+  "original_package_sha256": "3c54986ce49ea04f58d8638256d05b12592b39ea72648a12d3cf5cc5fcd3e348",
+  "reasoning_calls": 1,
+  "reported_input_tokens": 27552,
+  "reported_output_tokens": 8449,
+  "retained_original_objective": true,
+  "selected_package_sha256": "cc53b057039b52d590723e32c179c05ebdb867774e24330b6078a6a5537432ee",
+  "selected_state": "candidate",
+  "wall_seconds": 172.57
+}

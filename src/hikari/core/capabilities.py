@@ -9,7 +9,7 @@ ARTIFACT_CAPABILITIES = frozenset({
     "source_relationship_assessment", "claim_reconciliation",
     "document_structure_assessment", "structured_table_extraction", "vector_spatial_analysis",
     "raster_spatial_analysis", "sampling_design", "uncertainty_propagation", "parquet_export", "geoparquet_export",
-    "geographic_reference_resolution",
+    "geographic_reference_preparation", "geographic_reference_resolution",
     "geographic_dataset_construction", "artifact_readback", "scientific_record_assembly",
 })
 

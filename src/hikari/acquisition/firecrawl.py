@@ -148,7 +148,7 @@ class FirecrawlProvider(AcquisitionProvider):
         self._authorize()
         _require_public_http_uri(request.uri)
         self.budget.begin_request("retrieval")
-        cache_payload = request.model_dump(mode="json")
+        cache_payload = request.cache_parameters()
         cache_key = self.cache.key("firecrawl-retrieve", cache_payload)
         cached = self.cache.get_json(cache_key)
         if cached is not None:

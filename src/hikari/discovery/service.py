@@ -15,6 +15,7 @@ from hikari.acquisition.base import (
     AcquisitionProvider,
 )
 from hikari.acquisition.models import (
+    PublicRetrievalIntent,
     RetrievalRequest,
     RetrievedArtifact,
     SearchCandidate,
@@ -72,6 +73,7 @@ class DiscoveryObjective(DiscoveryModel):
     scout_local_terminology: bool = False
     entity_target: EntityDiscoveryTarget | None = None
     expand_entity_discovery: bool = False
+    public_retrieval_intent: PublicRetrievalIntent | None = None
 
 
 _QUERY_FIELDS = ("terminology", "geography", "temporal", "attributes")
@@ -136,6 +138,7 @@ class DiscoveryResult(DiscoveryModel):
     duplicate_uris: tuple[str, ...]
     search_probes: tuple[SearchProbeAttempt, ...] = ()
     has_untried_probes: bool = False
+    targeted_reacquisition: bool = False
     terminology_suggestions: tuple[SearchTerminologySuggestion, ...] = ()
 
 
@@ -223,7 +226,11 @@ class ScientificDiscoveryService:
         suggestions: tuple[SearchTerminologySuggestion, ...] = ()
         unique: dict[str, RankedSource] = {}
         duplicates: set[str] = set()
-        seen_uris = set(prior_acquired_uris) if probe_policy is not None or avoid_repeat else set()
+        seen_uris = (
+            set(prior_acquired_uris)
+            if probe_policy is not None or avoid_repeat or objective.public_retrieval_intent is not None
+            else set()
+        )
         queued = [(query, objective.regional_terms if query == regional_query else ()) for query in queries]
         known_queries = {normalized_text(query) for query in queries}
         known_queries.update(normalized_text(item.query) for item in prior_probes)
@@ -345,6 +352,27 @@ class ScientificDiscoveryService:
             raise DiscoveryAcquisitionError(result, search_error) from search_error
         return result
 
+    def targeted_reacquisition(
+        self, objective: DiscoveryObjective, uri: str, unresolved_attributes: tuple[str, ...], *,
+        publisher: str = "unknown",
+    ) -> DiscoveryResult:
+        """Select a previously acquired source for one scoped missing-field request."""
+        intent = objective.public_retrieval_intent
+        if not self.provider.supports_targeted_retrieval or not intent or not unresolved_attributes:
+            raise ValueError("targeted reacquisition requires supported and reviewed public intent")
+        updated_intent = PublicRetrievalIntent.model_validate({
+            **intent.model_dump(), "unresolved_attributes": unresolved_attributes,
+        })
+        targeted_objective = objective.model_copy(update={"public_retrieval_intent": updated_intent})
+        source = RankedSource(
+            uri=uri, title="", snippet="", source_category=publisher, relevance_score=1, authority_score=0,
+            selection_reasons=("previously acquired source for unresolved public attribute",),
+        )
+        return DiscoveryResult(
+            objective=targeted_objective, queries=(), ranked_candidates=(source,), selected=(source,),
+            duplicate_uris=(), targeted_reacquisition=True,
+        )
+
     def acquire_selected(
         self, result: DiscoveryResult, *,
         staged: dict[str, RetrievedArtifact] | None = None,
@@ -357,12 +385,14 @@ class ScientificDiscoveryService:
                 if artifact is None:
                     artifact = self.provider.retrieve(RetrievalRequest(
                         request_id=f"discovery-retrieve-{index}", uri=source.uri,
+                        intent=result.objective.public_retrieval_intent,
+                        targeted_follow_up=result.targeted_reacquisition,
                     ))
                     if on_retrieved is not None:
                         on_retrieved(source.uri, artifact)
                 acquired.append(artifact)
         except AcquisitionError as exc:
-            if not result.search_probes:
+            if not result.search_probes and not result.targeted_reacquisition:
                 raise
             raise DiscoveryAcquisitionError(result, exc) from exc
         return tuple(acquired)

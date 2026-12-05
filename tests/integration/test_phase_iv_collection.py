@@ -626,6 +626,55 @@ def test_composed_collection_finalizes_only_after_collection_stops(tmp_path, max
             service.export(result.artifact_run_id, "measurements")
 
 
+def test_collection_refs_persist_to_finalization_on_reopen(tmp_path):
+    from hikari.application.artifact_runs import ArtifactResource
+
+    package_document = _composed_monitoring_package().model_dump()
+    extensions = package_document["extensions"]
+    extensions["observation_handoff"]["reference_inputs"] = {"districts": "scientific_dataset"}
+    graph = extensions["artifact_workflow"]
+    graph["inputs"]["districts"] = "scientific_dataset"
+    graph["steps"].insert(0, {
+        "operation_id": "context", "capability_id": "dataset_integration",
+        "configuration": {
+            "operation": "left_join", "left_keys": ["entity_id"], "right_keys": ["entity_id"],
+            "compatibility_basis": "Exact monitoring entity identity in the fixture.",
+        },
+        "bindings": {
+            "left": {"source": "input", "port": "measurements"},
+            "right": {"source": "input", "port": "districts"},
+        },
+    })
+    graph["steps"][1]["bindings"]["dataset"] = {"source": "context", "port": "dataset"}
+    package_document["required_capabilities"] = (*package_document["required_capabilities"], "dataset_integration")
+    package = ProjectPackage.model_validate(package_document)
+    workspace = tmp_path / "workspace"
+    provider = _provider(_corpus(tmp_path / "corpus.json"), tmp_path / "cache")
+    application = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                                      allow_unregistered_experimental=True)
+    coordinator = CollectionCoordinator(application)
+    first = coordinator.start(
+        package, _task(), provider=provider, objective=_objective(), collection_id="with-references",
+        approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=3, max_follow_up_objectives=3, max_reasoning_calls=6, max_tool_calls=0),
+        max_rounds_per_call=1, artifact_resources={"districts": ArtifactResource(
+            media_type="application/json", content=b'[{"entity_id":"station-1","district":"north"}]',
+        )},
+    )
+    assert first.artifact_run_id is None
+    assert first.reference_artifact_ids.keys() == {"districts"}
+    application = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_backend),
+                                      allow_unregistered_experimental=True)
+    stopped = CollectionCoordinator(application).resume(first.collection_id, provider=provider)
+    assert stopped.artifact_finalization_error is None
+    report = application.artifact_workflows.inspect(stopped.artifact_run_id)
+    transfer = report["run"]["operations"]["artifact-inputs"]["output"]
+    assert transfer["reference_artifact_ids"] == first.reference_artifact_ids
+    assert transfer["row_counts"] == {"measurements": 2}
+    run = application.workflow_store.get_run(stopped.artifact_run_id)
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT
+
+
 def test_collection_resumes_an_interrupted_artifact_tail_without_rediscovery(tmp_path, monkeypatch):
     corpus = _corpus(tmp_path / "corpus.json")
     workspace = tmp_path / "workspace"
@@ -1691,3 +1740,126 @@ def test_collection_resume_preserves_completed_validation_and_charges_interrupte
         for item in reopened.observations()
     }
     assert verdicts == {"nitrogen": ("supported_draft",), "phosphorus": ("requires_human_review",)}
+
+
+def test_collection_resumes_with_one_targeted_retrieval_of_unresolved_public_field(tmp_path):
+    import subprocess
+
+    from hikari.acquisition.codex_web import CodexWebConfig, CodexWebSearchProvider
+    from hikari.acquisition.models import PublicRetrievalIntent
+
+    uri = "https://official.synthetic/annual-nutrient-table"
+    calls = []
+
+    def run_web(args, input_text, timeout_seconds):
+        request = json.loads(input_text)
+        calls.append(request)
+        if request["operation"] == "search":
+            payload = {"candidates": [{
+                "uri": uri, "title": "Nitrogen and Phosphorus annual table", "snippet": "",
+                "source_category": "institutional_report", "citation_text": "Annual report",
+            }]}
+        else:
+            focused = request["intent"]["unresolved_attributes"] == ["phosphorus"]
+            payload = {
+                "uri": uri, "title": "Annual nutrient table", "media_type": "text/plain",
+                "completeness": "partial", "citations": [], "field_findings": [],
+                "content": "Station 1 Phosphorus 0.4 mg/L." if focused else "Station 1 Nitrogen 3 mg/L.",
+            }
+        output_path = Path(args[args.index("--output-last-message") + 1])
+        output_path.write_text(json.dumps(payload), encoding="utf-8")
+        return subprocess.CompletedProcess(args, 0, '{"type":"turn.completed"}', "")
+
+    def provider():
+        return CodexWebSearchProvider(
+            CodexWebConfig(external_transfer_authorized=True, allowed_domains=("official.synthetic",)),
+            cache_root=tmp_path / "cache",
+            budget=AcquisitionBudget(max_requests=3, max_results=1, max_bytes=1000),
+            runner=run_web,
+        )
+
+    def coordinator():
+        return CollectionCoordinator(ResearchApplication(
+            tmp_path / "research", extraction_backend=MockReasoningBackend(_backend),
+            allow_unregistered_experimental=True,
+        ))
+
+    package = _probe_package(SearchProbePolicy(query_templates=("{terminology}",)))
+    objective = _objective().model_copy(update={"public_retrieval_intent": PublicRetrievalIntent(
+        objective="Collect reported station nutrients from the annual monitoring table.",
+        required_attributes=("nitrogen", "phosphorus"), sections=("Annual nutrient table",),
+        representation="table",
+    )})
+    started = coordinator().start(
+        package, _task(), provider=provider(), objective=objective,
+        collection_id="targeted-public-retrieval", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=3, max_follow_up_objectives=2, max_reasoning_calls=6,
+                                max_tool_calls=0, max_acquisition_requests=3, max_acquisition_results=1),
+        max_rounds_per_call=1,
+    )
+
+    assert started.state is CollectionRunState.PARTIALLY_COMPLETED
+    resumed = coordinator().resume(started.collection_id, provider=provider())
+    assert resumed.state is CollectionRunState.COMPLETED
+    assert calls[-1]["intent"]["unresolved_attributes"] == ["phosphorus"]
+    assert resumed.rounds[1].reacquired_source_uris == (uri,)
+    assert resumed.rounds[1].queries == ()
+    assert resumed.search_requests == 1
+    assert resumed.retrieval_requests == 2
+    assert resumed.rounds[-1].coverage_report.satisfied
+
+
+@pytest.mark.parametrize("include_source_operand", (False, True))
+def test_collection_does_not_search_for_formula_assumptions(tmp_path, include_source_operand):
+    from hikari.transformations.formula_models import ScientificFormula
+
+    formula = ScientificFormula.model_validate({
+        "formula_id": "calibrated-reading", "version": "v1",
+        "purpose": "Calibrate a source reading", "authority": "Project protocol",
+        "provenance": "Documented calibration method",
+        "expression": "nitrogen * calibration_factor",
+        "arguments": [
+            {
+                "argument_id": "nitrogen", "definition": "Publisher-reported nitrogen",
+                "unit": "mg/L", "allowed_sources": ["source_observation"], "search_eligible": True,
+            },
+            {
+                "argument_id": "calibration_factor", "definition": "Authorized laboratory calibration",
+                "unit": "dimensionless", "allowed_sources": ["analyst_assumption"],
+                "allowed_task_paths": ["calibration_factor"],
+            },
+        ],
+        "output": {
+            "attribute_id": "adjusted_nitrogen", "unit": "mg/L",
+            "definition": "Calibrated reading", "interpretation": "scientific_estimate",
+        },
+    })
+    extra = ("phosphorus",) if include_source_operand else ()
+    package = _package().model_copy(update={
+        "scientific_formulas": (formula,),
+        "coverage_objective": CoverageObjective(
+            required_entities=("station-1",), required_attributes=("nitrogen", *extra),
+            derivation_components={"adjusted_nitrogen": ("calibration_factor", *extra)},
+        ),
+    })
+    provider = _provider(_corpus(tmp_path / "corpus.json"), tmp_path / "cache")
+    app = ResearchApplication(
+        tmp_path / "research", extraction_backend=MockReasoningBackend(_backend),
+        allow_unregistered_experimental=True,
+    )
+
+    result = CollectionCoordinator(app).start(
+        package, _task(), provider=provider, objective=_objective(),
+        collection_id="formula-gap-authorization", approval=ExecutionApproval.EXPERIMENTAL,
+        budget=CollectionBudget(max_rounds=4, max_follow_up_objectives=2,
+                                max_reasoning_calls=6, max_tool_calls=0),
+    )
+
+    queries = [event.request_parameters["query"] for event in provider.cache.events() if event.operation == "search"]
+    expected = ["nitrogen official report"]
+    if include_source_operand:
+        expected.append("nitrogen phosphorus station-1 official report")
+    assert queries == expected
+    assert result.state is CollectionRunState.REQUIRES_HUMAN_INPUT
+    assert result.stop_reason == "non_acquirable_scientific_requirements"
+    assert any("calibration_factor" in gap.missing_attribute_ids for gap in result.rounds[-1].coverage_report.gaps)

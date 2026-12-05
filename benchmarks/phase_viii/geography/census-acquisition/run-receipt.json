@@ -1,0 +1,63 @@
+{
+  "acquisition_events": [
+    {
+      "cache_hit": false,
+      "content_hash": "66fe00fa0baa0486eb76a2ebc37979ca6a5d3ca09652b5af37bc832682f79eb7",
+      "error": null,
+      "mode": "live",
+      "occurred_at": "2026-12-05T06:14:45.174216Z",
+      "operation": "retrieve",
+      "provider": "direct-http",
+      "provider_metadata": {
+        "final_url": "https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2024/State_County/MapServer/9/query?where=GEOID+IN+%28%2704%27%2C%2708%27%2C%2735%27%2C%2749%27%29&outFields=NAME%2CSTUSAB%2CGEOID&outSR=4326&returnGeometry=true&f=geojson&resultRecordCount=4",
+        "status_code": 200
+      },
+      "provider_status": "live_success",
+      "request_id": "dataset-sample-21b782e4d68a8367",
+      "request_parameters": {
+        "formats": [
+          "markdown"
+        ],
+        "uri": "https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2024/State_County/MapServer/9/query"
+      },
+      "result_count": 0
+    }
+  ],
+  "authority": "scientific_review_pending",
+  "drafts": {
+    "acquisition": {
+      "artifact_type": "dataset_access_report",
+      "file": "acquisition.json",
+      "sha256": "0618ad852361bf587730c4fb038e6a7dd41544e30aed82f10be0fb982b0c0992"
+    },
+    "fitness": {
+      "artifact_type": "fitness_for_use_assessment",
+      "file": "fitness.json",
+      "sha256": "1821cf78031e186834b621557fb5df42f2b31810bf2ee2ad0642339c130bfc7c"
+    },
+    "preparation": {
+      "artifact_type": "geographic_reference_preparation_report",
+      "file": "preparation.json",
+      "sha256": "1fb9c756f27228c6d817773c687840e86554ee4c5103e49125c860626b320bf4"
+    },
+    "profile": {
+      "artifact_type": "dataset_profile",
+      "file": "profile.json",
+      "sha256": "25f45a85e56063b6acc3338c19cbc06293e379a989243f36c0d3d57e1438364f"
+    },
+    "raw_source": {
+      "artifact_type": "scientific_dataset",
+      "file": "raw_source.geojson",
+      "sha256": "66fe00fa0baa0486eb76a2ebc37979ca6a5d3ca09652b5af37bc832682f79eb7"
+    },
+    "reference": {
+      "artifact_type": "geographic_dataset",
+      "file": "reference.geojson",
+      "sha256": "7e633fa15b4d2b4d2d502bf5a00fa7b676a78b376415d4b1832618f21bfa9878"
+    }
+  },
+  "operation_errors": {},
+  "package_sha256": "a541d641f16c58d0336cacab47600fd5ece0884b020c9a11e8e3f73155b538ad",
+  "state": "requires_human_input",
+  "treatment": "operator-authorized_reference_acquisition_and_normalization"
+}

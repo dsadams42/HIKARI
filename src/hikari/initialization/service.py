@@ -124,6 +124,10 @@ class ProjectInitializationService:
                     capability_id="unsupported-scientific-rule", requirement=record.description,
                     reason=rationale.strip(), known_capability=False,
                 )),
+                "formula_bindings": tuple(
+                    item for item in package.formula_bindings
+                    if record.consumer != "scientific_formula" or item.rule_id != rule_id
+                ),
                 "declarative_rules": tuple(
                     item for item in package.declarative_rules
                     if record.consumer != "declarative_rule" or item.rule_id != rule_id
@@ -500,6 +504,8 @@ def _hybrid_package(
             "knowledge_ledger_refs": tuple(item.assertion_id for item in assertions),
             "capability_gaps": gaps,
             "declarative_rules": tuple(methods.values()),
+            "scientific_formulas": adaptation.scientific_formulas,
+            "formula_bindings": adaptation.formula_bindings,
             "induced_scientific_rules": tuple(records.values()),
             "validation_policy": validation_policy,
             "search_probe_policy": search_policy,

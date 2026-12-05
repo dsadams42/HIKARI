@@ -132,7 +132,7 @@ class DirectHttpAcquisitionProvider(AcquisitionProvider):
             self.budget.begin_request()
             cache_key = self.cache.key(
                 "direct-http-retrieve",
-                {**request.model_dump(mode="json"), "user_agent": self.config.user_agent},
+                {**request.cache_parameters(), "user_agent": self.config.user_agent},
             )
             max_bytes = min(self.config.max_bytes, self.budget.remaining_bytes)
             if max_bytes <= 0:

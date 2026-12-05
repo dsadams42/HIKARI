@@ -1,0 +1,16 @@
+{
+  "objective": "Produce reviewable historical shelter population and linked geography at the source reporting grain. The supplied case is bounded to one publisher excerpt. Assemble its declared source attributes by exact entity_id and materialized reference_date with no other group keys. Map each declared attribute to its identically named output field. Require count, shelter name, measure kind, population definition, reporting scope, reference_start and reference_end for a complete record. Keep partials with field lineage in assembly review and preserve unassembled numeric observations in source review. Resolver observation ID is record_id, identifier is entity_id, grain is reporting_scope with expected individual_shelter, and interval fields are reference_start and reference_end. Historical reference key is entity_id, vintage is unknown and validity dates are unset. Only the independently qualified historical_reference may support a link. It has no valid features for this case. Keep group, unknown date and no-match links unresolved. Profile the approximate current_public_venue point separately. It provides no historical attribution, geometry or allocation. Use string identifiers in empty and populated drafts. Population PK record_id, relationships PK observation_id, geometry PK reference_id. Read back relationships as dataset and geography as related_dataset, with nullable many-to-one reference_id to reference_id and geography CRS OGC:CRS84. All products require review.",
+  "inputs": {
+    "historical_reference": "geographic_dataset",
+    "current_public_venue": "geographic_dataset"
+  },
+  "deliverables": {
+    "population": "parquet_table",
+    "geography": "geoparquet_dataset",
+    "relationships": "parquet_table",
+    "readback": "artifact_readback_report",
+    "venue_profile": "dataset_profile",
+    "assembly": "scientific_record_assembly_report",
+    "resolution": "geographic_resolution_report"
+  }
+}

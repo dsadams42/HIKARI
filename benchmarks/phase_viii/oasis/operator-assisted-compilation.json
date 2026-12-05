@@ -1,0 +1,43 @@
+{
+  "candidate_sha256": "8f1d9b56b24c9f2142fb411b59dd14b7c30fbeceb225aa1d4a8414e6626dba65",
+  "cases": [
+    {
+      "blocking_requirements": [],
+      "errors": [],
+      "executable": true,
+      "gaps": [],
+      "task_id": "oasis-p7-direct-ismaning"
+    },
+    {
+      "blocking_requirements": [],
+      "errors": [],
+      "executable": true,
+      "gaps": [],
+      "task_id": "oasis-p7-component-scenario-hamburg"
+    },
+    {
+      "blocking_requirements": [],
+      "errors": [],
+      "executable": true,
+      "gaps": [],
+      "task_id": "oasis-p7-component-shortfall-sindelfingen"
+    },
+    {
+      "blocking_requirements": [],
+      "errors": [],
+      "executable": true,
+      "gaps": [],
+      "task_id": "oasis-p7-repeated-hamburg"
+    }
+  ],
+  "formula_selectors_changed_by_operator": false,
+  "gap_dispositions": {
+    "qualified_count_representation": "Keep the quote and original qualifier in draft observation metadata. Withhold any exact or unqualified export of a qualified count until the investigator approves a representation.",
+    "scenario_provenance_binding": "Keep the unchanged authoritative typed catalog, its learned binding, bounded analyst authorization, source compatibility checks, and pending scenario export review.",
+    "unsupported-scientific-rule": "Preserve separate or partial evidence. Abstain on guest and employee addition without exact compatible disjoint addends. A publisher's combined total stays on the direct observation path."
+  },
+  "model_proposal_sha256": "c6f6bbe9739879684612dc13b10dcb3e275d06a8e9faedecae2f3203a690455a",
+  "parent_sha256": "cc53b057039b52d590723e32c179c05ebdb867774e24330b6078a6a5537432ee",
+  "scientific_review": "pending",
+  "source": "operator_assisted_development_only"
+}

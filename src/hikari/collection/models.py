@@ -114,6 +114,7 @@ class CollectionRound(CollectionModel):
     search_probes: tuple[SearchProbeAttempt, ...] = ()
     terminology_suggestions: tuple[SearchTerminologySuggestion, ...] = ()
     acquired_source_uris: tuple[str, ...]
+    reacquired_source_uris: tuple[str, ...] = ()
     artifact_ids: tuple[str, ...]
     observation_ids: tuple[str, ...]
     coverage_report: CoverageReport
@@ -163,6 +164,7 @@ class CollectionRun(CollectionModel):
     acquisition_bytes: int = Field(default=0, ge=0)
     stop_reason: str | None = None
     error: str | None = None
+    reference_artifact_ids: dict[str, str] = Field(default_factory=dict, max_length=20)
     artifact_run_id: str | None = Field(default=None, pattern=IDENTIFIER_PATTERN)
     artifact_finalization_error: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

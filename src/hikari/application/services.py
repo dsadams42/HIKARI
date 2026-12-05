@@ -10,7 +10,7 @@ from copy import deepcopy
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -112,6 +112,10 @@ from hikari.review.export import ScientificExporter
 from hikari.review.models import ExportManifest
 from hikari.review.service import ReviewService
 from hikari.transformations.engine import IncompatibleObservationUnits, RuleExecutionError, ScientificRuleEngine
+from hikari.transformations.formula_models import (
+    OBSERVATION_SOURCES, ArgumentSource, non_acquirable_formula_fields,
+)
+from hikari.transformations.formulas import execute_formula
 from hikari.transformations.models import DeclarativeRule, ordered_scientific_rules
 from hikari.validation.deterministic import DeterministicObservationValidator, applicability_errors
 from hikari.validation.evidence import evidence_shortfall
@@ -151,6 +155,10 @@ class _WorkflowReasoner(ReasoningBackend):
 
 class ApplicationModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
+
+
+if TYPE_CHECKING:
+    from hikari.application.artifact_runs import ArtifactResource
 
 
 class EvidenceInput(ApplicationModel):
@@ -420,11 +428,13 @@ class ResearchApplication:
         approval: ExecutionApproval,
         budget: ExecutionBudget | None = None,
         max_operations: int | None = None,
+        artifact_resources: dict[str, ArtifactResource] | None = None,
     ) -> ApplicationExecution:
         """Run against verified supplied evidence in place of discovery and retrieval."""
         return self.execute_local(
             package, task, evidence, run_id=run_id, approval=approval,
             budget=budget, max_operations=max_operations, frozen_corpus=corpus,
+            artifact_resources=artifact_resources,
         )
 
     def execute_local(
@@ -441,6 +451,7 @@ class ResearchApplication:
             "information_acquisition",
         ),
         frozen_corpus: FrozenEvidenceCorpus | None = None,
+        artifact_resources: dict[str, ArtifactResource] | None = None,
         _collection_id: str | None = None,
         _evidence_route: str | None = "local",
         _allow_live_pilot: bool = False,
@@ -468,26 +479,35 @@ class ResearchApplication:
                 run_id=run_id, package_digest=authorized_digest, task=task,
                 corpus=frozen_corpus, satisfied_capabilities=externally_satisfied_capabilities,
             )
-        compilation = ProjectExecutionCompiler(self._capability_registry(package)).compile(
-            package,
-            task,
-            approval=approval,
-            budget=budget,
-            externally_satisfied_capabilities=tuple(dict.fromkeys((
-                *externally_satisfied_capabilities, "document_parsing",
-            ))),
-            package_digest_override=authorized_digest,
-            collection_round=collection_scope is not None,
+        compiler = ProjectExecutionCompiler(self._capability_registry(package))
+        supplied = artifact_resources or {}
+        reference_types = self.artifact_workflows.require_reference_resources(
+            package, supplied, collection_round=collection_scope is not None,
         )
-        if compilation.workflow is None:
-            gap_details = tuple(
-                f"{gap.capability_id}: {gap.reason}"
-                for gap in compilation.report.capability_gaps
+
+        def compile_with(identifiers: dict[str, str] | None = None):
+            result = compiler.compile(
+                package, task, approval=approval, budget=budget,
+                externally_satisfied_capabilities=tuple(dict.fromkeys((
+                    *externally_satisfied_capabilities, "document_parsing",
+                ))),
+                package_digest_override=authorized_digest,
+                collection_round=collection_scope is not None, artifact_inputs=identifiers,
             )
-            raise ValueError(
-                "project package is not executable: "
-                + "; ".join((*compilation.report.errors, *gap_details))
-            )
+            if result.workflow is None:
+                gap_details = tuple(
+                    f"{gap.capability_id}: {gap.reason}" for gap in result.report.capability_gaps
+                )
+                raise ValueError("project package is not executable: " + "; ".join((*result.report.errors, *gap_details)))
+            return result
+
+        compilation = compile_with()
+        if supplied:
+            from hikari.workflow.scientific_artifacts import ArtifactScope
+
+            scope = ArtifactScope(project_id=package.project_id, package_digest=authorized_digest,
+                                  task_id=task.task_id, run_id=run_id)
+            compilation = compile_with(self.artifact_workflows.stage_reference_resources(scope, reference_types, supplied))
         resources = self._register_scientific_run(
             run_id, task, package, evidence, fixed_evidence=fixed_evidence,
             package_digest_value=authorized_digest, collection_scope=collection_scope,
@@ -669,16 +689,21 @@ class ResearchApplication:
         staged_retrievals: dict[str, RetrievedArtifact] | None = None,
         allow_live_pilot: bool = False,
         avoid_repeat_discovery: bool = False,
+        artifact_resources: dict[str, ArtifactResource] | None = None,
     ) -> DiscoveryExecution:
         _, digest = self._authorize_package(package, approval)
         if errors := scope_errors(package.extensions, task.parameters):
             raise ValueError(" ".join(errors))
         collection_scope = self._collection_scope(_collection_id, run_id, task, digest, provider.evidence_route)
+        self.artifact_workflows.require_reference_resources(
+            package, artifact_resources or {}, collection_round=collection_scope is not None,
+        )
         if package.collection_policy is not None and (collection_scope is None or not collection_scope.table_as_search):
             raise ValueError("Use the reviewed complete-row collection controller for this workflow.")
         self.require_evidence_route(package, approval, provider.evidence_route, max_rounds=1, allow_live_pilot=allow_live_pilot)
         if package.regional_discovery_policy is not None:
             objective = package.regional_discovery_policy.apply(task.parameters, objective)
+        objective = _formula_discovery_objective(package, objective, parameters=task.parameters)
         if package.location_resolution_policy is not None and self.geocoding_provider is None:
             raise ValueError("This package requires an authorized geocoding provider.")
         discovery_service = ScientificDiscoveryService(provider)
@@ -740,6 +765,7 @@ class ResearchApplication:
             _collection_id=_collection_id,
             _evidence_route=provider.evidence_route,
             _allow_live_pilot=allow_live_pilot,
+            artifact_resources=artifact_resources,
             externally_satisfied_capabilities=(
                 "information_discovery",
                 "information_acquisition",
@@ -1226,6 +1252,18 @@ class ResearchApplication:
             if rule.rule_id in learned_calculations
             and (rule.condition is None or evaluate_condition(rule.condition, context.workflow.task.parameters))
         }
+        formula_pairs = resources.package.ordered_formula_bindings()
+        computed_attributes.update(formula.output.attribute_id for formula in resources.package.scientific_formulas)
+        source_requirements = [
+            {
+                "attribute_id": choice.selector, "argument": argument.definition,
+                "required_context": argument.required_context,
+                **({"effective_date_field": argument.date_window.observation_date_field} if argument.date_window else {}),
+            }
+            for formula, binding in formula_pairs if formula.applies(context.workflow.task.parameters)
+            for argument in formula.arguments for choice in binding.arguments
+            if choice.argument_id == argument.argument_id and choice.source in OBSERVATION_SOURCES
+        ]
         scope = resources.collection_scope
         table_mode = scope is not None and scope.table_as_search
         working_context = None
@@ -1267,6 +1305,7 @@ class ResearchApplication:
                     else {}
                 ),
                 **({"collection_working_state": working_context} if working_context is not None else {}),
+                **({"scientific_formula_observation_requirements": source_requirements} if source_requirements else {}),
                 **({"table_search_target": scope.entity_target.model_dump(mode="json")
                     if scope.entity_target is not None else None} if table_mode and scope is not None else {}),
             },
@@ -1276,6 +1315,10 @@ class ResearchApplication:
                 "Do not invent missing values or fragment identifiers.",
                 "Use a unique observation_id for every item in this response, including null observations. "
                 "An entity_id is shared across measurements of the same entity, but an observation_id never is.",
+                *(("For scientific_formula_observation_requirements, check the source for the indicated scientific "
+                   "context and effective date for each selected input. Assign exact required context only when "
+                   "supported by the cited evidence. Do not treat the publication date as the effective date.",)
+                  if source_requirements else ()),
                 *((("Use only these confirmed measurement attributes: " + ", ".join(output_properties)),
                    "Attach the supporting evidence IDs to each value. The exporter creates identifier and source columns.")
                   if confirmed_fields else ()),
@@ -1655,6 +1698,72 @@ class ResearchApplication:
                 observations[outcome.output_observation.observation_id] = (
                     outcome.output_observation
                 )
+        formula_pairs = resources.package.ordered_formula_bindings()
+        if formula_pairs:
+            validator = DeterministicObservationValidator()
+            active_policy = policy or ScientificValidationPolicy(policy_id="formula-scope", version="1.0.0")
+            blocked = set(resolution_issues)
+            parameters = context.workflow.task.parameters
+            evidence_attributes = {
+                choice.selector for _, binding in formula_pairs for choice in binding.arguments
+                if choice.source in OBSERVATION_SOURCES
+            }
+            for item in observations.values():
+                if item.attribute_id not in evidence_attributes or item.value is None:
+                    continue
+                fragments, artifacts = self._supporting_evidence(resources, item)
+                cited = set(item.evidence_fragment_ids)
+                fragments = tuple(fragment for fragment in fragments if fragment.fragment_id in cited)
+                if (not validator.validate(item, active_policy, fragments, task_parameters=parameters,
+                                           source_artifacts=artifacts).valid
+                        or evidence_shortfall(active_policy, fragments, artifacts) is not None):
+                    blocked.add(item.observation_id)
+            formula_derivations = {item.output_observation_id: item for item in derivations}
+            for identifier in observations:
+                if identifier not in formula_derivations:
+                    previous = self.repository.derivation_for_output(identifier)
+                    if previous is not None:
+                        formula_derivations[identifier] = previous
+            for formula, binding in formula_pairs:
+                if not formula.applies(parameters):
+                    rule_abstentions.append({
+                        "rule_id": binding.rule_id, "reasons": ["Scientific formula applicability requirements are unmet."],
+                    })
+                    continue
+                attributes = {choice.selector for choice in binding.arguments if choice.source in OBSERVATION_SOURCES}
+                entities = sorted({item.entity_id for item in observations.values() if item.attribute_id in attributes})
+                if not entities:
+                    rule_abstentions.append({
+                        "rule_id": binding.rule_id, "reasons": ["Required formula observation arguments are absent."],
+                        "missing_dependency_ids": [
+                            choice.argument_id for choice in binding.arguments if choice.source in OBSERVATION_SOURCES
+                        ],
+                    })
+                for entity_id in entities:
+                    output_id = self._rule_output_id(context.run_id, binding.rule_id, entity_id=entity_id, multiple=True)
+                    if output_id in observations:
+                        continue
+                    outcome = execute_formula(
+                        formula, binding, tuple(observations.values()), entity_id=entity_id,
+                        output_observation_id=output_id, parameters=parameters, derivations=formula_derivations,
+                        ineligible_observation_ids=frozenset(blocked), engine=engine,
+                    )
+                    if outcome.output_observation is None or outcome.derivation is None:
+                        rule_abstentions.append({
+                            "rule_id": binding.rule_id, "entity_id": entity_id, "reasons": list(outcome.warnings),
+                            "missing_dependency_ids": list(outcome.missing_dependency_ids),
+                        })
+                        continue
+                    inputs = outcome.derivation.input_observation_ids
+                    signature = (binding.rule_id, inputs)
+                    if signature in known_derivations or scope is not None and not current_ids.intersection(inputs):
+                        continue
+                    produced.append(outcome.output_observation)
+                    derivations.append(outcome.derivation)
+                    known_derivations.add(signature)
+                    current_ids.add(output_id)
+                    observations[output_id] = outcome.output_observation
+                    formula_derivations[output_id] = outcome.derivation
         if produced:
             record_context = self._record_context(
                 context, origin=RecordOrigin.COMPUTED
@@ -1923,6 +2032,7 @@ class ResearchApplication:
         ))
         fallback_service = ScientificValidationService()
         dispositions: dict[str, str] = {}
+        formula_rule_ids = {binding.rule_id for binding in resources.package.formula_bindings}
         semantic_calls = 0
         for identifier in state["observation_ids"]:
             observation = self.repository.get_observation(identifier)
@@ -1936,17 +2046,18 @@ class ResearchApplication:
                 dispositions[identifier] = existing.scientific_outcome
                 continue
             unvalidated_inputs = []
-            if resources.collection_scope is not None:
-                derivation = self.repository.derivation_for_output(identifier)
-                if derivation is not None:
-                    unvalidated_inputs = [
-                        input_id for input_id in derivation.input_observation_ids
-                        if input_id in dispositions
-                        and dispositions[input_id] != ValidationDisposition.SUPPORTED_DRAFT.value
-                    ]
+            derivation = self.repository.derivation_for_output(identifier) if (
+                resources.collection_scope is not None or formula_rule_ids
+            ) else None
+            formula_output = derivation is not None and derivation.rule_id in formula_rule_ids
+            if derivation is not None and (resources.collection_scope is not None or formula_output):
+                unvalidated_inputs = [
+                    input_id for input_id in derivation.input_observation_ids
+                    if input_id in dispositions and dispositions[input_id] != ValidationDisposition.SUPPORTED_DRAFT.value
+                ]
             service = (
                 fallback_service
-                if unvalidated_inputs or (policy.semantic_validation_required
+                if formula_output or unvalidated_inputs or (policy.semantic_validation_required
                 and semantic_calls >= (
                     context.operation.budget.max_reasoning_calls if context.remaining_reasoning_calls is None
                     else context.remaining_reasoning_calls
@@ -1954,17 +2065,20 @@ class ResearchApplication:
                 else semantic_service
             )
             fragments, artifacts = self._supporting_evidence(resources, observation)
+            active_policy = policy.model_copy(update={"semantic_validation_required": False}) if formula_output else policy
             result = service.validate(
-                observation, policy, fragments,
+                observation, active_policy, fragments,
                 source_artifacts=artifacts,
                 task_parameters=context.workflow.task.parameters,
             )
             scientific_outcome = result.scientific.disposition.value
             details = result.model_dump(mode="json")
+            if formula_output and derivation is not None:
+                details["deterministic_formula_derivation_id"] = derivation.derivation_id
             if unvalidated_inputs:
                 details["unvalidated_input_observation_ids"] = unvalidated_inputs
-                if result.technical.valid:
-                    scientific_outcome = ValidationDisposition.REQUIRES_HUMAN_REVIEW.value
+            if (unvalidated_inputs or (formula_output and observation.uncertainty.get("review_required"))) and result.technical.valid:
+                scientific_outcome = ValidationDisposition.REQUIRES_HUMAN_REVIEW.value
             if result.technical.quote_check is None:
                 details["technical"].pop("quote_check", None)
             entity_decision = state["entity_resolution"].get(
@@ -2452,6 +2566,57 @@ class ResearchApplication:
         resources = _RunResources.model_validate(value)
         self._runs[run_id] = resources
         return resources
+
+
+def _formula_discovery_objective(
+    package: ProjectPackage, objective: DiscoveryObjective, *, parameters: dict[str, Any] | None = None,
+) -> DiscoveryObjective:
+    """Project scientific completion requirements onto their eligible acquisition inputs."""
+    forbidden = non_acquirable_formula_fields(package.scientific_formulas, package.formula_bindings)
+    if not forbidden:
+        return objective
+    source_attributes: dict[str, tuple[str, ...]] = {}
+    for formula, binding in package.ordered_formula_bindings():
+        if parameters is not None and not formula.applies(parameters):
+            continue
+        fields: list[str] = []
+        for choice in binding.arguments:
+            if choice.selector is None:
+                continue
+            if choice.source is ArgumentSource.SOURCE_OBSERVATION and choice.selector not in forbidden:
+                fields.append(choice.selector)
+            elif choice.source is ArgumentSource.DETERMINISTIC_DERIVATION:
+                fields.extend(source_attributes.get(choice.selector, ()))
+        source_attributes[formula.output.attribute_id] = tuple(dict.fromkeys(fields))
+
+    def acquisitions(attributes: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(
+            source for attribute in attributes
+            for source in source_attributes.get(attribute, () if attribute in forbidden else (attribute,))
+        ))
+
+    needs = tuple(
+        need.model_copy(update={
+            "missing_attribute_ids": attributes,
+            "known_context": {field: value for field, value in need.known_context.items() if field not in forbidden},
+        })
+        for need in objective.derivation_needs if (attributes := acquisitions(need.missing_attribute_ids))
+    )
+    public = objective.public_retrieval_intent
+    if public is not None:
+        public = public.model_copy(update={
+            "required_attributes": tuple(item for item in public.required_attributes if item not in forbidden),
+            "unresolved_attributes": tuple(item for item in public.unresolved_attributes if item not in forbidden),
+        })
+    spatial_target = objective.spatial_target
+    if spatial_target is not None:
+        spatial_target = spatial_target.model_copy(update={
+            "required_attributes": acquisitions(spatial_target.required_attributes),
+        })
+    return objective.model_copy(update={
+        "required_attributes": acquisitions(objective.required_attributes), "derivation_needs": needs,
+        "public_retrieval_intent": public, "spatial_target": spatial_target,
+    })
 
 
 def _compatible_cross_round_scope(rule: DeclarativeRule, inputs: list[Observation]) -> bool:

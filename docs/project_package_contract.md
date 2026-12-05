@@ -20,6 +20,11 @@ The current single-file JSON/YAML package contains:
 - project invariants, typed task variables, and conditional requirements;
 - knowledge-ledger references and explicit generalized-capability gaps.
 - optional typed declarative rules using a closed transformation and derivation operator vocabulary.
+- optional `scientific_formulas` and `formula_bindings`. The reviewed catalog
+  declares equations, units, applicability and allowed argument authorities.
+  Adaptation can select bindings. The runtime applies the typed catalog
+  deterministically and records either the original operand lineage or the
+  reason for abstention. [Formula contract](phase_viii_formula.md)
 - optional `collection_policy` with `max_rounds` from 2 to 4 and `max_requests` from 4 to 10 for complete-row discovery. The policy requires existing discovery, acquisition, and required coverage fields. A run supplies its distinct-entity row quota. The collection controller owns repeated searches and stopping.
 - optional `regional_discovery_policy` with up to eight distinct reviewed place profiles. Each records its language, search terms, and preferred publisher domains. Multiple places require binding to a declared required string task parameter. Discovery and acquisition must be available, and explicit scientific coverage limits still apply. A run with an unresearched place is rejected before spending acquisition requests.
 - an optional typed language policy defining working/output languages, expected sources,

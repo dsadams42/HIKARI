@@ -1,0 +1,57 @@
+{
+  "cases": {
+    "oasis-p7-component-scenario-hamburg": {
+      "bytes": 408571,
+      "content_hash": "2c9646407ea691aebe9ae4a6e05840970dd95065227c7c887df56a81ba50f4a7",
+      "exact_excerpt": "Featuring 283 exquisite guest rooms and suites",
+      "exact_excerpt_found": true,
+      "fragment_locator": {
+        "character_end": 5373,
+        "character_start": 4980,
+        "section": "html-document"
+      },
+      "immutable_archive_verified": true,
+      "media_type": "text/html; charset=utf-8",
+      "parser": "html-visible-text-v1",
+      "provenance": {
+        "final_url": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg",
+        "status_code": 200
+      },
+      "public_source": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg",
+      "publisher_locator": "September 18, 2025 release, first paragraph",
+      "requests": 1,
+      "retrieved_at": "2026-12-05T06:12:40.087773+00:00",
+      "route": "direct-http",
+      "source_check": "standalone_not_model_input",
+      "status": "publisher_bytes_preserved",
+      "wall_seconds": 1.75
+    },
+    "oasis-p7-direct-ismaning": {
+      "bytes": 137401,
+      "content_hash": "02b180b1d56d49d812707d1335451cf0a5826d2a5fadd8b166a10f5f8189b11d",
+      "exact_excerpt": "fanden sich insgesamt 50 Lions und deren Partner ein",
+      "exact_excerpt_found": true,
+      "fragment_locator": {
+        "character_end": 14664,
+        "character_start": 14520,
+        "section": "html-document"
+      },
+      "immutable_archive_verified": true,
+      "media_type": "text/html; charset=UTF-8",
+      "parser": "html-visible-text-v1",
+      "provenance": {
+        "final_url": "https://lionsclubmuenchen.de/clubleben/",
+        "status_code": 200
+      },
+      "public_source": "https://lionsclubmuenchen.de/clubleben/",
+      "publisher_locator": "Weihnachtsfeier am 10.12.2024 – Gasthof zur Mühle in Ismaning, first paragraph",
+      "requests": 1,
+      "retrieved_at": "2026-12-05T06:12:38.343820+00:00",
+      "route": "direct-http",
+      "source_check": "standalone_not_model_input",
+      "status": "publisher_bytes_preserved",
+      "wall_seconds": 2.94
+    }
+  },
+  "treatment": "separate_public_publisher_snapshot_diagnostic"
+}

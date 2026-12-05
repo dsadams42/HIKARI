@@ -1,0 +1,596 @@
+{
+  "treatment": "phase_viii_hotel_inventory_only_derived_from_typed_adaptation",
+  "parent_package_sha256": "f04f5b6e3f0816b0111878c4883bf0622c2feb1401aaff3d184a47cd7ef3fa0d",
+  "operator_intervention": "Retained the learned coverage and formula bindings. Scoped investigation to hotel inventory with restaurant subgroup aggregation pending.",
+  "summary": {
+    "acquisition_events": 4,
+    "acquisition_requests": 4,
+    "artifact_finalization_error": null,
+    "artifact_run_id": null,
+    "budget": {
+      "max_acquisition_bytes": 100000,
+      "max_acquisition_requests": 6,
+      "max_acquisition_results": 15,
+      "max_follow_up_objectives": 2,
+      "max_reasoning_calls": 10,
+      "max_rounds": 3,
+      "max_tool_calls": 0
+    },
+    "case": "oasis-p7-repeated-hamburg",
+    "error": null,
+    "evaluation_scope": "development_only",
+    "evidence_route": "replay",
+    "model": "gpt-6.2-sol",
+    "observations": 6,
+    "package_sha256": "0ef8de0af2a0c2f6dcf75ae124dabe642b29355705697f66605e35425dd5772a",
+    "reasoning_calls": 6,
+    "replay_corpus_sha256": "7fce9a969c42db8cfedc0522ff73358a92704fa6cb338ad1f38c58775b45b47d",
+    "reported_input_tokens": 92829,
+    "reported_output_tokens": 1705,
+    "review_authority": "pending",
+    "rounds": 3,
+    "state": "no_new_information",
+    "stop_reason": "no_new_information",
+    "task_sha256": "3c79609760467854da6f4001973de39a6295f7ee2606070db5ce7c98d46e16ed",
+    "wall_seconds": 56.42
+  },
+  "rounds": [
+    {
+      "round_number": 1,
+      "queries": [
+        "The Nikolai Hotel Hamburg Leonardo Sir Nikolai April 2024 opened rooms Germany Hamburg 2024-01-01 2025-12-31"
+      ],
+      "reasoning_calls": 6,
+      "acquired_source_uris": [
+        "https://www.leonardo-hotels.com/press/leonardo-hotels-central-europe-set-to-make-a-multi-million-investment"
+      ],
+      "targeted_gap_ids": [],
+      "coverage_report": {
+        "satisfied": false,
+        "gaps": [
+          {
+            "gap_id": "gap-missing-entity-evidence-276a9c369633",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "measure_unit",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:measure_unit",
+            "description": "More evidence for measure_unit is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for measure_unit on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-3f788c581267",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "measure_value",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:measure_value",
+            "description": "More evidence for measure_value is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for measure_value on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-58d4ea8a2b38",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "reference_period",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:reference_period",
+            "description": "More evidence for reference_period is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for reference_period on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-76e06f98853e",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "measure_unit",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:measure_unit",
+            "description": "More evidence for measure_unit is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for measure_unit on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-7ce954a19810",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "measure_value",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:measure_value",
+            "description": "More evidence for measure_value is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for measure_value on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-821de38938a4",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "reference_period",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:reference_period",
+            "description": "More evidence for reference_period is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for reference_period on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-b0ea6a6d6126",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "locality",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:locality",
+            "description": "More evidence for locality is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for locality on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-b4f23929274f",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "measurement_kind",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:measurement_kind",
+            "description": "More evidence for measurement_kind is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for measurement_kind on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-b91cf3e05234",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "measurement_kind",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:measurement_kind",
+            "description": "More evidence for measurement_kind is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for measurement_kind on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-fdd9bd7e5cf7",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "locality",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:locality",
+            "description": "More evidence for locality is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for locality on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          }
+        ],
+        "required_entity_attribute_pairs": 0,
+        "covered_entity_attribute_pairs": 0,
+        "draft_supported_observations": 0,
+        "reviewed_supported_observations": 0,
+        "geographic_units_covered": [],
+        "temporal_periods_covered": [],
+        "source_families_covered": [],
+        "redundant_source_count": 0,
+        "spatial_report": null
+      }
+    },
+    {
+      "round_number": 2,
+      "queries": [
+        "The Nikolai Hotel Hamburg Leonardo Sir Nikolai April 2024 opened rooms measure_unit zleep-hotel-hamburg-volkspark measure_value nikolai-hotel-hamburg Germany Hamburg 2024-01-01 2025-12-31 measure_unit measure_value"
+      ],
+      "reasoning_calls": 0,
+      "acquired_source_uris": [],
+      "targeted_gap_ids": [
+        "gap-missing-entity-evidence-276a9c369633",
+        "gap-missing-entity-evidence-3f788c581267"
+      ],
+      "coverage_report": {
+        "satisfied": false,
+        "gaps": [
+          {
+            "gap_id": "gap-missing-entity-evidence-276a9c369633",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "measure_unit",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:measure_unit",
+            "description": "More evidence for measure_unit is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for measure_unit on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-3f788c581267",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "measure_value",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:measure_value",
+            "description": "More evidence for measure_value is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for measure_value on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-58d4ea8a2b38",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "reference_period",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:reference_period",
+            "description": "More evidence for reference_period is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for reference_period on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-76e06f98853e",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "measure_unit",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:measure_unit",
+            "description": "More evidence for measure_unit is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for measure_unit on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-7ce954a19810",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "measure_value",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:measure_value",
+            "description": "More evidence for measure_value is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for measure_value on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-821de38938a4",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "reference_period",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:reference_period",
+            "description": "More evidence for reference_period is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for reference_period on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-b0ea6a6d6126",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "locality",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:locality",
+            "description": "More evidence for locality is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for locality on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-b4f23929274f",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "measurement_kind",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:measurement_kind",
+            "description": "More evidence for measurement_kind is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for measurement_kind on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-b91cf3e05234",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "measurement_kind",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:measurement_kind",
+            "description": "More evidence for measurement_kind is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for measurement_kind on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-fdd9bd7e5cf7",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "locality",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:locality",
+            "description": "More evidence for locality is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for locality on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          }
+        ],
+        "required_entity_attribute_pairs": 0,
+        "covered_entity_attribute_pairs": 0,
+        "draft_supported_observations": 0,
+        "reviewed_supported_observations": 0,
+        "geographic_units_covered": [],
+        "temporal_periods_covered": [],
+        "source_families_covered": [],
+        "redundant_source_count": 0,
+        "spatial_report": null
+      }
+    },
+    {
+      "round_number": 3,
+      "queries": [
+        "The Nikolai Hotel Hamburg Leonardo Sir Nikolai April 2024 opened rooms measure_unit zleep-hotel-hamburg-volkspark measure_value nikolai-hotel-hamburg Germany Hamburg 2024-01-01 2025-12-31"
+      ],
+      "reasoning_calls": 0,
+      "acquired_source_uris": [],
+      "targeted_gap_ids": [
+        "gap-missing-entity-evidence-276a9c369633",
+        "gap-missing-entity-evidence-3f788c581267"
+      ],
+      "coverage_report": {
+        "satisfied": false,
+        "gaps": [
+          {
+            "gap_id": "gap-missing-entity-evidence-276a9c369633",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "measure_unit",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:measure_unit",
+            "description": "More evidence for measure_unit is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for measure_unit on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-3f788c581267",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "measure_value",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:measure_value",
+            "description": "More evidence for measure_value is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for measure_value on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-58d4ea8a2b38",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "reference_period",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:reference_period",
+            "description": "More evidence for reference_period is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for reference_period on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-76e06f98853e",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "measure_unit",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:measure_unit",
+            "description": "More evidence for measure_unit is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for measure_unit on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-7ce954a19810",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "measure_value",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:measure_value",
+            "description": "More evidence for measure_value is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for measure_value on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-821de38938a4",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "reference_period",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:reference_period",
+            "description": "More evidence for reference_period is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for reference_period on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-b0ea6a6d6126",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "locality",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:locality",
+            "description": "More evidence for locality is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for locality on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-b4f23929274f",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "measurement_kind",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:measurement_kind",
+            "description": "More evidence for measurement_kind is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for measurement_kind on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-b91cf3e05234",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "nikolai-hotel-hamburg",
+            "attribute_id": "measurement_kind",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "nikolai-hotel-hamburg:measurement_kind",
+            "description": "More evidence for measurement_kind is needed to complete nikolai-hotel-hamburg.",
+            "follow_up_objective": "Find supporting evidence for measurement_kind on nikolai-hotel-hamburg.",
+            "spatial_target": null
+          },
+          {
+            "gap_id": "gap-missing-entity-evidence-fdd9bd7e5cf7",
+            "kind": "missing_entity_evidence",
+            "priority": 90,
+            "entity_id": "zleep-hotel-hamburg-volkspark",
+            "attribute_id": "locality",
+            "missing_attribute_ids": [],
+            "derived_attribute_id": null,
+            "target": "zleep-hotel-hamburg-volkspark:locality",
+            "description": "More evidence for locality is needed to complete zleep-hotel-hamburg-volkspark.",
+            "follow_up_objective": "Find supporting evidence for locality on zleep-hotel-hamburg-volkspark.",
+            "spatial_target": null
+          }
+        ],
+        "required_entity_attribute_pairs": 0,
+        "covered_entity_attribute_pairs": 0,
+        "draft_supported_observations": 0,
+        "reviewed_supported_observations": 0,
+        "geographic_units_covered": [],
+        "temporal_periods_covered": [],
+        "source_families_covered": [],
+        "redundant_source_count": 0,
+        "spatial_report": null
+      }
+    }
+  ],
+  "numeric_and_missing_measure_drafts": [
+    {
+      "observation": {
+        "attribute_id": "measure_value",
+        "conflict_group": null,
+        "entity_id": "nikolai-hotel-hamburg",
+        "evidence_fragment_ids": [
+          "fragment-29045538b27df24a8064",
+          "fragment-f85ae766d623c021cd74"
+        ],
+        "extensions": {
+          "generated_by": "bounded_reasoning_extraction",
+          "model_local_observation_id": "nikolai-measure-value",
+          "supporting_quote": "opened its doors on 9 April 2024 as The Nikolai Hotel Hamburg – Leonardo Limited Edition … Offering 94 rooms and suites"
+        },
+        "geographic_context": {
+          "country": "Germany",
+          "municipality": "Hamburg"
+        },
+        "missing_reason": null,
+        "observation_id": "observation-aa8c7567d20e1e30e417fcfef9569414bb49d6dfcaaf8c24c053b279b90fdd81",
+        "scientific_context": {
+          "inventory_scope": "whole_property_guest_rooms_including_suites",
+          "quantity": "rooms and suites"
+        },
+        "temporal_context": {
+          "date": "2024-04-09"
+        },
+        "translation_interpretation_ids": [],
+        "translation_record_ids": [],
+        "uncertainty": {},
+        "unit": "rooms",
+        "value": 94
+      },
+      "evidence": [
+        {
+          "content_sha256": "fc4d3919e115b7bf488f104c6e80df36b1a4180072b8b06d8be2e83c3a891e24",
+          "fragment_id": "fragment-29045538b27df24a8064",
+          "location": {
+            "character_end": 171,
+            "character_start": 52
+          },
+          "publisher": "institutional_report",
+          "source_uri": "https://www.leonardo-hotels.com/press/leonardo-hotels-central-europe-set-to-make-a-multi-million-investment"
+        },
+        {
+          "content_sha256": "fc4d3919e115b7bf488f104c6e80df36b1a4180072b8b06d8be2e83c3a891e24",
+          "fragment_id": "fragment-f85ae766d623c021cd74",
+          "location": {
+            "character_end": 51,
+            "character_start": 0
+          },
+          "publisher": "institutional_report",
+          "source_uri": "https://www.leonardo-hotels.com/press/leonardo-hotels-central-europe-set-to-make-a-multi-million-investment"
+        }
+      ],
+      "review_status": "draft",
+      "validator_outcomes": [
+        "requires_human_review"
+      ]
+    },
+    {
+      "observation": {
+        "attribute_id": "measure_value",
+        "conflict_group": null,
+        "entity_id": "zleep-hotel-hamburg-volkspark",
+        "evidence_fragment_ids": [],
+        "extensions": {
+          "generated_by": "bounded_reasoning_extraction",
+          "model_local_observation_id": "zleep-measure-value",
+          "supporting_quote": ""
+        },
+        "geographic_context": {},
+        "missing_reason": "The supplied fragments contain no whole-property room count or effective date for Zleep Hotel Hamburg Volkspark.",
+        "observation_id": "observation-c66eaf92768461e13312e0b4cbb5d0ee03e1519f8933c71451e1ee8c894168e5",
+        "scientific_context": {},
+        "temporal_context": {},
+        "translation_interpretation_ids": [],
+        "translation_record_ids": [],
+        "uncertainty": {},
+        "unit": "rooms",
+        "value": null
+      },
+      "evidence": [],
+      "review_status": "draft",
+      "validator_outcomes": [
+        "insufficient_evidence"
+      ]
+    }
+  ]
+}

@@ -368,6 +368,10 @@ def test_codex_web_maps_process_failure_without_raw_stderr(
     with pytest.raises(AcquisitionProviderError, match="exited") as failure:
         provider.search(SearchRequest(request_id="failed", query="public science"))
     assert "secret-value" not in str(failure.value)
+    event, = provider.cache.events()
+    assert event.provider_status == "live_error"
+    assert event.provider_metadata["exit_status"] == returncode
+    assert "secret-value" not in event.model_dump_json()
 
 
 def test_codex_web_redacts_runtime_error_details_but_retains_code(tmp_path: Path) -> None:
@@ -405,3 +409,97 @@ def test_codex_web_redacts_runtime_error_details_but_retains_code(tmp_path: Path
     assert metadata["runtime_errors"][0]["code"] == "web_search_unavailable"
     assert metadata["runtime_errors"][0]["message"]["content_redacted"] is True
     assert "secret-value" not in json.dumps(metadata)
+
+
+def test_public_scientific_intent_shapes_retrieval_and_its_cache(tmp_path: Path) -> None:
+    from hikari.discovery.service import DiscoveryObjective, ScientificDiscoveryService
+
+    uri = "https://publisher.example/annual-station-table"
+    calls = []
+
+    def runner(args, input_text, timeout_seconds):
+        request = json.loads(input_text)
+        calls.append(request)
+        output = Path(args[args.index("--output-last-message") + 1])
+        if request["operation"] == "search":
+            payload = {"candidates": [{
+                "uri": uri, "title": "River conductivity Table 2", "snippet": "Annual station observations.",
+                "source_category": "government", "citation_text": "Table 2",
+            }]}
+        else:
+            intent = request.get("intent", {})
+            focused = intent.get("unresolved_attributes") == ["conductivity"]
+            payload = {
+                "uri": uri, "title": "River conductivity Table 2",
+                "content": "Table 2, station row 4, conductivity: 251 μS/cm." if focused else "Station totals.",
+                "media_type": "text/markdown", "completeness": "Observed provider excerpt", "citations": [],
+                "field_findings": [
+                    {"attribute": "conductivity", "status": "candidate_passage", "locator": "Table 2, row 4",
+                     "excerpt": "conductivity: 251 μS/cm."}
+                    if focused else
+                    {"attribute": "conductivity", "status": "not_observed", "locator": "", "excerpt": ""},
+                ],
+            }
+        output.write_text(json.dumps(payload), encoding="utf-8")
+        return subprocess.CompletedProcess(args, 0, '{"type":"turn.completed"}', "")
+
+    provider = CodexWebSearchProvider(
+        CodexWebConfig(external_transfer_authorized=True, allowed_domains=("publisher.example",)),
+        cache_root=tmp_path / "cache",
+        budget=AcquisitionBudget(max_requests=5, max_results=3, max_bytes=1000),
+        runner=runner,
+    )
+    service = ScientificDiscoveryService(provider)
+    objective = DiscoveryObjective.model_validate({
+        "scientific_need": "Internal project note outside the public request",
+        "terminology": ["conductivity"],
+        "public_retrieval_intent": {
+            "objective": "Find the publisher-reported station conductivity in the annual table.",
+            "search_intent": "river conductivity annual station observations",
+            "target_entity": "Public river monitoring program",
+            "period": ["2023"],
+            "required_attributes": ["conductivity"],
+            "local_terms": ["Leitfähigkeit"],
+            "sections": ["Table 2"],
+            "representation": "table",
+        },
+    })
+    discovery = service.discover(objective)
+    first, = service.acquire_selected(discovery)
+    focused = service.targeted_reacquisition(objective, uri, ("conductivity",))
+    second, = service.acquire_selected(focused)
+    cached, = service.acquire_selected(focused)
+    initial_focused, = service.acquire_selected(discovery.model_copy(update={"objective": focused.objective}))
+
+    first_intent = calls[1]["intent"]
+    assert first_intent["search_intent"] == "river conductivity annual station observations"
+    assert first_intent["period"] == ["2023"]
+    assert first_intent["local_terms"] == ["Leitfähigkeit"]
+    assert first_intent["sections"] == ["Table 2"]
+    assert first_intent["representation"] == "table"
+    assert "Internal project note" not in json.dumps(calls)
+    assert calls[2]["intent"]["unresolved_attributes"] == ["conductivity"]
+    assert [item["operation"] for item in calls] == ["search", "retrieve", "retrieve", "retrieve"]
+    assert calls[2]["targeted_follow_up"] is True
+    assert "targeted_follow_up" not in calls[3]
+    assert initial_focused.request_id == second.request_id
+    assert focused.queries == ()
+    assert second.content == b"Table 2, station row 4, conductivity: 251 \xce\xbcS/cm."
+    assert cached == second
+    assert first.provider_metadata["requested_field_findings"][0]["status"] == "not_observed"
+    assert second.provider_metadata["snapshot_fidelity"] == "model_mediated_provisional"
+    assert second.provider_metadata["requested_field_findings"][0]["locator"] == "Table 2, row 4"
+    assert provider.cache.events()[2].request_parameters["intent"] == calls[2]["intent"]
+    assert provider.cache.events()[3].cache_hit is True
+
+
+@pytest.mark.parametrize("public_context", [
+    {"objective": "Read public water quality; api_key=private"},
+    {"objective": "Inspect coordinates 48.223421, 11.675987"},
+    {"objective": "Read water quality", "private_notes": {"household": "prohibited"}},
+])
+def test_public_retrieval_context_rejects_sensitive_or_untyped_input(public_context) -> None:
+    with pytest.raises(ValueError):
+        RetrievalRequest.model_validate({
+            "request_id": "retrieve-safety", "uri": "https://publisher.example/report", "intent": public_context,
+        })

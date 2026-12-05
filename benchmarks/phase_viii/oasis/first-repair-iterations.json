@@ -1,0 +1,18 @@
+[
+  {
+    "iteration": 1,
+    "parent_digest": "cc53b057039b52d590723e32c179c05ebdb867774e24330b6078a6a5537432ee",
+    "candidate_digest": null,
+    "decision": "failed",
+    "decision_rationale": "Revision candidate is invalid: 4 validation errors for ProjectPackage\nformula_bindings.0.formula_version\n  Field required [type=missing, input_value={'binding_id': 'hotel-nig...ario_percentEmpNight'}]}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nformula_bindings.0.arguments\n  Field required [type=missing, input_value={'binding_id': 'hotel-nig...ario_percentEmpNight'}]}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nformula_bindings.0.binding_id\n  Extra inputs are not permitted [type=extra_forbidden, input_value='hotel-night-207283', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden\nformula_bindings.0.argument_bindings\n  Extra inputs are not permitted [type=extra_forbidden, input_value=[{'argument_id': 'TotalNu...nario_percentEmpNight'}], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden",
+    "backend_version": "codex-cli 0.173.0"
+  },
+  {
+    "iteration": 2,
+    "parent_digest": "cc53b057039b52d590723e32c179c05ebdb867774e24330b6078a6a5537432ee",
+    "candidate_digest": null,
+    "decision": "failed",
+    "decision_rationale": "Revision candidate is invalid: 6 validation errors for ProjectPackage\nformula_bindings.0.arguments.0.attribute_id\n  Extra inputs are not permitted [type=extra_forbidden, input_value='measure_value', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden\nformula_bindings.0.arguments.1.task_path\n  Extra inputs are not permitted [type=extra_forbidden, input_value='scenario_guestsPerRoom', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden\nformula_bindings.0.arguments.2.task_path\n  Extra inputs are not permitted [type=extra_forbidden, input_value='scenario_percentOccupancy', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden\nformula_bindings.0.arguments.3.task_path\n  Extra inputs are not permitted [type=extra_forbidden, input_value='scenario_empPerRoom', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden\nformula_bindings.0.arguments.4.task_path\n  Extra inputs are not permitted [type=extra_forbidden, input_value='scenario_percentEmpNight', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden\nformula_bindings.0.arguments\n  Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[{'argument_id': 'TotalNu...nario_percentEmpNight'}], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.14/v/too_short",
+    "backend_version": "codex-cli 0.173.0"
+  }
+]

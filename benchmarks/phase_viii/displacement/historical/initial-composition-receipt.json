@@ -1,0 +1,44 @@
+{
+  "backend_status": "succeeded",
+  "backend_version": "codex-cli 0.173.0",
+  "dataset_sha256": "401e4c2574db1c935762b98d1c56f798cde1aa15dcb952ebce43066403eef107",
+  "disposition": "blocked",
+  "episodes": 2,
+  "exposure_mode": "products",
+  "learner_request_sha256": "57d54c924246bb74f17961a2c5ebc483a3a2d173568fa907e662b7bfc511c39b",
+  "model_requested": "gpt-6.2-sol",
+  "nested_records": 5,
+  "product_profile_receipt_count": 2,
+  "reasoning_calls": 1,
+  "reasoning_result_sha256": "7de92b375f95ab41f67f4d3a154bdfa5cffdd4d10629a8308938a30e0eb36fc0",
+  "recorded_responses_used": 0,
+  "reference_authority": [
+    "historical_draft",
+    "historical_draft"
+  ],
+  "request_context_sections": [
+    "artifact_capabilities",
+    "available_inputs",
+    "binding_example",
+    "observation_handoff",
+    "requested_deliverables",
+    "reviewed_scientific_metadata",
+    "scientific_objective"
+  ],
+  "request_external_tools": [],
+  "scope_sha256": "82081986c32efa14e383f4a0c45e2f9e774b3ece353daf27f1a8194dd2bf293b",
+  "selected_episode_count": 2,
+  "stage": "compose",
+  "unresolved": [
+    "Which reviewed observation columns or source-stated scalar projections identify the same shelter or group and its reporting period across attribute observations? How should assembly retain incomplete records when a grouping value is missing?",
+    "Which reviewed fields encode observation identity, grain and reporting dates for historical resolution, and what identifier field, vintage and authority basis are declared for the empty historical reference? How should group-level records and records with incomplete dates be retained as unmatched?",
+    "What are the current product contracts for the population, relationship and geometry outputs, including typed identifiers, primary keys and the nullable many-to-one foreign key? Which two products should the requested readback validate together? The readback capability accepts at most two datasets per step."
+  ],
+  "usage": {
+    "cached_input_tokens": 0,
+    "input_tokens": 29364,
+    "output_tokens": 322,
+    "reasoning_calls": 1
+  },
+  "wall_seconds": 9.37
+}

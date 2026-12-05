@@ -80,3 +80,31 @@ def test_literal_grouped_count_requires_an_explicit_english_source():
     assert not validator.validate(
         observation.model_copy(update={"value": 18}), policy, fragments, source_artifacts={"artifact": source},
     ).technical.valid
+
+
+def test_provisional_provider_text_cannot_verify_an_exact_source_quote() -> None:
+    from hikari.evidence.models import ArtifactType, SourceArtifact
+
+    passage = "Table 2 reported 251 measurements."
+    source = SourceArtifact(
+        artifact_id="artifact", source_uri="https://public.example/report", artifact_type=ArtifactType.WEBPAGE,
+        content_hash="a" * 64, local_path="report.txt",
+        metadata={"provider_metadata": {"snapshot_fidelity": "model_mediated_provisional"}},
+    )
+    policy = ScientificValidationPolicy(
+        policy_id="readings", version="1.0.0", semantic_validation_required=False,
+        quote_requirements=(QuoteRequirement(attribute_id="n", require_literal_value=True),),
+    )
+    observation = Observation(
+        observation_id="n", entity_id="series", attribute_id="n", value=251,
+        evidence_fragment_ids=("cited",), extensions={"supporting_quote": passage},
+    )
+    fragments = (fragment("cited", passage),)
+    validator = ScientificValidationService()
+
+    result = validator.validate(observation, policy, fragments, source_artifacts={"artifact": source})
+
+    assert not result.technical.valid
+    assert not result.technical.quote_check.matched
+    exact = source.model_copy(update={"metadata": {"byte_preserving": True}})
+    assert validator.validate(observation, policy, fragments, source_artifacts={"artifact": exact}).technical.valid

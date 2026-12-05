@@ -72,7 +72,7 @@ from hikari.pilots.service import PilotDemonstrationExporter
 from hikari.projects.lifecycle import PackageLifecycleRegistry
 from hikari.projects.loader import load_project_package
 from hikari.workbench.viewmodels import collection_operator_summary
-from hikari.workflow.artifact_cli import add_artifact_commands, run_artifact_cli
+from hikari.workflow.artifact_cli import _bound_inputs, add_artifact_commands, run_artifact_cli
 from hikari.workflow.store import WorkflowStore
 
 
@@ -126,6 +126,8 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--pilot", action="store_true", help="run an explicitly approved provisional local pilot")
     run.add_argument("--evidence", type=Path, action="append", default=[])
     run.add_argument("--evidence-artifact", action="append", default=[])
+    run.add_argument("--artifact-input", action="append", default=[], metavar="PORT=PATH",
+                     help="bind a declared reference resource to the composed observation workflow")
     run.add_argument(
         "--fixed-evidence-manifest", type=Path,
         help="preparer's frozen-corpus JSON declaration for supplied discovery and acquisition",
@@ -334,6 +336,8 @@ def _collection_arguments(
     if include_package:
         parser.add_argument("--package", type=Path, required=True)
         parser.add_argument("--task", type=Path, required=True)
+        parser.add_argument("--artifact-input", action="append", default=[], metavar="PORT=PATH",
+                            help="bind a declared reference resource for artifact finalization")
         parser.add_argument("--terminology", action="append", required=True)
         parser.add_argument("--preferred-category", action="append", default=[])
         parser.add_argument("--preferred-domain", action="append", default=[])
@@ -1045,6 +1049,7 @@ def main(
                 approval=ExecutionApproval.EXPERIMENTAL if arguments.pilot else ExecutionApproval.APPROVED,
                 max_operations=arguments.max_operations,
                 frozen_corpus=corpus,
+                artifact_resources=_bound_inputs(arguments.artifact_input),
             )
             payload = result.model_dump(mode="json")
         elif arguments.command == "resume":
@@ -1153,6 +1158,7 @@ def main(
                     strategy=arguments.strategy,
                     table_as_search=arguments.table_as_search,
                     row_quota=arguments.row_quota,
+                    artifact_resources=_bound_inputs(arguments.artifact_input),
                     budget=CollectionBudget(
                         max_rounds=arguments.max_rounds,
                         max_follow_up_objectives=arguments.max_follow_up_objectives,

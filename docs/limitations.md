@@ -2,6 +2,13 @@
 
 ## Implemented but intentionally narrow
 
+- Authoritative scientific formulas support bounded arithmetic over named
+  quantities. Source observations and deterministic derivations anchor the
+  result to an entity. Optional inputs can record additional qualifications
+  and evidence. Numeric uncertainty propagation, free-text search-policy
+  interpretation, and independent scientific acceptance remain outside the
+  formula binder. [Formula contract](phase_viii_formula.md)
+
 - Ordinary Workbench intake pairs and profiles structured demonstrations.
   Additional supervision selection, candidate competition and research
   matrices use the CLI. Scientists review candidate disagreements and probe

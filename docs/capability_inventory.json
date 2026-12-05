@@ -657,7 +657,7 @@
       "integration_status": "artifact_graph",
       "limitations": [
         "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
-        "Requires approved explicit endpoint. Live sample access was not exercised."
+        "Requires an approved explicit endpoint and a bounded sample."
       ],
       "purpose": "Verify an approved endpoint and preserve a bounded data sample",
       "requires_provider": true,
@@ -2182,6 +2182,142 @@
           "level": "deterministic_integration",
           "observation": "Constructed CRS84 features from coordinates and WKT while preserving string IDs.",
           "reference": "tests/integration/test_artifact_workflows.py::test_constructed_geography_and_tabular_products_can_be_read_back"
+        }
+      ],
+      "verification_status": "deterministic_integration",
+      "version": "1.0.0"
+    },
+    {
+      "artifact_contract": {
+        "configuration_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "approved_source_uri": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "title": "Approved Source Uri",
+              "type": "string"
+            },
+            "authority_basis": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Authority Basis",
+              "type": "string"
+            },
+            "expected_ids": {
+              "items": {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 250,
+              "minItems": 1,
+              "title": "Expected Ids",
+              "type": "array"
+            },
+            "id_field": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Id Field",
+              "type": "string"
+            },
+            "property_map": {
+              "additionalProperties": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxProperties": 20,
+              "propertyNames": {
+                "maxLength": 128,
+                "minLength": 1
+              },
+              "title": "Property Map",
+              "type": "object"
+            },
+            "reference_vintage": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Reference Vintage",
+              "type": "string"
+            },
+            "reuse_basis": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Reuse Basis",
+              "type": "string"
+            },
+            "scope_properties": {
+              "additionalProperties": {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxProperties": 8,
+              "minProperties": 1,
+              "propertyNames": {
+                "maxLength": 128,
+                "minLength": 1
+              },
+              "title": "Scope Properties",
+              "type": "object"
+            }
+          },
+          "required": [
+            "approved_source_uri",
+            "id_field",
+            "scope_properties",
+            "expected_ids",
+            "reference_vintage",
+            "authority_basis",
+            "reuse_basis"
+          ],
+          "title": "GeographicPreparationPolicy",
+          "type": "object"
+        },
+        "inputs": {
+          "acquisition": [
+            "dataset_access_report"
+          ],
+          "sample": [
+            "scientific_dataset"
+          ]
+        },
+        "optional_inputs": [],
+        "outputs": {
+          "geography": "geographic_dataset",
+          "report": "geographic_reference_preparation_report"
+        }
+      },
+      "capability_family": "acquired_geographic_references",
+      "capability_id": "geographic_reference_preparation",
+      "dependencies": [],
+      "execution_modes": [
+        "artifact_workflow"
+      ],
+      "expansion_phase": "VIII",
+      "integration_status": "artifact_graph",
+      "limitations": [
+        "Requires typed artifact bindings. The legacy observation workflow has its own operation order.",
+        "Bounded valid CRS84 Polygon and MultiPolygon features. Source authority and an expected identifier roster are declared explicitly.",
+        "Preparation preserves reference scope. Scientific attribution requires separate review."
+      ],
+      "purpose": "Qualify a byte-preserved bounded public CRS84 polygon reference",
+      "requires_provider": false,
+      "requires_reasoning": false,
+      "review_required": true,
+      "status": "implemented",
+      "supported_operations": [
+        "verify acquired bytes, preserve identifiers, and project declared properties"
+      ],
+      "validation_requirements": [
+        "Preserve inputs and review resulting findings before scientific use."
+      ],
+      "verification_evidence": [
+        {
+          "level": "deterministic_integration",
+          "observation": "Qualified publisher GeoJSON against an acquisition receipt and preserved exact reference identifiers.",
+          "reference": "tests/integration/test_geographic_reference_preparation.py"
         }
       ],
       "verification_status": "deterministic_integration",

@@ -17,6 +17,7 @@ from hikari.demonstrations.models import DatasetPartition
 from hikari.evaluation.metrics import EvaluationMetrics
 from hikari.projects.lifecycle import PackageLifecycleRegistry, PackageState
 from hikari.projects.models import ProjectPackage
+from hikari.transformations.formula_models import FormulaBinding
 
 
 class IterativeModel(BaseModel):
@@ -63,6 +64,25 @@ class SelectionCriteria(IterativeModel):
     maximum_unsupported_rate_increase: float = Field(default=0.0, ge=0)
     maximum_record_correctness_decline: float = Field(default=0.0, ge=0)
     maximum_provenance_decline: float = Field(default=0.0, ge=0)
+
+
+class ObjectiveRepairRequirements(IterativeModel):
+    """Operator-supplied invariants for draft-only development repair."""
+
+    authoritative_objective: str = Field(min_length=1, max_length=4000)
+    scientific_requirements: tuple[str, ...] = Field(min_length=1, max_length=30)
+    protected_package_paths: tuple[str, ...] = Field(default=(), max_length=20)
+    required_capabilities: tuple[str, ...] = Field(default=(), max_length=30)
+    required_nonempty_package_paths: tuple[str, ...] = Field(default=(), max_length=20)
+
+
+def _path_value(document: dict[str, Any], path: str) -> Any:
+    value: Any = document
+    for key in path.split("."):
+        if not isinstance(value, dict) or key not in value:
+            raise ValueError(f"missing package field: {path}")
+        value = value[key]
+    return value
 
 
 class CandidateDecision(str, Enum):
@@ -113,19 +133,27 @@ class IterativePackageAdapter:
         available_capabilities: set[str],
         limits: IterativeAdaptationLimits,
         criteria: SelectionCriteria,
+        repair_requirements: ObjectiveRepairRequirements | None = None,
     ) -> IterativeAdaptationResult:
         started = time.monotonic()
         current_digest = initial_digest
         current_package = self.lifecycle.load(initial_digest)
+        initial_fields = current_package.model_dump(mode="json") if repair_requirements else {}
+        if repair_requirements is not None:
+            if current_package.objective != repair_requirements.authoritative_objective:
+                raise ValueError("repair objective does not match the original candidate")
+            for path in repair_requirements.protected_package_paths:
+                _path_value(initial_fields, path)
         current_evaluation = evaluate_development(current_package)
         iterations: list[AdaptationIteration] = []
         reasoning_calls = 0
         candidates = 0
+        attempted_candidates = 0
 
         for iteration_number in range(1, limits.max_iterations + 1):
             if not current_evaluation.failures:
                 break
-            if candidates >= limits.max_candidates or reasoning_calls >= limits.max_reasoning_calls:
+            if attempted_candidates >= limits.max_candidates or reasoning_calls >= limits.max_reasoning_calls:
                 break
             if time.monotonic() - started >= limits.max_runtime_seconds:
                 break
@@ -139,6 +167,9 @@ class IterativePackageAdapter:
                     1.0,
                     limits.max_runtime_seconds - (time.monotonic() - started),
                 ),
+                repair_requirements=repair_requirements,
+                prior_diagnostics=tuple(item.decision_rationale for item in iterations),
+                available_capabilities=available_capabilities,
             )
             backend_result = self.backend.reason(request)
             reasoning_calls += (
@@ -185,6 +216,10 @@ class IterativePackageAdapter:
                 self._validate_revision(
                     current_package, proposal.proposed_package
                 )
+                if repair_requirements is not None:
+                    self._validate_objective_repair(
+                        proposal.proposed_package, repair_requirements, initial_fields, current_package,
+                    )
             except (TypeError, ValueError) as exc:
                 iterations.append(
                     AdaptationIteration(
@@ -197,35 +232,43 @@ class IterativePackageAdapter:
                         backend_version=backend_result.backend_version,
                     )
                 )
-                break
+                if repair_requirements is None:
+                    break
+                continue
             candidate_digest: str | None = None
+            reuse_executable = False
+            attempted_candidates += 1
             try:
                 descriptor = self.lifecycle.register(
                     proposal.proposed_package, parent_digest=parent_digest
                 )
+                if descriptor.parent_digest != parent_digest:
+                    raise ValueError("revision was registered under a different parent")
                 candidate_digest = descriptor.package_digest
-                self.lifecycle.validate(
-                    candidate_digest,
-                    actor="iterative-adapter",
-                    rationale="Candidate conforms to the project-package contract.",
-                )
-                self.lifecycle.mark_executable(
-                    candidate_digest,
-                    available_capabilities=available_capabilities,
-                    actor="iterative-adapter",
-                    rationale="Candidate required capabilities are available.",
-                )
+                reuse_executable = repair_requirements is not None and descriptor.state is PackageState.EXECUTABLE
+                if reuse_executable:
+                    missing = set(proposal.proposed_package.required_capabilities) - available_capabilities
+                    if missing:
+                        raise ValueError(f"missing capabilities: {sorted(missing)}")
+                else:
+                    if descriptor.state is PackageState.CANDIDATE:
+                        self.lifecycle.validate(
+                            candidate_digest, actor="iterative-adapter",
+                            rationale="Candidate conforms to the project-package contract.",
+                        )
+                    self.lifecycle.mark_executable(
+                        candidate_digest, available_capabilities=available_capabilities, actor="iterative-adapter",
+                        rationale="Candidate required capabilities are available.",
+                    )
                 candidate_evaluation = evaluate_development(
                     proposal.proposed_package
                 )
             except Exception as exc:
-                if candidate_digest is not None:
+                if candidate_digest is not None and not reuse_executable:
                     descriptor = self.lifecycle.describe(candidate_digest)
-                    if descriptor.state in {
-                        PackageState.CANDIDATE,
-                        PackageState.VALIDATED,
-                        PackageState.EXECUTABLE,
-                    }:
+                    if descriptor.state in {PackageState.CANDIDATE, PackageState.VALIDATED} or (
+                        repair_requirements is None and descriptor.state is PackageState.EXECUTABLE
+                    ):
                         self.lifecycle.reject(
                             candidate_digest,
                             actor="iterative-adapter",
@@ -245,7 +288,9 @@ class IterativePackageAdapter:
                         backend_version=backend_result.backend_version,
                     )
                 )
-                break
+                if repair_requirements is None:
+                    break
+                continue
             candidates += 1
             accepted, decision_rationale = _select_candidate(
                 current_evaluation.metrics,
@@ -253,21 +298,21 @@ class IterativePackageAdapter:
                 criteria,
             )
             if accepted:
-                self.lifecycle.approve(
-                    candidate_digest,
-                    actor="iterative-adapter",
-                    rationale=decision_rationale,
-                )
+                if repair_requirements is None:
+                    self.lifecycle.approve(
+                        candidate_digest,
+                        actor="iterative-adapter",
+                        rationale=decision_rationale,
+                    )
                 decision = CandidateDecision.ACCEPTED
                 current_digest = candidate_digest
                 current_package = proposal.proposed_package
                 current_evaluation = candidate_evaluation
             else:
-                self.lifecycle.reject(
-                    candidate_digest,
-                    actor="iterative-adapter",
-                    rationale=decision_rationale,
-                )
+                if not reuse_executable:
+                    self.lifecycle.reject(
+                        candidate_digest, actor="iterative-adapter", rationale=decision_rationale,
+                    )
                 decision = CandidateDecision.REJECTED
             iterations.append(
                 AdaptationIteration(
@@ -286,7 +331,7 @@ class IterativePackageAdapter:
             )
 
         selected = self.lifecycle.describe(current_digest)
-        if selected.state is PackageState.APPROVED_SUPERVISED:
+        if repair_requirements is None and selected.state is PackageState.APPROVED_SUPERVISED:
             self.lifecycle.freeze_for_evaluation(
                 current_digest,
                 actor="iterative-adapter",
@@ -309,6 +354,9 @@ class IterativePackageAdapter:
         evaluation: DevelopmentEvaluation,
         *,
         timeout_seconds: float,
+        repair_requirements: ObjectiveRepairRequirements | None = None,
+        prior_diagnostics: tuple[str, ...] = (),
+        available_capabilities: set[str] | None = None,
     ) -> ReasoningRequest:
         return ReasoningRequest(
             request_id=f"revise-package-{iteration}",
@@ -318,12 +366,23 @@ class IterativePackageAdapter:
                 "increment package_version, retain epistemic status, and return the full "
                 "candidate package serialized as one JSON string in proposed_package_json. "
                 "Do not propose generalized source-code changes."
+                + (" Preserve the authoritative objective exactly, all protected package fields, "
+                   "and each scientific requirement. Address diagnosed failures without changing scientific scope. "
+                   "When supplied, conform formula_bindings to formula_binding_schema. "
+                   "Selection is a development decision and supplies no scientific or deployment approval."
+                   if repair_requirements else "")
             ),
             output_schema=RevisionProposalWire.model_json_schema(),
             context={
                 "partition": DatasetPartition.DEVELOPMENT.value,
                 "current_package": package.model_dump(mode="json"),
                 "development_evaluation": evaluation.model_dump(mode="json"),
+                **({"objective_repair": repair_requirements.model_dump(mode="json"),
+                    "prior_revision_diagnostics": prior_diagnostics[-5:],
+                    "available_capabilities": sorted(available_capabilities or ())}
+                   if repair_requirements else {}),
+                **({"formula_binding_schema": FormulaBinding.model_json_schema()}
+                   if repair_requirements and package.scientific_formulas else {}),
             },
             project_knowledge={
                 "allowed_change_surface": "project package only",
@@ -353,7 +412,7 @@ class IterativePackageAdapter:
             raise ValueError("revision cannot change the package contract version")
         if not set(parent.demonstration_ids).issubset(candidate.demonstration_ids):
             raise ValueError("revision cannot discard supporting demonstrations")
-        parent_statuses = {rule.rule_id: rule.status for rule in parent.knowledge_rules}
+        parent_rules = {rule.rule_id: rule for rule in parent.knowledge_rules}
         protected_statuses = {
             "human_confirmed",
             "experimentally_supported",
@@ -361,11 +420,43 @@ class IterativePackageAdapter:
         for rule in candidate.knowledge_rules:
             if (
                 rule.status.value in protected_statuses
-                and parent_statuses.get(rule.rule_id) is not rule.status
+                and parent_rules.get(rule.rule_id) != rule
             ):
                 raise ValueError(
-                    "iterative reasoning cannot self-promote scientific assertions"
+                    "iterative reasoning cannot self-promote or rewrite scientific assertions"
                 )
+        parent_methods = {record.rule_id: record for record in parent.induced_scientific_rules}
+        if any(record.confirmed_by is not None and parent_methods.get(record.rule_id) != record
+               for record in candidate.induced_scientific_rules):
+            raise ValueError("iterative reasoning cannot self-promote or rewrite confirmed scientific methods")
+
+    @staticmethod
+    def _validate_objective_repair(
+        candidate: ProjectPackage, requirements: ObjectiveRepairRequirements,
+        original: dict[str, Any], parent: ProjectPackage,
+    ) -> None:
+        if candidate.objective != requirements.authoritative_objective:
+            raise ValueError("repair cannot change the authoritative scientific objective")
+        if candidate.package_version == parent.package_version:
+            raise ValueError("repair must have a distinct package version")
+        candidate_rules = {rule.rule_id: rule for rule in candidate.knowledge_rules}
+        for rule in parent.knowledge_rules:
+            if (rule.status.value in {"human_confirmed", "experimentally_supported"}
+                    and candidate_rules.get(rule.rule_id) != rule):
+                raise ValueError(f"repair cannot change or remove the authoritative scientific rule: {rule.rule_id}")
+        candidate_methods = {record.rule_id: record for record in candidate.induced_scientific_rules}
+        for record in parent.induced_scientific_rules:
+            if record.confirmed_by is not None and candidate_methods.get(record.rule_id) != record:
+                raise ValueError(f"repair cannot change or remove the confirmed scientific method: {record.rule_id}")
+        document = candidate.model_dump(mode="json")
+        for path in requirements.protected_package_paths:
+            if _path_value(document, path) != _path_value(original, path):
+                raise ValueError(f"repair cannot change the protected package field: {path}")
+        if missing := set(requirements.required_capabilities) - set(candidate.required_capabilities):
+            raise ValueError("repair omitted required scientific capabilities: " + ", ".join(sorted(missing)))
+        for path in requirements.required_nonempty_package_paths:
+            if not _path_value(document, path):
+                raise ValueError(f"repair omitted required scientific configuration: {path}")
 
 
 def _select_candidate(
@@ -397,6 +488,7 @@ __all__ = [
     "IterativeAdaptationLimits",
     "IterativeAdaptationResult",
     "IterativePackageAdapter",
+    "ObjectiveRepairRequirements",
     "RevisionProposal",
     "SelectionCriteria",
 ]

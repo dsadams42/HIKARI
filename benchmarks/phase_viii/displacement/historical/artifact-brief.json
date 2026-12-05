@@ -1,0 +1,16 @@
+{
+  "objective": "Produce related scientific draft products for source-reported historical emergency shelter populations while retaining any incomplete source records and unresolved geographic links for review. Assemble compatible attributes at the same source-defined individual-shelter or group grain and evidenced reporting period. Preserve field lineage, original count semantics, and reporting scope. The historical_reference input represents only independently qualified historical geometries and is empty for this case. Resolve relationships only against that input, using explicit supported identity, grain and historical timing. Preserve unmatched relationships and base the published-format geometry on historically matched evidence. Separately profile the current_public_venue input as a present-day public address-range candidate for diagnostic review. Its point is approximate and cannot support the 2017 link, footprint, population presence, or allocation. Preserve declared identifier and field types in empty spatial and relationship products so cross-product readback can validate nullable, many-to-one links. The drafts require scientific and disclosure review.",
+  "inputs": {
+    "historical_reference": "geographic_dataset",
+    "current_public_venue": "geographic_dataset"
+  },
+  "deliverables": {
+    "population": "parquet_table",
+    "geography": "geoparquet_dataset",
+    "relationships": "parquet_table",
+    "readback": "artifact_readback_report",
+    "venue_profile": "dataset_profile",
+    "assembly": "scientific_record_assembly_report",
+    "resolution": "geographic_resolution_report"
+  }
+}

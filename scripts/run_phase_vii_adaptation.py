@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from time import monotonic
 
-from pydantic import Field, JsonValue
+from pydantic import Field, JsonValue, TypeAdapter
 from run_phase_vi_adaptation import (
     CapturedCall,
     OneCall,
@@ -41,6 +41,7 @@ from hikari.initialization.artifact_formulation import (
     propose_composed_workflow,
 )
 from hikari.projects.loader import load_project_package, package_digest
+from hikari.transformations.formula_models import ScientificFormula
 from hikari.workbench.shared import codex_backend
 
 
@@ -108,9 +109,12 @@ def run(args: argparse.Namespace) -> dict:
             brief["development_boundary"] = amendment
             result["requirements_amendment_sha256"] = hashlib.sha256(amendment_path.read_bytes()).hexdigest()
         try:
+            formulas = TypeAdapter(tuple[ScientificFormula, ...]).validate_json(
+                args.formula_catalog.read_bytes()
+            ) if args.formula_catalog else ()
             outcome = SinglePassAdapter(backend, registry).adapt(
                 view.collection, project_name=scope.project_name, scientific_task_brief=brief,
-                output_directory=output / "adaptation",
+                output_directory=output / "adaptation", scientific_formulas=formulas,
             )
         except AdaptationError as exc:
             result.update(disposition="blocked", message=str(exc))
@@ -204,6 +208,7 @@ def main() -> None:
             action.add_argument("--package", type=Path, required=True)
         if stage == "observe":
             action.add_argument("--requirements-amendment", type=Path)
+            action.add_argument("--formula-catalog", type=Path)
     print(json.dumps(run(parser.parse_args()), indent=2))
 
 

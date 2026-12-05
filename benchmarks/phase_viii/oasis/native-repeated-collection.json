@@ -1,0 +1,129 @@
+{
+  "receipt": {
+    "status": "completed",
+    "target": 2,
+    "validation_valid": true,
+    "exit_code": 0,
+    "run_id": "oasis-p7-repeated-hamburg",
+    "schema_version": 1,
+    "route": "pinned_OASIS_native_harvest_with_frozen_public_evidence",
+    "native_version": "0.2.0",
+    "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+    "native_profile_set_sha256": "840edf98d83baa5422f5121bd10ceedb4597f396c961883019c302b0b024eee9",
+    "native_formula_catalog_sha256": "5c1dd59872cb824d635da16c7418d3dfea807c6e7c1613c6e76f525683ee5398",
+    "native_model_defaults_sha256": "2dca44a62f7cc6cf24e1b34d21aa546260097c0c6dcc926ca8b3387138e88d29",
+    "study_roster_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+    "codex_version": "codex-cli 0.173.0",
+    "model_requested": "gpt-6.2-sol",
+    "max_calls": 4,
+    "max_wall_seconds": 160.0,
+    "wall_seconds": 67.31,
+    "search_scope": "Disabled. Only explicitly supplied public passages entered backend prompts.",
+    "supplied_case_excerpts": 3,
+    "search_allowed_domains": [
+      "www.leonardo-hotels.com",
+      "int.hworld.com"
+    ],
+    "reasoning_calls": 2,
+    "declined_calls": 0,
+    "call_diagnostics": [
+      {
+        "stage_output": "strategy_runs/oasis-p7-repeated-hamburg-strategy.json",
+        "reasoning_effort": "medium",
+        "web_enabled": false,
+        "reported_web_events": 0,
+        "reported_web_actions": {},
+        "reported_forbidden_tools": 0,
+        "returncode": 0,
+        "wall_seconds": 30.02
+      },
+      {
+        "stage_output": "source_ledger_runs/oasis-p7-repeated-hamburg.json",
+        "reasoning_effort": "low",
+        "web_enabled": false,
+        "reported_web_events": 0,
+        "reported_web_actions": {},
+        "reported_forbidden_tools": 0,
+        "returncode": 0,
+        "wall_seconds": 37.26
+      }
+    ],
+    "token_usage": {
+      "schema_version": 1,
+      "source": "codex_json",
+      "is_estimate": false,
+      "input_tokens": 27726,
+      "cached_input_tokens": 9088,
+      "uncached_input_tokens": 18638,
+      "output_tokens": 3025,
+      "reasoning_output_tokens": 200,
+      "total_tokens": 30751
+    },
+    "scientific_adjudication": "pending",
+    "native_lead_sha256": "fa4dc6c824b6fb84b8f767c48234573996e72653e66e64e1632a6ab6c8f67be0",
+    "native_source_ledger_sha256": "509a721f16f9cd8a2c4529151221ea9f6d29b34edd3182671b037eb2d527ec1e",
+    "native_source_ledger_state_sha256": "2954efce12fa1b24ffd7238682f80a6427a7de474161f6eb2741e6595e9d2ceb"
+  },
+  "native_scope": "Frozen public excerpts, native component collection only",
+  "public_component_drafts": [
+    {
+      "facility_identity_claim": {
+        "source_facility_name": "The Nikolai Hotel Hamburg – Leonardo Limited Edition",
+        "source_facility_name_english": "The Nikolai Hotel Hamburg – Leonardo Limited Edition",
+        "facility_name_translation_source": "source_provided",
+        "source_locality": "Hamburg",
+        "source_country": "Germany",
+        "identity_quote": "opened its doors on 9 April 2024 as The Nikolai Hotel Hamburg – Leonardo Limited Edition",
+        "identity_match_status": "matched",
+        "identity_match_reason": "The Leonardo excerpt names the Hamburg property and dates its relaunch. Sir Nikolai is the former name supplied in the roster. The later Leonardo excerpt uses the shorter name and corroborates the same property's 94-room-and-suite inventory."
+      },
+      "component_data": [
+        {
+          "component_type": "TotalNumberRooms",
+          "value": 94.0,
+          "unit": "rooms",
+          "time_basis": "current_static",
+          "geography_level": "facility",
+          "period_label": "9 April 2024 relaunch",
+          "source_value_text": "94"
+        }
+      ],
+      "count_semantics": "source-backed facility component input",
+      "source_url": "https://www.leonardo-hotels.com/press/leonardo-hotels-central-europe-set-to-make-a-multi-million-investment",
+      "source_title": "A new brand in Germany",
+      "evidence_quote": "opened its doors on 9 April 2024 as The Nikolai Hotel Hamburg – Leonardo Limited Edition … Offering 94 rooms and suites",
+      "review_flags": [],
+      "is_valid_component_report": true
+    },
+    {
+      "facility_identity_claim": {
+        "source_facility_name": "Zleep Hotel Hamburg Volkspark",
+        "source_facility_name_english": "Zleep Hotel Hamburg Volkspark",
+        "facility_name_translation_source": "source_provided",
+        "source_locality": "Hamburg",
+        "source_country": "Germany",
+        "identity_quote": "Das Zleep Hotel Hamburg Volkspark ist eröffnet.",
+        "identity_match_status": "matched",
+        "identity_match_reason": "The H World International excerpt names the same Hamburg hotel in the opening statement and the room inventory statement."
+      },
+      "component_data": [
+        {
+          "component_type": "TotalNumberRooms",
+          "value": 204.0,
+          "unit": "rooms",
+          "time_basis": "current_static",
+          "geography_level": "facility",
+          "period_label": "8 October 2025 operator release",
+          "source_value_text": "204"
+        }
+      ],
+      "count_semantics": "source-backed facility component input",
+      "source_url": "https://int.hworld.com/de/presse/2025/zleep-hotel-hamburg-volkspark",
+      "source_title": "H World International release on Zleep Hotel Hamburg Volkspark, 8 October 2025",
+      "evidence_quote": "Das Zleep Hotel Hamburg Volkspark bietet 204 Zimmer",
+      "review_flags": [],
+      "is_valid_component_report": true
+    }
+  ],
+  "native_completion_outcomes": []
+}

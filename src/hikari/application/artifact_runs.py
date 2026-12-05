@@ -21,6 +21,7 @@ from hikari.compiler.artifact_composition import (
     OBSERVATION_HANDOFF,
     REVIEW_OPERATION,
     ArtifactWorkflow,
+    ObservationHandoff,
 )
 from hikari.compiler.compiler import ProjectExecutionCompiler
 from hikari.compiler.models import CompilerModel, ExecutionApproval, ScientificTask
@@ -35,6 +36,7 @@ from hikari.inventory.workflow_adapters import (
 )
 from hikari.projects.models import ProjectPackage
 from hikari.review.models import ReviewStatus
+from hikari.validation.models import ValidationDisposition
 from hikari.workflow.artifact_catalog import ARTIFACT_OPERATORS
 from hikari.workflow.models import (
     OperationContext,
@@ -62,6 +64,8 @@ class ArtifactResource(CompilerModel):
     content: bytes = Field(min_length=1, max_length=MAX_SCIENTIFIC_ARTIFACT_BYTES)
     media_type: str
     access: ArtifactAccess = ArtifactAccess.RUNTIME
+    source_uri: str | None = Field(default=None, min_length=1, max_length=2048)
+    source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class ArtifactReview(CompilerModel):
@@ -150,6 +154,34 @@ class ArtifactWorkflowService:
             return self.app.runtime.start(compile_with(identifiers), run_id=run_id, max_operations=max_operations)
 
     @staticmethod
+    def require_reference_resources(
+        package: ProjectPackage, resources: dict[str, ArtifactResource], *, collection_round: bool = False,
+    ) -> dict[str, str]:
+        raw_handoff = package.extensions.get(OBSERVATION_HANDOFF)
+        inputs = ObservationHandoff.model_validate(raw_handoff).reference_inputs if raw_handoff is not None else {}
+        if resources.keys() != ({} if collection_round else inputs).keys():
+            raise ValueError("Supply exactly the declared reference resources for this workflow.")
+        if any(source.access is not ArtifactAccess.RUNTIME or source.media_type not in ARTIFACT_MEDIA_SUFFIX
+               for source in resources.values()):
+            raise ValueError("Only authorized runtime resources in supported formats may be supplied.")
+        return inputs
+
+    def stage_reference_resources(
+        self, scope: ArtifactScope, types: dict[str, str], resources: dict[str, ArtifactResource],
+    ) -> dict[str, str]:
+        return {
+            port: self.store.put(
+                resource.content, artifact_type=types[port], media_type=resource.media_type,
+                configuration={
+                    "reference_port": port,
+                    **resource.model_dump(include={"source_uri", "source_sha256"}, exclude_none=True),
+                },
+                **scope.model_dump(),
+            ).artifact_id
+            for port, resource in resources.items()
+        }
+
+    @staticmethod
     def _require_services(operations, provider: AcquisitionProvider | None, reasoning_authorized: bool) -> None:
         operations = tuple(operations)
         if provider is None and any(item.expected_tool_calls for item in operations):
@@ -174,6 +206,7 @@ class ArtifactWorkflowService:
             package, collection.task, approval=collection.approval, budget=ExecutionBudget(),
             externally_satisfied_capabilities=("information_discovery", "information_acquisition", "document_parsing"),
             package_digest_override=collection.package_digest, finalize_collection_id=collection_id,
+            artifact_inputs=collection.reference_artifact_ids or None,
         )
         if compilation.workflow is None:
             details = (*compilation.report.errors, *(gap.reason for gap in compilation.report.capability_gaps))
@@ -215,7 +248,26 @@ class ArtifactWorkflowService:
     def _materialize(self, context: OperationContext, inputs: dict[str, object]) -> OperationResult:
         from hikari.application.observation_artifacts import materialize
 
-        return materialize(self.app, self.store, _scope(context.run_id, context.workflow), context, inputs)
+        scope = _scope(context.run_id, context.workflow)
+        config = context.operation.configuration
+        handoff = ObservationHandoff.model_validate(config.get("handoff", config))
+        references = config.get("reference_artifact_ids", {})
+        if references.keys() != handoff.reference_inputs.keys():
+            raise ValueError("Declared reference resources must be bound before materialization.")
+        for port, identifier in references.items():
+            try:
+                ref = self.store.resolve(identifier, scope=scope)
+            except KeyError as exc:
+                raise ValueError(f"The reference resource for {port} is outside the current scope.") from exc
+            if (ref.artifact_type != handoff.reference_inputs[port] or ref.producing_operation is not None
+                    or ref.configuration.get("reference_port") != port):
+                raise ValueError(f"The reference resource for {port} does not match its declaration.")
+        result = materialize(self.app, self.store, scope, context, inputs)
+        if not references:
+            return result
+        output = result.output or {}
+        return OperationResult.completed({**output, "artifacts": {**output["artifacts"], **references},
+                                          "reference_artifact_ids": references})
 
     def _prepare_inputs(self, context: OperationContext, inputs: dict[str, object]) -> OperationResult:
         config = context.operation.configuration
@@ -337,6 +389,17 @@ class ArtifactWorkflowService:
             )
             if not current["complete"]:
                 raise ValueError("Current collection coverage is incomplete. The artifact is available for draft review only.")
+        blocking_dispositions = {
+            ValidationDisposition.REQUIRES_HUMAN_REVIEW.value,
+            ValidationDisposition.UNRESOLVED_INTERPRETATION.value,
+            "unsupported_derivation_input",
+        }
+        if any(
+            item["disposition"] in blocking_dispositions
+            and self.app.review.status(item["observation_id"]) is not ReviewStatus.REJECTED
+            for item in output.get("excluded_observations", ())
+        ):
+            raise ValueError("Resolve the unresolved source observations before accepting or exporting these artifacts.")
         review_ids = output.get("required_review_observation_ids")
         if review_ids is None or any(self.app.review.status(identifier) is not ReviewStatus.ACCEPTED for identifier in review_ids):
             raise ValueError("Accept the source observations individually before accepting or exporting these artifacts.")

@@ -1,0 +1,73 @@
+[
+  {
+    "formula_id": "207283",
+    "version": "pdt-formula-priorities-2026-09-02",
+    "purpose": "Calculate conditional expected people present at night for a Hotel/Motel (100041) under explicitly supplied scenario assumptions.",
+    "authority": "OASIS project catalog, schema 1, facility 100041. Phase VIII use is authorized for the developer-supplied hypothetical test only.",
+    "provenance": "benchmarks/phase_vii/oasis/scope.json#/scientific_requirements/catalog_formula",
+    "expression": "(TotalNumberRooms * guestsPerRoom * percentOccupancy) + (((TotalNumberRooms * empPerRoom) * percentOccupancy) * percentEmpNight)",
+    "arguments": [
+      {
+        "argument_id": "TotalNumberRooms",
+        "definition": "Whole-property guest-room inventory including suites, with a source-supported effective date. Acquire this argument.",
+        "unit": "room",
+        "allowed_sources": ["source_observation"],
+        "search_eligible": true,
+        "minimum": 0,
+        "required_context": {"scientific_context.inventory_scope": "whole_property_guest_rooms_including_suites"},
+        "date_window": {
+          "observation_date_field": "temporal_context.date",
+          "start_task_path": "reference_start",
+          "end_task_path": "reference_end"
+        }
+      },
+      {
+        "argument_id": "guestsPerRoom",
+        "definition": "Guests per occupied room. The catalog's 1.5 is contextual. Its missing-value policy is request from the analyst.",
+        "unit": "person / room",
+        "allowed_sources": ["analyst_assumption"],
+        "allowed_task_paths": ["scenario_guestsPerRoom"],
+        "minimum": 0
+      },
+      {
+        "argument_id": "percentOccupancy",
+        "definition": "Occupied rooms divided by total rooms.",
+        "unit": "dimensionless",
+        "allowed_sources": ["analyst_assumption"],
+        "allowed_task_paths": ["scenario_percentOccupancy"],
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "argument_id": "empPerRoom",
+        "definition": "Employees per room.",
+        "unit": "person / room",
+        "allowed_sources": ["analyst_assumption"],
+        "allowed_task_paths": ["scenario_empPerRoom"],
+        "minimum": 0
+      },
+      {
+        "argument_id": "percentEmpNight",
+        "definition": "Nighttime employees divided by employees.",
+        "unit": "dimensionless",
+        "allowed_sources": ["analyst_assumption"],
+        "allowed_task_paths": ["scenario_percentEmpNight"],
+        "minimum": 0,
+        "maximum": 1
+      }
+    ],
+    "task_conditions": [
+      {"input_path": "facility_class", "value": "hotel_motel"},
+      {"input_path": "count_method", "value": "population_subcomponent"},
+      {"input_path": "scenario_authority", "value": "developer_supplied_conditional_test_only"}
+    ],
+    "scenario_id_path": "scenario_id",
+    "output": {
+      "attribute_id": "conditional_expected_persons",
+      "unit": "person",
+      "definition": "Unrounded expected persons present at night under the named hypothetical scenario.",
+      "interpretation": "hypothetical"
+    },
+    "qualification_policy": "preserve"
+  }
+]

@@ -1,0 +1,2 @@
+record_id,shelter_name,unit,population_count,measure_kind,population_definition,reporting_scope,reference_start,reference_end,source_url,source_locator,geometry_entity_id,link_status
+katrina-astrodome,Houston Astrodome,person,23000,retrospective_reported_capacity_reached,displaced Hurricane Katrina evacuees sheltered at Houston Astrodome,individual_shelter,,,https://stacks.cdc.gov/view/cdc/27905/cdc_27905_DS1.pdf#page=5,"Page 5, first paragraph",nps-nris:13001099,public_venue_reference_for_review

@@ -20,6 +20,7 @@ from hikari.compiler.conditions import (
     ConditionEvaluationError,
     evaluate_condition,
     matches_task_type,
+    task_type_name,
     validate_task_condition,
     value_at_path,
 )
@@ -39,6 +40,7 @@ from hikari.coverage.models import CoverageObjective, SpatialPolicyStatus
 from hikari.demonstrations.coverage import scope_errors
 from hikari.projects.loader import package_digest
 from hikari.projects.models import KnowledgeStatus, ProjectPackage, TaskVariable
+from hikari.transformations.formula_models import ArgumentSource
 from hikari.transformations.models import ordered_scientific_rules
 
 
@@ -170,6 +172,14 @@ class ProjectExecutionCompiler:
         if package.has_provisional_induced_rules and approval is ExecutionApproval.APPROVED:
             errors.append("Confirm induced scientific rules before recurring execution, or select an experimental pilot.")
         variable_types = {item.input_path: item.data_type for item in package.task_variables}
+        try:
+            _validate_formula_configuration(package, variable_types)
+            selected_formulas = {(item.formula_id, item.formula_version) for item in package.formula_bindings}
+            for formula in package.scientific_formulas:
+                if (formula.formula_id, formula.version) not in selected_formulas and formula.applies(task.parameters):
+                    warnings.append(f"No learned binding selects applicable scientific formula {formula.formula_id} ({formula.version}).")
+        except ValueError as exc:
+            errors.append(str(exc))
         rule_conditions = {rule.rule_id: rule.condition for rule in package.declarative_rules}
         provisional_rules = {record.rule_id for record in package.induced_scientific_rules if record.confirmed_by is None}
         for record in package.induced_scientific_rules:
@@ -279,8 +289,6 @@ class ProjectExecutionCompiler:
             if not collection_round:
                 steps = tuple(step for step in steps if step != "human_review")
             try:
-                if artifact_inputs is not None:
-                    raise ValueError("Composed workflows use generated artifact inputs.")
                 if not {"evidence_extraction", "scientific_validation"} <= set(steps):
                     raise ValueError("Observation handoff requires extraction and scientific validation before materialization.")
                 graph = ArtifactWorkflow.model_validate(package.extensions.get(ARTIFACT_EXTENSION))
@@ -288,8 +296,10 @@ class ProjectExecutionCompiler:
                        for step in graph.steps):
                     raise ValueError("Automatic observation materialization supplies drafts. Use accepted_only only with reviewed standalone inputs.")
                 handoff = ObservationHandoff.model_validate(package.extensions[OBSERVATION_HANDOFF])
-                if graph.inputs != dict.fromkeys(handoff.datasets, "scientific_dataset"):
-                    raise ValueError("Artifact inputs must match the declared observation datasets and their types.")
+                if graph.inputs != handoff.input_types():
+                    raise ValueError("Artifact inputs must match the declared observation datasets and typed reference inputs.")
+                if artifact_inputs is not None and (collection_round or artifact_inputs.keys() != handoff.reference_inputs.keys()):
+                    raise ValueError("Only declared reference inputs may be bound by the caller.")
                 expected_attributes = set(package.output_schema.get("properties", {}))
                 selected_attributes = {attribute for view in handoff.datasets.values() for attribute in view.attributes}
                 if not selected_attributes <= expected_attributes:
@@ -306,9 +316,13 @@ class ProjectExecutionCompiler:
                 if {item.operation_id for item in observations} & {item.operation_id for item in tail}:
                     raise ValueError("Artifact operation identifiers overlap scientific operation identifiers.")
                 if not collection_round:
-                    config = handoff.model_dump(mode="json")
+                    config = handoff.configuration()
+                    if finalize_collection_id is not None or handoff.reference_inputs:
+                        config = {"handoff": config}
                     if finalize_collection_id is not None:
-                        config = {"collection_id": finalize_collection_id, "handoff": config}
+                        config["collection_id"] = finalize_collection_id
+                    if handoff.reference_inputs:
+                        config["reference_artifact_ids"] = artifact_inputs or {}
                     transfer = tail[0].model_copy(update={
                         "capability_id": MATERIALIZATION_CAPABILITY,
                         "dependencies": (observations[-1].operation_id,) if finalize_collection_id is None else (),
@@ -323,7 +337,7 @@ class ProjectExecutionCompiler:
             requires_review = True
             try:
                 if externally_satisfied_capabilities or package.workflow.get("steps") or (
-                    package.declarative_rules or package.validation_policy or package.language_policy
+                    package.declarative_rules or package.formula_bindings or package.validation_policy or package.language_policy
                     or package.location_resolution_policy or package.coverage_objective
                 ):
                     raise ValueError("Artifact workflows require explicit capability policies in their graph.")
@@ -411,6 +425,34 @@ def _scientific_budget(package: ProjectPackage, steps: tuple[str, ...]) -> Execu
         max_retries=0,
     )
 
+
+
+def _validate_formula_configuration(package: ProjectPackage, variable_types: Mapping[str, str]) -> None:
+    from hikari.transformations.formulas import validate_formula_units
+
+    pairs = package.ordered_formula_bindings()
+    if not pairs:
+        return
+    if not {"evidence_synthesis", "deterministic_transformation"}.intersection(package.required_capabilities):
+        raise ValueError("Formula bindings require a scheduled deterministic calculation.")
+    legacy_outputs = {rule.output_attribute_id for rule in package.declarative_rules}
+    formula_outputs = {formula.output.attribute_id for formula, _ in pairs}
+    if legacy_outputs & formula_outputs or any(
+        formula_outputs.intersection(rule.input_attribute_ids) for rule in package.declarative_rules
+    ):
+        raise ValueError("Formula outputs cannot duplicate a declarative output or feed an earlier declarative rule.")
+    for formula, binding in pairs:
+        validate_formula_units(formula)
+        for path, expected in formula.task_path_types(binding).items():
+            declared = task_type_name(variable_types.get(path, ""))
+            if (declared != expected and (declared, expected) not in
+                    {("integer", "number"), ("number", "integer")}):
+                raise ValueError(f"Formula {formula.formula_id} requires declared {expected} task path {path}.")
+        for choice in binding.arguments:
+            if choice.source is ArgumentSource.DETERMINISTIC_DERIVATION and choice.selector not in legacy_outputs | formula_outputs:
+                raise ValueError(f"Formula argument {choice.argument_id} has no scheduled derivation producer.")
+            if choice.source is ArgumentSource.SOURCE_OBSERVATION and choice.selector in legacy_outputs:
+                raise ValueError(f"Formula argument {choice.argument_id} selects a derived measurement as observed evidence.")
 
 
 def _bind_variables(
@@ -552,6 +594,12 @@ def _build_operations(
                 agent_id=agent_id,
                 configuration={
                     "package_workflow_step": step,
+                    **(
+                        {"formula_bindings": [binding.model_dump(mode="json")
+                                              for _, binding in package.ordered_formula_bindings()]}
+                        if step in {"evidence_synthesis", "deterministic_transformation"} and package.formula_bindings
+                        else {}
+                    ),
                     **(
                         {"validation_policy": package.validation_policy.model_dump(mode="json")}
                         if step == "scientific_validation"

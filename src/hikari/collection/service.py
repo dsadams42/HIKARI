@@ -6,6 +6,7 @@ import hashlib
 import re
 import sqlite3
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from hikari.acquisition.base import (
@@ -46,14 +47,21 @@ from hikari.discovery.service import (
     DiscoveryAcquisitionError,
     DiscoveryNoSources,
     DiscoveryObjective,
+    DiscoveryResult,
+    ScientificDiscoveryService,
     SpatialDiscoveryTarget,
     spatial_bounds_label,
 )
 from hikari.projects.loader import package_content_digest, package_document
 from hikari.projects.models import ProjectPackage
 from hikari.resolution.models import Coordinate, SpatialStatus
+from hikari.transformations.formula_models import non_acquirable_formula_fields
 from hikari.validation.models import ValidationDisposition
 from hikari.workflow.models import WorkflowState
+from hikari.workflow.scientific_artifacts import ArtifactScope
+
+if TYPE_CHECKING:
+    from hikari.application.artifact_runs import ArtifactResource
 
 
 class CollectionCoordinator:
@@ -85,6 +93,7 @@ class CollectionCoordinator:
         table_as_search: bool = False,
         row_quota: int | None = None,
         reviewed_pilot: ReviewedPilotPlan | None = None,
+        artifact_resources: dict[str, ArtifactResource] | None = None,
     ) -> CollectionRun:
         if errors := scope_errors(package.extensions, task.parameters):
             raise ValueError(" ".join(errors))
@@ -129,6 +138,9 @@ class CollectionCoordinator:
             review_digest = self.application.authorize_collection(
                 package, approval, digest, task=task, evidence_route=collection_route,
             )
+        supplied = artifact_resources or {}
+        artifacts = self.application.artifact_workflows
+        reference_types = artifacts.require_reference_resources(package, supplied)
         run = CollectionRun(
             collection_id=collection_id,
             project_id=package.project_id,
@@ -147,6 +159,19 @@ class CollectionCoordinator:
             collection_review_digest=review_digest,
         )
         with self.store.exclusive(run.collection_id):
+            if supplied:
+                self.application._authorize_package(package, approval)
+                try:
+                    self.store.get(run.collection_id)
+                except KeyError:
+                    pass
+                else:
+                    raise ValueError(f"collection run already exists: {run.collection_id}")
+                scope = ArtifactScope(project_id=run.project_id, package_digest=run.package_digest,
+                                      task_id=run.task.task_id, run_id=f"{run.collection_id}-artifacts")
+                run = run.model_copy(update={
+                    "reference_artifact_ids": artifacts.stage_reference_resources(scope, reference_types, supplied),
+                })
             self.store.create(run)
             return self._finalize(self._advance(run, package, provider, max_rounds_per_call))
 
@@ -292,6 +317,7 @@ class CollectionCoordinator:
             raise ValueError("collection package has no coverage objective")
         self.store.save(current)
         requires_geocoding = package.location_resolution_policy is not None
+        protected_fields = non_acquirable_formula_fields(package.scientific_formulas, package.formula_bindings)
         for _ in range(permitted):
             round_number = len(current.rounds) + 1
             pending, retained_discovery = self.store.acquisition_checkpoint(current.collection_id, round_number)
@@ -304,8 +330,17 @@ class CollectionCoordinator:
             archived_round = self.application.has_workflow_artifacts(workflow_run_id)
             if archived_round and retained_discovery is None:
                 return self._stop(spent, CollectionRunState.FAILED, "workflow_identity_collision")
+            selected_gaps = self._targeted_gaps(current)
+            targeted = self._acquisition_gaps(selected_gaps, protected_fields)
+            if selected_gaps and not targeted and retained_discovery is None:
+                return self._stop(spent, CollectionRunState.REQUIRES_HUMAN_INPUT, "non_acquirable_scientific_requirements")
+            objective = self._collection_objective(current, targeted)
+            reacquisition = (
+                self._reacquisition(current, targeted, objective, provider)
+                if retained_discovery is None else None
+            )
             staged = {}
-            required_requests = 2
+            required_requests = 1 if reacquisition is not None else 2
             if retained_discovery is not None and not archived_round:
                 try:
                     staged = self.store.staged_retrievals(current.collection_id, round_number)
@@ -321,15 +356,13 @@ class CollectionCoordinator:
                 required_requests = min(missing, 1)
             if not archived_round and not self._has_budget_for_round(
                 spent, requires_geocoding=requires_geocoding, required_requests=required_requests,
-                needs_search=retained_discovery is None,
+                needs_search=retained_discovery is None and reacquisition is None,
             ):
                 return self._stop(
                     spent,
                     CollectionRunState.BUDGET_EXHAUSTED,
                     "execution_budget_exhausted",
                 )
-            targeted = self._targeted_gaps(current)
-            objective = self._collection_objective(current, targeted)
             if retained_discovery is not None:
                 objective = retained_discovery.objective
             else:
@@ -337,9 +370,20 @@ class CollectionCoordinator:
                 if decision is not None and decision.action is OperationalAction.SEARCH:
                     targeted = tuple(gap for gap in targeted if gap.gap_id == decision.gap_id)
                     objective = self._collection_objective(current, targeted)
+                    search_terms = tuple(term for term in decision.search_terms if term not in protected_fields)
                     objective = objective.model_copy(update={
-                        "terminology": tuple(dict.fromkeys((*objective.terminology, *decision.search_terms))),
+                        "terminology": tuple(dict.fromkeys((*objective.terminology, *search_terms))),
                     })
+                    reacquisition = self._reacquisition(current, targeted, objective, provider)
+                    if reacquisition is None and required_requests == 1 and not self._has_budget_for_round(
+                        _with_acquisition_usage(current, pending), requires_geocoding=requires_geocoding,
+                        required_requests=2, needs_search=True,
+                    ):
+                        return self._stop(
+                            _with_acquisition_usage(current, pending),
+                            CollectionRunState.BUDGET_EXHAUSTED,
+                            "execution_budget_exhausted",
+                        )
                 elif decision is not None and decision.action is not None:
                     state = (
                         CollectionRunState.REQUIRES_HUMAN_INPUT
@@ -367,6 +411,10 @@ class CollectionCoordinator:
             workflow = None
             artifact_ids = ()
             try:
+                if reacquisition is not None:
+                    self.store.record_discovery(current.collection_id, round_number, reacquisition)
+                    retained_discovery = reacquisition
+                    objective = reacquisition.objective
                 if archived_round:
                     assert retained_discovery is not None
                     discovery = retained_discovery
@@ -482,6 +530,9 @@ class CollectionCoordinator:
                     if workflow is not None
                     else ()
                 ),
+                reacquired_source_uris=(
+                    tuple(item.uri for item in discovery.selected) if discovery.targeted_reacquisition else ()
+                ),
                 artifact_ids=artifact_ids,
                 observation_ids=observation_ids,
                 coverage_report=report,
@@ -499,7 +550,9 @@ class CollectionCoordinator:
             no_new_information = workflow is None or not has_new_evidence
             if current.table_as_search:
                 no_new_information = not table_progress
-            continue_probing = no_new_information and discovery.has_untried_probes
+            eligible_gaps = self._acquisition_gaps(report.gaps, protected_fields)
+            has_protected_gaps_only = bool(report.gaps) and not eligible_gaps
+            continue_probing = no_new_information and discovery.has_untried_probes and not has_protected_gaps_only
             stalled = set(current.stalled_table_gap_ids)
             follow_up_objectives_used = current.follow_up_objectives_used
             next_gap_ids = current.next_gap_ids
@@ -508,6 +561,7 @@ class CollectionCoordinator:
             if not continue_probing:
                 follow_up_objectives_used += len(targeted)
                 remaining = current.budget.max_follow_up_objectives - follow_up_objectives_used
+                acquisition_report = report.model_copy(update={"gaps": eligible_gaps})
                 if search_table is not None:
                     if no_new_information:
                         stalled.update(gap.gap_id for gap in targeted)
@@ -515,10 +569,10 @@ class CollectionCoordinator:
                             stalled.update(gap.gap_id for gap in search_table.gaps())
                     else:
                         stalled.clear()
-                    searchable_gaps = self._select_table_gaps(search_table, report, stalled)
+                    searchable_gaps = self._select_table_gaps(search_table, acquisition_report, stalled)
                     next_gaps = searchable_gaps[:1] if remaining > 0 else ()
                 else:
-                    next_gaps = self._select_follow_up_gaps(report, remaining)
+                    next_gaps = self._select_follow_up_gaps(acquisition_report, remaining)
                 next_gap_ids = tuple(item.gap_id for item in next_gaps)
             updated = {
                 "rounds": current.rounds + (collection_round,),
@@ -551,6 +605,8 @@ class CollectionCoordinator:
                 return self._stop(current, CollectionRunState.NO_NEW_INFORMATION, "row_quota_scope_exhausted")
             if report.satisfied:
                 return self._stop_completed(current)
+            if has_protected_gaps_only:
+                return self._stop(current, CollectionRunState.REQUIRES_HUMAN_INPUT, "non_acquirable_scientific_requirements")
             if continue_probing:
                 continue
             if search_table is not None and next_gap_ids:
@@ -608,6 +664,58 @@ class CollectionCoordinator:
             item.gap_id: item for item in run.rounds[-1].coverage_report.gaps
         }
         return tuple(by_id[item] for item in run.next_gap_ids if item in by_id)
+
+    @staticmethod
+    def _acquisition_gaps(
+        gaps: tuple[CoverageGap, ...], protected_fields: frozenset[str],
+    ) -> tuple[CoverageGap, ...]:
+        if not protected_fields:
+            return gaps
+        eligible = []
+        for gap in gaps:
+            if gap.missing_attribute_ids:
+                operands = tuple(field for field in gap.missing_attribute_ids if field not in protected_fields)
+                if not operands:
+                    continue
+                if operands != gap.missing_attribute_ids:
+                    gap = gap.model_copy(update={
+                        "missing_attribute_ids": operands,
+                        "target": ", ".join(operands),
+                        "description": "Missing source-backed derivation components " + ", ".join(operands) + ".",
+                        "follow_up_objective": "Acquire scientific evidence for " + ", ".join(operands) + ".",
+                    })
+            elif gap.attribute_id in protected_fields:
+                continue
+            eligible.append(gap)
+        return tuple(eligible)
+
+    def _reacquisition(
+        self, run: CollectionRun, gaps: tuple[CoverageGap, ...],
+        objective: DiscoveryObjective, provider: AcquisitionProvider,
+    ) -> DiscoveryResult | None:
+        intent = objective.public_retrieval_intent
+        if not run.rounds or not gaps or intent is None or not provider.supports_targeted_retrieval:
+            return None
+        attribute_gaps = {
+            CoverageGapKind.MISSING_ENTITY_ATTRIBUTE, CoverageGapKind.MISSING_ENTITY_EVIDENCE,
+            CoverageGapKind.INSUFFICIENT_EVIDENCE, CoverageGapKind.MISSING_DERIVATION_COMPONENT,
+        }
+        missing = {
+            field for gap in gaps if gap.kind in attribute_gaps
+            for field in (gap.missing_attribute_ids or (gap.attribute_id,))
+        }
+        targets = tuple(field for field in intent.required_attributes if field in missing)
+        if not targets:
+            return None
+        last = run.rounds[-1]
+        already_revisited = {uri for item in run.rounds for uri in item.reacquired_source_uris}
+        for identifier in last.artifact_ids:
+            artifact = self.application.repository.get_artifact(identifier)
+            if artifact.source_uri in last.acquired_source_uris and artifact.source_uri not in already_revisited:
+                return ScientificDiscoveryService(provider).targeted_reacquisition(
+                    objective, artifact.source_uri, targets, publisher=artifact.publisher or "unknown",
+                )
+        return None
 
     def _collection_objective(self, run: CollectionRun, gaps: tuple[CoverageGap, ...]) -> DiscoveryObjective:
         base = run.discovery_objective

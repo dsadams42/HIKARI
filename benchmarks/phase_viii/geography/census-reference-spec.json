@@ -1,0 +1,26 @@
+{
+  "approved_endpoint": "https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2024/State_County/MapServer/9/query?where=GEOID+IN+%28%2704%27%2C%2708%27%2C%2735%27%2C%2749%27%29&outFields=NAME%2CSTUSAB%2CGEOID&outSR=4326&returnGeometry=true&f=geojson&resultRecordCount=4",
+  "preparation": {
+    "id_field": "GEOID",
+    "property_map": {
+      "state_name": "NAME",
+      "state_postal_code": "STUSAB",
+      "state_fips": "GEOID"
+    },
+    "scope_properties": {
+      "country": "United States",
+      "admin_level": "state",
+      "boundary_vintage": "2024"
+    },
+    "expected_ids": [
+      "04",
+      "08",
+      "35",
+      "49"
+    ],
+    "reference_vintage": "2024",
+    "authority_basis": "The U.S. Census Bureau documents this layer as generalized state boundaries of January 1, 2024. Use for coarse state survey reporting support only.",
+    "reuse_basis": "Public U.S. Census Bureau administrative boundaries. No individual or shelter information is included.",
+    "approved_source_uri": "https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2024/State_County/MapServer/9/query?where=GEOID+IN+%28%2704%27%2C%2708%27%2C%2735%27%2C%2749%27%29&outFields=NAME%2CSTUSAB%2CGEOID&outSR=4326&returnGeometry=true&f=geojson&resultRecordCount=4"
+  }
+}

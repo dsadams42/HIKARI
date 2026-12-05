@@ -1,0 +1,26 @@
+{
+  "project_id": "historical-shelter-phase-viii",
+  "project_name": "Historical disaster shelter population and geography",
+  "objective": "Develop a reusable workflow to collect source-reported past emergency-shelter populations and link the observations to defensible historical site or group geography at the reporting grain. Retain population records and the unresolved geographic relationship when reference evidence is insufficient.",
+  "downstream_use": "Produce related reviewable Parquet population and GeoParquet public reference products. Distinguish a documented historical civic venue from the affected area, population origin, and shelter operation footprint.",
+  "input_fields": ["task", "event", "place", "country", "locality"],
+  "product_fields": ["record_id", "shelter_name", "population_count", "unit", "measure_kind", "population_definition", "reporting_scope", "reference_start", "reference_end", "geometry_entity_id", "geometry_status", "link_status", "coverage_note"],
+  "training_selection": {"supervision": "products"},
+  "scientific_requirements": {
+    "observation": "Record published aggregate human counts with exact evidence, stated reporting time, measure kind, shelter name, and individual-shelter or shelter-group grain. Capacity reached, approximate estimates and operational updates are distinct. Same-event overlapping numbers cannot be summed.",
+    "authority": "Government reports are source assertions for review. A later civic venue identifier or footprint may assist identity, under explicit reference qualification. A group count cannot be assigned to one venue. A public address point is a potential venue anchor and cannot establish its operating extent or its suitability for scientific release. Abstain on missing dates or relationships.",
+    "execution": "This adaptation prepares the observation stage of the actual historical shelter workflow. Explicit caller inputs, when used, are country, event, place, locality, reference_start and reference_end. Separately reviewed references and deterministic artifact operations handle geometry and related products. Keep pending approval visible. Use only closed historical cases and public civic venues."
+  },
+  "output_design": {
+    "scope_note": "Evidence-linked provisional published counts at their original reporting grain, retaining unresolved geographic attribution.",
+    "fields": [
+      {"name": "population_count", "data_type": "integer", "description": "Source-reported people at the named shelter or group.", "required": true},
+      {"name": "shelter_name", "data_type": "string", "description": "Source name or unambiguous label for the individual facility or group."},
+      {"name": "measure_kind", "data_type": "string", "description": "Source-supported type of count, estimate or operational update."},
+      {"name": "population_definition", "data_type": "string", "description": "What the people count represents according to the source."},
+      {"name": "reporting_scope", "data_type": "string", "description": "Source-defined individual shelter or aggregate shelter group."},
+      {"name": "reference_start", "data_type": "string", "description": "Earliest explicitly supported date of the reporting period."},
+      {"name": "reference_end", "data_type": "string", "description": "Latest explicitly supported date of the reporting period."}
+    ]
+  }
+}

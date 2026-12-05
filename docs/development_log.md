@@ -1,5 +1,16 @@
 # HIKARI Development Log
 
+## 2026-12-05 — Phase VIII formula binding
+
+- Added versioned scientific method specifications with separately learned
+  bindings for observations, caller values, assumptions, constants, defaults
+  and derived measurements. Reused the existing unit-aware rule engine.
+- Replayed the preserved Phase VII hotel room draft and retained the
+  calculation abstention for unresolved scientific scope. Verified the
+  authorized hypothetical and absent-assumption paths through the application
+  using an injected learner response. [Formula contract](phase_viii_formula.md)
+
+
 ## 2026-12-04 — Phase IV prospective multi-project adaptation
 
 - Recorded an unmodified displacement intake and compile failure before adding scientific artifact publishers.
@@ -895,3 +906,16 @@ produced two state reporting polygons and two corresponding survey estimates.
 Preserved the model-derived observations apart from the publisher-table inputs
 used to materialize the linked products. Independent scientific assessments
 remain pending. [Phase VII assessment](phase_vii_scientific_assessment.md)
+
+## 2026-12-05 — Phase VIII scientific execution
+
+Reproduced the full OASIS compiler failure and made objective-preserving
+revision opt-in. An operator-assisted model revision compiled the four
+development cases. A fixed public source supported a learned hypothetical
+calculation, while removing an analyst input preserved the component and
+triggered abstention. Targeted live retrieval recovered omitted passages.
+The new Hamburg repeat and pinned native rerun document a remaining
+follow-up shortfall. The typed reference route and mixed artifact graph
+preserved actual Census and historical shelter observations through draft
+review. Independent evaluation and historical geographic authority remain
+open. [Phase VIII assessment](phase_viii_scientific_assessment.md)

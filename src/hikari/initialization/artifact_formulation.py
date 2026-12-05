@@ -145,14 +145,18 @@ class _ComposedProposal(_Proposal):
     observation_views: list[_ObservationView] = Field(max_length=12)
 
 
-def _handoff(proposal: _ComposedProposal, package: ProjectPackage) -> ObservationHandoff:
+def _handoff(
+    proposal: _ComposedProposal, package: ProjectPackage, reference_inputs: dict[str, str],
+) -> ObservationHandoff:
     datasets = {}
     for view in proposal.observation_views:
         fields = {projection.name: projection.path for projection in view.fields}
         if view.name in datasets or len(fields) != len(view.fields):
             raise ValueError("Observation view and projection names must be distinct.")
         datasets[view.name] = {"attributes": view.attributes, "fields": fields}
-    handoff = ObservationHandoff.model_validate({"version": "1.0", "datasets": datasets})
+    handoff = ObservationHandoff.model_validate({
+        "version": "1.0", "datasets": datasets, "reference_inputs": reference_inputs,
+    })
     allowed = set(package.output_schema.get("properties", {}))
     selected = {name for view in handoff.datasets.values() for name in view.attributes}
     if not selected <= allowed:
@@ -297,9 +301,9 @@ def propose_composed_workflow(
     training_view: PreparedLearningView | None = None,
 ) -> ComposedFormulationResult:
     """Propose named views and a deterministic artifact tail for an existing observation draft."""
-    if request.inputs or ARTIFACT_EXTENSION in package.extensions:
+    if ARTIFACT_EXTENSION in package.extensions:
         return ComposedFormulationResult(unresolved=(
-            "Use an observation-stage package and leave typed inputs empty so the learner can propose dataset views.",
+            "Use an observation-stage package that does not contain an artifact workflow.",
         ))
     if not {"evidence_extraction", "scientific_validation"} <= set(package.required_capabilities):
         return ComposedFormulationResult(unresolved=("The source package requires extraction and scientific validation.",))
@@ -331,7 +335,7 @@ def build_composed_candidate(
         "required_capabilities": tuple(dict.fromkeys((*package.required_capabilities, *_capabilities(workflow)))),
         "extensions": {
             **package.extensions, ARTIFACT_EXTENSION: workflow.model_dump(mode="json"),
-            OBSERVATION_HANDOFF: result.observation_handoff.model_dump(mode="json"),
+            OBSERVATION_HANDOFF: result.observation_handoff.configuration(),
         },
     })
 
@@ -500,7 +504,9 @@ def _propose(
             "and focused questions only when a missing scientific decision or unavailable operation blocks the draft. "
             "Human approval and provider authorization are separate launch checks. Omit launch authorization questions from the draft."
             + (" First propose observation_views from the declared attributes. Each view is a named scientific_dataset "
-               "available at source input with that view's name as the port. Choose separate views for distinct measurement "
+               "available at source input with that view's name as the port. The existing available_inputs are typed reference "
+               "resources to be supplied at execution. Use distinct names for generated views and those reference resources. "
+               "Choose separate views for distinct measurement "
                "grains. A view contains individual attribute observations. If an output row needs several attributes, "
                "consider scientific_record_assembly with explicitly evidenced shared keys and scope. "
                "Each optional projection maps a column name to a source-stated scalar path under scientific_context, "
@@ -552,8 +558,10 @@ def _propose(
         handoff = None
         if isinstance(proposal, _ComposedProposal):
             assert observation_package is not None
-            handoff = _handoff(proposal, observation_package)
-            request = request.model_copy(update={"inputs": dict.fromkeys(handoff.datasets, "scientific_dataset")})
+            handoff = _handoff(proposal, observation_package, request.inputs)
+            request = ArtifactFormulationRequest.model_validate({
+                **request.model_dump(), "inputs": handoff.input_types(),
+            })
         workflow = _validated_workflow(proposal.workflow, request, registry)
         if handoff is not None and any(
             registry.get(step.capability_id).requires_provider or registry.get(step.capability_id).requires_reasoning

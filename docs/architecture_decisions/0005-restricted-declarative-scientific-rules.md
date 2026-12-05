@@ -17,3 +17,7 @@ Scientific computation must be inspectable, reproducible, dimensionally checked 
 - Mathematical validity remains distinct from scientific appropriateness.
 - Rule changes require a new package version and remain associated with their original executions.
 
+
+## Versioned scientific formulas
+
+Phase VIII keeps explicitly supplied versioned formulas separate from learned argument bindings. The compiler checks the bounded arithmetic expression, measurement declarations, allowed sources and units before scheduling the existing deterministic engine. Runtime binding retains argument authority and provenance and can abstain while preserving useful inputs. The learned binding remains subject to scientific review. [Phase VIII contract](../phase_viii_formula.md)

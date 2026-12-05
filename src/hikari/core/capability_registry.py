@@ -226,6 +226,8 @@ _DATASET_CAPABILITIES = {
                                         "construct geometry from coordinates, WKT, or GeoJSON"),
     "geographic_reference_resolution": ("Resolve dated geographic references against a scoped polygon release",
                                         "link exact identifiers or context-constrained normalized names"),
+    "geographic_reference_preparation": ("Qualify a byte-preserved bounded public CRS84 polygon reference",
+                                         "verify acquired bytes, preserve identifiers, and project declared properties"),
     "scientific_record_assembly": (
         "Assemble evidence-linked scientific records under explicit grouping, field and scope requirements",
         "assemble compatible observations and preserve unresolved alternatives",

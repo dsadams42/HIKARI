@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "products": [
+    {
+      "name": "population",
+      "kind": "table",
+      "path": "population.csv",
+      "primary_key": [
+        "record_id"
+      ]
+    },
+    {
+      "name": "scope",
+      "kind": "table",
+      "path": "scope.csv",
+      "primary_key": [
+        "record_id"
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "kind": "shared_entity",
+      "source": "population",
+      "target": "scope",
+      "source_keys": [
+        "record_id"
+      ],
+      "target_keys": [
+        "record_id"
+      ],
+      "cardinality": "one_to_one"
+    }
+  ]
+}

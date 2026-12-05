@@ -1,0 +1,799 @@
+{
+  "candidate": "benchmarks/phase_vii/oasis/frozen-observation-candidate.json",
+  "initial_launches": [
+    {
+      "failure_diagnostic": "The host sandbox denied initialization of the Codex in-process app server.",
+      "scientific_content_transferred": false,
+      "summary": {
+        "acquisition_events": 0,
+        "acquisition_requests": 1,
+        "artifact_finalization_error": null,
+        "artifact_run_id": null,
+        "budget": {
+          "max_acquisition_bytes": 100000,
+          "max_acquisition_requests": 4,
+          "max_acquisition_results": 12,
+          "max_follow_up_objectives": 2,
+          "max_reasoning_calls": 6,
+          "max_rounds": 3,
+          "max_tool_calls": 0
+        },
+        "case": "oasis-p7-direct-ismaning",
+        "error": "Codex web search exited with status 1",
+        "evaluation_scope": "development_only",
+        "evidence_route": "codex-web",
+        "model": "gpt-6.2-sol",
+        "observations": 0,
+        "package_sha256": "45d039be9c7d669e00f318bcc9d4cd7eb286903ebce814d276dea7206388262b",
+        "reasoning_calls": 0,
+        "replay_corpus_sha256": null,
+        "reported_input_tokens": 0,
+        "reported_output_tokens": 0,
+        "review_authority": "pending",
+        "rounds": 1,
+        "state": "failed",
+        "stop_reason": "acquisition_provider_failure",
+        "task_sha256": "3e9878d2dd2fbc113faa40ecdd6062261739a13b813b33a525e8bd2eed014ef6",
+        "wall_seconds": 0.13
+      },
+      "summary_sha256": "73a16a7dafbf0135f9d238f530ce09162892c39a369bb656a60315c5a93883a6"
+    },
+    {
+      "failure_diagnostic": "The host sandbox denied initialization of the Codex in-process app server.",
+      "scientific_content_transferred": false,
+      "summary": {
+        "acquisition_events": 0,
+        "acquisition_requests": 1,
+        "artifact_finalization_error": null,
+        "artifact_run_id": null,
+        "budget": {
+          "max_acquisition_bytes": 100000,
+          "max_acquisition_requests": 4,
+          "max_acquisition_results": 12,
+          "max_follow_up_objectives": 2,
+          "max_reasoning_calls": 6,
+          "max_rounds": 3,
+          "max_tool_calls": 0
+        },
+        "case": "oasis-p7-component-scenario-hamburg",
+        "error": "Codex web search exited with status 1",
+        "evaluation_scope": "development_only",
+        "evidence_route": "codex-web",
+        "model": "gpt-6.2-sol",
+        "observations": 0,
+        "package_sha256": "45d039be9c7d669e00f318bcc9d4cd7eb286903ebce814d276dea7206388262b",
+        "reasoning_calls": 0,
+        "replay_corpus_sha256": null,
+        "reported_input_tokens": 0,
+        "reported_output_tokens": 0,
+        "review_authority": "pending",
+        "rounds": 1,
+        "state": "failed",
+        "stop_reason": "acquisition_provider_failure",
+        "task_sha256": "9c449d889100726b75e819a094c268e6efb6cdcd645236e7f3d78cecd91c027a",
+        "wall_seconds": 0.13
+      },
+      "summary_sha256": "2a666e3737485d0a7726c61ff9532c5bc2a8514df9a279326b4d81b2c84b5f77"
+    }
+  ],
+  "phase_vii_baseline": {
+    "acquisition_events_sha256": "07ad15f076a057852d58dba3a59e2ffabb0b05387777fd81df6c9722670d51be",
+    "acquisition_requests": 3,
+    "case": "oasis-p7-direct-ismaning",
+    "initial_retrieval_parameters": {
+      "formats": [
+        "markdown"
+      ],
+      "uri": "https://lionsclubmuenchen.de/clubleben/"
+    },
+    "numeric_drafts": 0,
+    "reasoning_calls": 2,
+    "reported_reasoning_tokens": 39077,
+    "request_parameter_source": "Phase VII acquisition implementation and archived chosen source",
+    "retrieved_evidence_sha256": "355fd122cdfaa3927999cbc7be047873fad50364710e7b568e90e759dc3f1588",
+    "source_receipt": "benchmarks/phase_vii/oasis/receipts/hikari-development-projection.json",
+    "source_receipt_sha256": "1ceaeb32e7ca6a4ff0edd816cf399476295b10a0083340d73a17b1eee60e12ea",
+    "state": "budget_exhausted",
+    "stop_reason": "maximum_rounds_reached",
+    "wall_seconds": 69.73
+  },
+  "public_web_reruns": [
+    {
+      "acquisition": [
+        {
+          "cache_hit": false,
+          "completeness": null,
+          "content_sha256": null,
+          "field_findings": [],
+          "observable_web_events": 1,
+          "occurred_at": "2026-12-05T06:11:23.468017Z",
+          "operation": "search",
+          "provider_status": "live_success",
+          "reported_usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 13696,
+            "input_tokens": 33205,
+            "output_tokens": 300,
+            "reasoning_output_tokens": 0
+          },
+          "request_parameters": {
+            "limit": 5,
+            "query": "Ismaning Gasthof Weihnachtsfeier Dezember 2024 fanden sich Teilnehmer Verein Germany Ismaning 2024-12-01 2024-12-31"
+          },
+          "result_count": 1,
+          "sequence": 1,
+          "snapshot_fidelity": "search_metadata_only"
+        },
+        {
+          "cache_hit": false,
+          "completeness": "All five requested attributes were visible in the archive entry. The excerpts are provisional and require independent verification against the publisher’s page.",
+          "content_sha256": "f5835d2a8ddc06b995856fbeb429d43856dd6807bdeab70216c1c1febc5b7f26",
+          "field_findings": [
+            {
+              "attribute": "measure_value",
+              "excerpt": "fanden sich insgesamt 50 Lions und deren Partner ein",
+              "locator": "Christmas gathering entry, opening paragraph, web text line 139",
+              "status": "candidate_passage"
+            },
+            {
+              "attribute": "reference_period",
+              "locator": "Christmas gathering entry, heading, web text line 135",
+              "status": "candidate_passage"
+            },
+            {
+              "attribute": "population_scope",
+              "locator": "Christmas gathering entry, opening paragraph, web text line 139",
+              "status": "candidate_passage"
+            },
+            {
+              "attribute": "measure_unit",
+              "locator": "Christmas gathering entry, opening paragraph, web text line 139",
+              "status": "candidate_passage"
+            },
+            {
+              "attribute": "locality",
+              "locator": "Christmas gathering entry, heading, web text line 136",
+              "status": "candidate_passage"
+            }
+          ],
+          "observable_web_events": 1,
+          "occurred_at": "2026-12-05T06:11:41.579905Z",
+          "operation": "retrieve",
+          "provider_status": "live_success",
+          "reported_usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 14208,
+            "input_tokens": 36335,
+            "output_tokens": 660,
+            "reasoning_output_tokens": 0
+          },
+          "request_parameters": {
+            "formats": [
+              "markdown"
+            ],
+            "intent": {
+              "evidence_locators": [],
+              "local_terms": [
+                "Weihnachtsfeier",
+                "Teilnehmer",
+                "fanden sich",
+                "insgesamt"
+              ],
+              "objective": "Find the organizer-reported number of people present and event date for a historical December 2024 restaurant gathering in Ismaning. Distinguish attendance from building capacity or general occupancy.",
+              "period": [
+                "December 2024"
+              ],
+              "representation": "section",
+              "required_attributes": [
+                "measure_value",
+                "reference_period",
+                "population_scope",
+                "measure_unit",
+                "locality"
+              ],
+              "search_intent": "Ismaning Gasthof Weihnachtsfeier Dezember 2024 fanden sich Teilnehmer Verein",
+              "sections": [
+                "December 2024 Christmas gathering in the club activity archive"
+              ],
+              "target_entity": "December 2024 restaurant gathering in Ismaning",
+              "unresolved_attributes": []
+            },
+            "uri": "https://lionsclubmuenchen.de/clubleben/"
+          },
+          "result_count": 0,
+          "sequence": 2,
+          "snapshot_fidelity": "model_mediated_provisional"
+        },
+        {
+          "cache_hit": false,
+          "completeness": "All five requested attributes are supported by the accessible section. The unit “people” is expressed through the groups named in the attendance sentence. Candidate passages are provisional and require independent publisher verification.",
+          "content_sha256": "020f3dcb6e94bee0ad5378166d76834ee691f196710af217c10fc3dc16d8fa07",
+          "field_findings": [
+            {
+              "attribute": "measure_unit",
+              "locator": "Christmas gathering section, opening paragraph, line 139",
+              "status": "candidate_passage"
+            }
+          ],
+          "observable_web_events": 1,
+          "occurred_at": "2026-12-05T06:12:34.790704Z",
+          "operation": "retrieve",
+          "provider_status": "live_success",
+          "reported_usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 14208,
+            "input_tokens": 36304,
+            "output_tokens": 640,
+            "reasoning_output_tokens": 0
+          },
+          "request_parameters": {
+            "formats": [
+              "markdown"
+            ],
+            "intent": {
+              "evidence_locators": [],
+              "local_terms": [
+                "Weihnachtsfeier",
+                "Teilnehmer",
+                "fanden sich",
+                "insgesamt"
+              ],
+              "objective": "Find the organizer-reported number of people present and event date for a historical December 2024 restaurant gathering in Ismaning. Distinguish attendance from building capacity or general occupancy.",
+              "period": [
+                "December 2024"
+              ],
+              "representation": "section",
+              "required_attributes": [
+                "measure_value",
+                "reference_period",
+                "population_scope",
+                "measure_unit",
+                "locality"
+              ],
+              "search_intent": "Ismaning Gasthof Weihnachtsfeier Dezember 2024 fanden sich Teilnehmer Verein",
+              "sections": [
+                "December 2024 Christmas gathering in the club activity archive"
+              ],
+              "target_entity": "December 2024 restaurant gathering in Ismaning",
+              "unresolved_attributes": [
+                "measure_unit"
+              ]
+            },
+            "uri": "https://lionsclubmuenchen.de/clubleben/"
+          },
+          "result_count": 0,
+          "sequence": 3,
+          "snapshot_fidelity": "model_mediated_provisional"
+        }
+      ],
+      "acquisition_reported_tokens": {
+        "cached_input_tokens": 42112,
+        "input_tokens": 105844,
+        "output_tokens": 1600
+      },
+      "collection_rounds": [
+        {
+          "coverage_satisfied": false,
+          "queries": [
+            "Ismaning Gasthof Weihnachtsfeier Dezember 2024 fanden sich Teilnehmer Verein Germany Ismaning 2024-12-01 2024-12-31"
+          ],
+          "reasoning_calls": 1,
+          "retrievals": 1,
+          "round": 1,
+          "same_source_retrieval_uris": [],
+          "searches": 1,
+          "selected_source_uris": [
+            "https://lionsclubmuenchen.de/clubleben/"
+          ],
+          "workflow_state": "requires_human_input"
+        },
+        {
+          "coverage_satisfied": false,
+          "queries": [],
+          "reasoning_calls": 1,
+          "retrievals": 1,
+          "round": 2,
+          "same_source_retrieval_uris": [
+            "https://lionsclubmuenchen.de/clubleben/"
+          ],
+          "searches": 0,
+          "selected_source_uris": [
+            "https://lionsclubmuenchen.de/clubleben/"
+          ],
+          "workflow_state": "requires_human_input"
+        }
+      ],
+      "diagnostic_artifact_sha256": {
+        "acquisition_events": "5518790e28fdc7f5d472cf80a4e3af3cf729e742dd8b9a28eb93fe9631d5ed8a",
+        "collection": "1671668e2fa26cef79ddd1a6a5d3181f0e8390d33ef5097fcaf8ca64206f9a0c",
+        "observations": "80b7fe29a10fe35fa72da8e5e6ae37d2931ac6ff7128561d333aa5b9b4e55881",
+        "summary": "9ff4b1ee8c0ed516dc0b9da3e5089a1155a64ebbec37d5de0398097b951b7fa4"
+      },
+      "exact_check": "publisher-byte-checks.json",
+      "original_discovery_intent": "Ismaning Gasthof Weihnachtsfeier Dezember 2024 fanden sich Teilnehmer Verein",
+      "scientific_drafts": [
+        {
+          "attribute": "locality",
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": "Ismaning"
+        },
+        {
+          "attribute": "measurement_kind",
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": "people_present"
+        },
+        {
+          "attribute": "measure_unit",
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": "persons"
+        },
+        {
+          "attribute": "reference_period",
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": "2024-12-10"
+        },
+        {
+          "attribute": "measure_value",
+          "evidence": [
+            {
+              "content_sha256": "f5835d2a8ddc06b995856fbeb429d43856dd6807bdeab70216c1c1febc5b7f26",
+              "location": {
+                "character_end": 332,
+                "character_start": 0
+              },
+              "source_uri": "https://lionsclubmuenchen.de/clubleben/"
+            }
+          ],
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": 50
+        },
+        {
+          "attribute": "measure_value",
+          "evidence": [
+            {
+              "content_sha256": "020f3dcb6e94bee0ad5378166d76834ee691f196710af217c10fc3dc16d8fa07",
+              "location": {
+                "character_end": 356,
+                "character_start": 45
+              },
+              "source_uri": "https://lionsclubmuenchen.de/clubleben/"
+            },
+            {
+              "content_sha256": "020f3dcb6e94bee0ad5378166d76834ee691f196710af217c10fc3dc16d8fa07",
+              "location": {
+                "character_end": 43,
+                "character_start": 0
+              },
+              "source_uri": "https://lionsclubmuenchen.de/clubleben/"
+            }
+          ],
+          "review_status": "draft",
+          "round": 2,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": 50
+        }
+      ],
+      "summary": {
+        "acquisition_events": 3,
+        "acquisition_requests": 3,
+        "artifact_finalization_error": null,
+        "artifact_run_id": null,
+        "budget": {
+          "max_acquisition_bytes": 100000,
+          "max_acquisition_requests": 4,
+          "max_acquisition_results": 12,
+          "max_follow_up_objectives": 2,
+          "max_reasoning_calls": 6,
+          "max_rounds": 3,
+          "max_tool_calls": 0
+        },
+        "case": "oasis-p7-direct-ismaning",
+        "error": null,
+        "evaluation_scope": "development_only",
+        "evidence_route": "codex-web",
+        "model": "gpt-6.2-sol",
+        "observations": 14,
+        "package_sha256": "45d039be9c7d669e00f318bcc9d4cd7eb286903ebce814d276dea7206388262b",
+        "reasoning_calls": 2,
+        "replay_corpus_sha256": null,
+        "reported_input_tokens": 39724,
+        "reported_output_tokens": 3255,
+        "review_authority": "pending",
+        "rounds": 2,
+        "state": "requires_human_input",
+        "stop_reason": "follow_up_objective_budget_exhausted",
+        "task_sha256": "3e9878d2dd2fbc113faa40ecdd6062261739a13b813b33a525e8bd2eed014ef6",
+        "wall_seconds": 118.38
+      }
+    },
+    {
+      "acquisition": [
+        {
+          "cache_hit": false,
+          "completeness": null,
+          "content_sha256": null,
+          "field_findings": [],
+          "observable_web_events": 2,
+          "occurred_at": "2026-12-05T06:11:47.000963Z",
+          "operation": "search",
+          "provider_status": "live_success",
+          "reported_usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 33280,
+            "input_tokens": 57177,
+            "output_tokens": 941,
+            "reasoning_output_tokens": 0
+          },
+          "request_parameters": {
+            "limit": 5,
+            "query": "Conrad Hamburg opening September 2025 guest rooms suites Hilton Germany Hamburg 2025-09-01 2025-09-30"
+          },
+          "result_count": 5,
+          "sequence": 1,
+          "snapshot_fidelity": "search_metadata_only"
+        },
+        {
+          "cache_hit": false,
+          "completeness": "All five requested attributes have visible candidate passages. The passages are provisional and require independent publisher verification.",
+          "content_sha256": "5220b7be0d644aa2765fd5bc20479298f60950f60c9a4979d747f11303a8243e",
+          "field_findings": [
+            {
+              "attribute": "measure_value",
+              "excerpt": "283 exquisite guest rooms and suites",
+              "locator": "Opening paragraph, line 38",
+              "status": "candidate_passage"
+            },
+            {
+              "attribute": "reference_period",
+              "locator": "News release date above the headline, line 28",
+              "status": "candidate_passage"
+            },
+            {
+              "attribute": "population_scope",
+              "locator": "Refined Accommodations Inspired by Hanseatic Elegance, first paragraph, line 45",
+              "status": "candidate_passage"
+            },
+            {
+              "attribute": "measure_unit",
+              "locator": "Refined Accommodations Inspired by Hanseatic Elegance, first paragraph, line 45",
+              "status": "candidate_passage"
+            },
+            {
+              "attribute": "locality",
+              "locator": "Hotel address paragraph, line 74",
+              "status": "candidate_passage"
+            }
+          ],
+          "observable_web_events": 1,
+          "occurred_at": "2026-12-05T06:12:05.197111Z",
+          "operation": "retrieve",
+          "provider_status": "live_success",
+          "reported_usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 14208,
+            "input_tokens": 32361,
+            "output_tokens": 648,
+            "reasoning_output_tokens": 0
+          },
+          "request_parameters": {
+            "formats": [
+              "markdown"
+            ],
+            "intent": {
+              "evidence_locators": [],
+              "local_terms": [
+                "guest rooms and suites",
+                "Zimmer und Suiten",
+                "Eröffnung"
+              ],
+              "objective": "Find the publisher-reported total guest rooms and suites for the Conrad Hamburg opening in September 2025. Capture one whole-property inventory component with period and scope.",
+              "period": [
+                "September 2025"
+              ],
+              "representation": "passage",
+              "required_attributes": [
+                "measure_value",
+                "reference_period",
+                "population_scope",
+                "measure_unit",
+                "locality"
+              ],
+              "search_intent": "Conrad Hamburg opening September 2025 guest rooms suites Hilton",
+              "sections": [
+                "opening announcement",
+                "guest rooms and suites"
+              ],
+              "target_entity": "Conrad Hamburg",
+              "unresolved_attributes": []
+            },
+            "uri": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+          },
+          "result_count": 0,
+          "sequence": 2,
+          "snapshot_fidelity": "model_mediated_provisional"
+        },
+        {
+          "cache_hit": false,
+          "completeness": "All five requested attributes have visible candidate evidence in the specified Hilton release. The passages are provisional pending independent publisher verification.",
+          "content_sha256": "06b1b2a3cc0ebd9902485293255e9f120ab7e49aad1f9544a347a7a334b3fe5f",
+          "field_findings": [
+            {
+              "attribute": "reference_period",
+              "locator": "Release date, line 28, and opening paragraph, line 38",
+              "status": "candidate_passage"
+            },
+            {
+              "attribute": "locality",
+              "locator": "Dateline at the start of the opening paragraph, line 38",
+              "status": "candidate_passage"
+            }
+          ],
+          "observable_web_events": 1,
+          "occurred_at": "2026-12-05T06:12:53.252417Z",
+          "operation": "retrieve",
+          "provider_status": "live_success",
+          "reported_usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 14208,
+            "input_tokens": 32257,
+            "output_tokens": 747,
+            "reasoning_output_tokens": 0
+          },
+          "request_parameters": {
+            "formats": [
+              "markdown"
+            ],
+            "intent": {
+              "evidence_locators": [],
+              "local_terms": [
+                "guest rooms and suites",
+                "Zimmer und Suiten",
+                "Eröffnung"
+              ],
+              "objective": "Find the publisher-reported total guest rooms and suites for the Conrad Hamburg opening in September 2025. Capture one whole-property inventory component with period and scope.",
+              "period": [
+                "September 2025"
+              ],
+              "representation": "passage",
+              "required_attributes": [
+                "measure_value",
+                "reference_period",
+                "population_scope",
+                "measure_unit",
+                "locality"
+              ],
+              "search_intent": "Conrad Hamburg opening September 2025 guest rooms suites Hilton",
+              "sections": [
+                "opening announcement",
+                "guest rooms and suites"
+              ],
+              "target_entity": "Conrad Hamburg",
+              "unresolved_attributes": [
+                "reference_period",
+                "locality"
+              ]
+            },
+            "uri": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+          },
+          "result_count": 0,
+          "sequence": 3,
+          "snapshot_fidelity": "model_mediated_provisional"
+        }
+      ],
+      "acquisition_reported_tokens": {
+        "cached_input_tokens": 61696,
+        "input_tokens": 121795,
+        "output_tokens": 2336
+      },
+      "collection_rounds": [
+        {
+          "coverage_satisfied": false,
+          "queries": [
+            "Conrad Hamburg opening September 2025 guest rooms suites Hilton Germany Hamburg 2025-09-01 2025-09-30"
+          ],
+          "reasoning_calls": 1,
+          "retrievals": 1,
+          "round": 1,
+          "same_source_retrieval_uris": [],
+          "searches": 1,
+          "selected_source_uris": [
+            "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+          ],
+          "workflow_state": "requires_human_input"
+        },
+        {
+          "coverage_satisfied": false,
+          "queries": [],
+          "reasoning_calls": 2,
+          "retrievals": 1,
+          "round": 2,
+          "same_source_retrieval_uris": [
+            "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+          ],
+          "searches": 0,
+          "selected_source_uris": [
+            "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+          ],
+          "workflow_state": "requires_human_input"
+        }
+      ],
+      "diagnostic_artifact_sha256": {
+        "acquisition_events": "c74239db681dd18a5f610450fb06393e7b8115d9d08c9fd9eb2dfc973d1a21ec",
+        "collection": "226431a973a2f28ebff1fde229f3010c3ab75ed1d95afd08cdf165a1bdd2dab0",
+        "observations": "47a2c6fb20be2da4a8d9ad75c1cfb6a7149e78a7de6e5b3a40f99dfa2fcd2999",
+        "summary": "9f5b9e68890cb0cd43c45cbf386061e7b531878232312ea87b09cdf36016555c"
+      },
+      "exact_check": "publisher-byte-checks.json",
+      "original_discovery_intent": "Conrad Hamburg opening September 2025 guest rooms suites Hilton",
+      "scientific_drafts": [
+        {
+          "attribute": "locality",
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": "Hamburg, Germany"
+        },
+        {
+          "attribute": "measurement_kind",
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": "room_count_component"
+        },
+        {
+          "attribute": "conditional_expected_persons",
+          "evidence": [
+            {
+              "content_sha256": "5220b7be0d644aa2765fd5bc20479298f60950f60c9a4979d747f11303a8243e",
+              "location": {
+                "character_end": 308,
+                "character_start": 0
+              },
+              "source_uri": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+            }
+          ],
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "insufficient_evidence"
+          ],
+          "value": null
+        },
+        {
+          "attribute": "measure_unit",
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": "rooms"
+        },
+        {
+          "attribute": "measure_value",
+          "evidence": [
+            {
+              "content_sha256": "5220b7be0d644aa2765fd5bc20479298f60950f60c9a4979d747f11303a8243e",
+              "location": {
+                "character_end": 308,
+                "character_start": 0
+              },
+              "source_uri": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+            }
+          ],
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": 283
+        },
+        {
+          "attribute": "reference_period",
+          "review_status": "draft",
+          "round": 1,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": "2025-09-18"
+        },
+        {
+          "attribute": "conditional_expected_persons",
+          "evidence": [
+            {
+              "content_sha256": "06b1b2a3cc0ebd9902485293255e9f120ab7e49aad1f9544a347a7a334b3fe5f",
+              "location": {
+                "character_end": 297,
+                "character_start": 0
+              },
+              "source_uri": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+            }
+          ],
+          "review_status": "draft",
+          "round": 2,
+          "validator_outcomes": [
+            "insufficient_evidence"
+          ],
+          "value": null
+        },
+        {
+          "attribute": "measure_value",
+          "evidence": [
+            {
+              "content_sha256": "06b1b2a3cc0ebd9902485293255e9f120ab7e49aad1f9544a347a7a334b3fe5f",
+              "location": {
+                "character_end": 297,
+                "character_start": 0
+              },
+              "source_uri": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+            }
+          ],
+          "review_status": "draft",
+          "round": 2,
+          "validator_outcomes": [
+            "rejected_technical"
+          ],
+          "value": 283
+        }
+      ],
+      "summary": {
+        "acquisition_events": 3,
+        "acquisition_requests": 3,
+        "artifact_finalization_error": null,
+        "artifact_run_id": null,
+        "budget": {
+          "max_acquisition_bytes": 100000,
+          "max_acquisition_requests": 4,
+          "max_acquisition_results": 12,
+          "max_follow_up_objectives": 2,
+          "max_reasoning_calls": 6,
+          "max_rounds": 3,
+          "max_tool_calls": 0
+        },
+        "case": "oasis-p7-component-scenario-hamburg",
+        "error": null,
+        "evaluation_scope": "development_only",
+        "evidence_route": "codex-web",
+        "model": "gpt-6.2-sol",
+        "observations": 13,
+        "package_sha256": "45d039be9c7d669e00f318bcc9d4cd7eb286903ebce814d276dea7206388262b",
+        "reasoning_calls": 3,
+        "replay_corpus_sha256": null,
+        "reported_input_tokens": 53992,
+        "reported_output_tokens": 2738,
+        "review_authority": "pending",
+        "rounds": 2,
+        "state": "requires_human_input",
+        "stop_reason": "follow_up_objective_budget_exhausted",
+        "task_sha256": "9c449d889100726b75e819a094c268e6efb6cdcd645236e7f3d78cecd91c027a",
+        "wall_seconds": 129.44
+      }
+    }
+  ],
+  "scope": "developer_selected_public_acquisition_diagnostic"
+}

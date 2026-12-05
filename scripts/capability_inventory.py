@@ -66,6 +66,10 @@ REVIEWED_INTEGRATION = {
                                         "Constructed CRS84 features from coordinates and WKT while preserving string IDs."),
     "geographic_reference_resolution": (GEOGRAPHIC_REFERENCE_TEST,
                                         "Matched supplied geographic reporting units and retained unresolved related rows."),
+    "geographic_reference_preparation": (
+        "tests/integration/test_geographic_reference_preparation.py",
+        "Qualified publisher GeoJSON against an acquisition receipt and preserved exact reference identifiers.",
+    ),
     "scientific_record_assembly": (RECORD_ASSEMBLY_TEST,
                                    "Assembled scoped observation views, retained field evidence, and reviewed a table and map."),
     "artifact_readback": (RELATED_PRODUCTS_TEST,
@@ -127,11 +131,14 @@ ROADMAP = {
     "VII": {
         "geographic_reference_resolution": "Ground reported references in a supplied, scoped polygon reference release.",
     },
+    "VIII": {
+        "geographic_reference_preparation": "Qualify bounded polygon references from acquired publisher bytes.",
+    },
 }
 
 LIMITATIONS = {
     "dataset_profiling": ["Bounded local files and samples. No GeoPackage or unbounded scan."],
-    "dataset_access_assessment": ["Requires approved explicit endpoint. Live sample access was not exercised."],
+    "dataset_access_assessment": ["Requires an approved explicit endpoint and a bounded sample."],
     "dataset_semantic_assessment": ["Proposal only. Explicit bounded-context transfer and scientific review required."],
     "schema_mapping": ["Exact names and documented matching definitions give tentative candidates."],
     "dataset_harmonization": ["Explicit tabular policy required. Filter predicates are typed scalar equalities."],
@@ -153,6 +160,10 @@ LIMITATIONS = {
         "Supplied CRS84 polygons and declared reference authority, grain and validity. Exact identifiers or scoped normalized names.",
         "Ambiguity, unknown periods and invalid geometry remain visible. Measurement attribution and geographic disclosure require separate review.",
     ],
+    "geographic_reference_preparation": [
+        "Bounded valid CRS84 Polygon and MultiPolygon features. Source authority and an expected identifier roster are declared explicitly.",
+        "Preparation preserves reference scope. Scientific attribution requires separate review.",
+    ],
     "artifact_readback": ["Structural verification of one or two WKB GeoParquet or Parquet products. Scientific approval is separate."],
 }
 
@@ -160,7 +171,7 @@ FAMILIES = {
     "I": "scientific_artifact_adapters", "II": "dataset_intelligence",
     "III": "scientific_synthesis_and_assessment", "IV": "extended_scientific_operators",
     "V": "compositional_scientific_products", "VI": "operational_scientific_records",
-    "VII": "geographic_grounding",
+    "VII": "geographic_grounding", "VIII": "acquired_geographic_references",
 }
 REHEARSALS = (
     {

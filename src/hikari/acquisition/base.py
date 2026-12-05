@@ -171,6 +171,7 @@ class AcquisitionCache:
 
 class AcquisitionProvider(ABC):
     evidence_route: str | None = None
+    supports_targeted_retrieval = False
 
     def __init__(self, *, cache_root: Path, budget: AcquisitionBudget) -> None:
         self.cache = AcquisitionCache(cache_root)

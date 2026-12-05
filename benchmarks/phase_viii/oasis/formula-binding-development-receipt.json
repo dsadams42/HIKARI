@@ -1,0 +1,176 @@
+{
+  "treatment": "operator_assisted_objective_repair_with_model_selected_binding",
+  "evaluation_scope": "fixed_public_development_evidence_pending_independent_review",
+  "model": "gpt-6.2-sol",
+  "model_binding_proposal_response_sha256": "acc1d3663ef05c011586e6028eb0622c5273d02c9604e89686ae652f6c1b2a55",
+  "learned_candidate_package_sha256": "8f1d9b56b24c9f2142fb411b59dd14b7c30fbeceb225aa1d4a8414e6626dba65",
+  "scoped_execution_package_sha256": "63f040115fccc060655bc9210ef1fed8bb5b15e6110a2994cfc0bbf1d704e2b9",
+  "fixed_corpus_sha256": "3b24499950b81334fec255952d2bb3627d8a00db2f3d536d08584d02ba94072b",
+  "source": {
+    "evidence_fidelity": "bounded_public_excerpt_from_verified_publisher_snapshot",
+    "excerpt_sha256": "03bce1b5051cf8ee3411e9255371e2fb0bb612340a6b09cbfbe68812fc77fd50",
+    "publisher_snapshot_locators": [
+      {
+        "character_end": 4473,
+        "character_start": 4455,
+        "section": "html-document"
+      },
+      {
+        "character_end": 4550,
+        "character_start": 4474,
+        "section": "html-document"
+      },
+      {
+        "character_end": 4906,
+        "character_start": 4888,
+        "section": "html-document"
+      },
+      {
+        "character_end": 4913,
+        "character_start": 4907,
+        "section": "html-document"
+      },
+      {
+        "character_end": 4920,
+        "character_start": 4914,
+        "section": "html-document"
+      },
+      {
+        "character_end": 4964,
+        "character_start": 4921,
+        "section": "html-document"
+      },
+      {
+        "character_end": 4979,
+        "character_start": 4965,
+        "section": "html-document"
+      },
+      {
+        "character_end": 5373,
+        "character_start": 4980,
+        "section": "html-document"
+      }
+    ],
+    "publisher_snapshot_parser": "html-visible-text-v1",
+    "publisher_snapshot_sha256": "2c9646407ea691aebe9ae4a6e05840970dd95065227c7c887df56a81ba50f4a7",
+    "publisher_snapshot_url": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg"
+  },
+  "scoped_entity_reference": {
+    "classification": "supplied_public_entity_anchor_for_fixed_evidence_diagnostic",
+    "sha256": "c06d75ca0290ef5391ce605dc5dca299a869a67df9c4342943f5d9edcf8e572f"
+  },
+  "original_english_treatment": {
+    "classification": "entire_fixed_excerpt_is_original_english",
+    "omitted_capabilities": [
+      "evidence_translation",
+      "language_identification"
+    ],
+    "original_policy_sha256": "e6548cf0dbbc3eec51ece16d7af7f2acba3e6285daf9802cb78ba1a8760cc51c"
+  },
+  "omitted_nonpackage_task_fields": [
+    "locality",
+    "target_accepted_observations"
+  ],
+  "complete": {
+    "state": "requires_human_input",
+    "observations": 11,
+    "tool_calls": 0,
+    "fresh_model_calls": 6,
+    "reported_input_tokens": 96498,
+    "reported_output_tokens": 1423,
+    "original_invocation_wall_seconds": 55.76,
+    "extraction_response_sha256": "289b385c83a132b0b89647faecb7812023b22fcb228c1161265f252e92ad6a4b",
+    "run_sha256": "ce1fd778a9ae2b730f69862068781a40f69bf6ad9a57274bd37e048c6f0d7ed3",
+    "source_observation": {
+      "attribute_id": "measure_value",
+      "definition": "Whole-property guest-room inventory including suites, with a source-supported effective date. Acquire this argument.",
+      "derivation_id": "derivation-normalized-entity-97a6efd74e8a380cadc7",
+      "entity_id": "conrad-hamburg",
+      "evidence_fragment_ids": [
+        "fragment-0c53849a1045a8fe4e83",
+        "fragment-616a2b1198cb1d57a6a1"
+      ],
+      "geographic_context": {
+        "country": "Germany",
+        "municipality": "Hamburg"
+      },
+      "normalized_unit": "room",
+      "normalized_value": 283.0,
+      "observation_id": "normalized-entity-97a6efd74e8a380cadc7",
+      "original_unit": "rooms",
+      "scientific_context": {
+        "inventory_scope": "whole_property_guest_rooms_including_suites",
+        "quantity": "guest rooms and suites at opening"
+      },
+      "source": "source_observation",
+      "temporal_context": {
+        "date": "2025-09-18"
+      },
+      "uncertainty": {},
+      "unit": "rooms",
+      "value": 283
+    },
+    "formula_output": {
+      "derivation": {
+        "assumptions": [
+          "guestsPerRoom: analyst_assumption (Explicit caller-supplied task input)",
+          "percentOccupancy: analyst_assumption (Explicit caller-supplied task input)",
+          "empPerRoom: analyst_assumption (Explicit caller-supplied task input)",
+          "percentEmpNight: analyst_assumption (Explicit caller-supplied task input)"
+        ],
+        "computation": "{\"applicability\":[{\"input_path\":\"facility_class\",\"value\":\"hotel_motel\"},{\"input_path\":\"count_method\",\"value\":\"population_subcomponent\"},{\"input_path\":\"scenario_authority\",\"value\":\"developer_supplied_conditional_test_only\"}],\"arguments\":{\"TotalNumberRooms\":{\"attribute_id\":\"measure_value\",\"definition\":\"Whole-property guest-room inventory including suites, with a source-supported effective date. Acquire this argument.\",\"derivation_id\":\"derivation-normalized-entity-97a6efd74e8a380cadc7\",\"entity_id\":\"conrad-hamburg\",\"evidence_fragment_ids\":[\"fragment-0c53849a1045a8fe4e83\",\"fragment-616a2b1198cb1d57a6a1\"],\"geographic_context\":{\"country\":\"Germany\",\"municipality\":\"Hamburg\"},\"normalized_unit\":\"room\",\"normalized_value\":283.0,\"observation_id\":\"normalized-entity-97a6efd74e8a380cadc7\",\"original_unit\":\"rooms\",\"scientific_context\":{\"inventory_scope\":\"whole_property_guest_rooms_including_suites\",\"quantity\":\"guest rooms and suites at opening\"},\"source\":\"source_observation\",\"temporal_context\":{\"date\":\"2025-09-18\"},\"uncertainty\":{},\"unit\":\"rooms\",\"value\":283},\"empPerRoom\":{\"authority\":\"Explicit caller-supplied task input\",\"definition\":\"Employees per room.\",\"normalized_unit\":\"person / room\",\"normalized_value\":0.2,\"source\":\"analyst_assumption\",\"task_parameter\":\"scenario_empPerRoom\",\"unit\":\"person / room\",\"value\":0.2},\"guestsPerRoom\":{\"authority\":\"Explicit caller-supplied task input\",\"definition\":\"Guests per occupied room. The catalog's 1.5 is contextual. Its missing-value policy is request from the analyst.\",\"normalized_unit\":\"person / room\",\"normalized_value\":1.5,\"source\":\"analyst_assumption\",\"task_parameter\":\"scenario_guestsPerRoom\",\"unit\":\"person / room\",\"value\":1.5},\"percentEmpNight\":{\"authority\":\"Explicit caller-supplied task input\",\"definition\":\"Nighttime employees divided by employees.\",\"normalized_unit\":\"dimensionless\",\"normalized_value\":0.25,\"source\":\"analyst_assumption\",\"task_parameter\":\"scenario_percentEmpNight\",\"unit\":\"dimensionless\",\"value\":0.25},\"percentOccupancy\":{\"authority\":\"Explicit caller-supplied task input\",\"definition\":\"Occupied rooms divided by total rooms.\",\"normalized_unit\":\"dimensionless\",\"normalized_value\":0.8,\"source\":\"analyst_assumption\",\"task_parameter\":\"scenario_percentOccupancy\",\"unit\":\"dimensionless\",\"value\":0.8}},\"authority\":\"OASIS project catalog, schema 1, facility 100041. Phase VIII use is authorized for the developer-supplied hypothetical test only.\",\"expression\":\"(TotalNumberRooms * guestsPerRoom * percentOccupancy) + (((TotalNumberRooms * empPerRoom) * percentOccupancy) * percentEmpNight)\",\"formula_id\":\"207283\",\"measurement\":{\"attribute_id\":\"conditional_expected_persons\",\"definition\":\"Unrounded expected persons present at night under the named hypothetical scenario.\",\"interpretation\":\"hypothetical\",\"unit\":\"person\"},\"missing_input_behavior\":\"abstain\",\"provenance\":\"benchmarks/phase_vii/oasis/scope.json#/scientific_requirements/catalog_formula\",\"purpose\":\"Calculate conditional expected people present at night for a Hotel/Motel (100041) under explicitly supplied scenario assumptions.\",\"scenario_id\":\"hypothetical-hotel-night-v1\",\"version\":\"pdt-formula-priorities-2026-09-02\"}",
+        "derivation_id": "derivation-0110a3121902f06713b8",
+        "evidence_fragment_ids": [
+          "fragment-0c53849a1045a8fe4e83",
+          "fragment-616a2b1198cb1d57a6a1"
+        ],
+        "input_observation_ids": [
+          "normalized-entity-97a6efd74e8a380cadc7"
+        ],
+        "output_observation_id": "oasis-p7-component-scenario-hamburg-formula-bbb28ce3a2763908cac3-2f1f058b27-output",
+        "rule_id": "formula-bbb28ce3a2763908cac3",
+        "uncertainty": {}
+      },
+      "interpretation": "hypothetical",
+      "observation_id": "oasis-p7-component-scenario-hamburg-formula-bbb28ce3a2763908cac3-2f1f058b27-output",
+      "review_status": "draft",
+      "unit": "person",
+      "validator_outcomes": [
+        "supported_draft"
+      ],
+      "value": 350.92
+    }
+  },
+  "missing_analyst": {
+    "state": "requires_human_input",
+    "observations": 10,
+    "formula_outputs": [],
+    "fresh_model_calls": 0,
+    "replayed_model_responses": 6,
+    "unmatched_requests": 0,
+    "wall_seconds": 0.69,
+    "withheld_parameter": "scenario_guestsPerRoom",
+    "room_component": {
+      "observation_id": "normalized-entity-6a41d0487063649e486f",
+      "value": 283,
+      "unit": "rooms",
+      "review_status": "draft"
+    },
+    "abstentions": [
+      {
+        "entity_id": "conrad-hamburg",
+        "missing_dependency_ids": [
+          "guestsPerRoom"
+        ],
+        "reasons": [],
+        "rule_id": "formula-bbb28ce3a2763908cac3"
+      }
+    ],
+    "run_sha256": "dffaed508ea51fa0bea6c2ceb07322ba4e54f0a3cc92130dcfcf2812ede46733"
+  },
+  "replay_diagnostic": {
+    "initial_missing_arm_unmatched_requests": 1,
+    "cause": "Independent workspaces assigned different citation identifiers to the same frozen excerpt.",
+    "verified_replay": "Both runs used the same fixed-source artifact workspace with distinct run identifiers."
+  }
+}

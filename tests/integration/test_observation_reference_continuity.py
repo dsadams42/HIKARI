@@ -1,0 +1,210 @@
+import hashlib
+import json
+
+import pytest
+
+from hikari.application.artifact_runs import ArtifactResource, ArtifactReview
+from hikari.application.services import EvidenceInput, ResearchApplication
+from hikari.backends.mock import MockReasoningBackend
+from hikari.compiler.compiler import ProjectExecutionCompiler
+from hikari.compiler.models import ExecutionApproval, ScientificTask
+from hikari.core.capability_registry import default_capability_registry
+from hikari.initialization.artifact_formulation import (
+    ArtifactFormulationRequest,
+    build_composed_candidate,
+    propose_composed_workflow,
+)
+from hikari.projects.loader import package_digest
+from hikari.projects.models import ProjectPackage
+from hikari.workflow.models import OperationContext, WorkflowState
+from hikari.workflow.scientific_artifacts import ArtifactAccess, ArtifactScope
+
+PILOT = ExecutionApproval.EXPERIMENTAL
+TASK = ScientificTask(task_id="monitoring", objective="Find district readings.", parameters={})
+EVIDENCE = EvidenceInput(source_uri="https://source.example/readings", media_type="text/plain",
+                         content=b"On June 1, 2024, district A reported 18 C and district B reported 20 C.")
+REFERENCE_SOURCE = "https://source.example/districts"
+LAYER = {
+    "type": "FeatureCollection",
+    "features": [
+        {"type": "Feature", "properties": {"code": code},
+         "geometry": {"type": "Polygon", "coordinates": [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]]]}}
+        for code, x in [("A", 0), ("B", 1)]
+    ],
+}
+POLICY = {
+    "observation_id_field": "observation_id", "observation_grain_field": "grain", "expected_grain": "district",
+    "observation_start_field": "reference_date", "observation_identifier_field": "reported_code",
+    "reference_id_field": "code", "reference_vintage": "2024", "reference_valid_from": "2024-01-01",
+    "reference_valid_through": "2024-12-31", "reference_basis": "Official district reporting register.",
+}
+FIELDS = {"grain": "geographic_context.grain", "reported_code": "geographic_context.code"}
+REVIEW = ArtifactReview(accepted=True, actor="test-scientist", rationale="Reviewed the test evidence.")
+
+
+def _resource(access=ArtifactAccess.RUNTIME):
+    return ArtifactResource(content=json.dumps(LAYER).encode(), media_type="application/geo+json",
+                            source_uri=REFERENCE_SOURCE, access=access)
+
+
+def _package(*, composed=True, blocked=False):
+    source = {
+        "project_id": "monitoring", "package_version": "1.0.0", "name": "Monitoring", "objective": TASK.objective,
+        "required_capabilities": ("evidence_extraction", "scientific_validation"),
+        "ontology": {}, "output_schema": {"type": "object", "properties": {"temperature": {"type": "number"}}},
+        "agents": [{"agent_id": "observer", "purpose": "Extract evidence.", "instructions": "Use source facts.",
+                    "capabilities": ["evidence_extraction"], "completion_criteria": ["Record supported readings."]}],
+        "validation_policy": {"policy_id": "monitoring", "version": "1.0.0", "semantic_validation_required": blocked},
+    }
+    if composed:
+        source["required_capabilities"] += ("geographic_reference_resolution",)
+        source["extensions"] = {
+            "observation_handoff": {"version": "1.0", "datasets": {
+                "measurements": {"attributes": ["temperature"], "fields": FIELDS}},
+                "reference_inputs": {"boundaries": "geographic_dataset"}},
+            "artifact_workflow": {"version": "1.0",
+                "inputs": {"measurements": "scientific_dataset", "boundaries": "geographic_dataset"},
+                "steps": [{"operation_id": "resolve", "capability_id": "geographic_reference_resolution",
+                    "configuration": POLICY, "bindings": {
+                        "observations": {"source": "input", "port": "measurements"},
+                        "reference": {"source": "input", "port": "boundaries"},
+                    }}],
+                "deliverables": {"links": {"source": "resolve", "port": "relationships"}},
+            },
+        }
+    return ProjectPackage.model_validate(source)
+
+
+def _application(path, *, blocked=False):
+    def respond(request):
+        if "observation" in request.context:
+            supported = request.context["observation"]["value"] == 18
+            return {"supported": supported, "outcome": "supported" if supported else "requires_human_review",
+                    "reasons": ["Test scientific assessment."], "qualifiers_preserved": True, "misleading": False}
+        fragment = request.context["evidence_fragments"][0]["fragment_id"]
+        return {"observations": [
+            {"observation_id": f"reading-{code}", "entity_id": f"district-{code}", "entity_type": "district",
+             "entity_label": f"District {code}", "attribute_id": "temperature", "value_json": str(value), "unit": "C",
+             "evidence_fragment_ids": [fragment], "missing_reason": "", "conflict_group": "",
+             "geographic_context_json": json.dumps({"code": code, "grain": "district"}),
+             "temporal_context_json": '{"reference_date":"2024-06-01"}'}
+            for code, value in ([("A", 18), ("B", 20)] if blocked else [("A", 18)])
+        ]}
+    return ResearchApplication(path, extraction_backend=MockReasoningBackend(respond), allow_unregistered_experimental=True)
+
+
+def test_composed_formulation_preserves_authorized_reference_interface():
+    source = _package(composed=False)
+    expected = _package().extensions["artifact_workflow"]
+
+    def propose(request):
+        assert request.context["available_inputs"] == {"boundaries": "geographic_dataset"}
+        return {
+            "observation_views": [{"name": "measurements", "attributes": ["temperature"], "fields": [
+                {"name": name, "path": path} for name, path in FIELDS.items()]}],
+            "workflow": {"version": "1.0", "steps": [
+                {"operation_id": "resolve", "capability_id": "geographic_reference_resolution",
+                 "configuration_json": json.dumps(POLICY), "depends_on": [],
+                 "bindings": [{"name": name, **binding} for name, binding in expected["steps"][0]["bindings"].items()]}],
+                "deliverables": [{"name": "links", "source": "resolve", "port": "relationships"}]},
+            "unresolved": [],
+        }
+
+    proposal = propose_composed_workflow(source, ArtifactFormulationRequest(
+        objective=TASK.objective, inputs={"boundaries": "geographic_dataset"}, deliverables={"links": "scientific_dataset"},
+    ), backend=MockReasoningBackend(propose), external_transfer_authorized=True)
+    assert proposal.unresolved == ()
+    candidate = build_composed_candidate(source, proposal, package_version="1.1.0")
+    assert candidate.extensions["artifact_workflow"]["inputs"] == expected["inputs"]
+    assert candidate.extensions["observation_handoff"]["reference_inputs"] == {"boundaries": "geographic_dataset"}
+
+
+def test_composed_run_resumes_with_persisted_reference_and_releases_reviewed_source_lineage(tmp_path):
+    application = _application(tmp_path)
+    resource = _resource()
+    result = application.execute_local(_package(), TASK, (EVIDENCE,), run_id="continuous", approval=PILOT,
+                                       artifact_resources={"boundaries": resource}, max_operations=2)
+    assert result.workflow.state is WorkflowState.PARTIALLY_COMPLETED
+    application = _application(tmp_path)
+    run = application.resume("continuous")
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT, run.error
+    service = application.artifact_workflows
+    detail = service.inspect(run.run_id)
+    transfer = run.operations["artifact-inputs"].output
+    scope = ArtifactScope(project_id=run.workflow.project_id, package_digest=run.workflow.package_digest,
+                          task_id=TASK.task_id, run_id=run.run_id)
+    view = json.loads(service.store.read(transfer["artifacts"]["measurements"], scope=scope))
+    ref = service.store.resolve(transfer["artifacts"]["boundaries"], scope=scope)
+    assert tuple(detail["deliverables"]["links"]["input_ids"]) == (
+        transfer["artifacts"]["measurements"], ref.artifact_id)
+    assert ref.content_hash == hashlib.sha256(resource.content).hexdigest()
+    assert ref.configuration["source_uri"] == REFERENCE_SOURCE
+    observed = application.observations()[0]
+    assert view[0]["observation_id"] == observed.observation_id
+    assert view[0]["entity_id"] == observed.entity_id
+    evidence = json.loads(view[0]["evidence_json"])[0]
+    assert evidence["source_sha256"] == hashlib.sha256(EVIDENCE.content).hexdigest()
+    assert evidence["artifact_id"] and evidence["locator"]
+    with pytest.raises(ValueError, match="source observations individually"):
+        service.review(run.run_id, decision=REVIEW)
+    application.review.accept(observed.observation_id, reviewer_id="test-scientist", rationale="Checked test source.")
+    assert service.review(run.run_id, decision=REVIEW).state is WorkflowState.COMPLETED
+    links = json.loads(service.export(run.run_id, "links"))
+    assert [(row["observation_id"], row["reference_id"], row["status"]) for row in links] == [
+        (observed.observation_id, "A", "matched")]
+
+
+def test_composed_run_keeps_scientifically_unresolved_rows_in_review(tmp_path):
+    application = _application(tmp_path, blocked=True)
+    run = application.execute_local(_package(blocked=True), TASK, (EVIDENCE,), run_id="partial", approval=PILOT,
+                                   artifact_resources={"boundaries": _resource()}).workflow
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT, run.error
+    service = application.artifact_workflows
+    transfer = run.operations["artifact-inputs"].output
+    blocked = next(item for item in application.observations() if item.value == 20)
+    admitted = next(item for item in application.observations() if item.value == 18)
+    assert transfer["observation_ids"] == [admitted.observation_id]
+    assert transfer["excluded_observations"] == [{"observation_id": blocked.observation_id,
+        "attribute_id": "temperature", "disposition": "requires_human_review"}]
+    application.review.accept(admitted.observation_id, reviewer_id="test-scientist", rationale="Checked test source.")
+    with pytest.raises(ValueError, match="unresolved source observations"):
+        service.review(run.run_id, decision=REVIEW)
+    with pytest.raises(ValueError, match="accepted"):
+        service.export(run.run_id, "links")
+
+
+@pytest.mark.parametrize("mode", ["missing", "generated_override", "evaluation_only"])
+def test_composed_run_rejects_missing_or_unauthorized_resource_before_extraction(tmp_path, mode):
+    resources, reason = {
+        "missing": ({}, "declared reference"),
+        "generated_override": ({"measurements": _resource(), "boundaries": _resource()}, "declared reference"),
+        "evaluation_only": ({"boundaries": _resource(ArtifactAccess.EVALUATION_ONLY)}, "authorized runtime resources"),
+    }[mode]
+    application = _application(tmp_path)
+    with pytest.raises(ValueError, match=reason):
+        application.execute_local(_package(), TASK, (EVIDENCE,), run_id="invalid", approval=PILOT,
+                                  artifact_resources=resources)
+    assert application.observations() == ()
+
+
+def test_materialization_rejects_a_foreign_run_reference(tmp_path):
+    application = _application(tmp_path)
+    package = _package()
+    scope = ArtifactScope(project_id=package.project_id, package_digest=package_digest(package),
+                          task_id=TASK.task_id, run_id="foreign")
+    ref = application.artifact_workflows.store.put(_resource().content, artifact_type="geographic_dataset",
+                                                   media_type="application/geo+json", **scope.model_dump())
+    result = ProjectExecutionCompiler(default_capability_registry()).compile(
+        package, TASK, approval=PILOT, artifact_inputs={"boundaries": ref.artifact_id},
+    )
+    assert result.report.executable, result.report.errors
+    initial = application.execute_local(package, TASK, (EVIDENCE,), run_id="target", approval=PILOT,
+                                        artifact_resources={"boundaries": _resource()}, max_operations=3).workflow
+    # Exercise the registered handler at its trust boundary using an otherwise valid compiled graph.
+    operation = next(item for item in result.workflow.operations if item.operation_id == "artifact-inputs")
+    upstream = {key: initial.operations[key].output for key in operation.dependencies}
+    context = OperationContext(run_id="target", workflow=result.workflow, operation=operation,
+                               attempt_number=1, idempotency_key="target-materialization",
+                               remaining_reasoning_calls=0, remaining_tool_calls=0)
+    with pytest.raises(ValueError, match="reference resource.*scope"):
+        application.artifact_workflows._materialize(context, upstream)

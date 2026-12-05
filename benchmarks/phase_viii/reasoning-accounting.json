@@ -1,0 +1,519 @@
+{
+  "accounting": "Reported backend tokens and canonical JSON byte lengths. Byte repetition is not billable token savings.",
+  "runs": {
+    "phase_vii_initial_learning": {
+      "classified_stages": {
+        "other": 1
+      },
+      "recorded_request_response_pairs": 1,
+      "reported_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 40234,
+        "output_tokens": 5623,
+        "reasoning_calls": 1
+      },
+      "structured_request_sections": {
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 63798,
+          "sum_unique_utf8_bytes": 63798,
+          "uses": 1
+        },
+        "supervision": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 12434,
+          "sum_unique_utf8_bytes": 12434,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 104871,
+          "sum_unique_utf8_bytes": 104871,
+          "uses": 1
+        }
+      }
+    },
+    "phase_vii_live_ismaning": {
+      "classified_stages": {
+        "extract": 1,
+        "validate": 1
+      },
+      "recorded_request_response_pairs": 2,
+      "reported_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 38204,
+        "output_tokens": 873,
+        "reasoning_calls": 2
+      },
+      "structured_request_sections": {
+        "evidence_fragments": {
+          "distinct_payloads": 2,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 7254,
+          "sum_unique_utf8_bytes": 7254,
+          "uses": 2
+        },
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 22385,
+          "sum_unique_utf8_bytes": 22385,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 2,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 44222,
+          "sum_unique_utf8_bytes": 44222,
+          "uses": 2
+        }
+      }
+    },
+    "phase_vii_repeated_retry": {
+      "classified_stages": {
+        "extract": 2,
+        "validate": 10
+      },
+      "recorded_request_response_pairs": 12,
+      "reported_usage": {
+        "cached_input_tokens": 47616,
+        "input_tokens": 187046,
+        "output_tokens": 3154,
+        "reasoning_calls": 12
+      },
+      "structured_request_sections": {
+        "evidence_fragments": {
+          "distinct_payloads": 6,
+          "exact_repeat_utf8_bytes": 4215,
+          "sum_canonical_utf8_bytes": 8828,
+          "sum_unique_utf8_bytes": 4613,
+          "uses": 12
+        },
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 22385,
+          "sum_canonical_utf8_bytes": 44770,
+          "sum_unique_utf8_bytes": 22385,
+          "uses": 2
+        },
+        "whole_request": {
+          "distinct_payloads": 12,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 105251,
+          "sum_unique_utf8_bytes": 105251,
+          "uses": 12
+        }
+      }
+    },
+    "phase_viii_exact_direct": {
+      "classified_stages": {
+        "extract": 1,
+        "validate": 7
+      },
+      "recorded_request_response_pairs": 8,
+      "reported_usage": {
+        "cached_input_tokens": 35712,
+        "input_tokens": 125399,
+        "output_tokens": 2735,
+        "reasoning_calls": 8
+      },
+      "structured_request_sections": {
+        "evidence_fragments": {
+          "distinct_payloads": 6,
+          "exact_repeat_utf8_bytes": 1034,
+          "sum_canonical_utf8_bytes": 7148,
+          "sum_unique_utf8_bytes": 6114,
+          "uses": 8
+        },
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 33475,
+          "sum_unique_utf8_bytes": 33475,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 8,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 71383,
+          "sum_unique_utf8_bytes": 71383,
+          "uses": 8
+        }
+      }
+    },
+    "phase_viii_exact_formula": {
+      "classified_stages": {
+        "extract": 1,
+        "validate": 5
+      },
+      "recorded_request_response_pairs": 6,
+      "reported_usage": {
+        "cached_input_tokens": 71424,
+        "input_tokens": 96498,
+        "output_tokens": 1423,
+        "reasoning_calls": 6
+      },
+      "structured_request_sections": {
+        "evidence_fragments": {
+          "distinct_payloads": 3,
+          "exact_repeat_utf8_bytes": 2968,
+          "sum_canonical_utf8_bytes": 6765,
+          "sum_unique_utf8_bytes": 3797,
+          "uses": 6
+        },
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 33058,
+          "sum_unique_utf8_bytes": 33058,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 6,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 64606,
+          "sum_unique_utf8_bytes": 64606,
+          "uses": 6
+        }
+      }
+    },
+    "phase_viii_first_reflection": {
+      "classified_stages": {
+        "repair": 2
+      },
+      "recorded_request_response_pairs": 2,
+      "reported_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 54615,
+        "output_tokens": 16909,
+        "reasoning_calls": 2
+      },
+      "structured_request_sections": {
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 88,
+          "sum_canonical_utf8_bytes": 176,
+          "sum_unique_utf8_bytes": 88,
+          "uses": 2
+        },
+        "repair_parent_package": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 36482,
+          "sum_canonical_utf8_bytes": 72964,
+          "sum_unique_utf8_bytes": 36482,
+          "uses": 2
+        },
+        "whole_request": {
+          "distinct_payloads": 2,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 114718,
+          "sum_unique_utf8_bytes": 114718,
+          "uses": 2
+        }
+      }
+    },
+    "phase_viii_repeated_replay": {
+      "classified_stages": {
+        "extract": 1,
+        "validate": 5
+      },
+      "recorded_request_response_pairs": 6,
+      "reported_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 92829,
+        "output_tokens": 1705,
+        "reasoning_calls": 6
+      },
+      "structured_request_sections": {
+        "evidence_fragments": {
+          "distinct_payloads": 3,
+          "exact_repeat_utf8_bytes": 1897,
+          "sum_canonical_utf8_bytes": 4212,
+          "sum_unique_utf8_bytes": 2315,
+          "uses": 6
+        },
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 26200,
+          "sum_unique_utf8_bytes": 26200,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 6,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 50861,
+          "sum_unique_utf8_bytes": 50861,
+          "uses": 6
+        }
+      }
+    },
+    "phase_viii_schema_reflection": {
+      "classified_stages": {
+        "repair": 1
+      },
+      "recorded_request_response_pairs": 1,
+      "reported_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 27552,
+        "output_tokens": 8449,
+        "reasoning_calls": 1
+      },
+      "structured_request_sections": {
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 88,
+          "sum_unique_utf8_bytes": 88,
+          "uses": 1
+        },
+        "repair_parent_package": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 36460,
+          "sum_unique_utf8_bytes": 36460,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 58101,
+          "sum_unique_utf8_bytes": 58101,
+          "uses": 1
+        }
+      }
+    },
+    "phase_viii_shelter_clarified_composition": {
+      "classified_stages": {
+        "artifact_formulation": 1
+      },
+      "recorded_request_response_pairs": 1,
+      "reported_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 29446,
+        "output_tokens": 1339,
+        "reasoning_calls": 1
+      },
+      "structured_request_sections": {
+        "model_tool_catalog": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 44427,
+          "sum_unique_utf8_bytes": 44427,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 56840,
+          "sum_unique_utf8_bytes": 56840,
+          "uses": 1
+        }
+      }
+    },
+    "phase_viii_shelter_exact_initial_timeout": {
+      "classified_stages": {
+        "extract": 1
+      },
+      "recorded_request_response_pairs": 1,
+      "reported_usage": {},
+      "structured_request_sections": {
+        "evidence_fragments": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 13411,
+          "sum_unique_utf8_bytes": 13411,
+          "uses": 1
+        },
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 20212,
+          "sum_unique_utf8_bytes": 20212,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 52740,
+          "sum_unique_utf8_bytes": 52740,
+          "uses": 1
+        }
+      }
+    },
+    "phase_viii_shelter_exact_retry": {
+      "classified_stages": {
+        "extract": 1,
+        "validate": 7
+      },
+      "recorded_request_response_pairs": 8,
+      "reported_usage": {
+        "cached_input_tokens": 23808,
+        "input_tokens": 131593,
+        "output_tokens": 2524,
+        "reasoning_calls": 8
+      },
+      "structured_request_sections": {
+        "evidence_fragments": {
+          "distinct_payloads": 4,
+          "exact_repeat_utf8_bytes": 5045,
+          "sum_canonical_utf8_bytes": 22119,
+          "sum_unique_utf8_bytes": 17074,
+          "uses": 8
+        },
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 20212,
+          "sum_unique_utf8_bytes": 20212,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 8,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 85518,
+          "sum_unique_utf8_bytes": 85518,
+          "uses": 8
+        }
+      }
+    },
+    "phase_viii_shelter_first_composition": {
+      "classified_stages": {
+        "artifact_formulation": 1
+      },
+      "recorded_request_response_pairs": 1,
+      "reported_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 29364,
+        "output_tokens": 322,
+        "reasoning_calls": 1
+      },
+      "structured_request_sections": {
+        "model_tool_catalog": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 44427,
+          "sum_unique_utf8_bytes": 44427,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 56521,
+          "sum_unique_utf8_bytes": 56521,
+          "uses": 1
+        }
+      }
+    },
+    "phase_viii_shelter_initial_execution": {
+      "classified_stages": {
+        "extract": 1,
+        "validate": 5
+      },
+      "recorded_request_response_pairs": 6,
+      "reported_usage": {
+        "cached_input_tokens": 35712,
+        "input_tokens": 90735,
+        "output_tokens": 2009,
+        "reasoning_calls": 6
+      },
+      "structured_request_sections": {
+        "evidence_fragments": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 2445,
+          "sum_canonical_utf8_bytes": 2934,
+          "sum_unique_utf8_bytes": 489,
+          "uses": 6
+        },
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 19765,
+          "sum_unique_utf8_bytes": 19765,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 6,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 41941,
+          "sum_unique_utf8_bytes": 41941,
+          "uses": 6
+        }
+      }
+    },
+    "phase_viii_shelter_observation": {
+      "classified_stages": {
+        "other": 1
+      },
+      "recorded_request_response_pairs": 1,
+      "reported_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 40342,
+        "output_tokens": 2305,
+        "reasoning_calls": 1
+      },
+      "structured_request_sections": {
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 69206,
+          "sum_unique_utf8_bytes": 69206,
+          "uses": 1
+        },
+        "supervision": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 6965,
+          "sum_unique_utf8_bytes": 6965,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 103672,
+          "sum_unique_utf8_bytes": 103672,
+          "uses": 1
+        }
+      }
+    },
+    "phase_viii_typed_learning": {
+      "classified_stages": {
+        "other": 1
+      },
+      "recorded_request_response_pairs": 1,
+      "reported_usage": {
+        "cached_input_tokens": 0,
+        "input_tokens": 43105,
+        "output_tokens": 3822,
+        "reasoning_calls": 1
+      },
+      "structured_request_sections": {
+        "project_knowledge": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 69206,
+          "sum_unique_utf8_bytes": 69206,
+          "uses": 1
+        },
+        "supervision": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 12434,
+          "sum_unique_utf8_bytes": 12434,
+          "uses": 1
+        },
+        "whole_request": {
+          "distinct_payloads": 1,
+          "exact_repeat_utf8_bytes": 0,
+          "sum_canonical_utf8_bytes": 115908,
+          "sum_unique_utf8_bytes": 115908,
+          "uses": 1
+        }
+      }
+    }
+  },
+  "schema_version": 1
+}

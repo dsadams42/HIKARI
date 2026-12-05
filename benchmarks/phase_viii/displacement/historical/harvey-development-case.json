@@ -1,0 +1,22 @@
+{
+  "task": {
+    "task_id": "historical-harvey-houston-2017",
+    "objective": "Collect the source-reported past shelter population record from Houston's August 30, 2017 Hurricane Harvey briefing at the George R. Brown Convention Center. Preserve source scope and the meaning of its reported update.",
+    "parameters": {
+      "country": "US",
+      "event": "Hurricane Harvey",
+      "place": "George R. Brown Convention Center",
+      "locality": "Houston, Texas",
+      "reference_start": "2017-08-30",
+      "reference_end": "2017-08-30"
+    }
+  },
+  "sources": [
+    {
+      "source_url": "https://www.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1",
+      "publisher": "Houston City Secretary",
+      "locator": "August 30, 2017 council minutes, page 1, Mayor's report",
+      "excerpt": "in volunteering at the different shelters and here at the George R. Brown the count has now gotten up 10,000 individuals"
+    }
+  ]
+}

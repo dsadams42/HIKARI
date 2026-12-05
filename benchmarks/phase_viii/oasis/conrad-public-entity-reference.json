@@ -1,0 +1,14 @@
+{
+  "source_url": "https://stories.hilton.com/emea/releases/conrad-hotels-resorts-debuts-in-germany-with-opening-of-conrad-hamburg",
+  "publisher_snapshot_sha256": "2c9646407ea691aebe9ae4a6e05840970dd95065227c7c887df56a81ba50f4a7",
+  "source_basis": "Publisher article title, release date and lead identify the named hotel in Hamburg, Germany.",
+  "authority": "Developer-declared public identity reference for a fixed-evidence diagnostic under independent review.",
+  "candidate": {
+    "entity": {
+      "entity_id": "conrad-hamburg",
+      "semantic_type": "hotel_motel",
+      "labels": ["Conrad Hamburg"],
+      "attributes": {"municipality": "Hamburg", "country": "Germany"}
+    }
+  }
+}

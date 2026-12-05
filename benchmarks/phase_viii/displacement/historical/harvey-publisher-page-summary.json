@@ -1,0 +1,266 @@
+{
+  "authoritative_identity": "The dated report identifies the full civic venue and address. The geographic footprint and temporal validity of the modern point remain unresolved.",
+  "execution_attempts": [
+    {
+      "artifact_deliverables_count": 0,
+      "evidence_extraction_error": "bounded evidence extraction failed: Codex reasoning call timed out",
+      "external_reasoning_calls": 1,
+      "model": "gpt-6.2-sol",
+      "reasoning_timeout_seconds": 120.0,
+      "release": "blocked",
+      "source_observation_count": 0,
+      "state": "partially_completed"
+    },
+    {
+      "complete_records": 0,
+      "current_venue_diagnostic": {
+        "geometry_types": [
+          "Point"
+        ],
+        "normalized_source_sha256": "7d5599c07252cb5618d64bfbc6011f8b2bba3bc23ddc9245c23ca6baa6a65966",
+        "record_count": 1
+      },
+      "draft_products": {
+        "assembly": {
+          "sha256": "886e972c48542b955c0a68d9f7e0dda7da17dd4eba9efe9c360d92b7c3906c39",
+          "type": "scientific_record_assembly_report"
+        },
+        "geography": {
+          "rows": 0,
+          "sha256": "cfca1bbf49fa3b7adb86fa555ca58d946075ca3eb49b014232756f4d452ba102",
+          "type": "geoparquet_dataset"
+        },
+        "population": {
+          "rows": 0,
+          "sha256": "fb909cd2374455b030b5c2b0fb51c5e401ba88b5fac63afec16e9562782b2bde",
+          "type": "parquet_table"
+        },
+        "readback": {
+          "sha256": "2d600033dba0c24d136e2fc10b992e233f24fc1c2bddb8c7193c9c49c8a05f1d",
+          "type": "artifact_readback_report"
+        },
+        "relationships": {
+          "rows": 0,
+          "sha256": "9e8c594822e15966fa74393296531ee58bb089ab98ff3f4443197fa108173f2a",
+          "type": "parquet_table"
+        },
+        "resolution": {
+          "sha256": "99ef82eaaf13ad831b0fc99cbaaffcc96c53e07437bcbf7757e0fa6e8d5370f9",
+          "type": "geographic_resolution_report"
+        },
+        "venue_profile": {
+          "sha256": "ac23f5f0de21d1145641b60c62b504857500c11a9a569e339c82b07dff21b4c7",
+          "type": "dataset_profile"
+        }
+      },
+      "external_reasoning_calls": 8,
+      "materialized_rows": 6,
+      "model": "gpt-6.2-sol",
+      "omitted_by_disposition": {
+        "unresolved_interpretation": 1
+      },
+      "operation_errors": {},
+      "partial_records": 1,
+      "population_citation_shortfall": {
+        "available_speaker_fragment_id": "fragment-fa75dd267a80441efff5",
+        "review_status": "draft",
+        "supported_literal_and_reporting_context": "The cited fragments support the reported 10,000 individuals at George R. Brown by the August 30, 2017 briefing.",
+        "uncited_qualifier": "The extracted observation also attributed the report to Mayor Turner. Its cited fragments did not identify the speaker."
+      },
+      "qualified_historical_reference_features": 0,
+      "reasoning_timeout_seconds": 240.0,
+      "release": "blocked_pending_scientific_review",
+      "resolved_venue_identity": {
+        "houston-grb-harvey-shelter-reference": {
+          "candidates": [
+            {
+              "entity_id": "houston-grb-harvey-shelter-reference",
+              "reasons": [
+                "exact_label"
+              ],
+              "score": 1.0
+            }
+          ],
+          "chosen_entity_id": "houston-grb-harvey-shelter-reference",
+          "conflicts": [],
+          "method": "exact_label",
+          "requires_human_review": false,
+          "status": "matched",
+          "supporting_evidence_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-9",
+            "fragment-harvey-fd5e0e015ce51963-10",
+            "fragment-harvey-fd5e0e015ce51963-29"
+          ],
+          "uncertainty": {}
+        }
+      },
+      "source_observations": [
+        {
+          "attribute": "measure_kind",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-e903cb2ee8577a7ad35440707163c75a22061b2fafc7b74e2df46151d022360b",
+          "observation_id": "normalized-entity-4a79b3bfbab677dcfab6",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29",
+            "fragment-harvey-fd5e0e015ce51963-30"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "operational_update"
+        },
+        {
+          "attribute": "population_count",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-dc9ad7de47c4e748aeab0c79cf6a4751b5498c5fc6a9ec033fb6bbcd2b57688a",
+          "observation_id": "normalized-entity-32c713ed759c1695ec1d",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29",
+            "fragment-harvey-fd5e0e015ce51963-30"
+          ],
+          "technical_valid": true,
+          "unit": "person",
+          "validation_disposition": "unresolved_interpretation",
+          "value": 10000
+        },
+        {
+          "attribute": "population_definition",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-4d658eb586aaf07fa20b21d6aad7df42b2df1dd2cb3998a3561525459b06aecf",
+          "observation_id": "normalized-entity-2961554b1848d792f204",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29",
+            "fragment-harvey-fd5e0e015ce51963-30"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "Individuals at the George R. Brown Convention Center shelter as reported at the August 30 briefing"
+        },
+        {
+          "attribute": "reference_end",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-1abd0ef407655f8dabf9dd6bf073232c056406378cbe0ca4c4b03422eb4c14dc",
+          "observation_id": "normalized-entity-6c727a63e58bef6ad9be",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "2017-08-30"
+        },
+        {
+          "attribute": "reference_start",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-bc6efc0065d70cef79e8402f7083b3aa75e53f03c62a9f8dfd45b5898aaf9a93",
+          "observation_id": "normalized-entity-723e81a32a338f0634eb",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-29"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "2017-08-30"
+        },
+        {
+          "attribute": "reporting_scope",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-6cb43a834b3dc1db1072ec6669132476ce967bbc5ac567fe518f53697881485b",
+          "observation_id": "normalized-entity-a1959e70a976208b2e87",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-9",
+            "fragment-harvey-fd5e0e015ce51963-29"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "individual_shelter"
+        },
+        {
+          "attribute": "shelter_name",
+          "entity_id": "houston-grb-harvey-shelter-reference",
+          "normalized_from_observation_id": "observation-b47e8d82f9a866311a15ab51dbe6b3e7d2783cb0359208075bccf1d2f9514006",
+          "observation_id": "normalized-entity-aa6cf20878b9a0a51250",
+          "review_status": "draft",
+          "source_fragment_ids": [
+            "fragment-harvey-fd5e0e015ce51963-8",
+            "fragment-harvey-fd5e0e015ce51963-9",
+            "fragment-harvey-fd5e0e015ce51963-29"
+          ],
+          "technical_valid": true,
+          "unit": null,
+          "validation_disposition": "supported_draft",
+          "value": "George R. Brown Convention Center"
+        }
+      ],
+      "state": "requires_human_input",
+      "structural_readback_valid": true,
+      "tool_calls": 0
+    }
+  ],
+  "experiment": "exact_publisher_evidence_followup_to_harvey_historical_shelter_development",
+  "original_treatment": "harvey-continuity-summary.json",
+  "preparation": {
+    "bounded_evidence_sha256": "fd5e0e015ce51963b4df4c6e5e91ecc0f5f436300e5540f414c22c7b7094f331",
+    "bounded_page_extraction": [
+      "pdftotext",
+      "-f",
+      "1",
+      "-l",
+      "1",
+      "-layout",
+      "-enc",
+      "UTF-8",
+      "-nopgbrk"
+    ],
+    "date_venue_address_and_count_verified": true,
+    "excerpt_fragment_anchors": {
+      "address": [
+        "fragment-harvey-fd5e0e015ce51963-10"
+      ],
+      "date": [
+        "fragment-harvey-fd5e0e015ce51963-8"
+      ],
+      "full_venue": [
+        "fragment-harvey-fd5e0e015ce51963-9"
+      ],
+      "reported_count": [
+        "fragment-harvey-fd5e0e015ce51963-29",
+        "fragment-harvey-fd5e0e015ce51963-30"
+      ],
+      "venue_alias": [
+        "fragment-harvey-fd5e0e015ce51963-29"
+      ]
+    },
+    "identity_alias": {
+      "basis": "The same dated report identifies the public civic venue in its heading and by an abbreviated name in the count.",
+      "explicit_geometry_or_historical_footprint": false,
+      "full_publisher_name": "George R. Brown Convention Center",
+      "report_alias": "George R. Brown",
+      "semantic_type": "historical emergency shelter population observation"
+    },
+    "original_candidate_sha256": "d75d4278dea565d90ea9769452288998c2f0017f0c2effc6a821fd44c05ed49f",
+    "page_1_sha256": "db5db8430a2063acb131be6c05ab599864c2caf636c122c6030e334c9b26aaa8",
+    "pdf_sha256": "9bddf9bc8c969d627b4ab2710b716d7afbe8ecdc22646aae0c4d5cb09c9a4746",
+    "prepared_candidate_sha256": "ba36d10f8d9aa01268b29aef9e0c607944e89f732be7b77e7de3c04a2a949410",
+    "publisher_uri": "https://preflight.houstontx.gov/citysec/agenda/2017/20170829.pdf#page=1",
+    "selected_byte_range": [
+      0,
+      2540
+    ]
+  }
+}

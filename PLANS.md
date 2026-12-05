@@ -392,3 +392,22 @@ and [deliverable status](docs/phase_vii_completion_ledger.json).
   comparability criteria for a prospective matched comparison.
 - [ ] Independently adjudicate Census source support and geometry fitness.
   Establish any more granular displacement link only from authorized evidence.
+
+## Phase VIII scientific execution and configuration repair
+
+Checkpoint `e7183191c8833bf7c283e88a34682a13840f24fa` preserves Phase VII.
+See the [Phase VIII assessment](docs/phase_viii_scientific_assessment.md) and
+[acceptance ledger](docs/phase_viii_acceptance_ledger.json).
+
+- [x] Reproduce the complete OASIS compile failure and exercise reflective
+  repair with the authoritative objective and scientific method protected.
+- [x] Execute the model-selected formula on a fixed publisher source, then
+  verify abstention when an explicit analyst input is withheld.
+- [x] Exercise task-aware live acquisition and repeated evidence collection.
+  Retain the matched native OASIS development outputs and review inputs.
+- [x] Qualify a bounded acquired Census reference in the same graph as
+  the previously extracted observations. Preserve scientific abstentions.
+- [x] Prepare genuine shelter examples, learn and execute the related
+  artifact workflow on a separate historic shelter case.
+- [ ] Resolve unassisted configuration closure, qualify the historical
+  geographic reference and obtain independent scientific adjudication.

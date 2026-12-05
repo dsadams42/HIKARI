@@ -28,9 +28,12 @@ def verify_quote(
 ) -> QuoteCheck:
     if not isinstance(quote, str) or not quote.strip() or len(quote) > 4000:
         return QuoteCheck(literal_value_found=False if require_literal_value else None)
-    matches = tuple(fragment for fragment in cited_fragments if quote in fragment.content)
-    fragment_ids = tuple(dict.fromkeys(fragment.fragment_id for fragment in matches))
     sources = source_artifacts or {}
+    matches = tuple(
+        fragment for fragment in cited_fragments
+        if quote in fragment.content and not _provisional(sources.get(fragment.artifact_id))
+    )
+    fragment_ids = tuple(dict.fromkeys(fragment.fragment_id for fragment in matches))
     english_grouping = any(
         (artifact.language or "").replace("_", "-").split("-")[0].casefold() == "en"
         for fragment in matches if (artifact := sources.get(fragment.artifact_id)) is not None
@@ -43,6 +46,17 @@ def verify_quote(
             if require_literal_value
             else None
         ),
+    )
+
+
+def _provisional(artifact: SourceArtifact | None) -> bool:
+    if artifact is None:
+        return False
+    provider_metadata = artifact.metadata.get("provider_metadata")
+    return (
+        artifact.metadata.get("snapshot_fidelity") == "model_mediated_provisional"
+        or isinstance(provider_metadata, dict)
+        and provider_metadata.get("snapshot_fidelity") == "model_mediated_provisional"
     )
 
 

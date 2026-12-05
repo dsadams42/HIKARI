@@ -7,7 +7,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,9 +33,11 @@ from hikari.demonstrations.profiling import JsonProfile, TableProfile, compare_j
 from hikari.demonstrations.supervision import SupervisionAuthority, SupervisionEligibility
 from hikari.projects.loader import package_content_digest, package_digest
 from hikari.projects.output_design import OUTPUT_DESIGN_KEY, OutputDesign
-from hikari.projects.models import CapabilityGap, ConditionalRequirement, KnowledgeRule, KnowledgeStatus, LanguagePolicy, ProjectPackage, TaskVariable, UnresolvedKnowledge
+from hikari.projects.models import CapabilityGap, ConditionalRequirement, InducedScientificRule, KnowledgeRule, KnowledgeStatus, LanguagePolicy, ProjectPackage, TaskVariable, UnresolvedKnowledge
 from hikari.multilingual.models import LanguageTag
 from hikari.validation.models import ScientificValidationPolicy
+from hikari.transformations.formula_models import FormulaBinding, ScientificFormula, validate_formula_bindings
+from hikari.transformations.formulas import validate_formula_units
 from hikari.coverage.models import (
     CoverageObjective,
     SpatialCoveragePolicy,
@@ -133,6 +135,7 @@ class AdaptationProposal(AdaptationModel):
     language_policy: ProposedLanguagePolicy | None = None
     spatial_policy: ProposedSpatialCoveragePolicy | None = None
     research_policies: DemonstrationResearchPolicyProposal | None = None
+    formula_bindings: tuple[FormulaBinding, ...] = Field(default=(), max_length=20)
     executable_rules: tuple[ExecutableRuleProposal, ...] = Field(default=(), max_length=20)
     scientific_constraints: tuple[ValidationConstraintProposal, ...] = Field(default=(), max_length=30)
     additional_capability_gaps: tuple[ProposedCapabilityGap, ...]
@@ -444,6 +447,7 @@ class SinglePassAdapter:
         scientific_task_brief: dict[str, Any] | None = None,
         supporting_materials: tuple[dict[str, Any], ...] = (),
         induction_sources: InductionSources | None = None,
+        scientific_formulas: tuple[ScientificFormula, ...] = (),
     ) -> AdaptationOutcome:
         if collection.partition is not DatasetPartition.ADAPTATION:
             raise AdaptationError("only the adaptation partition may be used for project learning")
@@ -485,6 +489,14 @@ class SinglePassAdapter:
         except ValueError as exc:
             raise AdaptationError("The reviewed demonstration scope is invalid.") from exc
         output_schema = AdaptationProposal.model_json_schema()
+        if scientific_formulas:
+            for formula in scientific_formulas:
+                validate_formula_units(formula)
+            selector = output_schema["$defs"]["FormulaBinding"]["properties"]
+            selector["formula_id"]["enum"] = sorted({item.formula_id for item in scientific_formulas})
+            selector["formula_version"]["enum"] = sorted({item.version for item in scientific_formulas})
+        else:
+            output_schema["properties"].pop("formula_bindings")
         output_schema["properties"]["required_capabilities"]["items"] = {"type": "string", "enum": list(selectable)}
         measurement_ids = []
         if output_design is not None:
@@ -504,6 +516,8 @@ class SinglePassAdapter:
             context={
                 **_context(collection, output_design),
                 "rule_citations": induction_sources.reasoning_context(),
+                **({"scientific_formulas": [formula.model_dump(mode="json") for formula in scientific_formulas]}
+                   if scientific_formulas else {}),
                 **({SCOPE_KEY: scope.model_dump(mode="json")} if scope else {}),
                 **({"scientific_task_brief": scientific_task_brief} if scientific_task_brief else {}),
                 **({"supporting_materials": [_redact(item) for item in supporting_materials]} if supporting_materials else {}),
@@ -540,6 +554,17 @@ class SinglePassAdapter:
                 "Use exact output field names and cite supplied demonstration IDs. "
                 "Search probes are hypotheses, and location lookups need operator authorization.",
                 RULE_PROPOSAL_GUIDANCE,
+                *((
+                    "Use formula_bindings to select each applicable authoritative scientific formula by exact "
+                    "identity/version. Map each argument to a source and selector permitted by the formula. "
+                    "Choose a declared output measurement attribute for an observation or derivation selector, "
+                    "and the exact allowed task path for a task input or analyst assumption. Approved embedded "
+                    "values use no selector. Bind all required arguments; missing caller values abstain at runtime. "
+                    "Do not duplicate a catalog formula in executable_rules, extract or require a literal source "
+                    "quote for its calculated result, or propose a search for any argument ineligible for search. "
+                    "Formula authority, arithmetic, "
+                    "applicability and units are supplied in scientific_formulas.",
+                ) if scientific_formulas else ()),
             ),
             budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0, timeout_seconds=120),
         )
@@ -563,7 +588,7 @@ class SinglePassAdapter:
         try:
             outcome = self._assemble(
                 collection, project_name, AdaptationProposal.model_validate(result.structured_output), result,
-                scope, output_design, induction_sources, set(selectable),
+                scope, output_design, induction_sources, set(selectable), scientific_formulas,
             )
         except Exception as exc:
             raise AdaptationError(f"candidate adaptation could not be validated: {exc}") from exc
@@ -575,6 +600,7 @@ class SinglePassAdapter:
         self, collection: DemonstrationCollection, project_name: str, proposal: AdaptationProposal,
         result: ReasoningResult, scope: DemonstrationScope | None, output_design: OutputDesign | None,
         induction_sources: InductionSources, selectable: set[str],
+        scientific_formulas: tuple[ScientificFormula, ...] = (),
     ) -> AdaptationOutcome:
         demo_ids = {item.demonstration_id for item in collection.demonstrations}
         input_profiles = [
@@ -679,6 +705,36 @@ class SinglePassAdapter:
                 for index, name in enumerate(scope.fields)
             )
             variables = (*scoped_variables, *(item for item in variables if item.input_path not in scope.fields))
+        formula_records = []
+        formula_paths: dict[str, str] = {}
+        for formula, binding in validate_formula_bindings(
+            scientific_formulas, proposal.formula_bindings, observation_attributes=set(output_schema["properties"]),
+        ):
+            for path, data_type in formula.task_path_types(binding).items():
+                if path in formula_paths and formula_paths[path] != data_type:
+                    raise ValueError(f"formula task parameter {path} has conflicting type requirements")
+                formula_paths[path] = data_type
+            assertion_id = _identifier("knowledge", binding.rule_id)
+            description = f"Apply {formula.formula_id} version {formula.version} using the proposed argument bindings."
+            alternatives = ("Leave calculation unresolved until the source and parameter bindings are reviewed.",)
+            assertions.append(KnowledgeAssertion(
+                assertion_id=assertion_id, description=description, category="scientific-method",
+                origin=KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS, status=KnowledgeStatus.TENTATIVELY_INFERRED,
+                confirmation_required=True, authoritative=False, project_package_versions=("0.1.0",),
+                alternative_interpretations=alternatives,
+                scope={"formula_id": formula.formula_id, "formula_version": formula.version,
+                       "scientific_authority": formula.authority, "binding": binding.model_dump(mode="json")},
+            ))
+            formula_records.append(InducedScientificRule(
+                rule_id=binding.rule_id, assertion_id=assertion_id, consumer="scientific_formula",
+                description=description, origin=KnowledgeOrigin.MODEL_GENERATED_HYPOTHESIS.value,
+                alternative_interpretations=alternatives,
+            ))
+        known_paths = {item.input_path for item in variables}
+        variables = (*variables, *(TaskVariable(
+            variable_id=_identifier("variable", path), input_path=path, data_type=data_type,
+            description="Explicit task input for the selected authoritative scientific formula.", required=False,
+        ) for path, data_type in formula_paths.items() if path not in known_paths))
         induced = materialize_induced_methods(
             proposal.executable_rules, proposal.scientific_constraints,
             properties=output_schema["properties"], variables=variables, package_version="0.1.0",
@@ -709,6 +765,9 @@ class SinglePassAdapter:
         proposed = tuple(item for item in proposal.required_capabilities if item not in SYSTEM_WORKFLOW_STEPS)
         policy_requirements = (
             *language_capabilities, *policy_capabilities, *induced.required_capabilities,
+            *(("evidence_synthesis",) if formula_records and not {
+                "deterministic_transformation", "evidence_synthesis"
+            }.intersection((*proposed, *induced.required_capabilities)) else ()),
             *(("spatial_coverage_planning", "coverage_assessment") if spatial_policy is not None else ()),
         )
         requested = tuple(dict.fromkeys((*proposed, *policy_requirements)))
@@ -784,7 +843,8 @@ class SinglePassAdapter:
             ),
             task_variables=variables, conditional_requirements=conditionals,
             knowledge_ledger_refs=tuple(item.assertion_id for item in assertions), capability_gaps=gaps,
-            declarative_rules=induced.rules, induced_scientific_rules=induced.records,
+            declarative_rules=induced.rules, induced_scientific_rules=(*induced.records, *formula_records),
+            scientific_formulas=scientific_formulas, formula_bindings=proposal.formula_bindings,
             language_policy=language_policy,
             validation_policy=(
                 ScientificValidationPolicy(

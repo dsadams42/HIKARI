@@ -11,6 +11,7 @@ from hikari.adaptation.iterative import (
     DevelopmentEvaluation,
     IterativeAdaptationLimits,
     IterativePackageAdapter,
+    ObjectiveRepairRequirements,
     RevisionProposal,
     SelectionCriteria,
 )
@@ -228,6 +229,98 @@ def test_iterative_adaptation_rejects_regression_and_preserves_prior_candidate(
     assert registry.describe(iteration.candidate_digest).state is PackageState.REJECTED
     assert result.selected_digest == initial_digest
     assert registry.describe(initial_digest).state is PackageState.FROZEN_EVALUATION
+
+
+@pytest.mark.parametrize(
+    "change", ["none", "objective", "output", "capability", "binding", "regression", "authority", "remove-authority"],
+)
+def test_objective_repair_never_selects_a_weakened_or_unapproved_candidate(tmp_path: Path, change: str) -> None:
+    registry = PackageLifecycleRegistry(Database(tmp_path / "repair.sqlite3"))
+    original = _package()
+    authority = original.knowledge_rules[0].model_copy(update={"status": KnowledgeStatus.HUMAN_CONFIRMED})
+    original = original.model_copy(update={"knowledge_rules": (authority,)})
+    initial = registry.register(original).package_digest
+    changes = {"extensions": {"method_binding": {"method": "bounded-measurement"}}}
+    if change == "objective":
+        changes["objective"] = "Extract a single easier measurement."
+    elif change == "output":
+        changes["output_schema"] = {"type": "object", "properties": {}}
+    elif change == "capability":
+        changes["required_capabilities"] = ("scientific_validation",)
+    elif change == "binding":
+        changes["extensions"] = {}
+    elif change == "authority":
+        changes["knowledge_rules"] = (authority.model_copy(update={"statement": "Invent the measurement."}),)
+    elif change == "remove-authority":
+        changes["knowledge_rules"] = ()
+    backend = CapturingBackend(_proposal(original.model_copy(update=changes)))
+    failure = FailureEvidence(failure_id="failure-001", category=FailureCategory.CONDITIONAL_RULE,
+                              summary="No compatible binding.", task_ids=("development-task-001",))
+
+    def evaluate(package):
+        if package.package_version == original.package_version:
+            return _evaluation(_metrics(correctness=0.5, coverage=1.0), (failure,))
+        return _evaluation(_metrics(correctness=0.8, coverage=1.0,
+                                    unsupported=0.2 if change == "regression" else 0.0))
+
+    result = IterativePackageAdapter(backend, registry).refine(
+        initial_digest=initial, evaluate_development=evaluate,
+        available_capabilities={"evidence_extraction", "scientific_validation"},
+        limits=IterativeAdaptationLimits(max_iterations=1, max_candidates=1,
+                                         max_reasoning_calls=1, max_runtime_seconds=30),
+        criteria=SelectionCriteria(),
+        repair_requirements=ObjectiveRepairRequirements(
+            authoritative_objective=original.objective,
+            scientific_requirements=("Retain the original scientific output and its compatible method.",),
+            protected_package_paths=("output_schema",),
+            required_capabilities=("evidence_extraction",),
+            required_nonempty_package_paths=("extensions.method_binding",),
+        ),
+    )
+    assert backend.requests[0].context["objective_repair"]["authoritative_objective"] == original.objective
+    assert registry.describe(initial).state is PackageState.CANDIDATE
+    if change == "none":
+        assert result.iterations[0].decision is CandidateDecision.ACCEPTED
+        assert registry.describe(result.selected_digest).state is PackageState.EXECUTABLE
+        resumed = IterativePackageAdapter(backend, registry).refine(
+            initial_digest=initial, evaluate_development=evaluate,
+            available_capabilities={"evidence_extraction", "scientific_validation"},
+            limits=IterativeAdaptationLimits(max_iterations=1, max_candidates=1,
+                                             max_reasoning_calls=1, max_runtime_seconds=30),
+            criteria=SelectionCriteria(),
+            repair_requirements=ObjectiveRepairRequirements(
+                authoritative_objective=original.objective, scientific_requirements=("Preserve the original method.",),
+            ),
+        )
+        assert resumed.selected_digest == result.selected_digest
+        assert registry.describe(result.selected_digest).state is PackageState.EXECUTABLE
+    else:
+        assert result.selected_digest == initial
+        assert result.iterations[0].decision is not CandidateDecision.ACCEPTED
+
+
+def test_repair_charges_the_candidate_budget_when_preparation_fails(tmp_path: Path) -> None:
+    registry = PackageLifecycleRegistry(Database(tmp_path / "bound.sqlite3"))
+    original = _package()
+    initial = registry.register(original).package_digest
+    backend = CapturingBackend(_proposal(original))
+    result = IterativePackageAdapter(backend, registry).refine(
+        initial_digest=initial,
+        evaluate_development=lambda _: _evaluation(_metrics(correctness=0.5, coverage=1.0), (
+            FailureEvidence(failure_id="failure-001", category=FailureCategory.OPERATIONAL_FAILURE,
+                            summary="Unavailable capability.", task_ids=("development-task-001",)),
+        )),
+        available_capabilities=set(),
+        limits=IterativeAdaptationLimits(max_iterations=3, max_candidates=1, max_reasoning_calls=3,
+                                         max_runtime_seconds=30),
+        criteria=SelectionCriteria(),
+        repair_requirements=ObjectiveRepairRequirements(
+            authoritative_objective=original.objective, scientific_requirements=("Retain the original method.",),
+        ),
+    )
+    assert result.candidates_evaluated == 0
+    assert result.reasoning_calls_used == 1
+    assert result.iterations[0].candidate_digest is not None
 
 
 def test_iterative_contract_rejects_holdout_evaluation_and_unbounded_or_code_payloads() -> None:

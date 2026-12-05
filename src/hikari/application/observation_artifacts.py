@@ -162,12 +162,11 @@ def materialize(
     config = context.operation.configuration
     collection_id = config.get("collection_id")
     receipt = None
+    handoff = ObservationHandoff.model_validate(config.get("handoff", config))
     if collection_id is None:
-        handoff = ObservationHandoff.model_validate(config)
         state = app._input_state(inputs)
         scoped_tasks = {scope.run_id: scope.task_id}
     else:
-        handoff = ObservationHandoff.model_validate(config["handoff"])
         state, scoped_tasks, receipt = _collection_state(app, scope, context, collection_id)
     identifiers = tuple(dict.fromkeys(state["observation_ids"]))
     if len(identifiers) > _MAX_OBSERVATIONS:

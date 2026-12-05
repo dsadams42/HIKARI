@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "classification": "developer_selected_development_cases_pending_independent_adjudication",
+  "base_review_bundle": "../../phase_vii/oasis/development/comparison-inputs.json",
+  "base_public_case_sources": "../../phase_vii/oasis/development/cases.json",
+  "base_expected_records_for_reviewer": "../../phase_vii/oasis/development/review-inputs.json",
+  "native_checkpoint": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "phase_viii_treatments": [
+    {
+      "case_id": "oasis-p7-direct-ismaning",
+      "native_receipt": "../../phase_vii/oasis/receipts/native-public-live-search.json",
+      "hikari_receipt": "../acquisition/public-web-diagnostics.json",
+      "pairing": "Same developer task and public source intent across phases. Native live acquisition and HIKARI scoped retrieval used different provider routes. Publisher-byte check is an independent evidence treatment, separate from model-mediated acquisition.",
+      "hikari_exact_diagnostic": "direct-exact-development.json"
+    },
+    {
+      "case_id": "oasis-p7-component-scenario-hamburg",
+      "native_receipt": "../../phase_vii/oasis/receipts/native-frozen-public-excerpts.json",
+      "hikari_receipt": "formula-binding-development-receipt.json",
+      "pairing": "Comparable source room count only with different context packing. HIKARI's separate hypothetical calculation has no equivalent native output and uses predeclared analyst inputs."
+    },
+    {
+      "case_id": "oasis-p7-repeated-hamburg",
+      "native_receipt": "native-repeated-collection.json",
+      "hikari_receipt": "repeated-collection.json",
+      "pairing": "Same original public roster and task. OASIS receives three frozen excerpts in the prompt. HIKARI replay selects evidence by its actual query and reached only one source due to follow-up mismatch. Compare actual draft yield and exposure separately."
+    }
+  ],
+  "comparison_dimensions": [
+    "stable identity and duplicates",
+    "reporting period and scope",
+    "number and unit",
+    "underlying claim support and source locator",
+    "temporal and geographic suitability",
+    "draft or accepted status",
+    "partial retention or justified abstention",
+    "method and input authority"
+  ],
+  "reviewer_inputs": [
+    "Independent reviewer and role",
+    "Reviewer-assigned blinded case record identifier",
+    "Original source correspondence and literal quote",
+    "Per-dimension disposition with rationale",
+    "Accepted record, partial, abstention or rejected decision",
+    "Unresolved diligence and decision date"
+  ],
+  "independent_decisions": []
+}

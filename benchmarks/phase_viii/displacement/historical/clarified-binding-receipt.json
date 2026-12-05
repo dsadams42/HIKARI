@@ -1,0 +1,35 @@
+{
+  "bound_composed_package_sha256": "d75d4278dea565d90ea9769452288998c2f0017f0c2effc6a821fd44c05ed49f",
+  "compilation": {
+    "approved_for_supervised_execution": true,
+    "blocking_unresolved_issue_ids": [],
+    "capabilities_available": true,
+    "capability_gaps": [],
+    "errors": [],
+    "executable": true,
+    "missing_variable_paths": [],
+    "semantically_interpretable": true,
+    "structurally_valid": true,
+    "unknown_parameter_paths": [],
+    "warnings": [
+      "Non-blocking unresolved scientific requirements require human review."
+    ]
+  },
+  "learned_composed_package_sha256": "47ab4b56ea6146b10cec0d8bacaf2267dad09de06db14f1f9f075484575a7d82",
+  "learned_graph_request_sha256": "3cb1567d1cb28a2211128a84ada368416787c4f6b01903e9328f54d88887b356",
+  "observation_package_sha256": "2f91028f55d884898d36c82ca62afc2441ea6f0c2ea9e4bbfb1d42d9120fbd4e",
+  "operator_declared_task_variables": [
+    "country",
+    "event",
+    "locality",
+    "reference_end",
+    "reference_start"
+  ],
+  "operator_resolved_gap_aliases": {
+    "related_product_export": [
+      "artifact_readback",
+      "geoparquet_export",
+      "parquet_export"
+    ]
+  }
+}

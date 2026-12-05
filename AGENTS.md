@@ -15,6 +15,7 @@
 - For Phase V composition contracts, verification, and open research gates, see [the Phase V assessment](docs/phase_v_composition_assessment.md).
 - For Phase VI operational evidence, preparation and research gates, see [the Phase VI assessment](docs/phase_vi_operational_assessment.md).
 - For Phase VII's OASIS comparison, geographic grounding and evidence status, see [the Phase VII assessment](docs/phase_vii_scientific_assessment.md) and [completion ledger](docs/phase_vii_completion_ledger.json).
+- For Phase VIII's complete-objective repair, actual execution and remaining scientific decisions, see [the Phase VIII assessment](docs/phase_viii_scientific_assessment.md) and [acceptance ledger](docs/phase_viii_acceptance_ledger.json).
 - Support demonstration-driven, objective-driven, and hybrid onboarding through one project-package, knowledge-ledger, execution, evidence, and evaluation architecture.
 - Model-generated methodology is provisional. It cannot establish its own scientific authority; preserve targeted clarification, supervised pilot, review, and versioned approval boundaries.
 - Keep scientist-facing onboarding limited to paired task inputs/outputs plus optional context; generate internal manifests and profiles automatically.

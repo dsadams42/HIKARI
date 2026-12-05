@@ -1,0 +1,53 @@
+{
+  "state": "requires_human_input",
+  "composed_package_sha256": "0a56c5fff71615ea9ccb5eb887a7e41877cf3bd3dcd0768ef7cc5e53a9f20ac4",
+  "original_observation_identities_and_dispositions_verified": 22,
+  "external_reasoning_calls": 0,
+  "replayed_reasoning_calls": 5,
+  "reference_preparation": {
+    "acquisition_sha256": "0618ad852361bf587730c4fb038e6a7dd41544e30aed82f10be0fb982b0c0992",
+    "coordinate_count": 458,
+    "crs": "OGC:CRS84",
+    "feature_ids": [
+      "04",
+      "08",
+      "35",
+      "49"
+    ],
+    "features": 4,
+    "policy": {
+      "approved_source_uri": "https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2024/State_County/MapServer/9/query?where=GEOID+IN+%28%2704%27%2C%2708%27%2C%2735%27%2C%2749%27%29&outFields=NAME%2CSTUSAB%2CGEOID&outSR=4326&returnGeometry=true&f=geojson&resultRecordCount=4",
+      "authority_basis": "The U.S. Census Bureau documents this layer as generalized state boundaries of January 1, 2024. Use for coarse state survey reporting support only.",
+      "expected_ids": [
+        "04",
+        "08",
+        "35",
+        "49"
+      ],
+      "id_field": "GEOID",
+      "property_map": {
+        "state_fips": "GEOID",
+        "state_name": "NAME",
+        "state_postal_code": "STUSAB"
+      },
+      "reference_vintage": "2024",
+      "reuse_basis": "Public U.S. Census Bureau administrative boundaries. No individual or shelter information is included.",
+      "scope_properties": {
+        "admin_level": "state",
+        "boundary_vintage": "2024",
+        "country": "United States"
+      }
+    },
+    "review_required": true,
+    "scientific_attribution": "not_assessed",
+    "scope_and_vintage_basis": "operator_declared_pending_scientific_review",
+    "source_sha256": "66fe00fa0baa0486eb76a2ebc37979ca6a5d3ca09652b5af37bc832682f79eb7",
+    "source_uri": "https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2024/State_County/MapServer/9/query?where=GEOID+IN+%28%2704%27%2C%2708%27%2C%2735%27%2C%2749%27%29&outFields=NAME%2CSTUSAB%2CGEOID&outSR=4326&returnGeometry=true&f=geojson&resultRecordCount=4",
+    "source_uri_verified_against_policy": true
+  },
+  "retained_observations": 4,
+  "complete_records": 0,
+  "emitted_geographic_features": 0,
+  "structural_readback_valid": true,
+  "release": "blocked_pending_scientific_review"
+}

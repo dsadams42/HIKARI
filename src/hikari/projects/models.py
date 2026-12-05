@@ -19,6 +19,7 @@ from hikari.discovery.service import SearchProbePolicy
 from hikari.geocoding.assessment import LocationScope
 from hikari.projects.output_design import OUTPUT_DESIGN_KEY
 from hikari.resolution.models import EntityCandidate, Polygon
+from hikari.transformations.formula_models import FormulaBinding, ScientificFormula, validate_formula_bindings
 from hikari.transformations.models import DeclarativeRule
 from hikari.validation.models import ScientificValidationPolicy
 from hikari.multilingual.models import LanguageTag
@@ -45,7 +46,7 @@ class KnowledgeStatus(str, Enum):
 class InducedScientificRule(ProjectModel):
     rule_id: str = Field(pattern=IDENTIFIER_PATTERN)
     assertion_id: str = Field(pattern=IDENTIFIER_PATTERN)
-    consumer: Literal["declarative_rule", "validation_constraint"]
+    consumer: Literal["declarative_rule", "validation_constraint", "scientific_formula"]
     description: str = Field(min_length=1)
     origin: str = Field(min_length=1)
     supporting_demonstration_ids: tuple[str, ...] = ()
@@ -255,6 +256,8 @@ class ProjectPackage(ProjectModel):
     knowledge_ledger_refs: tuple[str, ...] = ()
     capability_gaps: tuple[CapabilityGap, ...] = ()
     declarative_rules: tuple[DeclarativeRule, ...] = ()
+    scientific_formulas: tuple[ScientificFormula, ...] = ()
+    formula_bindings: tuple[FormulaBinding, ...] = ()
     induced_scientific_rules: tuple[InducedScientificRule, ...] = ()
     validation_policy: ScientificValidationPolicy | None = None
     coverage_objective: CoverageObjective | None = None
@@ -267,9 +270,27 @@ class ProjectPackage(ProjectModel):
     collection_policy: CompleteRowCollectionPolicy | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
 
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler):
+        payload = handler(self)
+        for field in ("scientific_formulas", "formula_bindings"):
+            if not payload.get(field):
+                payload.pop(field, None)
+        return payload
+
     @property
     def has_provisional_induced_rules(self) -> bool:
-        return any(item.confirmed_by is None for item in self.induced_scientific_rules)
+        confirmed = {item.rule_id for item in self.induced_scientific_rules
+                     if item.consumer == "scientific_formula" and item.confirmed_by is not None}
+        return any(item.confirmed_by is None for item in self.induced_scientific_rules) or any(
+            item.rule_id not in confirmed for item in self.formula_bindings
+        )
+
+    def ordered_formula_bindings(self) -> tuple[tuple[ScientificFormula, FormulaBinding], ...]:
+        return validate_formula_bindings(
+            self.scientific_formulas, self.formula_bindings,
+            observation_attributes=set(self.output_schema.get("properties", {})),
+        )
 
     def coverage_for_task(self, parameters: dict[str, Any]) -> CoverageObjective | None:
         objective = self.coverage_objective
@@ -380,6 +401,12 @@ class ProjectPackage(ProjectModel):
         executable_rule_ids = [rule.rule_id for rule in self.declarative_rules]
         if len(executable_rule_ids) != len(set(executable_rule_ids)):
             raise ValueError("declarative rule identifiers must be unique")
+        self.ordered_formula_bindings()
+        formula_rule_ids = {item.rule_id for item in self.formula_bindings}
+        if formula_rule_ids and not {"evidence_synthesis", "deterministic_transformation"} & declared:
+            raise ValueError("scientific formula bindings require scheduled deterministic calculation")
+        if formula_rule_ids.intersection(executable_rule_ids):
+            raise ValueError("scientific formula bindings and declarative rules cannot share identifiers")
         constraints = {
             item.constraint_id: item for item in self.validation_policy.constraints
         } if self.validation_policy else {}
@@ -395,6 +422,9 @@ class ProjectPackage(ProjectModel):
                     raise ValueError(f"induced constraint {record.rule_id} has no validation consumer")
                 if (constraint.status.value == "authoritative") != (record.confirmed_by is not None):
                     raise ValueError(f"induced constraint {record.rule_id} has inconsistent authority")
+            elif record.consumer == "scientific_formula":
+                if record.rule_id not in formula_rule_ids:
+                    raise ValueError(f"induced scientific formula {record.rule_id} has no binding")
             elif record.rule_id not in executable_rule_ids or not {
                 "evidence_synthesis", "deterministic_transformation"
             } & declared:

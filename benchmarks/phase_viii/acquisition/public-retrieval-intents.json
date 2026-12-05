@@ -1,0 +1,22 @@
+{
+  "oasis-p7-direct-ismaning": {
+    "objective": "Find the organizer-reported number of people present and event date for a historical December 2024 restaurant gathering in Ismaning. Distinguish attendance from building capacity or general occupancy.",
+    "search_intent": "Ismaning Gasthof Weihnachtsfeier Dezember 2024 fanden sich Teilnehmer Verein",
+    "target_entity": "December 2024 restaurant gathering in Ismaning",
+    "period": ["December 2024"],
+    "required_attributes": ["measure_value", "reference_period", "population_scope", "measure_unit", "locality"],
+    "local_terms": ["Weihnachtsfeier", "Teilnehmer", "fanden sich", "insgesamt"],
+    "sections": ["December 2024 Christmas gathering in the club activity archive"],
+    "representation": "section"
+  },
+  "oasis-p7-component-scenario-hamburg": {
+    "objective": "Find the publisher-reported total guest rooms and suites for the Conrad Hamburg opening in September 2025. Capture one whole-property inventory component with period and scope.",
+    "search_intent": "Conrad Hamburg opening September 2025 guest rooms suites Hilton",
+    "target_entity": "Conrad Hamburg",
+    "period": ["September 2025"],
+    "required_attributes": ["measure_value", "reference_period", "population_scope", "measure_unit", "locality"],
+    "local_terms": ["guest rooms and suites", "Zimmer und Suiten", "Eröffnung"],
+    "sections": ["opening announcement", "guest rooms and suites"],
+    "representation": "passage"
+  }
+}

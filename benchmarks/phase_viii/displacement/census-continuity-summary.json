@@ -1,0 +1,149 @@
+{
+  "assessment": "bounded development replay with scientific review pending",
+  "prior_artifact_only_control": "../../phase_vii/displacement/receipts/geographic-publisher-input.json",
+  "treatments": {
+    "phase_viii_acquired_reference": {
+      "archived_reasoning_calls_replayed": 5,
+      "complete_records": 0,
+      "composed_package_sha256": "8ba103aa8a954f2ef61bd0dbd617fe81ca47b7de734528a68c51eccc4e18b6cf",
+      "excluded_from_handoff_by_disposition": {
+        "requires_human_review": 16
+      },
+      "external_reasoning_calls": 0,
+      "frozen_corpus_sha256": "8cbadc2c7618bad15f42bfeac5339c31074a52710832363160e54f6f29eb03ca",
+      "missing_fields_in_partial_records": {
+        "hps-cycle09-co": [
+          "count_recall",
+          "measure_kind",
+          "population_definition",
+          "reference_end",
+          "reference_start",
+          "reporting_scope"
+        ]
+      },
+      "original_observation_ids_and_dispositions_verified": 22,
+      "partial_records": 1,
+      "reference_candidate_features": 4,
+      "reference_features_emitted": 0,
+      "reference_inputs": {
+        "reference_acquisition": "0618ad852361bf587730c4fb038e6a7dd41544e30aed82f10be0fb982b0c0992",
+        "reference_sample": "66fe00fa0baa0486eb76a2ebc37979ca6a5d3ca09652b5af37bc832682f79eb7"
+      },
+      "reference_prepared_in_graph": true,
+      "reference_sha256": "7e633fa15b4d2b4d2d502bf5a00fa7b676a78b376415d4b1832618f21bfa9878",
+      "release": "blocked_pending_scientific_review",
+      "retained_observations": [
+        {
+          "attribute": "state_postal_code",
+          "entity_id": "hps-cycle09-co",
+          "observation_id": "observation-04ebf6fc53e2584ef0780790f84d605ca02cef54f9ca9c078ba0b530023ac399",
+          "review_status": "draft",
+          "support_sha256": [
+            "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e"
+          ]
+        },
+        {
+          "attribute": "standard_error",
+          "entity_id": "hps-cycle09-co",
+          "observation_id": "observation-1fb37fd91e06e882b1cc3a218e3d44035ce4e230449746399b38143a2ebfff17",
+          "review_status": "draft",
+          "support_sha256": [
+            "1385967e92946318a67ca07ebbcaa4ddb58c7a766e12b852e351b4f86036d660"
+          ]
+        },
+        {
+          "attribute": "population_count",
+          "entity_id": "hps-cycle09-co",
+          "observation_id": "observation-c964ff52356d3242aedc54f414ba86682a500c796f45efcd401c06c966a9d93d",
+          "review_status": "draft",
+          "support_sha256": [
+            "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e"
+          ]
+        },
+        {
+          "attribute": "state_name",
+          "entity_id": "hps-cycle09-co",
+          "observation_id": "observation-deeeba6f1ba5212d8373a05a2e97029ee46fbf22915ce603b9a1cc1486275309",
+          "review_status": "draft",
+          "support_sha256": [
+            "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e"
+          ]
+        }
+      ],
+      "source_package_sha256": "ed15c63f348460e42eb5fd9ce293bc949d4af4aeca58964162a7f7cf9810c439",
+      "state": "requires_human_input",
+      "structural_readback_valid": true
+    },
+    "prior_curated_reference": {
+      "archived_reasoning_calls_replayed": 5,
+      "complete_records": 0,
+      "composed_package_sha256": "b6e47a8414aec085913805023daff4a88cc64ee9c9cec0c40ccedb75712e79d1",
+      "excluded_from_handoff_by_disposition": {
+        "requires_human_review": 16
+      },
+      "external_reasoning_calls": 0,
+      "frozen_corpus_sha256": "8cbadc2c7618bad15f42bfeac5339c31074a52710832363160e54f6f29eb03ca",
+      "missing_fields_in_partial_records": {
+        "hps-cycle09-co": [
+          "count_recall",
+          "measure_kind",
+          "population_definition",
+          "reference_end",
+          "reference_start",
+          "reporting_scope"
+        ]
+      },
+      "original_observation_ids_and_dispositions_verified": 22,
+      "partial_records": 1,
+      "reference_candidate_features": 4,
+      "reference_features_emitted": 0,
+      "reference_inputs": {
+        "reference_geography": "4cedf57815e2c27bbef17f6f7ab2b49d4c0024ea76ff98761191c46aa6547821"
+      },
+      "reference_prepared_in_graph": false,
+      "reference_sha256": "4cedf57815e2c27bbef17f6f7ab2b49d4c0024ea76ff98761191c46aa6547821",
+      "release": "blocked_pending_scientific_review",
+      "retained_observations": [
+        {
+          "attribute": "state_postal_code",
+          "entity_id": "hps-cycle09-co",
+          "observation_id": "observation-04ebf6fc53e2584ef0780790f84d605ca02cef54f9ca9c078ba0b530023ac399",
+          "review_status": "draft",
+          "support_sha256": [
+            "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e"
+          ]
+        },
+        {
+          "attribute": "standard_error",
+          "entity_id": "hps-cycle09-co",
+          "observation_id": "observation-1fb37fd91e06e882b1cc3a218e3d44035ce4e230449746399b38143a2ebfff17",
+          "review_status": "draft",
+          "support_sha256": [
+            "1385967e92946318a67ca07ebbcaa4ddb58c7a766e12b852e351b4f86036d660"
+          ]
+        },
+        {
+          "attribute": "population_count",
+          "entity_id": "hps-cycle09-co",
+          "observation_id": "observation-c964ff52356d3242aedc54f414ba86682a500c796f45efcd401c06c966a9d93d",
+          "review_status": "draft",
+          "support_sha256": [
+            "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e"
+          ]
+        },
+        {
+          "attribute": "state_name",
+          "entity_id": "hps-cycle09-co",
+          "observation_id": "observation-deeeba6f1ba5212d8373a05a2e97029ee46fbf22915ce603b9a1cc1486275309",
+          "review_status": "draft",
+          "support_sha256": [
+            "a0f90e01addb058b572abeff9763ec4f2cccab65614bf0be73aab47c7dbabd5e"
+          ]
+        }
+      ],
+      "source_package_sha256": "ed15c63f348460e42eb5fd9ce293bc949d4af4aeca58964162a7f7cf9810c439",
+      "state": "requires_human_input",
+      "structural_readback_valid": true
+    }
+  }
+}

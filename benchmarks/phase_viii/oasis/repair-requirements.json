@@ -1,0 +1,16 @@
+{
+  "authoritative_objective": "Prepare evidence-linked drafts of bounded restaurant attendance or people-present observations and dated hotel room inventory components for independent review and descriptive comparison with native OASIS. Preserve incomplete evidence and encode the catalog calculation for explicitly authorized hypothetical hotel-night scenarios.",
+  "scientific_requirements": [
+    "Retain both bounded direct attendance and whole-property room inventory collection, including dates, source evidence, geographic identity and qualifications. Keep distinct measurement types distinct.",
+    "The authoritative formula catalog and original output schema are immutable in this repair. Select the provided formula as a typed formula_binding and bind every argument. Use the catalog policies, allowlisted task paths, eligibility to search and the explicit scenario authority. Do not invent or hard-code assumptions or bypass entity, unit and date compatibility. Preserve all launch and scientific review boundaries.",
+    "Declare reference_start, reference_end, scenario_authority, scenario_id and every supplied scenario numeric task variable under their exact names and types where required by the binding. Use optional task variables for parameters that are absent in direct or insufficient-evidence tasks. Named scenario presence is necessary for hypothetical output.",
+    "Use demonstrated facility_class and count_method parameters and declared variables in conditional requirements. Diagnostic failures in obsolete unbound rule proposals can be retired only when the typed authoritative formula binding retains that full scientific methodology.",
+    "Relevant public discovery and re-acquisition should be bounded. Preserve partial useful scientific records and report any unmet collection target. An experimental candidate must compile and may be evaluated without a live translation or geocoding provider when the authorized source and identity evidence already supply the needed information; retain any remaining scientific uncertainty."
+  ],
+  "protected_package_paths": ["output_schema", "scientific_formulas"],
+  "required_capabilities": [
+    "information_discovery", "information_acquisition", "evidence_extraction",
+    "scientific_validation", "coverage_assessment", "deterministic_transformation", "entity_resolution"
+  ],
+  "required_nonempty_package_paths": ["formula_bindings"]
+}

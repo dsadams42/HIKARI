@@ -1,0 +1,59 @@
+{
+  "adaptation_id": "adaptation-collection-3c88477bba482ff54943-2f91-e16c14423b",
+  "backend_status": "succeeded",
+  "backend_version": "codex-cli 0.173.0",
+  "blocking_requirements": [],
+  "capability_gaps": [
+    "geographic_reference_resolution",
+    "related_product_export"
+  ],
+  "compilation_errors": [],
+  "compile_executable": false,
+  "dataset_sha256": "401e4c2574db1c935762b98d1c56f798cde1aa15dcb952ebce43066403eef107",
+  "disposition": "candidate_returned",
+  "episodes": 2,
+  "exposure_mode": "products",
+  "learner_request_sha256": "c9475e02a4aeb132b3722254c49894646e21d77b772f33d46c2e2f555cf67a42",
+  "model_requested": "gpt-6.2-sol",
+  "nested_records": 5,
+  "package_sha256": "2f91028f55d884898d36c82ca62afc2441ea6f0c2ea9e4bbfb1d42d9120fbd4e",
+  "preview_placeholder_parameters": [],
+  "product_profile_receipt_count": 2,
+  "reasoning_calls": 1,
+  "reasoning_result_sha256": "c743740c6a1f2d0efce4bdd92dc78d0ef60b8ca2a6a0a3f4cdfb62c01f4309ed",
+  "recorded_responses_used": 0,
+  "reference_authority": [
+    "historical_draft",
+    "historical_draft"
+  ],
+  "request_context_sections": [
+    "collection_id",
+    "cross_demonstration_input_comparison",
+    "demonstrations",
+    "project_id",
+    "rule_citations",
+    "scientific_task_brief",
+    "supplementary_context",
+    "supplementary_context_truncated"
+  ],
+  "request_external_tools": [],
+  "required_capabilities": [
+    "evidence_extraction",
+    "information_discovery",
+    "information_acquisition",
+    "document_parsing",
+    "entity_resolution",
+    "scientific_validation",
+    "coverage_assessment"
+  ],
+  "scope_sha256": "82081986c32efa14e383f4a0c45e2f9e774b3ece353daf27f1a8194dd2bf293b",
+  "selected_episode_count": 2,
+  "stage": "observe",
+  "usage": {
+    "cached_input_tokens": 0,
+    "input_tokens": 40342,
+    "output_tokens": 2305,
+    "reasoning_calls": 1
+  },
+  "wall_seconds": 49.29
+}

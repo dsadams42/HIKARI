@@ -1,0 +1,15 @@
+{
+  "dataset_sha256": "401e4c2574db1c935762b98d1c56f798cde1aa15dcb952ebce43066403eef107",
+  "episodes": 2,
+  "exposure_mode": "products",
+  "model_requested": "gpt-6.2-sol",
+  "nested_records": 5,
+  "product_profile_receipt_count": 2,
+  "reference_authority": [
+    "historical_draft",
+    "historical_draft"
+  ],
+  "scope_sha256": "82081986c32efa14e383f4a0c45e2f9e774b3ece353daf27f1a8194dd2bf293b",
+  "selected_episode_count": 2,
+  "stage": "prepare"
+}

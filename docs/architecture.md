@@ -13,6 +13,12 @@ The [scientific working-state architecture](scientific_working_state.md) describ
 
 The [capability expansion report](capability_expansion.md#implemented-architecture) describes the typed artifact-workflow path, how it shares the persistent runtime with the observation path, and where the two can exchange reviewed data. The [capability inventory](capability_inventory.json) records the registered operations and their verification status.
 
+The [Phase VIII continuity report](phase_viii_continuity.md) describes how
+compiled artifact steps receive both scoped observation views and declared
+scientific references. The [Phase VIII assessment](phase_viii_scientific_assessment.md)
+records configuration repair, authoritative formula binding and the evidence
+reached by the real scientific runs.
+
 ## Implemented substrate
 
 ```text
