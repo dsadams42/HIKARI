@@ -106,7 +106,8 @@ class ProjectExecutionCompiler:
         task_coverage = package.coverage_objective if scope_findings else package.coverage_for_task(task.parameters)
 
         allowed_paths = {variable.input_path for variable in package.task_variables}
-        unknown = tuple(sorted(_leaf_paths(task.parameters) - allowed_paths))
+        object_paths = {variable.input_path for variable in package.task_variables if variable.data_type == "object"}
+        unknown = tuple(sorted(_leaf_paths(task.parameters, object_paths=object_paths) - allowed_paths))
         errors.extend(f"Unknown task parameter: {path}" for path in unknown)
 
         blocking_config = package.extensions.get("blocking_unresolved_issue_ids", [])
@@ -375,12 +376,12 @@ def _matches_type(value: Any, data_type: str) -> bool:
     return matches_task_type(value, data_type)
 
 
-def _leaf_paths(value: Mapping[str, Any], prefix: str = "") -> set[str]:
+def _leaf_paths(value: Mapping[str, Any], prefix: str = "", *, object_paths: set[str]) -> set[str]:
     paths: set[str] = set()
     for key, item in value.items():
         path = f"{prefix}.{key}" if prefix else key
-        if isinstance(item, Mapping) and item:
-            paths.update(_leaf_paths(item, path))
+        if isinstance(item, Mapping) and item and path not in object_paths:
+            paths.update(_leaf_paths(item, path, object_paths=object_paths))
         else:
             paths.add(path)
     return paths

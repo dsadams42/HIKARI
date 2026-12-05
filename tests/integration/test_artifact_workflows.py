@@ -433,3 +433,53 @@ def test_geoparquet_publication_fails_closed_for_unrepresentable_geometry(tmp_pa
         PARQUET_OPERATORS["geoparquet_export"].execute(
             ParquetExportPolicy(), {"dataset": source}, workspace=tmp_path, provider=None,
         )
+
+
+def test_parquet_publication_refuses_to_discard_rows_without_fields(tmp_path):
+    from hikari.datasets.parquet import PARQUET_OPERATORS, ParquetExportPolicy
+
+    source = tmp_path / "table.json"
+    source.write_text("[{}, {}]", encoding="utf-8")
+    with pytest.raises(ValueError, match="at least one column"):
+        PARQUET_OPERATORS["parquet_export"].execute(
+            ParquetExportPolicy(), {"dataset": source}, workspace=tmp_path, provider=None,
+        )
+
+
+@pytest.mark.parametrize("geometry", [
+    {"type": "Point", "coordinates": [True, 2]},
+    {"type": "Point", "coordinates": ["1", "2"]},
+    {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1]]]},
+    {"type": "GeometryCollection", "geometries": [{"type": "Point", "coordinates": [1, 2, 3]}]},
+])
+def test_geoparquet_publication_does_not_repair_source_coordinates(tmp_path, geometry):
+    from hikari.datasets.parquet import PARQUET_OPERATORS, ParquetExportPolicy
+
+    source = tmp_path / "layer.geojson"
+    source.write_text(json.dumps({"type": "FeatureCollection", "features": [{
+        "type": "Feature", "geometry": geometry, "properties": {"label": "A"},
+    }]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="Unable to publish geometry"):
+        PARQUET_OPERATORS["geoparquet_export"].execute(
+            ParquetExportPolicy(), {"dataset": source}, workspace=tmp_path, provider=None,
+        )
+
+
+def test_geoparquet_rejects_an_over_budget_feature_before_geometry_processing(tmp_path, monkeypatch):
+    from hikari.datasets import parquet as publication
+
+    source = tmp_path / "layer.geojson"
+    source.write_text(json.dumps({"type": "FeatureCollection", "features": [{
+        "type": "Feature", "geometry": {"type": "LineString", "coordinates": [[1, 2], [2, 3]]},
+        "properties": {"label": "A"},
+    }]}), encoding="utf-8")
+    monkeypatch.setattr(publication, "_MAX_COORDINATES", 1)
+
+    def unexpected_shape(_geometry):
+        pytest.fail("Over-budget geometry reached the geometry library.")
+
+    monkeypatch.setattr(publication, "shape", unexpected_shape)
+    with pytest.raises(ValueError, match="geometry processing limit"):
+        publication.PARQUET_OPERATORS["geoparquet_export"].execute(
+            publication.ParquetExportPolicy(), {"dataset": source}, workspace=tmp_path, provider=None,
+        )

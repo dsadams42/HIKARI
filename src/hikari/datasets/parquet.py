@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pyarrow as pa
 from pyarrow import parquet
-from shapely import get_coordinates, get_num_coordinates, to_wkb
+from shapely import to_wkb
 from shapely.errors import GEOSException
 from shapely.geometry import shape
 
@@ -25,6 +25,7 @@ _MEDIA_TYPE = "application/vnd.apache.parquet"
 _GEOMETRY = "geometry"
 _FEATURE_ID = "feature_id"
 _MAX_COORDINATES = 150_000
+_COORDINATE_DEPTH = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineString": 2, "Polygon": 2, "MultiPolygon": 3}
 _SCALAR_TYPES = {str: pa.string(), int: pa.int64(), float: pa.float64(), bool: pa.bool_()}
 
 
@@ -49,6 +50,8 @@ def _columns(dataset: DatasetRead) -> dict[str, pa.Array]:
 
 
 def _publish(table: pa.Table) -> dict[str, bytes | ArtifactPayload]:
+    if not table.num_columns:
+        raise ValueError("A publishable Parquet table needs at least one column.")
     sink = pa.BufferOutputStream()
     parquet.write_table(table, sink, compression="zstd")
     content = sink.getvalue()
@@ -70,6 +73,41 @@ def _export_table(
     return _publish(pa.table(_columns(dataset)))
 
 
+def _count_positions(positions: object, depth: int) -> int:
+    if not isinstance(positions, list) or not positions:
+        raise ValueError("Use nonempty GeoJSON coordinate arrays.")
+    if depth:
+        return sum(_count_positions(item, depth - 1) for item in positions)
+    if len(positions) != 2 or any(type(value) not in {int, float} for value in positions):
+        raise ValueError("Use two-dimensional numeric positions.")
+    longitude, latitude = positions
+    if not (-180 <= longitude <= 180 and -90 <= latitude <= 90):
+        raise ValueError("Coordinates must be valid longitude and latitude.")
+    return 1
+
+
+def _validate_source_geometry(value: object, depth: int = 0) -> int:
+    if depth > 16 or not isinstance(value, dict) or not isinstance(kind := value.get("type"), str):
+        raise ValueError("Use bounded typed GeoJSON geometries.")
+    if kind == "GeometryCollection":
+        geometries = value.get("geometries")
+        if not isinstance(geometries, list) or not geometries:
+            raise ValueError("Use nonempty GeoJSON geometry collections.")
+        return sum(_validate_source_geometry(member, depth + 1) for member in geometries)
+    if kind not in _COORDINATE_DEPTH:
+        raise ValueError("Use a supported GeoJSON geometry type.")
+    coordinates = value.get("coordinates")
+    if not isinstance(coordinates, list):
+        raise TypeError("Use GeoJSON coordinate arrays.")
+    count = _count_positions(coordinates, _COORDINATE_DEPTH[kind])
+    polygons = [coordinates] if kind == "Polygon" else coordinates if kind == "MultiPolygon" else []
+    for polygon in polygons:
+        for ring in polygon:
+            if len(ring) < 4 or ring[0] != ring[-1]:
+                raise ValueError("Polygon rings must be explicitly closed in the source.")
+    return count
+
+
 def _geometry_columns(dataset: DatasetRead) -> tuple[pa.Array, list[str]]:
     geometries = []
     types: set[str] = set()
@@ -79,15 +117,12 @@ def _geometry_columns(dataset: DatasetRead) -> tuple[pa.Array, list[str]]:
             geometries.append(None)
             continue
         try:
+            coordinates += _validate_source_geometry(value)
+            if coordinates > _MAX_COORDINATES:
+                raise ValueError("The layer exceeds the bounded geometry processing limit.")
             geometry = shape(value)
             if geometry.is_empty or not geometry.is_valid or geometry.has_z or geometry.has_m:
                 raise ValueError("Expected a valid, nonempty two-dimensional geometry.")
-            coordinates += get_num_coordinates(geometry)
-            if coordinates > _MAX_COORDINATES:
-                raise ValueError("The layer exceeds the bounded geometry processing limit.")
-            xy = get_coordinates(geometry)
-            if not ((-180 <= xy[:, 0]) & (xy[:, 0] <= 180) & (-90 <= xy[:, 1]) & (xy[:, 1] <= 90)).all():
-                raise ValueError("Coordinates must be valid longitude and latitude.")
         except (AttributeError, IndexError, TypeError, ValueError, GEOSException) as exc:
             raise ValueError(f"Unable to publish geometry at feature {index}. {exc}") from exc
         geometries.append(to_wkb(geometry, byte_order=1, output_dimension=2))

@@ -274,6 +274,24 @@ def test_compiler_binds_nested_required_and_optional_task_variables() -> None:
     assert result.workflow.budget.max_reasoning_calls == 3
 
 
+def test_compiler_accepts_declared_object_parameters_and_rejects_undeclared_siblings() -> None:
+    package = _package()
+    package = package.model_copy(update={"task_variables": (*package.task_variables, TaskVariable(
+        variable_id="extent", input_path="request.extent", description="Documented spatial extent.", data_type="object",
+    ))})
+    extent = {"boundary": {"label": "North", "metadata": {"year": 2020}}}
+    compiler = ProjectExecutionCompiler(_registry())
+    known = compiler.compile(package, _task(
+        region="north", request={"indicator": "temperature", "extent": extent},
+    ), approval=ExecutionApproval.EXPERIMENTAL)
+    assert known.report.executable
+    assert known.bound_variables["request.extent"] == extent
+    with_extra = compiler.compile(package, _task(
+        region="north", request={"indicator": "temperature", "extent": extent, "unapproved": True},
+    ), approval=ExecutionApproval.EXPERIMENTAL)
+    assert with_extra.report.unknown_parameter_paths == ("request.unapproved",)
+
+
 @pytest.mark.parametrize(
     ("parameters", "expected_error"),
     [
