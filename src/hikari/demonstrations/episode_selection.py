@@ -26,7 +26,14 @@ from hikari.demonstrations.models import (
 )
 from hikari.demonstrations.profiling import TableProfile, is_source_column, profile_csv, profile_json
 from hikari.demonstrations.source_preparation import URL_PATTERN
-from hikari.demonstrations.supervision import SupervisionExcerpt, SupervisionKind
+from hikari.demonstrations.supervision import (
+    SupervisionAuthority,
+    SupervisionEligibility,
+    SupervisionExcerpt,
+    SupervisionKind,
+    SupervisionRepresentation,
+    supervision_ranges,
+)
 from hikari.demonstrations.tabular_products import profile_structured_product
 from hikari.evidence.store import ArtifactStore
 
@@ -40,6 +47,9 @@ class TrainingSelection(EpisodeModel):
     max_episodes: int | None = Field(default=None, ge=1)
     seed: int = 0
     additional_supervision: tuple[SupervisionKind, ...] = ()
+    supervision_representation: SupervisionRepresentation = SupervisionRepresentation.EXCERPT
+    supervision_total_characters: int = Field(default=16_000, ge=1)
+    supervision_artifact_characters: int = Field(default=1_600, ge=1)
 
     @model_validator(mode="after")
     def validate_exposure(self) -> TrainingSelection:
@@ -57,6 +67,13 @@ class SupervisionExposureReceipt(EpisodeModel):
     excerpt_sha256: str
     characters: int
     truncated: bool
+    representation: SupervisionRepresentation = SupervisionRepresentation.EXCERPT
+    authority: SupervisionAuthority = SupervisionAuthority.UNREVIEWED_OBSERVATION
+    eligibility: SupervisionEligibility = SupervisionEligibility.EXPLORATORY
+    allowance: int | None = None
+    source_characters: int | None = None
+    selected_source_ranges: tuple[tuple[int, int], ...] = ()
+    omitted_characters: int | None = None
 
 
 class TrainingExposure(EpisodeModel):
@@ -65,6 +82,8 @@ class TrainingExposure(EpisodeModel):
     episode_ids: tuple[str, ...]
     supervision_excerpts: tuple[SupervisionExposureReceipt, ...] = ()
     visible_episode_ids: tuple[str, ...] = ()
+    excluded_episode_ids: tuple[str, ...] = ()
+    supervision_characters: int = 0
 
 
 @dataclass(frozen=True)
@@ -163,43 +182,56 @@ def _project_product(
     })
 
 
-def _extra_refs(episode: TrainingEpisode, kinds: tuple[SupervisionKind, ...]) -> list[SupervisionArtifact]:
-    return [item for group in (episode.methods, episode.trajectory, episode.feedback, episode.criteria)
-            for item in group or () if item.kind in kinds]
+def _read_supervision(ref: SupervisionArtifact, store: ArtifactStore) -> str:
+    if store.get(ref.artifact_id).content_hash != ref.sha256:
+        raise ValueError("Supervision content differs from its manifest fingerprint.")
+    try:
+        source = redact_text(store.read_bytes(ref.artifact_id).decode("utf-8-sig").strip())
+    except UnicodeError as exc:
+        raise ValueError("Selected supervision requires a UTF-8 text, Markdown, CSV, or JSON excerpt.") from exc
+    if not source or "\x00" in source:
+        raise ValueError("Selected supervision must be readable, nonempty text.")
+    return source
 
 
 def _expose_supervision(
-    episodes: tuple[TrainingEpisode, ...], kinds: tuple[SupervisionKind, ...], store: ArtifactStore,
+    episodes: tuple[TrainingEpisode, ...], selection: TrainingSelection, store: ArtifactStore,
 ) -> tuple[dict[str, tuple[SupervisionExcerpt, ...]], tuple[SupervisionExposureReceipt, ...]]:
-    if not kinds:
-        return {}, ()
-    candidates = [(episode.episode_id, ref) for episode in episodes for ref in _extra_refs(episode, kinds)]
-    remaining = 16_000
+    candidates = [(episode.episode_id, ref) for episode in episodes for ref in episode.supervision_artifacts
+                  if ref.kind in selection.additional_supervision]
+    remaining = selection.supervision_total_characters
+    if len(candidates) > remaining:
+        raise ValueError("The supervision budget must allow at least one character per selected artifact.")
+
+    # Allocate against the same normalized source lengths in every representation.
+    # Read each source on demand so large documents do not accumulate in memory.
+    capacities = [min(selection.supervision_artifact_characters, len(_read_supervision(ref, store)))
+                  for _, ref in candidates]
+    allowances = [0] * len(capacities)
+    for position, index in enumerate(sorted(range(len(capacities)), key=capacities.__getitem__)):
+        slots = len(capacities) - position
+        allowance = min(capacities[index], (remaining + slots - 1) // slots)
+        allowances[index] = allowance
+        remaining -= allowance
+
     by_episode: dict[str, list[SupervisionExcerpt]] = {}
     receipts = []
-    for index, (episode_id, ref) in enumerate(candidates):
-        allowance = min(1_600, remaining // (len(candidates) - index))
-        if allowance == 0:
-            raise ValueError("The requested supervision exceeds the excerpt budget. Select fewer examples or modalities.")
-        if store.get(ref.artifact_id).content_hash != ref.sha256:
-            raise ValueError("Supervision content differs from its manifest fingerprint.")
-        try:
-            source = store.read_bytes(ref.artifact_id).decode("utf-8-sig").strip()
-        except UnicodeError as exc:
-            raise ValueError("Selected supervision requires a UTF-8 text, Markdown, CSV, or JSON excerpt.") from exc
-        source = redact_text(source)
-        if not source or "\x00" in source:
-            raise ValueError("Selected supervision must be readable, nonempty text.")
-        excerpt = source[:allowance]
-        remaining -= len(excerpt)
+    for (episode_id, ref), allowance in zip(candidates, allowances, strict=True):
+        source = _read_supervision(ref, store)
+        authority = ref.resolved_authority
+        representation = selection.supervision_representation
+        ranges = supervision_ranges(source, ref.kind, representation, allowance)
+        excerpt = "".join(source[start:end] for start, end in ranges)
         truncated = len(source) > len(excerpt)
         by_episode.setdefault(episode_id, []).append(SupervisionExcerpt(
             artifact_id=ref.artifact_id, sha256=ref.sha256, kind=ref.kind, origin=ref.origin,
-            excerpt=excerpt, truncated=truncated,
+            excerpt=excerpt, truncated=truncated, authority=authority, representation=representation,
         ))
         receipts.append(SupervisionExposureReceipt(
             episode_id=episode_id, sha256=ref.sha256, kind=ref.kind,
             excerpt_sha256=_fingerprint(excerpt), characters=len(excerpt), truncated=truncated,
+            authority=authority, eligibility=authority.eligibility, representation=representation, allowance=allowance,
+            source_characters=len(source), selected_source_ranges=ranges, omitted_characters=len(source) - len(excerpt),
         ))
     return {key: tuple(values) for key, values in by_episode.items()}, tuple(receipts)
 
@@ -216,13 +248,19 @@ def select_training_episodes(
         raise ValueError("Training exposure must select from the prepared collection.")
     if selection.supervision == "objective":
         return None, TrainingExposure(dataset_sha256=manifest.digest, selection=selection, episode_ids=())
-    if selection.max_episodes is not None and selection.max_episodes > manifest.episode_count:
+    eligible = [episode for episode in manifest.episodes if episode.supervision.products
+                and episode.product_authority.eligibility is not SupervisionEligibility.CONTRAST_ONLY]
+    excluded = tuple(sorted({episode.episode_id for episode in manifest.episodes}
+                            - {episode.episode_id for episode in eligible}))
+    if not eligible:
+        raise ValueError("The training manifest has no episodes with products eligible for learning.")
+    if selection.max_episodes is not None and selection.max_episodes > len(eligible):
         raise ValueError("The training selection requests more episodes than are available.")
-    ordered = sorted(manifest.episodes, key=lambda episode: _fingerprint([selection.seed, episode.episode_id]))
+    ordered = sorted(eligible, key=lambda episode: _fingerprint([selection.seed, episode.episode_id]))
     selected_episodes = tuple(sorted(ordered[:selection.max_episodes], key=lambda episode: episode.episode_id))
     chosen = tuple(episode.episode_id for episode in selected_episodes)
     by_id = {item.demonstration_id: item for item in collection.demonstrations}
-    extra, references = _expose_supervision(selected_episodes, selection.additional_supervision, store)
+    extra, references = _expose_supervision(selected_episodes, selection, store)
     selected = tuple(by_id[key] for key in chosen)
     if isolated_intake and product_fields is None:
         raise ValueError("Isolated exposure needs a declared scientific product projection.")
@@ -235,8 +273,10 @@ def select_training_episodes(
         selected = tuple(item.model_copy(update={
             "evidence_artifact_ids": (), "review_artifact_ids": (), "trace_artifact_ids": (),
         }) for item in selected)
-    selected = tuple(item.model_copy(update={"training_supervision": extra.get(item.demonstration_id, ())})
-                     for item in selected)
+    selected = tuple(item.model_copy(update={
+        "training_supervision": extra.get(item.demonstration_id, ()),
+        "training_product_authority": episode.product_authority,
+    }) for item, episode in zip(selected, selected_episodes, strict=True))
     visible_ids: tuple[str, ...] = ()
     if isolated_intake:
         visible_ids = tuple(f"demo-study-{number:03d}" for number in range(1, len(selected) + 1))
@@ -244,11 +284,13 @@ def select_training_episodes(
                          for item, visible_id in zip(selected, visible_ids, strict=True))
     receipt = TrainingExposure(
         dataset_sha256=manifest.digest, selection=selection, episode_ids=chosen, supervision_excerpts=references,
-        visible_episode_ids=visible_ids,
+        visible_episode_ids=visible_ids, excluded_episode_ids=excluded,
+        supervision_characters=sum(ref.characters for ref in references),
     )
     identity = [
         collection.project_id, selection.supervision,
-        [(item.task_input.parsed, item.task_output.profile, [ref.excerpt for ref in item.training_supervision])
+        [(item.task_input.parsed, item.task_output.profile, item.training_product_authority,
+          [ref.model_dump(mode="json", exclude={"artifact_id"}) for ref in item.training_supervision])
          for item in selected],
     ] if isolated_intake else receipt.model_dump(mode="json", exclude={"visible_episode_ids"})
     return collection.model_copy(update={

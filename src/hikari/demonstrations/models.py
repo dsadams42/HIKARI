@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.demonstrations.sources import HistoricalSourcePacket
-from hikari.demonstrations.supervision import SupervisionExcerpt
+from hikari.demonstrations.supervision import SupervisionAuthority, SupervisionExcerpt
 
 
 class DemonstrationModel(BaseModel):
@@ -77,6 +77,7 @@ class ProjectDemonstration(DemonstrationModel):
     review_artifact_ids: tuple[str, ...] = ()
     source_packet: HistoricalSourcePacket | None = None
     training_supervision: tuple[SupervisionExcerpt, ...] = ()
+    training_product_authority: SupervisionAuthority | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     partition: DatasetPartition = DatasetPartition.ADAPTATION
     ingestion_status: IngestionStatus = IngestionStatus.ACCEPTED

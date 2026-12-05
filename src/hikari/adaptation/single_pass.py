@@ -369,6 +369,7 @@ def _context(collection: DemonstrationCollection, output_design: OutputDesign | 
         safe_table = _safe_table_profile(table)
         if output_design:
             safe_table = _project_historical_output(safe_table, output_design)
+        authority = item.training_product_authority
         json_profiles.append(input_profile)
         demonstrations.append({
             "demonstration_id": item.demonstration_id,
@@ -380,6 +381,9 @@ def _context(collection: DemonstrationCollection, output_design: OutputDesign | 
                 if key != "representative_records"
             },
             "representative_output_records": safe_table["representative_records"],
+            **({"historical_product_supervision": {
+                "authority": authority.value, "eligibility": authority.eligibility.value,
+            }} if authority is not None else {}),
             "optional_evidence_artifact_ids": list(item.evidence_artifact_ids),
             "historical_source_evidence": (
                 build_source_context(
@@ -387,8 +391,11 @@ def _context(collection: DemonstrationCollection, output_design: OutputDesign | 
                 )
                 if item.source_packet is not None else None
             ),
-            **({"declared_supervision": [ref.model_dump(mode="json") for ref in item.training_supervision]}
-               if item.training_supervision else {}),
+            **({"declared_supervision": [{
+                **ref.model_dump(mode="json"),
+                "authority": ref.resolved_authority.value,
+                "eligibility": ref.resolved_authority.eligibility.value,
+            } for ref in item.training_supervision]} if item.training_supervision else {}),
         })
     context = collection.supplementary_context
     return {

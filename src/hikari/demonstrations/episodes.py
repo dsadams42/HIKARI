@@ -7,9 +7,9 @@ import json
 from collections import Counter
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from hikari.demonstrations.coverage import categorical_fields
 from hikari.demonstrations.models import (
@@ -18,7 +18,13 @@ from hikari.demonstrations.models import (
     ProjectDemonstration,
 )
 from hikari.demonstrations.sources import EvidenceVerificationStatus, safe_snapshot_path
-from hikari.demonstrations.supervision import EvidenceOrigin, SupervisionKind
+from hikari.demonstrations.supervision import (
+    SupervisionAuthority,
+    SupervisionDescriptor,
+    SupervisionEligibility,
+    SupervisionKind,
+    require_adaptation_authority,
+)
 from hikari.demonstrations.tabular_products import PRODUCT_FILENAMES
 from hikari.evaluation.partitions import ExperimentalItem
 from hikari.evidence.models import ArtifactType
@@ -38,12 +44,11 @@ class ReferenceSemantics(StrEnum):
 
 
 EpisodeOrigin = Literal["historical", "synthetic"]
+ProductAuthority = Annotated[SupervisionAuthority, AfterValidator(require_adaptation_authority)]
 
 
-class SupervisionDeclaration(EpisodeModel):
+class SupervisionDeclaration(SupervisionDescriptor):
     path: str
-    kind: SupervisionKind
-    origin: EvidenceOrigin
 
 
 class EpisodeDeclaration(EpisodeModel):
@@ -51,6 +56,7 @@ class EpisodeDeclaration(EpisodeModel):
     task_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     product_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     origin: EpisodeOrigin = "historical"
+    product_authority: ProductAuthority = SupervisionAuthority.HISTORICAL_DRAFT
     reference_semantics: ReferenceSemantics = ReferenceSemantics.PARTIAL
     scientific_groups: tuple[str, ...] = ()
     supervision: tuple[SupervisionDeclaration, ...] = Field(default=(), max_length=24)
@@ -61,6 +67,11 @@ class EpisodeDeclaration(EpisodeModel):
             raise ValueError("Supply both task and product fingerprints to bind the declaration.")
         if len({item.path for item in self.supervision}) != len(self.supervision):
             raise ValueError("Declare each supervision artifact once per episode.")
+        if self.product_authority is SupervisionAuthority.SYNTHETIC_ADJUDICATED and self.origin != "synthetic":
+            raise ValueError("Synthetic adjudication requires synthetic origin.")
+        if self.product_authority in {SupervisionAuthority.OBSERVED_TRAJECTORY,
+                                      SupervisionAuthority.RECONSTRUCTED_PROCEDURE}:
+            raise ValueError("Declare procedures and trajectories separately from the historical product.")
         return self
 
 
@@ -73,9 +84,8 @@ class EpisodeArtifact(EpisodeModel):
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
-class SupervisionArtifact(EpisodeArtifact):
-    kind: SupervisionKind
-    origin: EvidenceOrigin
+class SupervisionArtifact(EpisodeArtifact, SupervisionDescriptor):
+    relative_path: str | None = None
 
 
 class EpisodeSupervision(EpisodeModel):
@@ -106,6 +116,7 @@ class TrainingEpisode(EpisodeModel):
     task_group: str
     scientific_groups: tuple[str, ...] = ()
     product: EpisodeArtifact
+    product_authority: ProductAuthority = SupervisionAuthority.HISTORICAL_DRAFT
     record_count: int
     reference_semantics: ReferenceSemantics
     evidence: EvidenceInventory | None = None
@@ -116,9 +127,13 @@ class TrainingEpisode(EpisodeModel):
     unclassified_artifact_ids: tuple[str, ...] = ()
     supervision: EpisodeSupervision
 
+    @property
+    def supervision_artifacts(self) -> tuple[SupervisionArtifact, ...]:
+        return tuple(ref for group in (self.methods, self.trajectory, self.feedback, self.criteria) for ref in group or ())
+
 
 class EpisodeManifest(EpisodeModel):
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 2
     project_id: str
     collection_id: str
     partition: Literal["adaptation"] = "adaptation"
@@ -133,10 +148,13 @@ class EpisodeManifest(EpisodeModel):
 
     @property
     def digest(self) -> str:
+        excluded = {"artifact_id", "collection_id", "relative_path", "unclassified_artifact_ids"}
+        if self.schema_version == 1:
+            excluded |= {"product_authority", "authority"}
+
         def without_store_ids(value: Any) -> Any:
             if isinstance(value, dict):
-                return {key: without_store_ids(item) for key, item in value.items()
-                        if key not in {"artifact_id", "collection_id", "unclassified_artifact_ids"}}
+                return {key: without_store_ids(item) for key, item in value.items() if key not in excluded}
             if isinstance(value, list):
                 return [without_store_ids(item) for item in value]
             return value
@@ -152,8 +170,7 @@ class EpisodeManifest(EpisodeModel):
             artifact_hashes=(
                 episode.task.sha256, episode.product.sha256,
                 *(episode.evidence.snapshot_hashes if episode.evidence else ()),
-                *(ref.sha256 for refs in (episode.methods, episode.trajectory, episode.feedback, episode.criteria)
-                  for ref in refs or ()),
+                *(ref.sha256 for ref in episode.supervision_artifacts),
             ),
             source_family_ids=episode.evidence.cited_source_fingerprints if episode.evidence else (),
         ) for episode in self.episodes)
@@ -214,12 +231,14 @@ def _read_declarations(
             raise ValueError("Declared supervision artifact exceeds 8 MiB.")
         artifact = artifacts.put_bytes(
             contents, source_uri=path.as_uri(), artifact_type=ArtifactType.DOCUMENT,
-            metadata={"supervision_kind": item.kind.value, "declared_origin": item.origin},
+            metadata={"supervision_kind": item.kind.value, "declared_origin": item.origin,
+                      "supervision_authority": item.resolved_authority.value},
         )
         result.append(SupervisionArtifact(
             artifact_id=artifact.artifact_id, sha256=artifact.content_hash, kind=item.kind, origin=item.origin,
+            authority=item.resolved_authority, relative_path=path.relative_to(directory).as_posix(),
         ))
-    return tuple(sorted(result, key=lambda ref: (ref.kind, ref.origin, ref.sha256, ref.artifact_id)))
+    return tuple(sorted(result, key=lambda ref: (ref.kind, ref.origin, ref.sha256, ref.resolved_authority)))
 
 
 def _episode(
@@ -233,19 +252,21 @@ def _episode(
     methods = of_kind(SupervisionKind.PROCEDURE)
     feedback = of_kind(SupervisionKind.CORRECTION, SupervisionKind.CONTRAST)
     criteria = of_kind(SupervisionKind.CONSTRAINT, SupervisionKind.BEHAVIOR)
+    product_eligible = declaration.product_authority.eligibility is not SupervisionEligibility.CONTRAST_ONLY
     return TrainingEpisode(
         episode_id=item.demonstration_id, origin=declaration.origin,
         task=EpisodeArtifact(artifact_id=item.task_input.artifact_id, sha256=item.task_input.content_hash),
         task_group="task-" + _fingerprint(item.task_input.parsed),
         scientific_groups=tuple(sorted(set(declaration.scientific_groups))),
         product=EpisodeArtifact(artifact_id=item.task_output.artifact_id, sha256=item.task_output.content_hash),
+        product_authority=declaration.product_authority,
         record_count=int((item.task_output.profile or {})["record_count"]),
         reference_semantics=declaration.reference_semantics, evidence=evidence, trajectory=trajectory,
         feedback=feedback, criteria=criteria, methods=methods,
         unclassified_artifact_ids=tuple(sorted(set(item.evidence_artifact_ids + item.review_artifact_ids + item.trace_artifact_ids)
                                                - {ref.artifact_id for ref in refs})),
         supervision=EpisodeSupervision(
-            grounded=bool(evidence and evidence.verified_links),
+            products=product_eligible, grounded=bool(product_eligible and evidence and evidence.verified_links),
             procedure=bool(methods or any(ref.origin == "observed" for ref in trajectory or ())),
             corrective=bool(of_kind(SupervisionKind.CORRECTION)), contrastive=bool(of_kind(SupervisionKind.CONTRAST)),
             constraints=bool(of_kind(SupervisionKind.CONSTRAINT)), behavioral=bool(of_kind(SupervisionKind.BEHAVIOR)),

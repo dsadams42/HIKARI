@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from html import escape
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from hikari.demonstrations.episodes import EpisodeManifest
 from hikari.demonstrations.models import DemonstrationCollection
+from hikari.demonstrations.supervision import SupervisionKind
 from hikari.evaluation.isolation import _is_link_or_reparse
 
 _SIDE_FOLDER_ROLES = {
@@ -20,6 +21,7 @@ _SIDE_FOLDER_ROLES = {
 }
 _WORD_ROLES = (
     ("evidence", {"evidence", "source", "sources", "citation", "citations", "snapshot"}),
+    ("possible evaluation reference", {"evaluator", "holdout", "heldout", "reference", "references"}),
     ("nested claims", {"claim", "claims"}),
     ("acceptance or rejection", {"acceptance", "rejection", "review", "decisions", "qa", "qc", "qaqc"}),
     ("procedure", {"procedure", "procedures", "protocol", "method", "methods", "strategy", "plan"}),
@@ -72,22 +74,29 @@ def _render_report(collection: DemonstrationCollection, manifest: EpisodeManifes
     lines = [
         "# Episode preparation report",
         "",
-        f"Report schema 1 for dataset SHA-256 `{manifest.digest}`.",
+        f"Report schema 2 for dataset SHA-256 `{manifest.digest}`.",
         f"The manifest contains {manifest.episode_count} task episodes and {manifest.record_count} nested product records.",
         "",
         "The pair associations come from named input and product files in the same folder. Sidecar roles below are",
         "proposals based on filenames and folder names. Confirm their association with the episode and individual",
         "records before declaring supervision. Claim-to-evidence links, acceptance criteria, correction authority,",
-        "and whether a trajectory was observed or reconstructed require scientist confirmation. A model can help",
-        "interpret the artifacts. The preparation report reads optional sidecar names only.",
+        "and whether a trajectory was observed or reconstructed require scientist confirmation. Keep independent",
+        "evaluation references separate from adaptation materials. This report reads optional sidecar names only.",
         "",
         "## Task and sidecar inventory",
     ]
     groups: dict[tuple[str, str], set[str]] = defaultdict(set)
+    coverage: Counter[SupervisionKind] = Counter()
+    product_authorities: Counter[str] = Counter()
     for episode in sorted(manifest.episodes, key=lambda item: demos[item.episode_id].metadata["source_folder"]):
         demo = demos[episode.episode_id]
         name = demo.metadata["source_folder"]
         input_name, output_name = demo.task_input.original_name, demo.task_output.original_name
+        product_authority = episode.product_authority
+        product_authorities[product_authority.value] += 1
+        refs = episode.supervision_artifacts
+        present = {ref.kind for ref in refs}
+        coverage.update(present)
         groups[("identical parsed task", episode.task_group)].add(name)
         groups[("identical product bytes", episode.product.sha256)].add(name)
         for group in episode.scientific_groups:
@@ -99,7 +108,11 @@ def _render_report(collection: DemonstrationCollection, manifest: EpisodeManifes
             f"- {_label(input_name)} paired with {_label(output_name)}. {episode.record_count} product records.",
             f"- Task SHA-256 `{episode.task.sha256}` and product SHA-256 `{episode.product.sha256}`.",
             f"- Manifest reference semantics `{episode.reference_semantics.value}`.",
+            f"- Historical product authority `{product_authority.value}` with eligibility "
+            f"`{product_authority.eligibility.value}`.",
         ]
+        if not episode.supervision.products:
+            lines.append("- Product withheld from workflow-level training.")
         if episode.evidence is None:
             lines.append("- The manifest has no imported evidence packet. Claim-level support is unresolved.")
         else:
@@ -117,10 +130,33 @@ def _render_report(collection: DemonstrationCollection, manifest: EpisodeManifes
                 groups[("shared source snapshot hash", snapshot)].add(name)
         files = _sidecars(source_root / name, {input_name, output_name})
         if files:
-            lines.extend(f"- {_label(path.as_posix())} may supply {_roles(path)}." for path in files)
+            declared = {ref.relative_path for ref in refs}
+            lines.extend(f"- {_label(path.as_posix())} may supply {_roles(path)}." for path in files
+                         if path.as_posix() not in declared)
         else:
             lines.append("- No optional sidecar filenames found in the pair folder or standard sidecar folders.")
+        for ref in refs:
+            authority = ref.resolved_authority
+            label = f" {_label(ref.relative_path)}" if ref.relative_path else ""
+            lines.append(f"- Declared{label} {_label(ref.kind.value)} with {_label(ref.origin)} origin, "
+                         f"{_label(authority.value)} authority and {_label(authority.eligibility.value)} eligibility. "
+                         f"SHA-256 `{ref.sha256}`.")
+        missing = set(SupervisionKind) - present
+        if missing:
+            lines.append("- Undeclared modalities " + ", ".join(_label(kind.value) for kind in sorted(missing)) + ".")
 
+    lines += ["", "## Supervision readiness", "",
+              "Link verification concerns the cited evidence connection. Scientific adjudication requires its own declaration.",
+              "", "Historical products by declared authority.", ""]
+    lines.extend(f"- {_label(authority)} in {count} task episodes." for authority, count in sorted(product_authorities.items()))
+    lines += ["", "Task episodes with declared artifacts by modality.", ""]
+    lines.extend(f"- {_label(kind.value)} in {coverage[kind]} of {manifest.episode_count} episodes."
+                 for kind in SupervisionKind)
+    issues = Counter((issue.severity.value, issue.code) for issue in collection.issues)
+    if issues:
+        lines += ["", "Ingestion issues requiring review.", ""]
+        lines.extend(f"- {count} {_label(severity)} entries for {_label(code)}."
+                     for (severity, code), count in sorted(issues.items()))
     lines += ["", "## Coverage and potential leakage", "", "Categorical task input coverage by field.", ""]
     if manifest.parameter_value_counts:
         lines.extend(f"- {_label(field)} has {count} distinct values." for field, count in
