@@ -510,18 +510,9 @@ class ResearchApplication:
         return self._resources(run_id).fixed_evidence
 
     def _capability_registry(self, package: ProjectPackage) -> CapabilityRegistry:
-        registry = default_capability_registry()
-        definitions = list(registry.definitions())
-        if package.location_resolution_policy is not None and self.geocoding_provider is not None:
-            registry = CapabilityRegistry([
-                definition.model_copy(update={
-                    "status": CapabilityStatus.IMPLEMENTED,
-                    "limitations": ("Geocoding decisions are review candidates.",),
-                })
-                if definition.capability_id == "geocoding" else definition
-                for definition in definitions
-            ])
-            definitions = list(registry.definitions())
+        registry = default_capability_registry(
+            with_geocoding=package.location_resolution_policy is not None and self.geocoding_provider is not None,
+        )
         policy = package.language_policy
         if policy is None:
             return registry
@@ -567,7 +558,7 @@ class ResearchApplication:
                 )
                 if definition.capability_id in unavailable
                 else definition
-                for definition in definitions
+                for definition in registry.definitions()
             ]
         )
 

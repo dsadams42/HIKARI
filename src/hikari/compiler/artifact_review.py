@@ -19,7 +19,10 @@ def collection_graph_review(
 ) -> dict[str, Any]:
     if OBSERVATION_HANDOFF not in package.extensions or package.coverage_for_task(task.parameters) is None:
         raise ValueError("Collection review requires a composed observation workflow with a coverage objective.")
-    compiler = ProjectExecutionCompiler(default_capability_registry())
+    # The receipt reviews the declared graph. Execution checks provider authorization separately.
+    compiler = ProjectExecutionCompiler(default_capability_registry(
+        with_geocoding=package.location_resolution_policy is not None,
+    ))
 
     def operations(*, collection_round: bool) -> list[dict]:
         result = compiler.compile(

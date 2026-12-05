@@ -235,12 +235,14 @@ _DATASET_CAPABILITIES = {
 }
 
 
-def default_capability_registry() -> CapabilityRegistry:
+def default_capability_registry(*, with_geocoding: bool = False) -> CapabilityRegistry:
     from hikari.workflow.artifact_catalog import ARTIFACT_OPERATORS
 
     definitions = []
     for capability_id in sorted(KNOWN_CAPABILITIES - ARTIFACT_CAPABILITIES):
-        implemented = capability_id in IMPLEMENTED_CAPABILITIES
+        implemented = capability_id in IMPLEMENTED_CAPABILITIES or (
+            with_geocoding and capability_id == "geocoding"
+        )
         experimental = capability_id in EXPERIMENTAL_CAPABILITIES
         definitions.append(
             CapabilityDefinition(

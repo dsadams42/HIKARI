@@ -779,6 +779,66 @@ def test_collection_cli_reviews_the_round_and_finalization_graphs(tmp_path, caps
     assert report["partial_record_count"] == 0
 
 
+def test_composed_collection_reviews_geocoding_and_can_finalize_offline(tmp_path, capsys, monkeypatch):
+    from hikari.cli import main
+
+    composed = _composed_monitoring_package()
+    package = ProjectPackage.model_validate({
+        **composed.model_dump(),
+        "required_capabilities": (*composed.required_capabilities, "geocoding"),
+        "location_resolution_policy": _location_package().location_resolution_policy,
+    })
+    task = _task()
+    package_path = tmp_path / "package.json"
+    package_path.write_text(package.model_dump_json(), encoding="utf-8")
+    task_path = tmp_path / "task.json"
+    task_path.write_text(task.model_dump_json(), encoding="utf-8")
+    workspace = tmp_path / "workspace"
+    args = ["--package", str(package_path), "--task", str(task_path), "--collection"]
+    assert main(["artifacts", "preview", *args]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert any(item["operation_id"] == "geocoding" for item in receipt["round_operations"])
+    assert all(item["operation_id"] != "geocoding" for item in receipt["operations"])
+    assert main(["artifacts", "approve", *args, "--workspace", str(workspace),
+                 "--graph-digest", receipt["graph_digest"], "--actor", "reviewer",
+                 "--rationale", "Reviewed both graphs with scoped location resolution."]) == 0
+    capsys.readouterr()
+
+    registry = PackageLifecycleRegistry(Database(workspace / "lifecycle.sqlite3"))
+    offline = ResearchApplication(workspace, extraction_backend=MockReasoningBackend({}), lifecycle_registry=registry)
+    corpus = _corpus(tmp_path / "corpus.json")
+    provider = _provider(corpus, tmp_path / "cache")
+    options = {
+        "provider": provider, "objective": _objective(), "collection_id": "composed-location",
+        "approval": ExecutionApproval.APPROVED,
+        "budget": CollectionBudget(max_rounds=3, max_follow_up_objectives=3, max_reasoning_calls=6, max_tool_calls=3),
+    }
+    with pytest.raises(ValueError, match="authorized geocoding provider"):
+        CollectionCoordinator(offline).start(package, task, **options)
+    assert provider.budget.requests == 0
+
+    geocoder = _RecordingGeocoder()
+    app = ResearchApplication(workspace, extraction_backend=MockReasoningBackend(_location_backend),
+                              geocoding_provider=geocoder, lifecycle_registry=registry)
+
+    def interrupt_finalization(_collection_id):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(app.artifact_workflows, "_finalize_collection", interrupt_finalization)
+        with pytest.raises(KeyboardInterrupt):
+            CollectionCoordinator(app).start(package, task, **options)
+    assert geocoder.queries
+    assert provider.budget.requests == 4
+
+    completed = CollectionCoordinator(offline).resume("composed-location")
+    assert completed.state is CollectionRunState.COMPLETED
+    assert completed.collection_review_digest == receipt["graph_digest"]
+    assert completed.artifact_finalization_error is None
+    assert completed.artifact_run_id == "composed-location-artifacts"
+    assert offline.workflow_store.get_run(completed.artifact_run_id).state is WorkflowState.REQUIRES_HUMAN_INPUT
+
+
 @pytest.mark.parametrize("review_route", ["local", "fixed", "different-task", "different-provider"])
 def test_collection_cli_requires_review_of_the_exact_collection(tmp_path, capsys, review_route):
     from hikari.cli import main
