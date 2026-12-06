@@ -211,8 +211,7 @@ class Experiment:
                 raise ValueError(f"Frozen protocol input changed at {relative}.")
         version=subprocess.check_output(("git","-C",str(REPO),"rev-parse","HEAD"),text=True).strip()
         status=subprocess.check_output(("git","-C",str(REPO),"status","--porcelain"),text=True)
-        if version!=self.frozen["hikari_commit"] or status:
-            raise ValueError("Runtime source and study drivers must match the clean frozen checkout.")
+        self.verify_checkout(version, status)
         self.authority=read(self.paths.protocol/"common-authority.json")["scientific_task_brief"]["scientific_requirements"]
         self.context=ScientificReviewContext.model_validate_json((self.paths.protocol/"reviewer-context.json").read_bytes())
         self.formula=ScientificFormula.model_validate(read(self.paths.protocol/"formula-authority.json")[0])
@@ -229,6 +228,10 @@ class Experiment:
         if self.ledger["freeze_sha256"]!=self.freeze_digest:
             raise ValueError("An earlier execution ledger belongs to another protocol.")
         atomic(self.paths.ledger,self.ledger)
+
+    def verify_checkout(self, version, status):
+        if version!=self.frozen["hikari_commit"] or status:
+            raise ValueError("Runtime source and study drivers must match the clean frozen checkout.")
 
     def see_limits(self, messages):
         if RATE.search(str(messages)):

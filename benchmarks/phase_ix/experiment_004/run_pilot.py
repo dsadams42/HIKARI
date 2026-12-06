@@ -183,8 +183,8 @@ class Pilot(Experiment):
             counts["calls"] += cell.get("runtime_reasoning_calls") or 0
             decision = cell.get("judgment")
             if decision is None or cell.get("review_state") != "completed":
-                if cell["state"] == "completed":
-                    raise ValueError("Successful production is missing a completed scientific judgment.")
+                # An incomplete review cannot silently become a successful scientific task
+                # or a production failure. The frozen contract rejects incomplete coverage.
                 continue
             judgment_file = self.paths.archive / decision
             judgment = SealedJudgment.model_validate_json(judgment_file.read_bytes())

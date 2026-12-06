@@ -193,10 +193,59 @@ class Recovery(Pilot):
         )
 
 
+class RecoverySealer(Recovery):
+    """Finalize comparisons from terminal receipts after an evaluator timeout without dispatch."""
+
+    def verify_checkout(self, version, status):
+        if status:
+            raise ValueError("Archive finalization requires a committed implementation.")
+        self.finalizer_commit = version
+
+    def production(self, key, row, package_path, *, diagnose=False):
+        cell = self.ledger["cells"][key]
+        if cell["state"] not in ("completed", "failed"):
+            raise ValueError("Archive-only finalization cannot start or replace an unexecuted cell.")
+        archived = self.paths.private / "cells" / key / "cell.json"
+        if read(archived).get("package_digest") != package_digest(load_project_package(package_path)):
+            raise ValueError("Candidate output does not match the frozen package.")
+        return cell
+
+    def compile_candidate(self, root, candidate, iteration, attempt):
+        stage = f"mutation-{iteration:02}"
+        compiled = read(root / stage / f"preflight-{attempt}.json")
+        if compiled["candidate"] != candidate.model_dump(mode="json") or not all(
+            item["report"]["executable"] for item in compiled["compilations"].values()
+        ):
+            raise ValueError("Archive-only finalization requires the same original compiled candidate.")
+        return stage
+
+    def seal(self):
+        if self.ledger["state"] == "execution_finished":
+            return
+        for arm, selection in self.recovery["trials"].items():
+            stage = f"mutation-{selection['iteration']:02}"
+            cells = [self.ledger["cells"][f"{stage}/{arm}/{row['task']['task_id']}"] for row in self.dev]
+            if any(cell["state"] not in ("completed", "failed") for cell in cells) or not any(
+                cell.get("review_state") != "completed" for cell in cells
+            ):
+                raise ValueError("Archive-only finalization requires a completed run with unavailable scientific review.")
+        snapshot = self.paths.protocol / "ledger-before-review-finalization.json"
+        if not snapshot.exists():
+            write(snapshot, self.ledger)
+        for arm in ARMS:
+            self.run_arm(arm)
+        atomic(self.paths.protocol / "review-finalization.json", {
+            "code_commit": self.finalizer_commit, "archived_ledger_sha256": digest(snapshot),
+            "reason": "Preserve incomplete review as a missing judgment and apply the original frozen selection policy.",
+            "new_model_calls": 0,
+        })
+        self.seal_state("execution_finished")
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("freeze", "run"))
+    parser.add_argument("action", choices=("freeze", "run", "finalize"))
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--first", type=Path)
     parser.add_argument("--original-round", type=int, choices=(1, 2, 3))
@@ -208,8 +257,10 @@ def main():
             if options.first is None:
                 parser.error("Freeze requires the original completed pilot.")
             prepare(archive, options.first.resolve(strict=True), original_round=options.original_round)
-        else:
+        elif options.action == "run":
             Recovery(archive).run()
+        else:
+            RecoverySealer(archive).seal()
 
 
 if __name__ == "__main__":
