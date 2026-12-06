@@ -32,8 +32,9 @@ def test_development_gate_revises_and_reruns_the_whole_suite(tmp_path, evidence_
     assert review_candidate_workflow(package)['evidence_mode'] == evidence_route
     before, after = [item['development_evaluation'] for item in trace['attempts']]
     assert trace['attempts'][0]['review']['checks'][0]['disposition'] == 'satisfied'
-    assert [item['case'] for item in trace['attempts'][0]['review']['counterexamples']] == [1, 2]
-    assert [case['passed'] for case in before['cases']] == [False, False, True]
+    # The single-pass run supports temperature. Conductance still needs follow-up.
+    assert [item['case'] for item in trace['attempts'][0]['review']['counterexamples']] == [2]
+    assert [case['passed'] for case in before['cases']] == [True, False, True]
     assert [item['code'] for item in before['cases'][1]['failures']] == ['unreached_evidence', 'stop_mismatch']
     assert after['passed_cases'] == 3 and after['supports_clearance']
     assert [case['rounds'] for case in after['cases'][:2]] == [2, 2]

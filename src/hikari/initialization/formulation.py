@@ -166,13 +166,15 @@ class ProjectFormulationService:
                 "Use downstream materials to infer fitness-for-use requirements. "
                 "Surface conflicting instructions or output conventions as clarification questions.",
                 "Use the scientific task brief to preserve confirmed meanings, scope, and intended deliverables.",
-                "For a scientific task brief, declare only scientific task variables such as place, date, or entity "
-                "type. The runtime owns uploaded evidence documents, parser formats, evidence locations, approval, "
-                "internal review and evaluation data. Do not model those as variables the scientist must type.",
+                ("Only confirmed_task_variables declare mandatory caller inputs. Treat proposed task fields as "
+                 "optional context and leave discoverable source facts and derived values to the workflow. "
+                 "The runtime owns evidence documents, parser formats, evidence locations, approvals and review metadata."),
                 "Report a capability gap only for an operation required by the stated scope or supplied inputs. "
                 "Exclude hypothetical file formats or tasks that the scientist has explicitly ruled out.",
-                "Choose required_capabilities only from selectable_capability_ids. Put unavailable scientific "
-                "operations in additional_capability_requirements. The compiler supplies task binding and human review.",
+                ("Choose the fewest selectable capabilities needed for this objective. Include coverage, resolution, "
+                 "calculation and acquisition only for a scientific or source requirement each serves. Put genuinely "
+                 "unavailable operations in additional_capability_requirements. The compiler owns dependency order, "
+                 "task binding and human review."),
                 "Keep runtime review status, validation flags, and execution bookkeeping out of scientific "
                 "observation fields unless they are explicitly part of the intended source-derived deliverable.",
                 "Provide alternatives when scientific intent does not identify one method.",
@@ -304,13 +306,14 @@ class ProjectFormulationService:
         }
         if research_policies is not None:
             research_policies.validate_attributes(output_properties)
-        variables = tuple(
+        confirmed_paths = {item.input_path for item in request.confirmed_task_variables}
+        variables = (*request.confirmed_task_variables, *(
             TaskVariable(
                 variable_id=item.variable_id, input_path=item.input_path,
-                description=item.description, data_type=item.data_type, required=item.required,
+                description=item.description, data_type=item.data_type, required=False,
             )
-            for item in proposal.task_variables
-        )
+            for item in proposal.task_variables if item.input_path not in confirmed_paths
+        ))
         formula_assertions = []
         formula_records = []
         variable_types = {item.input_path: item.data_type for item in variables}
@@ -367,7 +370,6 @@ class ProjectFormulationService:
                     *language_capabilities,
                     "evidence_extraction",
                     "scientific_validation",
-                    "coverage_assessment",
                     *selected,
                 )
             )
@@ -562,12 +564,13 @@ class ProjectFormulationService:
                 ),
                 spatial_policy=spatial_policy,
                 entity_evidence_alternatives=research_policies.entity_evidence_alternatives if research_policies else (),
-            ),
+            ) if "coverage_assessment" in required else None,
             extensions={
                 "initialization": {
                     COVERAGE_MINIMUM_FROM_FIELDS: True,
                     "mode": request.mode.value,
                     "provisional": True,
+                    **({"confirmed_task_input_paths": sorted(confirmed_paths)} if confirmed_paths else {}),
                     "intended_downstream_use": request.intended_downstream_use,
                     "source_categories": list(proposal.source_categories),
                     "search_terminology": list(proposal.search_terminology),

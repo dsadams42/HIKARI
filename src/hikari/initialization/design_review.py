@@ -20,6 +20,7 @@ from hikari.core.contracts import (
     ReasoningResult,
     ReasoningStatus,
 )
+from hikari.coverage.models import CoverageObjective
 from hikari.discovery.regional import RegionalDiscoveryPolicy
 from hikari.initialization.brief import _redact, task_brief_context
 from hikari.initialization.counterexamples import (
@@ -50,12 +51,13 @@ from hikari.initialization.workflow_feasibility import (
     planning_context,
     review_candidate_workflow,
 )
-from hikari.projects.loader import package_digest
+from hikari.projects.loader import package_content_digest, package_digest
 from hikari.projects.models import INDUCTION_REVIEW_KEY as REVIEW_KEY
 from hikari.projects.models import (
     CompleteRowCollectionPolicy,
     ProjectPackage,
     TaskCompletionRule,
+    TaskVariable,
 )
 
 if TYPE_CHECKING:
@@ -316,13 +318,41 @@ def _apply_policy(package: ProjectPackage, policy: CompleteRowCollectionPolicy |
     conflicting = {item.input_path for item in package.task_variables if item.input_path in launch_fields}
     if conflicting:
         raise ValueError("Move collection launch controls out of scientific task parameters: " + ", ".join(sorted(conflicting)))
-    if not policy.completion_rules and (coverage := package.coverage_objective) is not None:
+    fields = tuple(package.output_schema.get("required", ()))
+    coverage = package.coverage_objective or CoverageObjective(
+        required_attributes=fields, minimum_supported_observations=len(fields),
+    )
+    if not policy.completion_rules and (coverage.required_attributes or coverage.entity_evidence_alternatives):
         policy = policy.model_copy(update={"completion_rules": (TaskCompletionRule(
             required_fields=coverage.required_attributes, any_of=coverage.entity_evidence_alternatives,
         ),)})
-    declared = tuple(dict.fromkeys((*package.required_capabilities, "information_discovery", "information_acquisition")))
+    declared = tuple(dict.fromkeys((
+        *package.required_capabilities, "information_discovery", "information_acquisition", "coverage_assessment",
+    )))
     return ProjectPackage.model_validate({**package.model_dump(), "required_capabilities": declared,
-                                         "collection_policy": policy})
+                                         "collection_policy": policy, "coverage_objective": coverage})
+
+
+def _apply_regional_policy(package: ProjectPackage, policy: RegionalDiscoveryPolicy) -> ProjectPackage:
+    variables = package.task_variables
+    path = policy.task_parameter
+    if path is not None:
+        current = next((item for item in variables if item.input_path == path), None)
+        declared = package.extensions.get("initialization", {}).get("confirmed_task_input_paths", ())
+        if current is None or not current.required or current.data_type.casefold() not in {"str", "string"}:
+            if path in declared:
+                raise ValueError(f"Confirmed input {path} conflicts with the reviewed regional selector.")
+            selector = TaskVariable(
+                variable_id="region-selector-" + package_content_digest({"task_input": path})[:20],
+                input_path=path, description="Investigator-selected input for reviewed regional research.",
+                data_type="string", required=True,
+            )
+            variables = (*tuple(item for item in variables if item.input_path != path), selector)
+    capabilities = tuple(dict.fromkeys((*package.required_capabilities, "information_discovery", "information_acquisition")))
+    return ProjectPackage.model_validate({
+        **package.model_dump(), "required_capabilities": capabilities, "regional_discovery_policy": policy,
+        "task_variables": variables,
+    })
 
 
 def run_design_review(
@@ -496,12 +526,10 @@ def run_design_review(
                 if missing_fields:
                     raise ValueError("The workflow omits fields covered by the research scope: " + ", ".join(sorted(missing_fields)))
             if regional_policy is not None:
-                requested = tuple(dict.fromkeys((*package.required_capabilities, "information_discovery", "information_acquisition")))
                 selected_policy = regional_policy
                 if research_refresh_of and package.regional_discovery_policy is not None:
                     selected_policy = package.regional_discovery_policy.refresh(regional_policy)
-                package = ProjectPackage.model_validate({**package.model_dump(), "required_capabilities": requested,
-                                                         "regional_discovery_policy": selected_policy})
+                package = _apply_regional_policy(package, selected_policy)
         except ValueError as exc:
             attempt["configuration_blocker"] = _redact(str(exc))
             package = draft.package

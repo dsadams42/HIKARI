@@ -64,7 +64,8 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
         package = reconcile_unplanned_calculations(package, brief.feasibility.proposal)
     discarded_capabilities = set(outcome.package.required_capabilities) - set(package.required_capabilities)
     design = brief.intent.output_design
-    if design is not None and any(field.required is not None for field in design.fields):
+    if ("coverage_assessment" in package.required_capabilities and design is not None
+            and any(field.required is not None for field in design.fields)):
         previous = package.coverage_objective or CoverageObjective()
         required = design.required_measurements(previous.required_attributes)
         optional = {field.name for field in design.fields if field.required is False}
@@ -79,7 +80,6 @@ def link_task_brief(outcome: InitializationOutcome, brief: ScientificTaskBrief) 
         })
         package = ProjectPackage.model_validate({
             **package.model_dump(), "coverage_objective": coverage,
-            "required_capabilities": tuple(dict.fromkeys((*package.required_capabilities, "coverage_assessment"))),
         })
     digest = hashlib.sha256(brief.model_dump_json().encode()).hexdigest()
     brief_ref = f"{brief.session_id}:{brief.revision}:{digest}"

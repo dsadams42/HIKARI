@@ -171,7 +171,8 @@ def _admissible(package: ProjectPackage, brief: ScientificTaskBrief, brief_diges
     if design is not None:
         fields = {field.name: field.data_type for field in design.fields}
         actual_fields = {name: properties.get("type") for name, properties in package.output_schema["properties"].items()}
-        required = set(package.coverage_objective.required_attributes) if package.coverage_objective else set()
+        required = set(package.coverage_objective.required_attributes
+                       if package.coverage_objective else package.output_schema.get("required", ()))
         requirements_preserved = (
             package.extensions.get(OUTPUT_DESIGN_KEY) == design.model_dump(mode="json")
             and fields == actual_fields

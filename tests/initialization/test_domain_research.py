@@ -188,6 +188,8 @@ def test_scoped_research_reaches_review_and_drives_a_replay_run(tmp_path):
         research_provider=research, research_scope=public_scope, **options)
     review = review_candidate_workflow(outcome.package)
     assert require_candidate_workflow_review(outcome.package, review["digest"])
+    selector = next(item for item in outcome.package.task_variables if item.input_path == "country")
+    assert selector.required and selector.variable_id.startswith("region-selector-")
     assert seen[-1]["profiles"][0]["language"] == "de"
     trace = json.loads((tmp_path / "with-research/induction-review.json").read_text(encoding="utf-8"))
     assert "INTERNAL DEMO PROJECT" not in json.dumps(trace["domain_research"])

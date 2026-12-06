@@ -366,6 +366,7 @@ class ProjectInitializationService:
         return self.demonstration_adapter.adapt(
             collection, project_name=request.project_name, scientific_task_brief=scientific_task_brief,
             supporting_materials=supporting_materials, induction_sources=induction_sources,
+            confirmed_task_variables=request.confirmed_task_variables,
         )
 
 
@@ -515,10 +516,10 @@ def _hybrid_package(
                 minimum_supported_observations=len(required_fields) if not alternatives else 0,
                 entity_evidence_alternatives=alternatives,
                 spatial_policy=(
-                    (adaptation.coverage_objective and adaptation.coverage_objective.spatial_policy)
-                    or (formulation.coverage_objective and formulation.coverage_objective.spatial_policy)
+                    (adaptation.coverage_objective.spatial_policy if adaptation.coverage_objective else None)
+                    or (formulation.coverage_objective.spatial_policy if formulation.coverage_objective else None)
                 ),
-            ),
+            ) if "coverage_assessment" in required else None,
             "extensions": extensions,
         }
     )

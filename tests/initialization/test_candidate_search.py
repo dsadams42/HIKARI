@@ -202,7 +202,8 @@ def test_competition_executes_candidates_under_one_rubric_and_returns_the_review
     finalists = [family["attempts"][-1] for family in result["families"]]
 
     assert len(set(versions)) == 2
-    assert [draft["development"]["passed_cases"] for draft in finalists] == [1, 3]
+    # A cited temperature-only case does not require a complete multi-field row.
+    assert [draft["development"]["passed_cases"] for draft in finalists] == [2, 3]
     assert [draft["decision"] for draft in finalists] == ["ineligible", "selected"]
     assert result["selected_package_digest"] == package_digest(package)
     assert review == package.extensions["induction_design_review"]
@@ -444,7 +445,7 @@ def test_a_family_can_reflect_on_replay_failure_and_keep_its_parent_in_the_archi
     original, revision = families[0]["attempts"]
 
     assert revision["parent_id"] == original["candidate_id"]
-    assert original["development"]["passed_cases"] == 1
+    assert original["development"]["passed_cases"] == 2
     assert revision["development"]["passed_cases"] == 3
     assert revision["decision"] == "selected"
     assert package.collection_policy.max_rounds == 3

@@ -210,12 +210,45 @@ def control(item, args, context):
     print(key, result["review_status"], result["task_attainment"], flush=True)
 
 
+def confirm_method(args, context):
+    """Recheck the historical positive development control with actual fresh reasoning."""
+    archive = args.successful_rehearsal / "verification"
+    row = read(archive / "explicit-effective-date-case.json")
+    request, = (archive / "fixed-mainz-explicit-date-actual").glob("study-*/request.json")
+    original = read(request)
+    package = ProjectPackage.model_validate(original["package"])
+    expected = ScientificFormula.model_validate(read(args.output / "formula-authority.json")[0])
+    if package.scientific_formulas != (expected,):
+        raise ValueError("The archived method uses different scientific authority")
+    private_case = read(args.output / "roster.json")["authorized-formula"]["case"]
+    if row["sources"] != private_case["sources"] or row["task"]["parameters"] != private_case["task"]["parameters"]:
+        raise ValueError("The positive control uses different source evidence or scenario inputs")
+    calls = sum(read(capture)["reasoning_calls"] or 0
+                for capture in args.output.glob("*/production/study-*/capture.json"))
+    if calls + 12 > 84:
+        raise ValueError("The optional method check would exceed the bounded production budget")
+    key = "authorized-formula-confirmation"
+    profile = "formula-confirmation"
+    write(args.output / f"package-{profile}.json", package.model_dump(mode="json"))
+    write(args.output / f"authority-{profile}.json", read(args.output / "authority-formula.json"))
+    write(args.output / "method-confirmation-protocol.json", {
+        "kind": "separate positive development check of the previous authorized formula rehearsal",
+        "retrospective_scope": "Same source passages and scenario parameters as the first formula verification",
+        "production_calls_before_confirmation": calls, "new_production_call_limit": 12,
+        "total_production_ceiling": 84, "additional_review_calls": 2,
+        "implementation_commit": args.framework_commit,
+    })
+    row["task"]["task_id"] = key
+    produce((key, {"case": row, "profile": profile}), args, context)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("prepare", "run"))
+    parser.add_argument("action", choices=("prepare", "run", "confirm-method"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--development-archive", type=Path)
     parser.add_argument("--reviewer", type=Path)
+    parser.add_argument("--successful-rehearsal", type=Path)
     parser.add_argument("--framework-commit")
     parser.add_argument("--framework-digest")
     parser.add_argument("--codex-version")
@@ -226,6 +259,9 @@ def main():
         return
     context = ScientificReviewContext.model_validate_json(args.reviewer.read_bytes())
     context = ScientificReviewContext.model_validate({**context.model_dump(), "judgment_profile": "orthogonal"})
+    if args.action == "confirm-method":
+        confirm_method(args, context)
+        return
     context_path = args.output / "reviewer-context.json"
     if args.review_existing_production:
         if read(context_path) != context.model_dump(mode="json"):

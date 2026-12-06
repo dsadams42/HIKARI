@@ -2,6 +2,16 @@ import json
 from pathlib import Path
 
 
+def test_review_time_preserves_observation_roles_without_substituting_publication(monkeypatch):
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(root / "benchmarks" / "phase_ix" / "experiment_003"))
+    from fixed_science import submission_time
+
+    assert submission_time({"observation_date": "2025", "publication_date": "2026-01-31"}) == "2025"
+    assert submission_time({"reporting_period": "2024-Q1"}) == "2024-Q1"
+    assert submission_time({"publication_date": "2026-01-31"}) is None
+
+
 def test_direct_count_preserves_scoped_population_without_reinterpreting_inventory(monkeypatch):
     root = Path(__file__).resolve().parents[2]
     monkeypatch.syspath_prepend(str(root / "benchmarks" / "phase_ix" / "experiment_003"))

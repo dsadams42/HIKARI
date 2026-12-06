@@ -381,3 +381,59 @@ def test_formulation_schema_excludes_generated_identity_from_policy_fields() -> 
     service = ProjectFormulationService(MockReasoningBackend(reason), default_capability_registry())
     outcome = service.formulate(_request(), scientific_task_brief=brief)
     assert set(outcome.package.output_schema["properties"]) == {"material-category"}
+
+
+def test_optional_learned_alias_and_small_fixed_evidence_workflow_compile():
+    proposal = _proposal()
+    proposal["task_variables"] = [{
+        "variable_id": "facility-alias", "input_path": "facility_alias",
+        "description": "A site label that can be learned from the supplied evidence.",
+        "data_type": "string", "required": True,
+    }]
+    proposal["required_capabilities"] = ["evidence_extraction"]
+    service = ProjectFormulationService(MockReasoningBackend(proposal), default_capability_registry())
+
+    outcome = service.formulate(_request())
+    package = outcome.package
+    assert not package.task_variables[0].required
+    assert package.required_capabilities == ("evidence_extraction", "scientific_validation")
+
+    compilation = ProjectExecutionCompiler(default_capability_registry()).compile(
+        package, ScientificTask(task_id="task-without-alias", objective="Review the source.", parameters={}),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert compilation.report.executable
+    assert compilation.workflow is not None
+    assert "coverage_assessment" not in {op.capability_id for op in compilation.workflow.operations}
+
+
+def test_explicit_caller_input_survives_initialization_and_model_disagreement():
+    from hikari.initialization.service import ProjectInitializationService
+
+    request = ProjectInitializationRequest.model_validate({
+        **_request().model_dump(),
+        "confirmed_task_variables": [{
+            "variable_id": "region", "input_path": "region", "description": "Scientist-confirmed reporting region.",
+            "data_type": "string", "required": True,
+        }],
+    })
+    proposal = _proposal()
+    proposal["task_variables"] = [{
+        "variable_id": "region-proposed", "input_path": "region",
+        "description": "Model thinks this is optional.", "data_type": "integer", "required": False,
+    }]
+    proposal["required_capabilities"] = ["evidence_extraction"]
+    service = ProjectInitializationService(formulation_service=ProjectFormulationService(
+        MockReasoningBackend(proposal), default_capability_registry(),
+    ))
+
+    package = service.initialize(request).package
+    assert package.task_variables == request.confirmed_task_variables
+    compiler = ProjectExecutionCompiler(default_capability_registry())
+    missing = compiler.compile(package, ScientificTask(task_id="missing-region", objective="Review sources.", parameters={}))
+    assert "Missing required task variable: region" in missing.report.errors
+    complete = compiler.compile(
+        package, ScientificTask(task_id="with-region", objective="Review sources.", parameters={"region": "north"}),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert complete.report.executable

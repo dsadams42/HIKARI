@@ -5,9 +5,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from hikari.core.contracts import IDENTIFIER_PATTERN
+from hikari.projects.models import TaskVariable
 
 
 class InitializationModel(BaseModel):
@@ -29,9 +30,23 @@ class ProjectInitializationRequest(InitializationModel):
     supplementary_context: str | None = None
     supporting_artifact_ids: tuple[str, ...] = ()
     demonstration_collection_id: str | None = None
+    confirmed_task_variables: tuple[TaskVariable, ...] = Field(default=(), max_length=64)
+
+    @model_serializer(mode="wrap")
+    def serialize_confirmed_task_inputs(self, handler: SerializerFunctionWrapHandler):
+        payload = handler(self)
+        if not self.confirmed_task_variables:
+            payload.pop("confirmed_task_variables", None)
+        return payload
 
     @model_validator(mode="after")
     def validate_mode_inputs(self) -> ProjectInitializationRequest:
+        for values in (
+            {item.input_path for item in self.confirmed_task_variables},
+            {item.variable_id for item in self.confirmed_task_variables},
+        ):
+            if len(values) != len(self.confirmed_task_variables):
+                raise ValueError("confirmed task variable paths and identifiers must be unique")
         if (
             self.mode is OnboardingMode.DEMONSTRATION_DRIVEN
             and not self.demonstration_collection_id

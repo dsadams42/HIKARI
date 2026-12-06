@@ -177,6 +177,20 @@ def submission_scope(scientific_context, *, direct=False):
     return population if direct and isinstance(population, str) and population.strip() else None
 
 
+def submission_time(temporal_context, *, preserve_scientific_fields=True):
+    roles = ("date", "effective_date", "event_date", "period")
+    if preserve_scientific_fields:
+        roles = ("date", "effective_date", "event_date", "observation_date",
+                 "period", "reporting_period", "reporting_year", "reference_period")
+    for role in roles:
+        value = temporal_context.get(role)
+        if isinstance(value, str) and value.strip():
+            return value
+        if preserve_scientific_fields and role == "reporting_year" and type(value) is int:
+            return str(value)
+    return None
+
+
 def scientific_submission(row, directory, *, submission_id=None, preserve_scientific_fields=False):
     corpus, evidence = evidence_bundle(row)
     anchors = {fragment["fragment_id"]:(source,fragment["content"])
@@ -239,7 +253,7 @@ def scientific_submission(row, directory, *, submission_id=None, preserve_scient
             return tuple(ContextFact(key=k,value=v) for k,v in sorted(item.items()) if isinstance(v,(str,int,float,bool)))
         claims.append(ReviewClaim(
             claim_id=o["observation_id"],requirement_id=field,value=o["value"],unit=o.get("unit"),entity=label,
-            time=temporal.get("date") or temporal.get("effective_date") or temporal.get("event_date") or temporal.get("period"),
+            time=submission_time(temporal, preserve_scientific_fields=preserve_scientific_fields),
             geography=geographic.get("municipality") or geographic.get("locality") or geographic.get("country"),
             scope=submission_scope(ctx, direct=preserve_scientific_fields and row["measurement_kind"]=="direct"),
             qualifier=ctx.get("qualifier") or (o.get("uncertainty") or {}).get("qualifier"),

@@ -509,7 +509,6 @@ def test_typed_scientific_mutation_repairs_invalid_target_and_preserves_incumben
                 status=ReasoningStatus.SUCCEEDED, backend_name="mutation-fixture",
                 validation=ValidationReport(valid=True),
                 structured_output={
-                    "parent_digest": initial, "addressed_feedback_ids": [],
                     "scientific_hypothesis": "Evidence instructions can preserve the observed qualifier.",
                     "operation": {
                         "kind": "add_extraction_guidance",
@@ -544,7 +543,7 @@ def test_typed_scientific_mutation_repairs_invalid_target_and_preserves_incumben
     assert [step.status for step in result.iterations[0].mutation_attempts] == ["invalid", "compiled"]
 
 
-def test_typed_repair_can_restore_an_omitted_grounded_feedback_id(tmp_path: Path):
+def test_typed_mutation_resolves_the_unique_grounded_feedback_and_parent_without_repair(tmp_path: Path):
     registry, initial = _registry_with_initial(tmp_path)
     original = registry.load(initial)
     target = original.agents[0].agent_id
@@ -553,14 +552,13 @@ def test_typed_repair_can_restore_an_omitted_grounded_feedback_id(tmp_path: Path
 
     class MutationBackend(ReasoningBackend):
         def reason(self, request: ReasoningRequest) -> ReasoningResult:
-            repair = "technical_repair" in request.context
+            assert "parent_digest" not in request.output_schema.get("properties", {})
+            assert "addressed_feedback_ids" not in request.output_schema.get("properties", {})
             responses.append(request)
             return ReasoningResult(
                 status=ReasoningStatus.SUCCEEDED, backend_name="mutation-fixture",
                 validation=ValidationReport(valid=True),
                 structured_output={
-                    "parent_digest": initial,
-                    "addressed_feedback_ids": [feedback.feedback_id] if repair else [],
                     "scientific_hypothesis": "Preserve effective observation date.",
                     "operation": {"kind": "add_extraction_guidance", "agent_id": target,
                                   "guidance": "Preserve an effective date that the source explicitly links to the count."},
@@ -579,8 +577,13 @@ def test_typed_repair_can_restore_an_omitted_grounded_feedback_id(tmp_path: Path
             feedback.feedback_id: {"operations": {"add_extraction_guidance": [target]}}
         },
     )
-    assert len(responses) == 2
-    assert result.iterations[0].decision is CandidateDecision.ACCEPTED
+    assert len(responses) == 1
+    step = result.iterations[0]
+    assert step.decision is CandidateDecision.ACCEPTED
+    raw_attempt, = step.mutation_attempts
+    assert "parent_digest" not in raw_attempt.proposal
+    assert raw_attempt.resolved_proposal["parent_digest"] == initial
+    assert raw_attempt.resolved_proposal["addressed_feedback_ids"] == [feedback.feedback_id]
     assert "sampling control" not in responses[0].task_instructions
 
 
@@ -873,3 +876,24 @@ def test_scientific_refinement_requires_provisional_provenance_for_new_execution
     })
     with pytest.raises(ValueError, match="provisional ledger provenance"):
         preserve_scientific_safeguards(package, candidate)
+
+
+@pytest.mark.parametrize("selection", [None, "feedback-incorrect_task_binding", "unrelated-feedback"])
+def test_mutation_feedback_choice_is_required_only_for_a_grounded_ambiguity(selection):
+    from hikari.adaptation.mutation_search import _bind_mutation
+    from hikari.adaptation.scientific_mutation import ScientificMutationDraft
+
+    draft = ScientificMutationDraft.model_validate({
+        "scientific_hypothesis": "Preserve source-reported precision.",
+        "operation": {"kind": "add_extraction_guidance", "agent_id": "extractor",
+                      "guidance": "Record the stated uncertainty with the source-backed number."},
+        "expected_scientific_behavior": "Preserve source precision.", "constraints_to_preserve": [], "limitations": [],
+        "feedback_choice": selection,
+    })
+    eligible = {name: {"operations": {"add_extraction_guidance": ["extractor"]}}
+                for name in ("feedback-incorrect_task_binding", "feedback-learned_configuration")}
+    if selection not in eligible:
+        with pytest.raises(ValueError, match="grounded hypotheses|does not authorize"):
+            _bind_mutation(draft, "a" * 64, eligible, "feedback")
+        return
+    assert _bind_mutation(draft, "a" * 64, eligible, "feedback").addressed_feedback_ids == (selection,)

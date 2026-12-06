@@ -19,6 +19,7 @@ from hikari.adaptation.iterative import (
     ObjectiveRepairRequirements,
 )
 from hikari.adaptation.scientific_mutation import (
+    ScientificMutationDraft,
     ScientificMutationProposal,
     apply_scientific_mutation_with_receipt,
     mutation_context,
@@ -34,11 +35,43 @@ from hikari.projects.lifecycle import PackageState
 from hikari.projects.loader import compare_packages, package_digest
 
 
-def _operation_scope(proposal: ScientificMutationProposal) -> tuple[str, str | None]:
+def _operation_scope(proposal: ScientificMutationProposal | ScientificMutationDraft) -> tuple[str, str | None]:
     operation = proposal.operation.model_dump(mode="json")
     target = next((operation[key] for key in ("agent_id", "rule_id", "formula_rule_id", "attribute_id")
                    if key in operation), None)
     return operation["kind"], target
+
+
+def _grounded_matches(
+    proposal: ScientificMutationProposal | ScientificMutationDraft, eligible: dict[str, Any],
+) -> set[str]:
+    kind, target = _operation_scope(proposal)
+    return {feedback_id for feedback_id, item in eligible.items()
+            if target in item["operations"].get(kind, ())}
+
+
+def _bind_mutation(
+    draft: ScientificMutationDraft, parent_digest: str, eligible: dict[str, Any], strategy: RevisionStrategy,
+) -> ScientificMutationProposal:
+    feedback_id = draft.feedback_choice
+    if strategy == "resampling":
+        if feedback_id is not None:
+            raise ValueError("sampling control cannot cite development feedback")
+    else:
+        matches = _grounded_matches(draft, eligible)
+        if not matches:
+            raise ValueError("mutation operation or target is outside the grounded hypotheses")
+        if feedback_id is None:
+            if len(matches) != 1:
+                raise ValueError("several grounded hypotheses permit this mutation; select feedback_choice")
+            feedback_id, = matches
+        elif feedback_id not in matches:
+            raise ValueError("the selected hypothesis does not authorize this mutation operation and target")
+    return ScientificMutationProposal.model_validate({
+        **draft.model_dump(exclude={"feedback_choice"}),
+        "parent_digest": parent_digest,
+        "addressed_feedback_ids": (feedback_id,) if feedback_id is not None else (),
+    })
 
 
 def _check_targets(proposal: ScientificMutationProposal, eligible: dict[str, Any], strategy: RevisionStrategy) -> None:
@@ -49,8 +82,7 @@ def _check_targets(proposal: ScientificMutationProposal, eligible: dict[str, Any
         return
     if not ids or not set(ids) <= eligible.keys():
         raise ValueError("proposal must cite authorized development hypothesis identifiers")
-    kind, target = _operation_scope(proposal)
-    if not all(target in eligible[ref]["operations"].get(kind, ()) for ref in ids):
+    if not set(ids) <= _grounded_matches(proposal, eligible):
         raise ValueError("mutation operation or target is outside the cited hypothesis")
 
 
@@ -71,10 +103,7 @@ def check_technical_repair(
             raise ValueError("technical repair cannot substitute a different grounded hypothesis")
         return
     kind, target = _operation_scope(initial)
-    candidates = {
-        feedback_id for feedback_id, item in eligible.items()
-        if target in item["operations"].get(kind, ())
-    }
+    candidates = _grounded_matches(initial, eligible)
     if len(candidates) != 1 or repaired_ids != candidates or _operation_scope(repair) != (kind, target):
         raise ValueError("technical repair must restore the unique reference for its original typed intervention")
 
@@ -122,19 +151,23 @@ def refine_with_mutations(
                 break
             if not set(eligible) <= {item.feedback_id for item in incumbent.feedback}:
                 raise ValueError("hypotheses do not belong to the incumbent sealed development evaluation")
-        context = {"parent_digest": parent_fingerprint, "strategy": strategy, "editable_configuration": mutation_context(
-            parent, available_capabilities=capabilities),
-            "scientific_requirements": requirements.scientific_requirements}
+        editable = dict(mutation_context(parent, available_capabilities=capabilities))
+        editable.pop("parent_digest", None)
+        context: dict[str, Any] = {
+            "strategy": strategy, "editable_configuration": editable,
+            "scientific_requirements": requirements.scientific_requirements,
+        }
         if strategy == "feedback":
             context["hypotheses"] = eligible
             context["prior_trials"] = [{
-                "parent": row.proposer_parent_digest, "hypothesis": row.proposal_rationale,
+                "hypothesis": row.proposal_rationale,
                 "decision": row.decision.value,
                 "candidate_outcomes": row.candidate_evaluation.scientific.outcomes.model_dump(mode="json")
                 if row.candidate_evaluation and row.candidate_evaluation.scientific else None,
             } for row in history]
         attempts: list[MutationAttempt] = []
         candidate = proposal = None
+        initial_draft = None
         initial_proposal = None
         backend_name = type(adapter.backend).__name__
         backend_version = None
@@ -145,16 +178,16 @@ def refine_with_mutations(
             request = ReasoningRequest(
                 request_id=f"scientific-mutation-{index}-a{attempt}",
                 task_instructions=(
-                    "Propose one bounded typed scientific configuration mutation. Use the exact parent fingerprint "
-                    "and an operation and target authorized for the cited hypothesis. Add operational guidance only "
-                    "when it preserves scientific authority and applies to future observations of the same type. "
-                    "Keep expected values, case names, and task-specific answers out of all configuration edits. "
-                    "A technical repair corrects the same grounded intervention. "
-                    + ("Copy the exact feedback ID from the hypotheses map into addressed_feedback_ids."
-                       if strategy == "feedback" else "Return an empty addressed_feedback_ids list.")
+                    "Propose one bounded typed scientific configuration mutation. Use only an operation and target "
+                    "authorized by the supplied context. Add guidance that preserves scientific authority and applies "
+                    "to future observations of the same type. Keep expected values, case names, and task-specific "
+                    "answers out of configuration edits. A technical repair corrects the same grounded intervention. "
+                    + ("If several hypotheses authorize an operation and target, name one in feedback_choice; "
+                       "otherwise leave feedback_choice null and the runtime will bind the unique hypothesis."
+                       if strategy == "feedback" else "Leave feedback_choice null.")
                 ),
                 context=context,
-                output_schema=ScientificMutationProposal.model_json_schema(),
+                output_schema=ScientificMutationDraft.model_json_schema(),
                 budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0, timeout_seconds=150),
             )
             reasoning_calls += 1
@@ -183,14 +216,19 @@ def refine_with_mutations(
                                                 status="unavailable", diagnostic=problem[:600]))
                 break
             candidate = None
+            proposal = None
             applied = None
             try:
-                proposal = ScientificMutationProposal.model_validate(raw)
+                draft = ScientificMutationDraft.model_validate(raw)
+                if strategy == "feedback" and initial_draft is not None and _operation_scope(initial_draft) != _operation_scope(draft):
+                    raise ValueError("technical repair cannot substitute a different grounded operation or target")
+                if initial_draft is None:
+                    initial_draft = draft
+                proposal = _bind_mutation(draft, parent_fingerprint, eligible, strategy)
                 if initial_proposal is not None:
                     check_technical_repair(initial_proposal, proposal, eligible, strategy)
                 else:
                     initial_proposal = proposal
-                    _check_targets(proposal, eligible, strategy)
                 applied = apply_scientific_mutation_with_receipt(parent, proposal, available_capabilities=capabilities)
                 proposed = applied.package
                 fingerprint = scientific_configuration_digest(proposed)
@@ -207,7 +245,8 @@ def refine_with_mutations(
                 attempts.append(MutationAttempt(
                     request_id=request.request_id, repair=attempt == 2,
                     status="compile_failed" if receipt is not None else "invalid",
-                    proposal=raw, diagnostic=str(exc)[:600], receipt=receipt,
+                    proposal=raw, resolved_proposal=proposal.model_dump(mode="json") if proposal else None,
+                    diagnostic=str(exc)[:600], receipt=receipt,
                 ))
                 context = {**context, "technical_repair": {
                     "validation_failure": str(exc)[:600], "initial_proposal": raw,
@@ -217,6 +256,7 @@ def refine_with_mutations(
                 continue
             attempts.append(MutationAttempt(
                 request_id=request.request_id, repair=attempt == 2, status="compiled", proposal=raw,
+                resolved_proposal=proposal.model_dump(mode="json"),
                 candidate_digest=package_digest(candidate), receipt=applied.receipt.model_dump(mode="json"),
             ))
             seen.add(fingerprint)

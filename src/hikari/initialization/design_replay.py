@@ -225,7 +225,8 @@ def _execute_discovery_replay(
 ) -> None:
     policy = package.collection_policy
     objective = DiscoveryObjective(scientific_need=task.objective, terminology=case.terminology,
-        required_attributes=package.coverage_objective.required_attributes if package.coverage_objective else (),
+        required_attributes=(package.coverage_objective.required_attributes
+                             if package.coverage_objective else tuple(package.output_schema.get("required", ()))),
     )
     try:
         compiled = ProjectExecutionCompiler(default_capability_registry()).compile(package, task, approval=ExecutionApproval.EXPERIMENTAL,

@@ -8,7 +8,14 @@ from collections.abc import Callable
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from hikari.adaptation.diagnosis import FailureEvidence
 from hikari.adaptation.scientific_refinement import (
@@ -107,9 +114,17 @@ class MutationAttempt(IterativeModel):
     status: str
     repair: bool
     proposal: dict[str, Any] | None = None
+    resolved_proposal: dict[str, Any] | None = None
     diagnostic: str | None = None
     candidate_digest: str | None = None
     receipt: dict[str, Any] | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_resolved_proposal(self, handler: SerializerFunctionWrapHandler):
+        payload = handler(self)
+        if self.resolved_proposal is None:
+            payload.pop("resolved_proposal", None)
+        return payload
 
 
 class AdaptationIteration(IterativeModel):

@@ -83,6 +83,10 @@ def main():
         summary["first_pass_status_counts"] = dict(Counter(
             value.split(":")[0] for value in read(archive / "execution-ledger.json").values()
         ))
+    confirmation = archive / "authorized-formula-confirmation" / "result.json"
+    if confirmation.is_file():
+        summary["method_confirmation"] = summarized_case(confirmation.parent, control=False)
+        summary["method_confirmation_protocol"] = read(archive / "method-confirmation-protocol.json")
     args.output.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
 
 

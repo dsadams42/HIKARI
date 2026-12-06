@@ -8,7 +8,10 @@ from hikari.backends.mock import MockReasoningBackend
 from hikari.collection.working_state import WorkingObservationSet
 from hikari.compiler.models import ExecutionApproval, ScientificTask
 from hikari.projects.models import ProjectPackage
-from hikari.validation.models import ObservationApplicability, ScientificValidationPolicy
+from hikari.validation.models import (
+    ObservationApplicability,
+    ScientificValidationPolicy,
+)
 from hikari.workflow.models import WorkflowState
 
 
@@ -52,6 +55,7 @@ def test_sourced_entity_evidence_does_not_depend_on_registry_match(
     assert observation.value == 48
     assert observation.temporal_context == temporal
     assert validation.scientific_outcome == expected
+    assert len(actual_context) == 1
     assert actual_context[0]["labels"] == ["North branch"]
     assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT
     if resolve_identity:

@@ -104,14 +104,25 @@ MutationOperation = (
 )
 
 
-class ScientificMutationProposal(_MutationModel):
-    parent_digest: Digest
-    addressed_feedback_ids: tuple[Reference, ...] = Field(max_length=20)
+class _MutationContent(_MutationModel):
     scientific_hypothesis: Text
     operation: MutationOperation
     expected_scientific_behavior: Text
     constraints_to_preserve: tuple[Text, ...] = Field(max_length=12)
     limitations: tuple[Text, ...] = Field(max_length=12)
+
+
+class ScientificMutationDraft(_MutationContent):
+    """Model-authored scientific content, before binding runtime-owned metadata."""
+
+    feedback_choice: Reference | None = None
+
+
+class ScientificMutationProposal(_MutationContent):
+    """Reproducible, fully bound mutation accepted by the deterministic applier."""
+
+    parent_digest: Digest
+    addressed_feedback_ids: tuple[Reference, ...] = Field(max_length=20)
 
     @model_validator(mode="after")
     def unique_feedback_references(self) -> ScientificMutationProposal:

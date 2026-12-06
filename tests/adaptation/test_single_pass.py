@@ -511,3 +511,37 @@ def test_generated_identifiers_remain_portable_when_description_is_truncated() -
 
     assert "--" not in identifier
     assert not identifier.endswith("-")
+
+
+def test_historical_input_seen_in_every_example_is_optional_unless_scientist_declares_it(tmp_path: Path):
+    source = tmp_path / "demonstrations"
+    _write_collection(source)
+    collection = ingest_collection(source, tmp_path / "ingested")
+    response = _proposal([item.demonstration_id for item in collection.demonstrations])
+    adapter = SinglePassAdapter(MockReasoningBackend(response), default_capability_registry())
+    optional = adapter.adapt(collection, project_name="Station monitoring")
+    assert not next(var for var in optional.package.task_variables if var.input_path == "region").required
+
+
+def test_demo_initialization_keeps_an_explicit_caller_input_outside_historical_fields(tmp_path: Path):
+    from hikari.initialization.models import OnboardingMode, ProjectInitializationRequest
+    from hikari.initialization.service import ProjectInitializationService
+
+    source = tmp_path / "demonstrations"
+    _write_collection(source)
+    collection = ingest_collection(source, tmp_path / "ingested")
+    response = _proposal([item.demonstration_id for item in collection.demonstrations])
+    adapter = SinglePassAdapter(MockReasoningBackend(response), default_capability_registry())
+    request = ProjectInitializationRequest.model_validate({
+        "project_id": collection.project_id, "project_name": "Station monitoring",
+        "mode": OnboardingMode.DEMONSTRATION_DRIVEN, "demonstration_collection_id": collection.collection_id,
+        "confirmed_task_variables": [{
+            "variable_id": "sampling-period", "input_path": "sampling_period",
+            "description": "Investigator-provided sampling season.", "data_type": "string", "required": True,
+        }],
+    })
+    service = ProjectInitializationService(demonstration_adapter=adapter)
+    package = service.initialize(request, collection=collection).package
+    variables = {var.input_path: var for var in package.task_variables}
+    assert variables["sampling_period"] == request.confirmed_task_variables[0]
+    assert not variables["region"].required
