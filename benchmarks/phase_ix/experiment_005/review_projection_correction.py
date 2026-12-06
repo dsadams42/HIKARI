@@ -7,7 +7,6 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 from shutil import copyfile
-from tempfile import TemporaryDirectory
 
 from hikari.evaluation.scientific_review import IndependentScientificEvaluator
 
@@ -28,9 +27,16 @@ def scalar_bound(observation):
     value = observation.get("value")
     if not isinstance(value, dict):
         return observation
-    if value.keys() != {"value", "bound"} or type(value["value"]) not in (int, float):
+    if type(value.get("value")) not in (int, float):
         raise ValueError("Structured value has no approved scalar projection")
-    raw = value["bound"]
+    if value.keys() == {"value"}:
+        return {**observation, "value": value["value"]}
+    if value.keys() == {"value", "lower_bound"} and value["lower_bound"] is True:
+        raw = "at least"
+    elif value.keys() == {"value", "bound"}:
+        raw = value["bound"]
+    else:
+        raise ValueError("Structured value has no approved scalar projection")
     if not isinstance(raw, str):
         raise ValueError("Structured bound does not specify a qualifier")
     qualifier = EXPLICIT_BOUNDS.get(raw.casefold().replace("_", " ").strip())
@@ -39,12 +45,14 @@ def scalar_bound(observation):
     context = observation.get("scientific_context") or {}
     uncertainty = observation.get("uncertainty") or {}
     original = context.get("qualifier") or uncertainty.get("qualifier")
-    if original and (
-        not isinstance(original, str)
-        or EXPLICIT_BOUNDS.get(original.casefold().replace("_", " ").strip()) != qualifier
-    ):
-        raise ValueError("Structured bound conflicts with other submitted qualifier")
-    return {**observation, "value": value["value"], "scientific_context": {**context, "qualifier": qualifier}}
+    projected_context = {**context, "qualifier": qualifier}
+    if original:
+        original_label = original.casefold().replace("_", " ").strip() if isinstance(original, str) else ""
+        if EXPLICIT_BOUNDS.get(original_label) != qualifier and not original_label.startswith(qualifier + " "):
+            raise ValueError("Structured bound conflicts with other submitted qualifier")
+        if original != qualifier:
+            projected_context["original_qualifier"] = original
+    return {**observation, "value": value["value"], "scientific_context": projected_context}
 
 
 def project(path, corpus, case, opaque, completed, scratch):
@@ -60,15 +68,14 @@ def project(path, corpus, case, opaque, completed, scratch):
         normalized.append({**record, "observation": projected})
     if not changed:
         return observations(path, corpus, case, opaque, completed), 0
-    with TemporaryDirectory(dir=scratch, prefix="projection-") as temp:
-        mirror = Path(temp)
-        database = path / "workspace/hikari.sqlite3"
-        if database.exists():
-            (mirror / "workspace").mkdir()
-            for artifact in database.parent.glob("hikari.sqlite3*"):
-                copyfile(artifact, mirror / "workspace" / artifact.name)
-        put(mirror / trace.name, {"observations": normalized})
-        return observations(mirror, corpus, case, opaque, completed), changed
+    mirror = scratch / "review-projection-v2"
+    database = path / "workspace/hikari.sqlite3"
+    if database.exists():
+        (mirror / "workspace").mkdir(parents=True, exist_ok=True)
+        for artifact in database.parent.glob("hikari.sqlite3*"):
+            copyfile(artifact, mirror / "workspace" / artifact.name)
+    put(mirror / trace.name, {"observations": normalized})
+    return observations(mirror, corpus, case, opaque, completed), changed
 
 
 def revise(study):
@@ -88,7 +95,7 @@ def revise(study):
             production = read(origin / "status.json")
             comparison = folder / opaque
             endpoint = comparison / "judgment.json"
-            result = comparison / "projection-correction.json"
+            result = comparison / "projection-correction-v2.json"
             if result.exists():
                 results.append(read(result))
                 continue
@@ -110,7 +117,7 @@ def revise(study):
                 target.update(status=feedback.state, normalized_claims=changed, judgment_digest=feedback.digest)
             except (ValueError, RuntimeError, OSError) as exc:
                 target.update(status="projection_unavailable", error_type=type(exc).__name__)
-                put(comparison / "projection-correction-error.local.json", {"message": str(exc)})
+                put(comparison / "projection-correction-v2-error.local.json", {"message": str(exc)})
             put(result, target)
             results.append(target)
             print(row["id"], opaque, target["status"], flush=True)

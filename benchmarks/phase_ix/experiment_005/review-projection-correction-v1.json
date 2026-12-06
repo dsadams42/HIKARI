@@ -1,0 +1,50 @@
+{
+  "correction_commit": "0a95a4f94f8daf117e0aff765c887ad002ee221e",
+  "production_reexecutions": 0,
+  "reconstruction_reexecutions": 0,
+  "frozen_scientific_evaluation_contract_changed": false,
+  "status_counts": {
+    "projection_unavailable": 2,
+    "completed": 2
+  },
+  "affected_cells": [
+    {
+      "cluster": "dev-a",
+      "arm": "t2-r01",
+      "original_disposition": "skipped_after_projection_failure",
+      "input_receipt_sha256": "4024e254ce74be463620eabddf23a2ac868451512d9772bc6243986a825638c7",
+      "original_reconstruction_sha256": "8a1e5f026692c56f5d939d93c25d29de120a12a3676ac1b252114e3218a56b6b",
+      "status": "projection_unavailable",
+      "error_type": "PermissionError"
+    },
+    {
+      "cluster": "dev-a",
+      "arm": "t0-r01",
+      "original_disposition": "skipped_after_projection_failure",
+      "input_receipt_sha256": "583434f4b952015e2605a19ea9d44a622a3ad7055a85610acf86721000f033e5",
+      "original_reconstruction_sha256": "8a1e5f026692c56f5d939d93c25d29de120a12a3676ac1b252114e3218a56b6b",
+      "status": "projection_unavailable",
+      "error_type": "ValueError"
+    },
+    {
+      "cluster": "dev-a",
+      "arm": "t1-r03",
+      "original_disposition": "skipped_after_projection_failure",
+      "input_receipt_sha256": "17e740eded072056f80b3eca167f3cbdd801f99c0694f055b3b2e623f678ec99",
+      "original_reconstruction_sha256": "8a1e5f026692c56f5d939d93c25d29de120a12a3676ac1b252114e3218a56b6b",
+      "status": "completed",
+      "normalized_claims": 0,
+      "judgment_digest": "68ec4e248f9c42da78a1cc1c74adec1e7b1f13d65405cdceb33fc28fe1f62a1d"
+    },
+    {
+      "cluster": "dev-a",
+      "arm": "t1-r02",
+      "original_disposition": "skipped_after_projection_failure",
+      "input_receipt_sha256": "16c8019e510139b697b953702ffbd7211c48460e5aed2112bb091522e56078e8",
+      "original_reconstruction_sha256": "8a1e5f026692c56f5d939d93c25d29de120a12a3676ac1b252114e3218a56b6b",
+      "status": "completed",
+      "normalized_claims": 0,
+      "judgment_digest": "3efc6fd1e178e4d6fd9d346ca98e2390da8009ee36638e413a5c319a8d467cfb"
+    }
+  ]
+}
