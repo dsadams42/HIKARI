@@ -1,0 +1,241 @@
+{
+  "authorized_budget": {
+    "acquisition_requests": 0,
+    "authorization": "User chose the primary fixed-evidence design in this conversation",
+    "design": "primary_balanced_paired_initialization",
+    "development_baseline_cells": 24,
+    "development_cases": 4,
+    "development_revision_cells": 24,
+    "dispatch_accounting": "Maximum 2160 scientific-runtime calls, 120 comparisons, 24 development diagnoses, 10 source-first reconstructions, 12 initialization or technical-repair calls, and 6 scientific revision calls.",
+    "forecast_reported_tokens": [
+      18000000,
+      24000000
+    ],
+    "holdout_cases": 6,
+    "holdout_cells": 72,
+    "independent_initializations": 6,
+    "induction_attempt_wall_seconds": 180,
+    "induction_reasoning_calls_per_attempt": 1,
+    "initializations_per_supervision_condition": 3,
+    "max_technical_repairs_per_initialization": 1,
+    "maximum_dispatch_upper_bound": 2332,
+    "maximum_primary_scientific_execution_cells": 120,
+    "parallel_cells_max": 3,
+    "pause_at_reported_tokens": 23000000,
+    "reported_token_planning_max": 24000000,
+    "review_calls_per_stage": 1,
+    "review_stage_wall_seconds": 150,
+    "revision_reasoning_calls_per_attempt": 1,
+    "runtime_calls_direct_or_formula": 12,
+    "runtime_calls_repeated": 32,
+    "runtime_external_tools": 0,
+    "runtime_wall_seconds_repeated": 540,
+    "runtime_wall_seconds_single": 360,
+    "sampling_control": "Outside authorized primary design",
+    "scientific_authority": "Ordinary public German targets and explicitly named hypothetical formula only",
+    "scientific_refinement_rounds": 1,
+    "token_accounting": "Sum input and output tokens from completed immutable reasoning receipts. Pause new work at 23 million reported tokens, allowing in-flight calls, and separately qualify any unavailable usage."
+  },
+  "primary": {
+    "request_receipts": 549,
+    "result_receipts": 549,
+    "requests_without_result": 0,
+    "input_tokens": {
+      "reported_sum": 9554705,
+      "known_rows": 547,
+      "total_rows": 549
+    },
+    "output_tokens": {
+      "reported_sum": 259900,
+      "known_rows": 547,
+      "total_rows": 549
+    },
+    "cached_input_tokens": {
+      "reported_sum": 4606720,
+      "known_rows": 547,
+      "total_rows": 549
+    },
+    "reasoning_calls": {
+      "reported_sum": 547,
+      "known_rows": 547,
+      "total_rows": 549
+    }
+  },
+  "by_stage": {
+    "initialization": {
+      "request_receipts": 7,
+      "result_receipts": 7,
+      "requests_without_result": 0,
+      "input_tokens": {
+        "reported_sum": 284869,
+        "known_rows": 7,
+        "total_rows": 7
+      },
+      "output_tokens": {
+        "reported_sum": 21942,
+        "known_rows": 7,
+        "total_rows": 7
+      },
+      "cached_input_tokens": {
+        "reported_sum": 0,
+        "known_rows": 7,
+        "total_rows": 7
+      },
+      "reasoning_calls": {
+        "reported_sum": 7,
+        "known_rows": 7,
+        "total_rows": 7
+      }
+    },
+    "qualitative_diagnosis": {
+      "request_receipts": 17,
+      "result_receipts": 17,
+      "requests_without_result": 0,
+      "input_tokens": {
+        "reported_sum": 596861,
+        "known_rows": 17,
+        "total_rows": 17
+      },
+      "output_tokens": {
+        "reported_sum": 13630,
+        "known_rows": 17,
+        "total_rows": 17
+      },
+      "cached_input_tokens": {
+        "reported_sum": 0,
+        "known_rows": 17,
+        "total_rows": 17
+      },
+      "reasoning_calls": {
+        "reported_sum": 17,
+        "known_rows": 17,
+        "total_rows": 17
+      }
+    },
+    "scientific_execution": {
+      "request_receipts": 453,
+      "result_receipts": 453,
+      "requests_without_result": 0,
+      "input_tokens": {
+        "reported_sum": 7075876,
+        "known_rows": 452,
+        "total_rows": 453
+      },
+      "output_tokens": {
+        "reported_sum": 185616,
+        "known_rows": 452,
+        "total_rows": 453
+      },
+      "cached_input_tokens": {
+        "reported_sum": 4321152,
+        "known_rows": 452,
+        "total_rows": 453
+      },
+      "reasoning_calls": {
+        "reported_sum": 452,
+        "known_rows": 452,
+        "total_rows": 453
+      }
+    },
+    "scientific_judgment": {
+      "request_receipts": 60,
+      "result_receipts": 60,
+      "requests_without_result": 0,
+      "input_tokens": {
+        "reported_sum": 1363874,
+        "known_rows": 60,
+        "total_rows": 60
+      },
+      "output_tokens": {
+        "reported_sum": 22082,
+        "known_rows": 60,
+        "total_rows": 60
+      },
+      "cached_input_tokens": {
+        "reported_sum": 248320,
+        "known_rows": 60,
+        "total_rows": 60
+      },
+      "reasoning_calls": {
+        "reported_sum": 60,
+        "known_rows": 60,
+        "total_rows": 60
+      }
+    },
+    "scientific_revision": {
+      "request_receipts": 2,
+      "result_receipts": 2,
+      "requests_without_result": 0,
+      "input_tokens": {
+        "reported_sum": 21967,
+        "known_rows": 1,
+        "total_rows": 2
+      },
+      "output_tokens": {
+        "reported_sum": 6594,
+        "known_rows": 1,
+        "total_rows": 2
+      },
+      "cached_input_tokens": {
+        "reported_sum": 0,
+        "known_rows": 1,
+        "total_rows": 2
+      },
+      "reasoning_calls": {
+        "reported_sum": 1,
+        "known_rows": 1,
+        "total_rows": 2
+      }
+    },
+    "source_first_reconstruction": {
+      "request_receipts": 10,
+      "result_receipts": 10,
+      "requests_without_result": 0,
+      "input_tokens": {
+        "reported_sum": 211258,
+        "known_rows": 10,
+        "total_rows": 10
+      },
+      "output_tokens": {
+        "reported_sum": 10036,
+        "known_rows": 10,
+        "total_rows": 10
+      },
+      "cached_input_tokens": {
+        "reported_sum": 37248,
+        "known_rows": 10,
+        "total_rows": 10
+      },
+      "reasoning_calls": {
+        "reported_sum": 10,
+        "known_rows": 10,
+        "total_rows": 10
+      }
+    }
+  },
+  "known_input_plus_output_tokens": 9814605,
+  "runtime_calls_in_cell_ledger": {
+    "reported_sum": 453,
+    "known_rows": 96,
+    "total_rows": 120
+  },
+  "shared_cell_receipts_counted_once_for_resources": 36,
+  "execution_wall_seconds_summed_over_dispatch_receipts": {
+    "reported_sum": 5679.354,
+    "known_rows": 60,
+    "total_rows": 60
+  },
+  "network_acquisition_requests": {
+    "authorized": 0,
+    "observed": null
+  },
+  "monetary_cost": null,
+  "human_intervention_minutes": null,
+  "human_scientific_adjudication": null,
+  "interpretation": [
+    "A persisted request without a result may have reached the backend. Billing is unavailable for that attempt.",
+    "A request is counted once, regardless of shared statistical cells or copied reconstruction seals.",
+    "Token sums are lower bounds where usage is incomplete. Cached input is already included in input tokens.",
+    "Calibration and runtime verification receipts predate the primary freeze and are excluded from primary resource totals."
+  ]
+}

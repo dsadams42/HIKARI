@@ -1,5 +1,11 @@
 # HIKARI Development Log
 
+## 2026-12-05 — Experiment 003 evaluation-driven induction
+
+- Traced Experiment 002 formula shortfalls to unresolved identity and missing structured effective dates. Added explicit requirement, authority, validation, and execution states.
+- Verified a complete hypothetical derivation and a withheld calculation with actual reasoning. Added a calibrated source-first scientific evaluator and an admissibility policy for development-only revisions.
+- Completed the frozen four-treatment comparison and sealed the independent evaluator package. All six configurations advanced unchanged. Historical-product initialization showed higher provisional held-out attainment on repeated collection. [Experiment 003 assessment](../benchmarks/phase_ix/experiment_003/results/assessment.md)
+
 ## 2026-12-05 — Experiment 002 preparation
 
 - Shared the typed formula catalog and binding schema across objective-only

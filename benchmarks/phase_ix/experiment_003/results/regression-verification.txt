@@ -1,0 +1,8 @@
+HIKARI Experiment 003 regression verification
+Frozen HIKARI commit 0357b19bb9f31a511d5d6e702ee506a98d025dd3
+Python 3.12
+Full repository suite: 1341 passed, 13 skipped
+Skipped cases: opt-in live services, local models, and Windows PowerShell
+Focused evaluation, iterative adaptation, formula binding, and observation-reference continuity: 69 passed
+All ten source-first cases validated before the protocol freeze.
+Fixed-evidence and review feasibility also exercised with actual model calls. See operational_verification.json for receipt fingerprints and observed outcomes.

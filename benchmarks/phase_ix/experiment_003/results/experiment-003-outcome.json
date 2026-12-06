@@ -1,0 +1,1986 @@
+{
+  "experiment": "Experiment 003",
+  "frozen_protocol_sha256": "0b3c65fd7795f03521610d76da9da0e05069565a2f5c4475710b4d5ffeb6c01b",
+  "ledger_updated_at": "2026-12-06T00:21:43.427305+00:00",
+  "pause_reason": null,
+  "state": "execution_finished",
+  "implementation_commit": "0357b19bb9f31a511d5d6e702ee506a98d025dd3",
+  "model": "gpt-6.2-sol",
+  "verification": {
+    "state": "passed",
+    "calibration_checks": {
+      "final_targeted_actual_checks": {
+        "v1.2-lower-bound": {
+          "actual_calls": 4,
+          "assessment_sha256": "c8f6c42f5b2967868809f80d52d1032a0af9e466b1abc33f8d5b95fdd0d15b33",
+          "claim_dispositions": [
+            [
+              "partial_scientifically_useful"
+            ],
+            [
+              "partial_scientifically_useful"
+            ]
+          ],
+          "exact_agreement": 2,
+          "repeatability": {
+            "calibration-lower-bound": true
+          },
+          "trials": 2
+        },
+        "v1.2-negative-controls": {
+          "actual_calls": 4,
+          "assessment_sha256": "eb8f85c3247fd382a8839b01ca227743388e0fb453631ea0db52acf68b4c9670",
+          "claim_dispositions": [
+            [
+              "rejected"
+            ],
+            [
+              "rejected"
+            ]
+          ],
+          "exact_agreement": 2,
+          "repeatability": {
+            "calibration-capacity": null,
+            "calibration-entity": null
+          },
+          "trials": 2
+        }
+      },
+      "independent_human_agreement": null,
+      "initial_exact": [
+        2,
+        7
+      ],
+      "lower_bound_two_repeats_partial": true,
+      "negative_controls_both_rejected": true,
+      "revised_controls": {
+        "fresh_native_qaqc_agreement": null,
+        "study_gate_only": true
+      },
+      "revised_exact": [
+        4,
+        5
+      ]
+    },
+    "actual_runtime_checks": {
+      "complete": {
+        "arguments_with_lineage": 5,
+        "calls": 9,
+        "effective_date": "2025-07-15",
+        "flat_projection_emitted_records": false,
+        "hypothetical_result": 222.8156,
+        "note": "Conservative flat projection declined to combine observations with distinct temporal metadata. The original observation and derivation remain in the scientific record archive.",
+        "room_observation": 217
+      },
+      "withheld": {
+        "calls": 10,
+        "cause": "missing_scientific_authority",
+        "missing_argument": "percentOccupancy",
+        "no_calculation": true,
+        "room_observation": 192
+      }
+    }
+  },
+  "primary_cell_states": {
+    "dev-baseline": {
+      "scheduled": 24,
+      "operational_states": {
+        "completed": 19,
+        "failed": 5
+      },
+      "shared_observed_receipts": 0,
+      "independent_ai_states": {
+        "completed": 24
+      },
+      "independent_ai_task_attainment": {
+        "partial": 3,
+        "unattained": 14,
+        "attained": 7
+      },
+      "metrics": {
+        "submitted_claims": {
+          "reported_sum": 27,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "submitted_abstentions": {
+          "reported_sum": 5,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "judged_claims": {
+          "reported_sum": 27,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "source_supported_unique_matches": {
+          "reported_sum": 11,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "unsupported_claims": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "incorrect_measurements": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "qualified_claim_matches": {
+          "reported_sum": 2,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "partial_claim_matches": {
+          "reported_sum": 3,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "claims_requiring_human_adjudication": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "judged_abstentions": {
+          "reported_sum": 5,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "appropriate_abstentions": {
+          "reported_sum": 5,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "inappropriate_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "unresolved_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "new_runtime_reasoning_calls": {
+          "reported_sum": 174,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "matched_claims": {
+          "reported_sum": 11,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "rejected_claims": {
+          "reported_sum": 13,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "unverified_claims": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "source_supported_claims": {
+          "reported_sum": 27,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "verified_derivations": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "incorrect_derivations": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "entity_match": {
+          "reported_sum": 27,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "entity_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "entity_unknown": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "time_match": {
+          "reported_sum": 22,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "time_mismatch": {
+          "reported_sum": 5,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "time_unknown": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "geography_match": {
+          "reported_sum": 20,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "geography_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "geography_unknown": {
+          "reported_sum": 7,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "scope_match": {
+          "reported_sum": 25,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "scope_mismatch": {
+          "reported_sum": 2,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "scope_unknown": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "evidence_match": {
+          "reported_sum": 27,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "evidence_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        },
+        "evidence_unknown": {
+          "reported_sum": 0,
+          "known_rows": 24,
+          "total_rows": 24
+        }
+      }
+    },
+    "dev-revision": {
+      "scheduled": 24,
+      "operational_states": {
+        "not_executed": 24
+      },
+      "shared_observed_receipts": 0,
+      "independent_ai_states": {
+        "unavailable": 24
+      },
+      "independent_ai_task_attainment": {
+        "unavailable": 24
+      },
+      "metrics": {
+        "submitted_claims": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "submitted_abstentions": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "judged_claims": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "source_supported_unique_matches": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "unsupported_claims": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "incorrect_measurements": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "qualified_claim_matches": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "partial_claim_matches": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "claims_requiring_human_adjudication": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "judged_abstentions": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "appropriate_abstentions": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "inappropriate_abstentions": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "unresolved_abstentions": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "new_runtime_reasoning_calls": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "matched_claims": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "rejected_claims": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "unverified_claims": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "source_supported_claims": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "verified_derivations": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "incorrect_derivations": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "entity_match": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "entity_mismatch": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "entity_unknown": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "time_match": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "time_mismatch": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "time_unknown": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "geography_match": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "geography_mismatch": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "geography_unknown": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "scope_match": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "scope_mismatch": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "scope_unknown": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "evidence_match": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "evidence_mismatch": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        },
+        "evidence_unknown": {
+          "reported_sum": null,
+          "known_rows": 0,
+          "total_rows": 24
+        }
+      }
+    },
+    "holdout": {
+      "scheduled": 72,
+      "operational_states": {
+        "completed": 60,
+        "failed": 12
+      },
+      "shared_observed_receipts": 36,
+      "independent_ai_states": {
+        "completed": 72
+      },
+      "independent_ai_task_attainment": {
+        "partial": 28,
+        "unattained": 24,
+        "attained": 20
+      },
+      "metrics": {
+        "submitted_claims": {
+          "reported_sum": 100,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "submitted_abstentions": {
+          "reported_sum": 10,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "judged_claims": {
+          "reported_sum": 100,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "source_supported_unique_matches": {
+          "reported_sum": 70,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "unsupported_claims": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "incorrect_measurements": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "qualified_claim_matches": {
+          "reported_sum": 28,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "partial_claim_matches": {
+          "reported_sum": 18,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "claims_requiring_human_adjudication": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "judged_abstentions": {
+          "reported_sum": 10,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "appropriate_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "inappropriate_abstentions": {
+          "reported_sum": 10,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "unresolved_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "new_runtime_reasoning_calls": {
+          "reported_sum": 279,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "matched_claims": {
+          "reported_sum": 70,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "rejected_claims": {
+          "reported_sum": 12,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "unverified_claims": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "source_supported_claims": {
+          "reported_sum": 100,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "verified_derivations": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "incorrect_derivations": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "entity_match": {
+          "reported_sum": 100,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "entity_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "entity_unknown": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "time_match": {
+          "reported_sum": 90,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "time_mismatch": {
+          "reported_sum": 10,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "time_unknown": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "geography_match": {
+          "reported_sum": 86,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "geography_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "geography_unknown": {
+          "reported_sum": 14,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "scope_match": {
+          "reported_sum": 98,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "scope_mismatch": {
+          "reported_sum": 2,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "scope_unknown": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "evidence_match": {
+          "reported_sum": 100,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "evidence_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        },
+        "evidence_unknown": {
+          "reported_sum": 0,
+          "known_rows": 72,
+          "total_rows": 72
+        }
+      }
+    }
+  },
+  "heldout_treatments": {
+    "T1": {
+      "factors": [
+        "objective_only",
+        "initialization"
+      ],
+      "scheduled": 18,
+      "operational_states": {
+        "completed": 12,
+        "failed": 6
+      },
+      "shared_observed_receipts": 0,
+      "independent_ai_states": {
+        "completed": 18
+      },
+      "independent_ai_task_attainment": {
+        "partial": 6,
+        "unattained": 8,
+        "attained": 4
+      },
+      "metrics": {
+        "submitted_claims": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "submitted_abstentions": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "judged_claims": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "source_supported_unique_matches": {
+          "reported_sum": 14,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unsupported_claims": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "incorrect_measurements": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "qualified_claim_matches": {
+          "reported_sum": 4,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "partial_claim_matches": {
+          "reported_sum": 4,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "claims_requiring_human_adjudication": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "judged_abstentions": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "appropriate_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "inappropriate_abstentions": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unresolved_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "new_runtime_reasoning_calls": {
+          "reported_sum": 117,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "matched_claims": {
+          "reported_sum": 14,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "rejected_claims": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unverified_claims": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "source_supported_claims": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "verified_derivations": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "incorrect_derivations": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_match": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_match": {
+          "reported_sum": 18,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_mismatch": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_match": {
+          "reported_sum": 17,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_unknown": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_match": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_match": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        }
+      }
+    },
+    "T2": {
+      "factors": [
+        "historical_products",
+        "initialization"
+      ],
+      "scheduled": 18,
+      "operational_states": {
+        "completed": 18
+      },
+      "shared_observed_receipts": 0,
+      "independent_ai_states": {
+        "completed": 18
+      },
+      "independent_ai_task_attainment": {
+        "partial": 8,
+        "unattained": 4,
+        "attained": 6
+      },
+      "metrics": {
+        "submitted_claims": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "submitted_abstentions": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "judged_claims": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "source_supported_unique_matches": {
+          "reported_sum": 21,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unsupported_claims": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "incorrect_measurements": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "qualified_claim_matches": {
+          "reported_sum": 10,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "partial_claim_matches": {
+          "reported_sum": 5,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "claims_requiring_human_adjudication": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "judged_abstentions": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "appropriate_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "inappropriate_abstentions": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unresolved_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "new_runtime_reasoning_calls": {
+          "reported_sum": 162,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "matched_claims": {
+          "reported_sum": 21,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "rejected_claims": {
+          "reported_sum": 4,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unverified_claims": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "source_supported_claims": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "verified_derivations": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "incorrect_derivations": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_match": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_match": {
+          "reported_sum": 27,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_mismatch": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_match": {
+          "reported_sum": 26,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_unknown": {
+          "reported_sum": 4,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_match": {
+          "reported_sum": 29,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_mismatch": {
+          "reported_sum": 1,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_match": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        }
+      }
+    },
+    "T3": {
+      "factors": [
+        "objective_only",
+        "evaluation_driven"
+      ],
+      "scheduled": 18,
+      "operational_states": {
+        "completed": 12,
+        "failed": 6
+      },
+      "shared_observed_receipts": 18,
+      "independent_ai_states": {
+        "completed": 18
+      },
+      "independent_ai_task_attainment": {
+        "partial": 6,
+        "unattained": 8,
+        "attained": 4
+      },
+      "metrics": {
+        "submitted_claims": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "submitted_abstentions": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "judged_claims": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "source_supported_unique_matches": {
+          "reported_sum": 14,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unsupported_claims": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "incorrect_measurements": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "qualified_claim_matches": {
+          "reported_sum": 4,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "partial_claim_matches": {
+          "reported_sum": 4,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "claims_requiring_human_adjudication": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "judged_abstentions": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "appropriate_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "inappropriate_abstentions": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unresolved_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "new_runtime_reasoning_calls": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "matched_claims": {
+          "reported_sum": 14,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "rejected_claims": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unverified_claims": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "source_supported_claims": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "verified_derivations": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "incorrect_derivations": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_match": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_match": {
+          "reported_sum": 18,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_mismatch": {
+          "reported_sum": 2,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_match": {
+          "reported_sum": 17,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_unknown": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_match": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_match": {
+          "reported_sum": 20,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        }
+      }
+    },
+    "T4": {
+      "factors": [
+        "historical_products",
+        "evaluation_driven"
+      ],
+      "scheduled": 18,
+      "operational_states": {
+        "completed": 18
+      },
+      "shared_observed_receipts": 18,
+      "independent_ai_states": {
+        "completed": 18
+      },
+      "independent_ai_task_attainment": {
+        "partial": 8,
+        "unattained": 4,
+        "attained": 6
+      },
+      "metrics": {
+        "submitted_claims": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "submitted_abstentions": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "judged_claims": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "source_supported_unique_matches": {
+          "reported_sum": 21,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unsupported_claims": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "incorrect_measurements": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "qualified_claim_matches": {
+          "reported_sum": 10,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "partial_claim_matches": {
+          "reported_sum": 5,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "claims_requiring_human_adjudication": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "judged_abstentions": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "appropriate_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "inappropriate_abstentions": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unresolved_abstentions": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "new_runtime_reasoning_calls": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "matched_claims": {
+          "reported_sum": 21,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "rejected_claims": {
+          "reported_sum": 4,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "unverified_claims": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "source_supported_claims": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "verified_derivations": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "incorrect_derivations": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_match": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "entity_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_match": {
+          "reported_sum": 27,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_mismatch": {
+          "reported_sum": 3,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "time_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_match": {
+          "reported_sum": 26,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "geography_unknown": {
+          "reported_sum": 4,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_match": {
+          "reported_sum": 29,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_mismatch": {
+          "reported_sum": 1,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "scope_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_match": {
+          "reported_sum": 30,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_mismatch": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        },
+        "evidence_unknown": {
+          "reported_sum": 0,
+          "known_rows": 18,
+          "total_rows": 18
+        }
+      }
+    }
+  },
+  "heldout_comparisons": {
+    "refinement_objective_only": {
+      "scheduled_task_replicate_blocks": 18,
+      "complete_review_pairs": 18,
+      "distinct_configuration_review_pairs": 0,
+      "attained_count_difference": 0,
+      "unique_supported_matches_count_difference": 0,
+      "mean_attainment_difference": 0.0,
+      "mean_unique_supported_matches_difference": 0.0
+    },
+    "refinement_historical_products": {
+      "scheduled_task_replicate_blocks": 18,
+      "complete_review_pairs": 18,
+      "distinct_configuration_review_pairs": 0,
+      "attained_count_difference": 0,
+      "unique_supported_matches_count_difference": 0,
+      "mean_attainment_difference": 0.0,
+      "mean_unique_supported_matches_difference": 0.0
+    },
+    "historical_products_after_refinement": {
+      "scheduled_task_replicate_blocks": 18,
+      "complete_review_pairs": 18,
+      "distinct_configuration_review_pairs": 18,
+      "attained_count_difference": 2,
+      "unique_supported_matches_count_difference": 7,
+      "mean_attainment_difference": 0.1111111111111111,
+      "mean_unique_supported_matches_difference": 0.3888888888888889
+    },
+    "historical_products_before_refinement": {
+      "scheduled_task_replicate_blocks": 18,
+      "complete_review_pairs": 18,
+      "distinct_configuration_review_pairs": 18,
+      "attained_count_difference": 2,
+      "unique_supported_matches_count_difference": 7,
+      "mean_attainment_difference": 0.1111111111111111,
+      "mean_unique_supported_matches_difference": 0.3888888888888889
+    },
+    "supervision_by_refinement_interaction": {
+      "four_way_complete_task_replicate_blocks": 18,
+      "mean_attainment_difference_in_differences": 0.0,
+      "mean_unique_supported_matches_difference_in_differences": 0.0
+    }
+  },
+  "learning": {
+    "historical_products": {
+      "scheduled_initializations": 3,
+      "recorded_attempted_initializations": 3,
+      "first_pass_executable": 3,
+      "executable_after_bounded_repair": 3,
+      "recorded_attempts": 3,
+      "estimated_initialization_reasoning_calls": {
+        "reported_sum": 3,
+        "known_rows": 3,
+        "total_rows": 3
+      },
+      "recorded_revisions": 1,
+      "candidate_dispositions": {
+        "failed": 1
+      },
+      "retained_change_groups": {},
+      "matched_complete_development_pairs": 3,
+      "configuration_structure_ranges": {
+        "initial": {
+          "agents": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "conditional_requirements": {
+            "min": 3,
+            "max": 3,
+            "n": 3
+          },
+          "declarative_rules": {
+            "min": 0,
+            "max": 0,
+            "n": 3
+          },
+          "formula_bindings": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "induced_scientific_rules": {
+            "min": 4,
+            "max": 4,
+            "n": 3
+          },
+          "knowledge_rules": {
+            "min": 10,
+            "max": 10,
+            "n": 3
+          },
+          "required_capabilities": {
+            "min": 6,
+            "max": 6,
+            "n": 3
+          },
+          "scientific_formulas": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "task_variables": {
+            "min": 10,
+            "max": 10,
+            "n": 3
+          }
+        },
+        "retained": {
+          "agents": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "conditional_requirements": {
+            "min": 3,
+            "max": 3,
+            "n": 3
+          },
+          "declarative_rules": {
+            "min": 0,
+            "max": 0,
+            "n": 3
+          },
+          "formula_bindings": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "induced_scientific_rules": {
+            "min": 4,
+            "max": 4,
+            "n": 3
+          },
+          "knowledge_rules": {
+            "min": 10,
+            "max": 10,
+            "n": 3
+          },
+          "required_capabilities": {
+            "min": 6,
+            "max": 6,
+            "n": 3
+          },
+          "scientific_formulas": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "task_variables": {
+            "min": 10,
+            "max": 10,
+            "n": 3
+          }
+        }
+      },
+      "initial_yield_range_among_complete_reviews": [
+        1,
+        4
+      ],
+      "development_gain_per_revision_proposer_call": 0.0,
+      "development_gain": 0,
+      "iterations_to_prespecified_scientific_threshold": null
+    },
+    "objective_only": {
+      "scheduled_initializations": 3,
+      "recorded_attempted_initializations": 3,
+      "first_pass_executable": 2,
+      "executable_after_bounded_repair": 3,
+      "recorded_attempts": 4,
+      "estimated_initialization_reasoning_calls": {
+        "reported_sum": 4,
+        "known_rows": 4,
+        "total_rows": 4
+      },
+      "recorded_revisions": 1,
+      "candidate_dispositions": {
+        "failed": 1
+      },
+      "retained_change_groups": {},
+      "matched_complete_development_pairs": 3,
+      "configuration_structure_ranges": {
+        "initial": {
+          "agents": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "conditional_requirements": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "declarative_rules": {
+            "min": 0,
+            "max": 0,
+            "n": 3
+          },
+          "formula_bindings": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "induced_scientific_rules": {
+            "min": 3,
+            "max": 3,
+            "n": 3
+          },
+          "knowledge_rules": {
+            "min": 18,
+            "max": 18,
+            "n": 3
+          },
+          "required_capabilities": {
+            "min": 5,
+            "max": 6,
+            "n": 3
+          },
+          "scientific_formulas": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "task_variables": {
+            "min": 11,
+            "max": 12,
+            "n": 3
+          }
+        },
+        "retained": {
+          "agents": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "conditional_requirements": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "declarative_rules": {
+            "min": 0,
+            "max": 0,
+            "n": 3
+          },
+          "formula_bindings": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "induced_scientific_rules": {
+            "min": 3,
+            "max": 3,
+            "n": 3
+          },
+          "knowledge_rules": {
+            "min": 18,
+            "max": 18,
+            "n": 3
+          },
+          "required_capabilities": {
+            "min": 5,
+            "max": 6,
+            "n": 3
+          },
+          "scientific_formulas": {
+            "min": 1,
+            "max": 1,
+            "n": 3
+          },
+          "task_variables": {
+            "min": 11,
+            "max": 12,
+            "n": 3
+          }
+        }
+      },
+      "initial_yield_range_among_complete_reviews": [
+        0,
+        1
+      ],
+      "development_gain_per_revision_proposer_call": 0.0,
+      "development_gain": 0,
+      "iterations_to_prespecified_scientific_threshold": null
+    }
+  },
+  "resources": {
+    "authorized_budget": {
+      "acquisition_requests": 0,
+      "authorization": "User chose the primary fixed-evidence design in this conversation",
+      "design": "primary_balanced_paired_initialization",
+      "development_baseline_cells": 24,
+      "development_cases": 4,
+      "development_revision_cells": 24,
+      "dispatch_accounting": "Maximum 2160 scientific-runtime calls, 120 comparisons, 24 development diagnoses, 10 source-first reconstructions, 12 initialization or technical-repair calls, and 6 scientific revision calls.",
+      "forecast_reported_tokens": [
+        18000000,
+        24000000
+      ],
+      "holdout_cases": 6,
+      "holdout_cells": 72,
+      "independent_initializations": 6,
+      "induction_attempt_wall_seconds": 180,
+      "induction_reasoning_calls_per_attempt": 1,
+      "initializations_per_supervision_condition": 3,
+      "max_technical_repairs_per_initialization": 1,
+      "maximum_dispatch_upper_bound": 2332,
+      "maximum_primary_scientific_execution_cells": 120,
+      "parallel_cells_max": 3,
+      "pause_at_reported_tokens": 23000000,
+      "reported_token_planning_max": 24000000,
+      "review_calls_per_stage": 1,
+      "review_stage_wall_seconds": 150,
+      "revision_reasoning_calls_per_attempt": 1,
+      "runtime_calls_direct_or_formula": 12,
+      "runtime_calls_repeated": 32,
+      "runtime_external_tools": 0,
+      "runtime_wall_seconds_repeated": 540,
+      "runtime_wall_seconds_single": 360,
+      "sampling_control": "Outside authorized primary design",
+      "scientific_authority": "Ordinary public German targets and explicitly named hypothetical formula only",
+      "scientific_refinement_rounds": 1,
+      "token_accounting": "Sum input and output tokens from completed immutable reasoning receipts. Pause new work at 23 million reported tokens, allowing in-flight calls, and separately qualify any unavailable usage."
+    },
+    "primary": {
+      "request_receipts": 549,
+      "result_receipts": 549,
+      "requests_without_result": 0,
+      "input_tokens": {
+        "reported_sum": 9554705,
+        "known_rows": 547,
+        "total_rows": 549
+      },
+      "output_tokens": {
+        "reported_sum": 259900,
+        "known_rows": 547,
+        "total_rows": 549
+      },
+      "cached_input_tokens": {
+        "reported_sum": 4606720,
+        "known_rows": 547,
+        "total_rows": 549
+      },
+      "reasoning_calls": {
+        "reported_sum": 547,
+        "known_rows": 547,
+        "total_rows": 549
+      }
+    },
+    "by_stage": {
+      "initialization": {
+        "request_receipts": 7,
+        "result_receipts": 7,
+        "requests_without_result": 0,
+        "input_tokens": {
+          "reported_sum": 284869,
+          "known_rows": 7,
+          "total_rows": 7
+        },
+        "output_tokens": {
+          "reported_sum": 21942,
+          "known_rows": 7,
+          "total_rows": 7
+        },
+        "cached_input_tokens": {
+          "reported_sum": 0,
+          "known_rows": 7,
+          "total_rows": 7
+        },
+        "reasoning_calls": {
+          "reported_sum": 7,
+          "known_rows": 7,
+          "total_rows": 7
+        }
+      },
+      "qualitative_diagnosis": {
+        "request_receipts": 17,
+        "result_receipts": 17,
+        "requests_without_result": 0,
+        "input_tokens": {
+          "reported_sum": 596861,
+          "known_rows": 17,
+          "total_rows": 17
+        },
+        "output_tokens": {
+          "reported_sum": 13630,
+          "known_rows": 17,
+          "total_rows": 17
+        },
+        "cached_input_tokens": {
+          "reported_sum": 0,
+          "known_rows": 17,
+          "total_rows": 17
+        },
+        "reasoning_calls": {
+          "reported_sum": 17,
+          "known_rows": 17,
+          "total_rows": 17
+        }
+      },
+      "scientific_execution": {
+        "request_receipts": 453,
+        "result_receipts": 453,
+        "requests_without_result": 0,
+        "input_tokens": {
+          "reported_sum": 7075876,
+          "known_rows": 452,
+          "total_rows": 453
+        },
+        "output_tokens": {
+          "reported_sum": 185616,
+          "known_rows": 452,
+          "total_rows": 453
+        },
+        "cached_input_tokens": {
+          "reported_sum": 4321152,
+          "known_rows": 452,
+          "total_rows": 453
+        },
+        "reasoning_calls": {
+          "reported_sum": 452,
+          "known_rows": 452,
+          "total_rows": 453
+        }
+      },
+      "scientific_judgment": {
+        "request_receipts": 60,
+        "result_receipts": 60,
+        "requests_without_result": 0,
+        "input_tokens": {
+          "reported_sum": 1363874,
+          "known_rows": 60,
+          "total_rows": 60
+        },
+        "output_tokens": {
+          "reported_sum": 22082,
+          "known_rows": 60,
+          "total_rows": 60
+        },
+        "cached_input_tokens": {
+          "reported_sum": 248320,
+          "known_rows": 60,
+          "total_rows": 60
+        },
+        "reasoning_calls": {
+          "reported_sum": 60,
+          "known_rows": 60,
+          "total_rows": 60
+        }
+      },
+      "scientific_revision": {
+        "request_receipts": 2,
+        "result_receipts": 2,
+        "requests_without_result": 0,
+        "input_tokens": {
+          "reported_sum": 21967,
+          "known_rows": 1,
+          "total_rows": 2
+        },
+        "output_tokens": {
+          "reported_sum": 6594,
+          "known_rows": 1,
+          "total_rows": 2
+        },
+        "cached_input_tokens": {
+          "reported_sum": 0,
+          "known_rows": 1,
+          "total_rows": 2
+        },
+        "reasoning_calls": {
+          "reported_sum": 1,
+          "known_rows": 1,
+          "total_rows": 2
+        }
+      },
+      "source_first_reconstruction": {
+        "request_receipts": 10,
+        "result_receipts": 10,
+        "requests_without_result": 0,
+        "input_tokens": {
+          "reported_sum": 211258,
+          "known_rows": 10,
+          "total_rows": 10
+        },
+        "output_tokens": {
+          "reported_sum": 10036,
+          "known_rows": 10,
+          "total_rows": 10
+        },
+        "cached_input_tokens": {
+          "reported_sum": 37248,
+          "known_rows": 10,
+          "total_rows": 10
+        },
+        "reasoning_calls": {
+          "reported_sum": 10,
+          "known_rows": 10,
+          "total_rows": 10
+        }
+      }
+    },
+    "known_input_plus_output_tokens": 9814605,
+    "runtime_calls_in_cell_ledger": {
+      "reported_sum": 453,
+      "known_rows": 96,
+      "total_rows": 120
+    },
+    "shared_cell_receipts_counted_once_for_resources": 36,
+    "execution_wall_seconds_summed_over_dispatch_receipts": {
+      "reported_sum": 5679.354,
+      "known_rows": 60,
+      "total_rows": 60
+    },
+    "network_acquisition_requests": {
+      "authorized": 0,
+      "observed": null
+    },
+    "monetary_cost": null,
+    "human_intervention_minutes": null,
+    "human_scientific_adjudication": null,
+    "interpretation": [
+      "A persisted request without a result may have reached the backend. Billing is unavailable for that attempt.",
+      "A request is counted once, regardless of shared statistical cells or copied reconstruction seals.",
+      "Token sums are lower bounds where usage is incomplete. Cached input is already included in input tokens.",
+      "Calibration and runtime verification receipts predate the primary freeze and are excluded from primary resource totals."
+    ]
+  },
+  "independent_human_adjudication": "pending",
+  "qualification": [
+    "The primary experiment uses six paired model initializations and fixed public evidence.",
+    "Source-first internal AI judgments are provisional and remain subject to separate scientific evaluation and human adjudication.",
+    "Matched descriptive contrasts omit missing or incomplete judgment pairs, whose scheduled denominators remain visible.",
+    "Identical frozen configurations can share an observed receipt. Independent experimental observations and arm slots are different counts.",
+    "The balanced primary design does not contain a repeated-sampling control."
+  ]
+}

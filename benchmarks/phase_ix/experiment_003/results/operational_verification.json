@@ -1,0 +1,91 @@
+{
+  "actual_runtime_checks": {
+    "complete": {
+      "arguments_with_lineage": 5,
+      "calls": 9,
+      "effective_date": "2025-07-15",
+      "flat_projection_emitted_records": false,
+      "hypothetical_result": 222.8156,
+      "note": "Conservative flat projection declined to combine observations with distinct temporal metadata. The original observation and derivation remain in the scientific record archive.",
+      "room_observation": 217
+    },
+    "withheld": {
+      "calls": 10,
+      "cause": "missing_scientific_authority",
+      "missing_argument": "percentOccupancy",
+      "no_calculation": true,
+      "room_observation": 192
+    }
+  },
+  "calibration_checks": {
+    "final_targeted_actual_checks": {
+      "v1.2-lower-bound": {
+        "actual_calls": 4,
+        "assessment_sha256": "c8f6c42f5b2967868809f80d52d1032a0af9e466b1abc33f8d5b95fdd0d15b33",
+        "claim_dispositions": [
+          [
+            "partial_scientifically_useful"
+          ],
+          [
+            "partial_scientifically_useful"
+          ]
+        ],
+        "exact_agreement": 2,
+        "repeatability": {
+          "calibration-lower-bound": true
+        },
+        "trials": 2
+      },
+      "v1.2-negative-controls": {
+        "actual_calls": 4,
+        "assessment_sha256": "eb8f85c3247fd382a8839b01ca227743388e0fb453631ea0db52acf68b4c9670",
+        "claim_dispositions": [
+          [
+            "rejected"
+          ],
+          [
+            "rejected"
+          ]
+        ],
+        "exact_agreement": 2,
+        "repeatability": {
+          "calibration-capacity": null,
+          "calibration-entity": null
+        },
+        "trials": 2
+      }
+    },
+    "independent_human_agreement": null,
+    "initial_exact": [
+      2,
+      7
+    ],
+    "lower_bound_two_repeats_partial": true,
+    "negative_controls_both_rejected": true,
+    "revised_controls": {
+      "fresh_native_qaqc_agreement": null,
+      "study_gate_only": true
+    },
+    "revised_exact": [
+      4,
+      5
+    ]
+  },
+  "receipts": {
+    "calibration/measurement/calibration_assessment.json": "997e81681e8b7c4f1a0815109aa27aaafad7a3d52625e0d703c603f90ad2cb8f",
+    "calibration/methods/calibration_assessment.json": "f4a8d5485d524e879b3b24f7534da90f2d7f67b785f9351b29ad6519de38f87b",
+    "calibration/negative/calibration_assessment.json": "be832dc6fd3d619bc99a45d2bb7d41a61b384b58fbf0b6ccd4db6d0923c00ee1",
+    "calibration/v1.1-measurement/calibration_assessment.json": "913f4f20af2dc63fdedb1e8bc4d39ce8a8b3af624e035016b9c1fc42ab395809",
+    "calibration/v1.1-methods/calibration_assessment.json": "68f80c12cafc6a22f5d12ba9cfb61419e01c8d256a7cefa2a6222b85ca384a9f",
+    "calibration/v1.2-lower-bound/calibration_assessment.json": "c8f6c42f5b2967868809f80d52d1032a0af9e466b1abc33f8d5b95fdd0d15b33",
+    "calibration/v1.2-negative-controls/calibration_assessment.json": "eb8f85c3247fd382a8839b01ca227743388e0fb453631ea0db52acf68b4c9670",
+    "runtime/fixed-mainz-explicit-date-actual/study-0cd376e96552836b214454c2c88ffa2288f6f6b4abee05f3fae65579a347fa41/capture.json": "4abb6455b431efd40d2b6774f07fecaceac89fc8cb27982a8a6d4e33a90cda7c",
+    "runtime/fixed-mainz-explicit-date-actual/study-0cd376e96552836b214454c2c88ffa2288f6f6b4abee05f3fae65579a347fa41/draft-observations.json": "e8102d7b0bbc12e88ea5e05acbf399ecc8851a9a5b34918a193e271313233b59",
+    "runtime/fixed-mainz-explicit-date-actual/study-0cd376e96552836b214454c2c88ffa2288f6f6b4abee05f3fae65579a347fa41/workflow.json": "1597344330bdfaa768e9ced820689793c746e47e9f5ba97d5a3c7929458d0831",
+    "runtime/fixed-withheld-actual/study-10be31bde614c26981a5a64c1c521357d2123a600806a332be1680ac955545fa/capture.json": "7114cfb8aa056714c44cd5783a479ec2de9636dcb2855db6eb31f3b750cda06c",
+    "runtime/fixed-withheld-actual/study-10be31bde614c26981a5a64c1c521357d2123a600806a332be1680ac955545fa/draft-observations.json": "f99e8809d2818dc0bb68d0cc1f3a498b64b3a5f9a350f685c85d0c6520e86e80",
+    "runtime/fixed-withheld-actual/study-10be31bde614c26981a5a64c1c521357d2123a600806a332be1680ac955545fa/workflow.json": "35e158cc4bdc96883da7344f819c4617326e179c07927f19a2b1ccbee61babcb"
+  },
+  "scope": "Bounded experimental feasibility. This gate does not approve scientific output or validate the reviewer against independent humans.",
+  "state": "passed"
+}

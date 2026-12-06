@@ -17,6 +17,16 @@ The model is `gpt-6.2-sol` through Codex CLI. Each individual execution is cappe
 
 The scientific authority covers ordinary public German venues and hotel inventories, independently evidenced dates and qualifiers, and the pinned conditional formula only under named hypothetical assumptions. The manifest identifies the fixed inputs by digest. Developer-curated independent test cases remain inaccessible to initialization and development. OS probes verify evaluator custody during every scientific execution. The underlying runtime emits supervised experimental drafts. An evaluator and later human adjudication determine scientific quality.
 
+## Recorded outcome
+
+All 120 slots reached a terminal disposition. The run attempted all six initializations and all 24 baseline development cells. Two scientific revision proposals were generated. One changed protected metadata and one timed out. All six initial configurations advanced unchanged, so the 72 held-out assignments share 36 distinct test execution receipts.
+
+In the preliminary source-first review, historical-product initialization attained six of 18 held-out tasks and objective-only initialization attained four of 18. The difference came from repeated collection. The preliminary reviewer recorded 21 and 14 source-supported unique matches respectively. A successful revision effect remains unmeasured. The separate blinded handoff preserves original evidence, partials, and failures for independent review.
+
+[Outcome assessment](results/assessment.md) · [Machine-readable results](results/experiment-003-outcome.json) · [Operational metrics](results/operational-metrics.json) · [Interpretation limits](results/measurement_limitations.md)
+
+## Reproducing the workflow
+
 `run_study.py` freezes the verified private archive and resumes from the ledger. The archive contains the protected case roster, common authority, exact masked training inputs, initialization driver, reviewer inputs, outputs from earlier verification calls, and the execution ledger. Keep restricted source materials and unblinded mappings in that archive.
 
 ```sh

@@ -1,0 +1,9 @@
+# Interpretation limits for Experiment 003
+
+The frozen comparison measures how HIKARI's learned configurations produce structured records through the selected runtime and review projection. It also preserves the original observation-level science. The Mainz verification emitted the expected dated derivation with argument lineage. The generic row projection kept the observations separate because their temporal metadata differed.
+
+Several held-out direct counts had the source-supported value and population definition in scientific context while the required top-level scope field stayed empty. The independent review recorded these as useful partials. Some room counts likewise survived as measurements while an effective date appeared only as publication metadata or was absent from the typed record. The frozen evaluation preserves these limitations and the original observation evidence. Review the underlying metadata separately from whether a submitted record satisfies the declared output contract.
+
+The evaluator configuration was calibrated on bounded examples, including fixture corrections and targeted repeats. Calibration cannot establish agreement with a human adjudicator or a fresh OASIS QAQC decision. Test cases were curated by the study operator and isolated from development via the frozen protocol and runtime custody probes. Scientific results remain provisional.
+
+Identical retained configurations in a treatment pair share one held-out execution and judgment. The experiment measures performance differences between initialized configurations and the feasibility of the single-round revision policy. Whenever no distinct revision reaches empirical evaluation, the causal effect of a successful refinement remains unmeasured. The approved schedule excludes a budget-matched additional-sampling control.

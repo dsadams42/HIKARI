@@ -7,9 +7,10 @@ This document tracks implementation status against the foundational [research br
 - [x] Diagnose Experiment 002 formula abstention from archived traces and separate authority withholding from evidence, validation, and computational states.
 - [x] Add independent sealed reconstruction, structured scientific judgment, and development-only diagnostic feedback.
 - [x] Integrate the empirical admissibility and candidate policy into iterative adaptation.
-- [ ] Complete the paired Experiment 003 fixed-evidence comparison and deliver blinded test products for independent scientific review.
+- [x] Complete the paired Experiment 003 fixed-evidence comparison and package blinded test products.
+- [ ] Obtain independent scientific adjudication of the test outputs. The primary study produced no distinct retained revisions to compare.
 
-[Experiment 003 protocol](benchmarks/phase_ix/experiment_003/README.md)
+[Experiment 003 protocol](benchmarks/phase_ix/experiment_003/README.md) · [Outcome assessment](benchmarks/phase_ix/experiment_003/results/assessment.md)
 
 ## Phase IV prospective multi-project adaptation
 
