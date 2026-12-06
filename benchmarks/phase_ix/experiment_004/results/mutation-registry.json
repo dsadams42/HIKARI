@@ -1,0 +1,279 @@
+{
+  "immutable_scientific_authority": [
+    "project identity",
+    "objective",
+    "measurement and output contracts",
+    "formula catalog",
+    "confirmed knowledge or methods",
+    "demonstration exposure",
+    "existing validation and review safeguards",
+    "external permissions",
+    "independent evaluator configuration"
+  ],
+  "learnable_operations": {
+    "add_extraction_guidance": {
+      "component": "P",
+      "conditions": "Append distinct evidence-extraction guidance. Preserve all existing instructions and permissions.",
+      "target": "extraction agent by agent_id"
+    },
+    "add_provisional_knowledge": {
+      "component": "K",
+      "conditions": "Add unresolved, non-authoritative knowledge with no claimed demonstration support.",
+      "target": "new knowledge rule in a category"
+    },
+    "require_literal_source_quote": {
+      "component": "V",
+      "conditions": "Require a literal supporting quote. Preserve all existing constraints.",
+      "target": "non-computed scientific output by attribute_id"
+    },
+    "revise_provisional_knowledge": {
+      "component": "K",
+      "conditions": "Revise an unresolved or tentative rule. The new statement starts with unresolved support.",
+      "target": "provisional knowledge rule by rule_id"
+    },
+    "revise_provisional_task_argument": {
+      "component": "R",
+      "conditions": "Switch to an already declared numeric task path authorized by the same formula argument and source.",
+      "target": "provisional formula by formula_rule_id and argument_id"
+    }
+  },
+  "other_workflow_structure": "unchanged unless a future typed operator supports an existing scientific contract",
+  "pilot_authorized_operation": "add_extraction_guidance on a verified evidence-extraction target",
+  "proposal_schema": {
+    "$defs": {
+      "AddExtractionGuidance": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "guidance": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Guidance",
+            "type": "string"
+          },
+          "kind": {
+            "const": "add_extraction_guidance",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "agent_id",
+          "guidance"
+        ],
+        "title": "AddExtractionGuidance",
+        "type": "object"
+      },
+      "AddProvisionalKnowledge": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$",
+            "title": "Category",
+            "type": "string"
+          },
+          "kind": {
+            "const": "add_provisional_knowledge",
+            "title": "Kind",
+            "type": "string"
+          },
+          "statement": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "category",
+          "statement"
+        ],
+        "title": "AddProvisionalKnowledge",
+        "type": "object"
+      },
+      "RequireLiteralSourceQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "attribute_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Attribute Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "require_literal_source_quote",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "attribute_id"
+        ],
+        "title": "RequireLiteralSourceQuote",
+        "type": "object"
+      },
+      "ReviseProvisionalKnowledge": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "revise_provisional_knowledge",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rule_id": {
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$",
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "statement": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "rule_id",
+          "statement"
+        ],
+        "title": "ReviseProvisionalKnowledge",
+        "type": "object"
+      },
+      "ReviseProvisionalTaskArgument": {
+        "additionalProperties": false,
+        "properties": {
+          "argument_id": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+            "title": "Argument Id",
+            "type": "string"
+          },
+          "formula_rule_id": {
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$",
+            "title": "Formula Rule Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "revise_provisional_task_argument",
+            "title": "Kind",
+            "type": "string"
+          },
+          "selector": {
+            "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+            "title": "Selector",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "formula_rule_id",
+          "argument_id",
+          "selector"
+        ],
+        "title": "ReviseProvisionalTaskArgument",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "addressed_feedback_ids": {
+        "items": {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 20,
+        "title": "Addressed Feedback Ids",
+        "type": "array"
+      },
+      "constraints_to_preserve": {
+        "items": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 12,
+        "title": "Constraints To Preserve",
+        "type": "array"
+      },
+      "expected_scientific_behavior": {
+        "maxLength": 2000,
+        "minLength": 1,
+        "title": "Expected Scientific Behavior",
+        "type": "string"
+      },
+      "limitations": {
+        "items": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 12,
+        "title": "Limitations",
+        "type": "array"
+      },
+      "operation": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/AddExtractionGuidance"
+          },
+          {
+            "$ref": "#/$defs/AddProvisionalKnowledge"
+          },
+          {
+            "$ref": "#/$defs/ReviseProvisionalKnowledge"
+          },
+          {
+            "$ref": "#/$defs/ReviseProvisionalTaskArgument"
+          },
+          {
+            "$ref": "#/$defs/RequireLiteralSourceQuote"
+          }
+        ],
+        "title": "Operation"
+      },
+      "parent_digest": {
+        "pattern": "^[0-9a-f]{64}$",
+        "title": "Parent Digest",
+        "type": "string"
+      },
+      "scientific_hypothesis": {
+        "maxLength": 2000,
+        "minLength": 1,
+        "title": "Scientific Hypothesis",
+        "type": "string"
+      }
+    },
+    "required": [
+      "parent_digest",
+      "addressed_feedback_ids",
+      "scientific_hypothesis",
+      "operation",
+      "expected_scientific_behavior",
+      "constraints_to_preserve",
+      "limitations"
+    ],
+    "title": "ScientificMutationProposal",
+    "type": "object"
+  },
+  "representation": "HIKARI ProjectPackage",
+  "runtime_owned": [
+    "package version",
+    "mutation and knowledge-ledger identifiers",
+    "parent and candidate package digests",
+    "behavior fingerprint",
+    "lifecycle metadata",
+    "audit and execution bookkeeping"
+  ]
+}

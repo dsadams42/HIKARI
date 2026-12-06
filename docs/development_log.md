@@ -1,5 +1,11 @@
 # HIKARI Development Log
 
+## 2026-12-06 — Experiment 004 scientific configuration mutation
+
+- Audited all six Experiment 003 refinement histories and separated scientific execution gaps from output projection defects.
+- Added typed allowlisted edits, deterministic provenance, verified diagnosis scope, and bounded technical repair. Kept scientific judgment outside the learner.
+- Reproduced eight corrected-runtime baselines and executed eight candidate cells using two original model-proposed repairs. The review timed out on one cell. The other candidate reached a full comparison and failed the frozen admissibility limit. [Experiment 004 assessment](../benchmarks/phase_ix/experiment_004/results/final-assessment.md)
+
 ## 2026-12-05 — Experiment 003 evaluation-driven induction
 
 - Traced Experiment 002 formula shortfalls to unresolved identity and missing structured effective dates. Added explicit requirement, authority, validation, and execution states.

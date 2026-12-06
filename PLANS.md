@@ -12,6 +12,12 @@ This document tracks implementation status against the foundational [research br
 
 [Experiment 003 protocol](benchmarks/phase_ix/experiment_003/README.md) · [Outcome assessment](benchmarks/phase_ix/experiment_003/results/assessment.md)
 
+- [x] Validate typed edits and grounded repair scope against the same independent scientific review.
+- [x] Reproduce both baselines and evaluate the two valid archived mutations in Experiment 004.
+- [ ] Establish a reproducible scientific improvement under matched development and prospective review before enlarging the factorial design.
+
+[Experiment 004 pilot](benchmarks/phase_ix/experiment_004/README.md)
+
 ## Phase IV prospective multi-project adaptation
 
 - [x] Verify the Phase III checkpoint and capture the unmodified displacement intake before engineering.

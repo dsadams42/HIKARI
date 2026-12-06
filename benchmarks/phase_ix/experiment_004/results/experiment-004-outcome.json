@@ -1,0 +1,1632 @@
+{
+  "admission_recovery": {
+    "baseline_copies_checked_by_supervision": {
+      "objective_only": 2
+    },
+    "change": "Restore the unique omitted feedback reference for the same originally proposed operation and target.",
+    "first_pass_aggregate": {
+      "execution_state": "execution_finished",
+      "frozen_protocol_sha256": "e537d22c4761c5ab0d509409e086d1d203a576baf0ecd2f6cb2c5a042aac2071",
+      "implementation_commit": "5a2b5094098fdef3e5a74c26180d2631ba80fc68",
+      "primary_cells_by_phase": {
+        "confirm-parent": {
+          "actual_execution_captures": 0,
+          "operational_states": {
+            "not_executed": 8
+          },
+          "scheduled": 8,
+          "scientific_task_attainment": {
+            "unavailable": 8
+          },
+          "sealed_complete_reviews": 0,
+          "submitted_abstentions": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          },
+          "submitted_claims": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          }
+        },
+        "confirm-selected": {
+          "actual_execution_captures": 0,
+          "operational_states": {
+            "not_executed": 8
+          },
+          "scheduled": 8,
+          "scientific_task_attainment": {
+            "unavailable": 8
+          },
+          "sealed_complete_reviews": 0,
+          "submitted_abstentions": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          },
+          "submitted_claims": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          }
+        },
+        "dev-baseline": {
+          "actual_execution_captures": 8,
+          "operational_states": {
+            "completed": 8
+          },
+          "scheduled": 8,
+          "scientific_task_attainment": {
+            "attained": 2,
+            "partial": 2,
+            "unattained": 4
+          },
+          "sealed_complete_reviews": 8,
+          "submitted_abstentions": {
+            "reported_sum": 2,
+            "total": 8,
+            "with_value": 8
+          },
+          "submitted_claims": {
+            "reported_sum": 12,
+            "total": 8,
+            "with_value": 8
+          }
+        },
+        "mutation-01": {
+          "actual_execution_captures": 0,
+          "operational_states": {
+            "not_executed": 8
+          },
+          "scheduled": 8,
+          "scientific_task_attainment": {
+            "unavailable": 8
+          },
+          "sealed_complete_reviews": 0,
+          "submitted_abstentions": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          },
+          "submitted_claims": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          }
+        },
+        "mutation-02": {
+          "actual_execution_captures": 0,
+          "operational_states": {
+            "not_executed": 8
+          },
+          "scheduled": 8,
+          "scientific_task_attainment": {
+            "unavailable": 8
+          },
+          "sealed_complete_reviews": 0,
+          "submitted_abstentions": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          },
+          "submitted_claims": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          }
+        },
+        "mutation-03": {
+          "actual_execution_captures": 0,
+          "operational_states": {
+            "not_executed": 8
+          },
+          "scheduled": 8,
+          "scientific_task_attainment": {
+            "unavailable": 8
+          },
+          "sealed_complete_reviews": 0,
+          "submitted_abstentions": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          },
+          "submitted_claims": {
+            "reported_sum": null,
+            "total": 8,
+            "with_value": 0
+          }
+        }
+      },
+      "proposals": {
+        "candidate_slots_with_actual_scientific_capture": 0,
+        "candidate_slots_with_archived_end_to_end_evaluation": 0,
+        "candidate_slots_with_fully_matched_scientific_review": 0,
+        "changed_scientific_components": {},
+        "compiled_on_all_frozen_development_cases": 0,
+        "initial_attempts_by_disposition": {
+          "invalid": 3
+        },
+        "initial_request_receipts": 3,
+        "operations_for_typed_applications": {},
+        "preflight_attempts_with_archived_compilation": 0,
+        "request_receipts_not_yet_classified_by_attempt_checkpoint": 0,
+        "rounds_recorded": 3,
+        "selection_decisions": {
+          "failed": 3
+        },
+        "structured_proposals": 6,
+        "technical_repair_request_receipts": 3,
+        "technical_repairs_by_disposition": {
+          "invalid": 3
+        },
+        "typed_and_authority_preserving_applications": 0
+      }
+    },
+    "interpretation": "Recovery revalidated actual archived proposals before observing their outcomes. No new mutation reasoning was performed. Confirmation replays are new dispatches. Original proposal failures and terminal statuses remain in the first-pass archive.",
+    "recovery_archives": [
+      {
+        "execution_state": "execution_finished",
+        "frozen_protocol_sha256": "002cb2f0a7caa60161128ec8cc4f95a1a52bebad6508da40ef5eefcecc58b8c6",
+        "implementation_commit": "4350c46ed91ffb9f65a4ddcd5a34a44d078100b4",
+        "label": "recovery_1",
+        "primary_cells_by_phase": {
+          "confirm-parent": {
+            "actual_execution_captures": 0,
+            "operational_states": {
+              "not_executed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "unavailable": 8
+            },
+            "sealed_complete_reviews": 0,
+            "submitted_abstentions": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            },
+            "submitted_claims": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            }
+          },
+          "confirm-selected": {
+            "actual_execution_captures": 0,
+            "operational_states": {
+              "not_executed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "unavailable": 8
+            },
+            "sealed_complete_reviews": 0,
+            "submitted_abstentions": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            },
+            "submitted_claims": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            }
+          },
+          "dev-baseline": {
+            "actual_execution_captures": 8,
+            "operational_states": {
+              "completed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "attained": 2,
+              "partial": 2,
+              "unattained": 4
+            },
+            "sealed_complete_reviews": 8,
+            "submitted_abstentions": {
+              "reported_sum": 2,
+              "total": 8,
+              "with_value": 8
+            },
+            "submitted_claims": {
+              "reported_sum": 12,
+              "total": 8,
+              "with_value": 8
+            }
+          },
+          "mutation-01": {
+            "actual_execution_captures": 4,
+            "operational_states": {
+              "completed": 4,
+              "not_executed": 4
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "attained": 1,
+              "partial": 1,
+              "unattained": 1,
+              "unavailable": 5
+            },
+            "sealed_complete_reviews": 3,
+            "submitted_abstentions": {
+              "reported_sum": 1,
+              "total": 8,
+              "with_value": 4
+            },
+            "submitted_claims": {
+              "reported_sum": 6,
+              "total": 8,
+              "with_value": 4
+            }
+          },
+          "mutation-02": {
+            "actual_execution_captures": 0,
+            "operational_states": {
+              "not_executed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "unavailable": 8
+            },
+            "sealed_complete_reviews": 0,
+            "submitted_abstentions": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            },
+            "submitted_claims": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            }
+          },
+          "mutation-03": {
+            "actual_execution_captures": 0,
+            "operational_states": {
+              "not_executed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "unavailable": 8
+            },
+            "sealed_complete_reviews": 0,
+            "submitted_abstentions": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            },
+            "submitted_claims": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            }
+          }
+        },
+        "reused_receipt_fingerprints_verified": 28
+      },
+      {
+        "execution_state": "execution_finished",
+        "frozen_protocol_sha256": "7d558001905789363188d460000333b87fab964143df569e1be52444efacc7d5",
+        "implementation_commit": "a10ef196f8a995d904719274ae238b15d13c7365",
+        "label": "recovery_3",
+        "primary_cells_by_phase": {
+          "confirm-parent": {
+            "actual_execution_captures": 0,
+            "operational_states": {
+              "not_executed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "unavailable": 8
+            },
+            "sealed_complete_reviews": 0,
+            "submitted_abstentions": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            },
+            "submitted_claims": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            }
+          },
+          "confirm-selected": {
+            "actual_execution_captures": 0,
+            "operational_states": {
+              "not_executed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "unavailable": 8
+            },
+            "sealed_complete_reviews": 0,
+            "submitted_abstentions": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            },
+            "submitted_claims": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            }
+          },
+          "dev-baseline": {
+            "actual_execution_captures": 8,
+            "operational_states": {
+              "completed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "attained": 2,
+              "partial": 2,
+              "unattained": 4
+            },
+            "sealed_complete_reviews": 8,
+            "submitted_abstentions": {
+              "reported_sum": 2,
+              "total": 8,
+              "with_value": 8
+            },
+            "submitted_claims": {
+              "reported_sum": 12,
+              "total": 8,
+              "with_value": 8
+            }
+          },
+          "mutation-01": {
+            "actual_execution_captures": 0,
+            "operational_states": {
+              "not_executed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "unavailable": 8
+            },
+            "sealed_complete_reviews": 0,
+            "submitted_abstentions": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            },
+            "submitted_claims": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            }
+          },
+          "mutation-02": {
+            "actual_execution_captures": 0,
+            "operational_states": {
+              "not_executed": 8
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "unavailable": 8
+            },
+            "sealed_complete_reviews": 0,
+            "submitted_abstentions": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            },
+            "submitted_claims": {
+              "reported_sum": null,
+              "total": 8,
+              "with_value": 0
+            }
+          },
+          "mutation-03": {
+            "actual_execution_captures": 4,
+            "operational_states": {
+              "completed": 4,
+              "not_executed": 4
+            },
+            "scheduled": 8,
+            "scientific_task_attainment": {
+              "attained": 1,
+              "partial": 1,
+              "unattained": 2,
+              "unavailable": 4
+            },
+            "sealed_complete_reviews": 4,
+            "submitted_abstentions": {
+              "reported_sum": 1,
+              "total": 8,
+              "with_value": 4
+            },
+            "submitted_claims": {
+              "reported_sum": 6,
+              "total": 8,
+              "with_value": 4
+            }
+          }
+        },
+        "reused_receipt_fingerprints_verified": 28
+      }
+    ],
+    "trials": [
+      {
+        "admission": "revalidated",
+        "archive": "recovery_1",
+        "attempts": [
+          {
+            "applied": true,
+            "attempt": 2,
+            "compiled_all_development_tasks": true,
+            "operation_kind": "add_extraction_guidance",
+            "preflight_archived": true,
+            "provider_returned_proposal": true,
+            "repair": true,
+            "scientific_components": [
+              "operational_policy"
+            ],
+            "status": "compiled"
+          }
+        ],
+        "candidate_result": {
+          "accepted_unique_observations": 1,
+          "appropriate_abstentions": 1,
+          "available": true,
+          "consequential_errors": 0,
+          "correct_assertions": 2,
+          "evaluated_tasks": 3,
+          "model_calls": 40,
+          "scheduled_tasks": 4,
+          "scientifically_attained_tasks": 1,
+          "scientifically_complete_records": 1,
+          "target_slots": 7,
+          "technical_failures": 0,
+          "unassessed_assertions": 3,
+          "unnecessary_abstentions": 0,
+          "unsupported_assertions": 0,
+          "useful_partial_observations": 1,
+          "verified_derivations": 0
+        },
+        "compiled_all_development_tasks": true,
+        "confirmation": {
+          "parent": {
+            "accepted_unique_observations": null,
+            "appropriate_abstentions": null,
+            "available": false,
+            "consequential_errors": null,
+            "correct_assertions": null,
+            "evaluated_tasks": null,
+            "model_calls": null,
+            "scheduled_tasks": null,
+            "scientifically_attained_tasks": null,
+            "scientifically_complete_records": null,
+            "target_slots": null,
+            "technical_failures": null,
+            "unassessed_assertions": null,
+            "unnecessary_abstentions": null,
+            "unsupported_assertions": null,
+            "useful_partial_observations": null,
+            "verified_derivations": null
+          },
+          "parent_vs_selected": {
+            "delta": null,
+            "fully_matched": false,
+            "matched_reviewed_cases": 0,
+            "scientific_improvements": [],
+            "scientific_regressions": []
+          },
+          "reproduced_scientific_endpoints": [],
+          "selected": {
+            "accepted_unique_observations": null,
+            "appropriate_abstentions": null,
+            "available": false,
+            "consequential_errors": null,
+            "correct_assertions": null,
+            "evaluated_tasks": null,
+            "model_calls": null,
+            "scheduled_tasks": null,
+            "scientifically_attained_tasks": null,
+            "scientifically_complete_records": null,
+            "target_slots": null,
+            "technical_failures": null,
+            "unassessed_assertions": null,
+            "unnecessary_abstentions": null,
+            "unsupported_assertions": null,
+            "useful_partial_observations": null,
+            "verified_derivations": null
+          },
+          "status": "unavailable"
+        },
+        "decision": "rejected",
+        "empirical_capture": true,
+        "first_pass_decision": "failed",
+        "round": 1,
+        "supervision": "objective_only",
+        "versus_parent": {
+          "delta": null,
+          "fully_matched": false,
+          "matched_reviewed_cases": 3,
+          "scientific_improvements": [],
+          "scientific_regressions": []
+        }
+      },
+      {
+        "admission": "revalidated",
+        "archive": "recovery_3",
+        "attempts": [
+          {
+            "applied": true,
+            "attempt": 2,
+            "compiled_all_development_tasks": true,
+            "operation_kind": "add_extraction_guidance",
+            "preflight_archived": true,
+            "provider_returned_proposal": true,
+            "repair": true,
+            "scientific_components": [
+              "operational_policy"
+            ],
+            "status": "compiled"
+          }
+        ],
+        "candidate_result": {
+          "accepted_unique_observations": 1,
+          "appropriate_abstentions": 1,
+          "available": true,
+          "consequential_errors": 0,
+          "correct_assertions": 3,
+          "evaluated_tasks": 4,
+          "model_calls": 38,
+          "scheduled_tasks": 4,
+          "scientifically_attained_tasks": 1,
+          "scientifically_complete_records": 1,
+          "target_slots": 7,
+          "technical_failures": 0,
+          "unassessed_assertions": 3,
+          "unnecessary_abstentions": 0,
+          "unsupported_assertions": 0,
+          "useful_partial_observations": 1,
+          "verified_derivations": 0
+        },
+        "compiled_all_development_tasks": true,
+        "confirmation": {
+          "parent": {
+            "accepted_unique_observations": null,
+            "appropriate_abstentions": null,
+            "available": false,
+            "consequential_errors": null,
+            "correct_assertions": null,
+            "evaluated_tasks": null,
+            "model_calls": null,
+            "scheduled_tasks": null,
+            "scientifically_attained_tasks": null,
+            "scientifically_complete_records": null,
+            "target_slots": null,
+            "technical_failures": null,
+            "unassessed_assertions": null,
+            "unnecessary_abstentions": null,
+            "unsupported_assertions": null,
+            "useful_partial_observations": null,
+            "verified_derivations": null
+          },
+          "parent_vs_selected": {
+            "delta": null,
+            "fully_matched": false,
+            "matched_reviewed_cases": 0,
+            "scientific_improvements": [],
+            "scientific_regressions": []
+          },
+          "reproduced_scientific_endpoints": [],
+          "selected": {
+            "accepted_unique_observations": null,
+            "appropriate_abstentions": null,
+            "available": false,
+            "consequential_errors": null,
+            "correct_assertions": null,
+            "evaluated_tasks": null,
+            "model_calls": null,
+            "scheduled_tasks": null,
+            "scientifically_attained_tasks": null,
+            "scientifically_complete_records": null,
+            "target_slots": null,
+            "technical_failures": null,
+            "unassessed_assertions": null,
+            "unnecessary_abstentions": null,
+            "unsupported_assertions": null,
+            "useful_partial_observations": null,
+            "verified_derivations": null
+          },
+          "status": "unavailable"
+        },
+        "decision": "rejected",
+        "empirical_capture": true,
+        "first_pass_decision": "failed",
+        "round": 3,
+        "supervision": "objective_only",
+        "versus_parent": {
+          "delta": {
+            "accepted_unique_observations": 0,
+            "appropriate_abstentions": 0,
+            "consequential_errors": 0,
+            "correct_assertions": 0,
+            "evaluated_tasks": 0,
+            "model_calls": 0,
+            "scheduled_tasks": 0,
+            "scientifically_attained_tasks": 0,
+            "scientifically_complete_records": 0,
+            "target_slots": 0,
+            "technical_failures": 0,
+            "unassessed_assertions": 0,
+            "unnecessary_abstentions": 0,
+            "unsupported_assertions": 0,
+            "useful_partial_observations": 0,
+            "verified_derivations": 0
+          },
+          "fully_matched": true,
+          "matched_reviewed_cases": 4,
+          "scientific_improvements": [],
+          "scientific_regressions": []
+        }
+      }
+    ]
+  },
+  "execution_state": "execution_finished",
+  "experiment": "Experiment 004 scientific configuration mutation",
+  "experiment_003_audit": {
+    "audit_available": true,
+    "audit_sha256": "691db18413b34448d0a73342f83b85eff7679d1e052a2f1821024e5e0fb45ea0",
+    "candidate_evaluations": 0,
+    "established_engineering_defect_layers": [
+      "generic_study_flat_record",
+      "study_evaluator_abstention",
+      "study_evaluator_direct_count"
+    ],
+    "published_results_commit": "d838c09",
+    "refinements_audited": 6,
+    "revision_outcomes": {
+      "no_eligible_development_feedback": 4,
+      "reasoning_subprocess_timed_out_without_package": 1,
+      "rejected_by_protected_package_authority_before_compilation": 1
+    }
+  },
+  "frozen_protocol_sha256": "e537d22c4761c5ab0d509409e086d1d203a576baf0ecd2f6cb2c5a042aac2071",
+  "implementation_commit": "5a2b5094098fdef3e5a74c26180d2631ba80fc68",
+  "independent_human_adjudication": "pending",
+  "ledger_updated_at": "2026-12-06T05:47:46.101416+00:00",
+  "model": "gpt-6.2-sol",
+  "operational_resources": {
+    "copied_usage_or_dispatch_receipts_excluded": {
+      "baseline_dispatches": 16,
+      "qualitative_diagnosis": 12,
+      "scientific_correspondence": 16,
+      "scientific_runtime": 144,
+      "source_first_reconstruction": 8
+    },
+    "definitions": [
+      "A persisted request establishes a recorded attempt. A missing provider response leaves usage unmeasured.",
+      "Input plus output counts only provider-reported values; cached input is already included in input.",
+      "Wall durations are summed across receipts. Overlapping calls can make this larger than elapsed clock time.",
+      "External tool use was disallowed by the fixed-evidence protocol. Provider billing and independent human review are unmeasured."
+    ],
+    "frozen_authorization": {
+      "maximum_baseline_and_mutation_cells": 32,
+      "maximum_confirmation_cells": 16,
+      "maximum_learned_search_wall_seconds_per_arm": 12600,
+      "maximum_mutation_rounds_per_arm": 3,
+      "maximum_technical_repairs_per_proposal": 1,
+      "maximum_total_reasoning_dispatches": 912,
+      "maximum_total_scientific_dispatches": 48,
+      "parallel_cells_max": 2,
+      "pause_at_reported_tokens": 11000000,
+      "review_or_learner_call_wall_seconds": 135,
+      "runtime_calls_direct_or_formula": 12,
+      "runtime_calls_repeated": 32,
+      "runtime_external_tools": 0,
+      "runtime_wall_seconds_repeated": 540,
+      "runtime_wall_seconds_single": 360
+    },
+    "human_intervention_minutes": null,
+    "known_input_plus_output_tokens": 3421433,
+    "model": {
+      "cached_input_tokens": {
+        "reported_sum": 905984,
+        "total": 187,
+        "with_value": 186
+      },
+      "input_tokens": {
+        "reported_sum": 3333343,
+        "total": 187,
+        "with_value": 186
+      },
+      "model_wall_seconds": {
+        "reported_sum": 1713.3345586306532,
+        "total": 187,
+        "with_value": 150
+      },
+      "output_tokens": {
+        "reported_sum": 88090,
+        "total": 187,
+        "with_value": 186
+      },
+      "reasoning_calls": {
+        "reported_sum": 186,
+        "total": 187,
+        "with_value": 186
+      },
+      "requests_archived": 187,
+      "requests_without_archived_response": 0,
+      "responses_archived": 187
+    },
+    "model_by_stage": {
+      "mutation_proposal": {
+        "cached_input_tokens": {
+          "reported_sum": 0,
+          "total": 6,
+          "with_value": 6
+        },
+        "input_tokens": {
+          "reported_sum": 98706,
+          "total": 6,
+          "with_value": 6
+        },
+        "model_wall_seconds": {
+          "reported_sum": null,
+          "total": 6,
+          "with_value": 0
+        },
+        "output_tokens": {
+          "reported_sum": 2942,
+          "total": 6,
+          "with_value": 6
+        },
+        "reasoning_calls": {
+          "reported_sum": 6,
+          "total": 6,
+          "with_value": 6
+        },
+        "requests_archived": 6,
+        "requests_without_archived_response": 0,
+        "responses_archived": 6
+      },
+      "qualitative_diagnosis": {
+        "cached_input_tokens": {
+          "reported_sum": 12160,
+          "total": 11,
+          "with_value": 11
+        },
+        "input_tokens": {
+          "reported_sum": 458918,
+          "total": 11,
+          "with_value": 11
+        },
+        "model_wall_seconds": {
+          "reported_sum": null,
+          "total": 11,
+          "with_value": 0
+        },
+        "output_tokens": {
+          "reported_sum": 11213,
+          "total": 11,
+          "with_value": 11
+        },
+        "reasoning_calls": {
+          "reported_sum": 11,
+          "total": 11,
+          "with_value": 11
+        },
+        "requests_archived": 11,
+        "requests_without_archived_response": 0,
+        "responses_archived": 11
+      },
+      "scientific_correspondence": {
+        "cached_input_tokens": {
+          "reported_sum": 24832,
+          "total": 16,
+          "with_value": 15
+        },
+        "input_tokens": {
+          "reported_sum": 344522,
+          "total": 16,
+          "with_value": 15
+        },
+        "model_wall_seconds": {
+          "reported_sum": null,
+          "total": 16,
+          "with_value": 0
+        },
+        "output_tokens": {
+          "reported_sum": 6561,
+          "total": 16,
+          "with_value": 15
+        },
+        "reasoning_calls": {
+          "reported_sum": 15,
+          "total": 16,
+          "with_value": 15
+        },
+        "requests_archived": 16,
+        "requests_without_archived_response": 0,
+        "responses_archived": 16
+      },
+      "scientific_runtime": {
+        "cached_input_tokens": {
+          "reported_sum": 868992,
+          "total": 150,
+          "with_value": 150
+        },
+        "input_tokens": {
+          "reported_sum": 2346022,
+          "total": 150,
+          "with_value": 150
+        },
+        "model_wall_seconds": {
+          "reported_sum": 1713.3345586306532,
+          "total": 150,
+          "with_value": 150
+        },
+        "output_tokens": {
+          "reported_sum": 63340,
+          "total": 150,
+          "with_value": 150
+        },
+        "reasoning_calls": {
+          "reported_sum": 150,
+          "total": 150,
+          "with_value": 150
+        },
+        "requests_archived": 150,
+        "requests_without_archived_response": 0,
+        "responses_archived": 150
+      },
+      "source_first_reconstruction": {
+        "cached_input_tokens": {
+          "reported_sum": 0,
+          "total": 4,
+          "with_value": 4
+        },
+        "input_tokens": {
+          "reported_sum": 85175,
+          "total": 4,
+          "with_value": 4
+        },
+        "model_wall_seconds": {
+          "reported_sum": null,
+          "total": 4,
+          "with_value": 0
+        },
+        "output_tokens": {
+          "reported_sum": 4034,
+          "total": 4,
+          "with_value": 4
+        },
+        "reasoning_calls": {
+          "reported_sum": 4,
+          "total": 4,
+          "with_value": 4
+        },
+        "requests_archived": 4,
+        "requests_without_archived_response": 0,
+        "responses_archived": 4
+      }
+    },
+    "monetary_cost": null,
+    "production_dispatch_receipts": 16,
+    "production_elapsed_seconds_summed": {
+      "reported_sum": 1742.064,
+      "total": 16,
+      "with_value": 16
+    },
+    "production_reported_reasoning_calls": {
+      "reported_sum": 150,
+      "total": 48,
+      "with_value": 16
+    },
+    "public_acquisition_requests": null
+  },
+  "primary_cells_by_phase": {
+    "confirm-parent": {
+      "actual_execution_captures": 0,
+      "operational_states": {
+        "not_executed": 8
+      },
+      "scheduled": 8,
+      "scientific_task_attainment": {
+        "unavailable": 8
+      },
+      "sealed_complete_reviews": 0,
+      "submitted_abstentions": {
+        "reported_sum": null,
+        "total": 8,
+        "with_value": 0
+      },
+      "submitted_claims": {
+        "reported_sum": null,
+        "total": 8,
+        "with_value": 0
+      }
+    },
+    "confirm-selected": {
+      "actual_execution_captures": 0,
+      "operational_states": {
+        "not_executed": 8
+      },
+      "scheduled": 8,
+      "scientific_task_attainment": {
+        "unavailable": 8
+      },
+      "sealed_complete_reviews": 0,
+      "submitted_abstentions": {
+        "reported_sum": null,
+        "total": 8,
+        "with_value": 0
+      },
+      "submitted_claims": {
+        "reported_sum": null,
+        "total": 8,
+        "with_value": 0
+      }
+    },
+    "dev-baseline": {
+      "actual_execution_captures": 8,
+      "operational_states": {
+        "completed": 8
+      },
+      "scheduled": 8,
+      "scientific_task_attainment": {
+        "attained": 2,
+        "partial": 2,
+        "unattained": 4
+      },
+      "sealed_complete_reviews": 8,
+      "submitted_abstentions": {
+        "reported_sum": 2,
+        "total": 8,
+        "with_value": 8
+      },
+      "submitted_claims": {
+        "reported_sum": 12,
+        "total": 8,
+        "with_value": 8
+      }
+    },
+    "mutation-01": {
+      "actual_execution_captures": 4,
+      "operational_states": {
+        "completed": 4,
+        "not_executed": 4
+      },
+      "scheduled": 8,
+      "scientific_task_attainment": {
+        "attained": 1,
+        "partial": 1,
+        "unattained": 1,
+        "unavailable": 5
+      },
+      "sealed_complete_reviews": 3,
+      "submitted_abstentions": {
+        "reported_sum": 1,
+        "total": 8,
+        "with_value": 4
+      },
+      "submitted_claims": {
+        "reported_sum": 6,
+        "total": 8,
+        "with_value": 4
+      }
+    },
+    "mutation-02": {
+      "actual_execution_captures": 0,
+      "operational_states": {
+        "not_executed": 8
+      },
+      "scheduled": 8,
+      "scientific_task_attainment": {
+        "unavailable": 8
+      },
+      "sealed_complete_reviews": 0,
+      "submitted_abstentions": {
+        "reported_sum": null,
+        "total": 8,
+        "with_value": 0
+      },
+      "submitted_claims": {
+        "reported_sum": null,
+        "total": 8,
+        "with_value": 0
+      }
+    },
+    "mutation-03": {
+      "actual_execution_captures": 4,
+      "operational_states": {
+        "completed": 4,
+        "not_executed": 4
+      },
+      "scheduled": 8,
+      "scientific_task_attainment": {
+        "attained": 1,
+        "partial": 1,
+        "unattained": 2,
+        "unavailable": 4
+      },
+      "sealed_complete_reviews": 4,
+      "submitted_abstentions": {
+        "reported_sum": 1,
+        "total": 8,
+        "with_value": 4
+      },
+      "submitted_claims": {
+        "reported_sum": 6,
+        "total": 8,
+        "with_value": 4
+      }
+    }
+  },
+  "proposals": {
+    "candidate_slots_with_actual_scientific_capture": 2,
+    "candidate_slots_with_archived_end_to_end_evaluation": 2,
+    "candidate_slots_with_fully_matched_scientific_review": 1,
+    "changed_scientific_components": {
+      "operational_policy": 2
+    },
+    "compiled_on_all_frozen_development_cases": 2,
+    "first_pass_typed_applications": 0,
+    "initial_attempts_by_disposition": {
+      "invalid": 3
+    },
+    "initial_request_receipts": 3,
+    "operations_for_typed_applications": {
+      "add_extraction_guidance": 2
+    },
+    "preflight_attempts_with_archived_compilation": 2,
+    "recovery_model_proposals": 0,
+    "request_receipts_not_yet_classified_by_attempt_checkpoint": 0,
+    "rounds_recorded": 3,
+    "selection_decisions": {
+      "failed": 1,
+      "rejected": 2
+    },
+    "structured_proposals": 6,
+    "technical_repair_request_receipts": 3,
+    "technical_repairs_by_disposition": {
+      "invalid": 3
+    },
+    "typed_and_authority_preserving_applications": 2,
+    "unchanged_archived_repairs_revalidated": 2
+  },
+  "scientific_findings": {
+    "blind_or_human_adjudication_complete": false,
+    "changed_components": [
+      "operational_policy"
+    ],
+    "confirmation_runs_with_full_matched_review": 0,
+    "confirmations_selected_again": 0,
+    "confirmed_scientific_improvement": 0,
+    "fewer_unnecessary_abstentions": 0,
+    "fully_matched_trials": 1,
+    "improvements_accompanied_by_regression": 0,
+    "more_scientifically_complete_records": 0,
+    "more_useful_partials": 0,
+    "more_verified_derivations": 0,
+    "task_attainment_improvements": 0
+  },
+  "study_design": {
+    "confirmation": "Paired immediate parent and selected configuration replay on the same four development tasks.",
+    "development_only": true,
+    "held_out_generalization_test": false,
+    "unrun_slots": "A terminal not_executed slot stays in the scheduled denominator. No result is imputed."
+  },
+  "supervision": {
+    "historical_demonstrations": {
+      "baseline": {
+        "accepted_unique_observations": 1,
+        "appropriate_abstentions": 1,
+        "available": true,
+        "consequential_errors": 0,
+        "correct_assertions": 2,
+        "evaluated_tasks": 4,
+        "model_calls": 34,
+        "scheduled_tasks": 4,
+        "scientifically_attained_tasks": 1,
+        "scientifically_complete_records": 1,
+        "target_slots": 7,
+        "technical_failures": 0,
+        "unassessed_assertions": 4,
+        "unnecessary_abstentions": 0,
+        "unsupported_assertions": 0,
+        "useful_partial_observations": 1,
+        "verified_derivations": 0
+      },
+      "confirmation": {
+        "parent": {
+          "accepted_unique_observations": null,
+          "appropriate_abstentions": null,
+          "available": false,
+          "consequential_errors": null,
+          "correct_assertions": null,
+          "evaluated_tasks": null,
+          "model_calls": null,
+          "scheduled_tasks": null,
+          "scientifically_attained_tasks": null,
+          "scientifically_complete_records": null,
+          "target_slots": null,
+          "technical_failures": null,
+          "unassessed_assertions": null,
+          "unnecessary_abstentions": null,
+          "unsupported_assertions": null,
+          "useful_partial_observations": null,
+          "verified_derivations": null
+        },
+        "parent_vs_selected": {
+          "delta": null,
+          "fully_matched": false,
+          "matched_reviewed_cases": 0,
+          "scientific_improvements": [],
+          "scientific_regressions": []
+        },
+        "reproduced_scientific_endpoints": [],
+        "selected": {
+          "accepted_unique_observations": null,
+          "appropriate_abstentions": null,
+          "available": false,
+          "consequential_errors": null,
+          "correct_assertions": null,
+          "evaluated_tasks": null,
+          "model_calls": null,
+          "scheduled_tasks": null,
+          "scientifically_attained_tasks": null,
+          "scientifically_complete_records": null,
+          "target_slots": null,
+          "technical_failures": null,
+          "unassessed_assertions": null,
+          "unnecessary_abstentions": null,
+          "unsupported_assertions": null,
+          "useful_partial_observations": null,
+          "verified_derivations": null
+        },
+        "status": "unavailable"
+      },
+      "iterations": [],
+      "selected": {
+        "accepted_unique_observations": 1,
+        "appropriate_abstentions": 1,
+        "available": true,
+        "consequential_errors": 0,
+        "correct_assertions": 2,
+        "evaluated_tasks": 4,
+        "model_calls": 34,
+        "scheduled_tasks": 4,
+        "scientifically_attained_tasks": 1,
+        "scientifically_complete_records": 1,
+        "target_slots": 7,
+        "technical_failures": 0,
+        "unassessed_assertions": 4,
+        "unnecessary_abstentions": 0,
+        "unsupported_assertions": 0,
+        "useful_partial_observations": 1,
+        "verified_derivations": 0
+      },
+      "selection": {
+        "decisions": [],
+        "selected": {
+          "accepted_unique_observations": 1,
+          "appropriate_abstentions": 1,
+          "available": true,
+          "consequential_errors": 0,
+          "correct_assertions": 2,
+          "evaluated_tasks": 4,
+          "model_calls": 34,
+          "scheduled_tasks": 4,
+          "scientifically_attained_tasks": 1,
+          "scientifically_complete_records": 1,
+          "target_slots": 7,
+          "technical_failures": 0,
+          "unassessed_assertions": 4,
+          "unnecessary_abstentions": 0,
+          "unsupported_assertions": 0,
+          "useful_partial_observations": 1,
+          "verified_derivations": 0
+        },
+        "selected_round": null,
+        "selection_basis": "Original proposal order, shared frozen parent and complete matched scientific review.",
+        "status": "no_recovered_trial"
+      },
+      "status": "completed"
+    },
+    "objective_only": {
+      "baseline": {
+        "accepted_unique_observations": 1,
+        "appropriate_abstentions": 1,
+        "available": true,
+        "consequential_errors": 0,
+        "correct_assertions": 3,
+        "evaluated_tasks": 4,
+        "model_calls": 38,
+        "scheduled_tasks": 4,
+        "scientifically_attained_tasks": 1,
+        "scientifically_complete_records": 1,
+        "target_slots": 7,
+        "technical_failures": 0,
+        "unassessed_assertions": 3,
+        "unnecessary_abstentions": 0,
+        "unsupported_assertions": 0,
+        "useful_partial_observations": 1,
+        "verified_derivations": 0
+      },
+      "confirmation": {
+        "parent": {
+          "accepted_unique_observations": null,
+          "appropriate_abstentions": null,
+          "available": false,
+          "consequential_errors": null,
+          "correct_assertions": null,
+          "evaluated_tasks": null,
+          "model_calls": null,
+          "scheduled_tasks": null,
+          "scientifically_attained_tasks": null,
+          "scientifically_complete_records": null,
+          "target_slots": null,
+          "technical_failures": null,
+          "unassessed_assertions": null,
+          "unnecessary_abstentions": null,
+          "unsupported_assertions": null,
+          "useful_partial_observations": null,
+          "verified_derivations": null
+        },
+        "parent_vs_selected": {
+          "delta": null,
+          "fully_matched": false,
+          "matched_reviewed_cases": 0,
+          "scientific_improvements": [],
+          "scientific_regressions": []
+        },
+        "reproduced_scientific_endpoints": [],
+        "selected": {
+          "accepted_unique_observations": null,
+          "appropriate_abstentions": null,
+          "available": false,
+          "consequential_errors": null,
+          "correct_assertions": null,
+          "evaluated_tasks": null,
+          "model_calls": null,
+          "scheduled_tasks": null,
+          "scientifically_attained_tasks": null,
+          "scientifically_complete_records": null,
+          "target_slots": null,
+          "technical_failures": null,
+          "unassessed_assertions": null,
+          "unnecessary_abstentions": null,
+          "unsupported_assertions": null,
+          "useful_partial_observations": null,
+          "verified_derivations": null
+        },
+        "status": "unavailable"
+      },
+      "iterations": [
+        {
+          "admission": "revalidated",
+          "attempts": [
+            {
+              "applied": true,
+              "attempt": 2,
+              "compiled_all_development_tasks": true,
+              "operation_kind": "add_extraction_guidance",
+              "preflight_archived": true,
+              "provider_returned_proposal": true,
+              "repair": true,
+              "scientific_components": [
+                "operational_policy"
+              ],
+              "status": "compiled"
+            }
+          ],
+          "candidate_result": {
+            "accepted_unique_observations": 1,
+            "appropriate_abstentions": 1,
+            "available": true,
+            "consequential_errors": 0,
+            "correct_assertions": 2,
+            "evaluated_tasks": 3,
+            "model_calls": 40,
+            "scheduled_tasks": 4,
+            "scientifically_attained_tasks": 1,
+            "scientifically_complete_records": 1,
+            "target_slots": 7,
+            "technical_failures": 0,
+            "unassessed_assertions": 3,
+            "unnecessary_abstentions": 0,
+            "unsupported_assertions": 0,
+            "useful_partial_observations": 1,
+            "verified_derivations": 0
+          },
+          "compiled_all_development_tasks": true,
+          "confirmation": {
+            "parent": {
+              "accepted_unique_observations": null,
+              "appropriate_abstentions": null,
+              "available": false,
+              "consequential_errors": null,
+              "correct_assertions": null,
+              "evaluated_tasks": null,
+              "model_calls": null,
+              "scheduled_tasks": null,
+              "scientifically_attained_tasks": null,
+              "scientifically_complete_records": null,
+              "target_slots": null,
+              "technical_failures": null,
+              "unassessed_assertions": null,
+              "unnecessary_abstentions": null,
+              "unsupported_assertions": null,
+              "useful_partial_observations": null,
+              "verified_derivations": null
+            },
+            "parent_vs_selected": {
+              "delta": null,
+              "fully_matched": false,
+              "matched_reviewed_cases": 0,
+              "scientific_improvements": [],
+              "scientific_regressions": []
+            },
+            "reproduced_scientific_endpoints": [],
+            "selected": {
+              "accepted_unique_observations": null,
+              "appropriate_abstentions": null,
+              "available": false,
+              "consequential_errors": null,
+              "correct_assertions": null,
+              "evaluated_tasks": null,
+              "model_calls": null,
+              "scheduled_tasks": null,
+              "scientifically_attained_tasks": null,
+              "scientifically_complete_records": null,
+              "target_slots": null,
+              "technical_failures": null,
+              "unassessed_assertions": null,
+              "unnecessary_abstentions": null,
+              "unsupported_assertions": null,
+              "useful_partial_observations": null,
+              "verified_derivations": null
+            },
+            "status": "unavailable"
+          },
+          "decision": "rejected",
+          "empirical_capture": true,
+          "first_pass_decision": "failed",
+          "parent_checkpoint": "dev-baseline",
+          "round": 1,
+          "versus_parent": {
+            "delta": null,
+            "fully_matched": false,
+            "matched_reviewed_cases": 3,
+            "scientific_improvements": [],
+            "scientific_regressions": []
+          }
+        },
+        {
+          "attempts": [
+            {
+              "applied": false,
+              "attempt": 1,
+              "compiled_all_development_tasks": false,
+              "operation_kind": null,
+              "preflight_archived": false,
+              "provider_returned_proposal": true,
+              "repair": false,
+              "scientific_components": [],
+              "status": "invalid"
+            },
+            {
+              "applied": false,
+              "attempt": 2,
+              "compiled_all_development_tasks": false,
+              "operation_kind": null,
+              "preflight_archived": false,
+              "provider_returned_proposal": true,
+              "repair": true,
+              "scientific_components": [],
+              "status": "invalid"
+            }
+          ],
+          "candidate_result": {
+            "accepted_unique_observations": null,
+            "appropriate_abstentions": null,
+            "available": false,
+            "consequential_errors": null,
+            "correct_assertions": null,
+            "evaluated_tasks": null,
+            "model_calls": null,
+            "scheduled_tasks": null,
+            "scientifically_attained_tasks": null,
+            "scientifically_complete_records": null,
+            "target_slots": null,
+            "technical_failures": null,
+            "unassessed_assertions": null,
+            "unnecessary_abstentions": null,
+            "unsupported_assertions": null,
+            "useful_partial_observations": null,
+            "verified_derivations": null
+          },
+          "decision": "failed",
+          "empirical_capture": false,
+          "parent_checkpoint": "dev-baseline",
+          "round": 2,
+          "versus_parent": {
+            "delta": null,
+            "fully_matched": false,
+            "matched_reviewed_cases": 0,
+            "scientific_improvements": [],
+            "scientific_regressions": []
+          }
+        },
+        {
+          "admission": "revalidated",
+          "attempts": [
+            {
+              "applied": true,
+              "attempt": 2,
+              "compiled_all_development_tasks": true,
+              "operation_kind": "add_extraction_guidance",
+              "preflight_archived": true,
+              "provider_returned_proposal": true,
+              "repair": true,
+              "scientific_components": [
+                "operational_policy"
+              ],
+              "status": "compiled"
+            }
+          ],
+          "candidate_result": {
+            "accepted_unique_observations": 1,
+            "appropriate_abstentions": 1,
+            "available": true,
+            "consequential_errors": 0,
+            "correct_assertions": 3,
+            "evaluated_tasks": 4,
+            "model_calls": 38,
+            "scheduled_tasks": 4,
+            "scientifically_attained_tasks": 1,
+            "scientifically_complete_records": 1,
+            "target_slots": 7,
+            "technical_failures": 0,
+            "unassessed_assertions": 3,
+            "unnecessary_abstentions": 0,
+            "unsupported_assertions": 0,
+            "useful_partial_observations": 1,
+            "verified_derivations": 0
+          },
+          "compiled_all_development_tasks": true,
+          "confirmation": {
+            "parent": {
+              "accepted_unique_observations": null,
+              "appropriate_abstentions": null,
+              "available": false,
+              "consequential_errors": null,
+              "correct_assertions": null,
+              "evaluated_tasks": null,
+              "model_calls": null,
+              "scheduled_tasks": null,
+              "scientifically_attained_tasks": null,
+              "scientifically_complete_records": null,
+              "target_slots": null,
+              "technical_failures": null,
+              "unassessed_assertions": null,
+              "unnecessary_abstentions": null,
+              "unsupported_assertions": null,
+              "useful_partial_observations": null,
+              "verified_derivations": null
+            },
+            "parent_vs_selected": {
+              "delta": null,
+              "fully_matched": false,
+              "matched_reviewed_cases": 0,
+              "scientific_improvements": [],
+              "scientific_regressions": []
+            },
+            "reproduced_scientific_endpoints": [],
+            "selected": {
+              "accepted_unique_observations": null,
+              "appropriate_abstentions": null,
+              "available": false,
+              "consequential_errors": null,
+              "correct_assertions": null,
+              "evaluated_tasks": null,
+              "model_calls": null,
+              "scheduled_tasks": null,
+              "scientifically_attained_tasks": null,
+              "scientifically_complete_records": null,
+              "target_slots": null,
+              "technical_failures": null,
+              "unassessed_assertions": null,
+              "unnecessary_abstentions": null,
+              "unsupported_assertions": null,
+              "useful_partial_observations": null,
+              "verified_derivations": null
+            },
+            "status": "unavailable"
+          },
+          "decision": "rejected",
+          "empirical_capture": true,
+          "first_pass_decision": "failed",
+          "parent_checkpoint": "dev-baseline",
+          "round": 3,
+          "versus_parent": {
+            "delta": {
+              "accepted_unique_observations": 0,
+              "appropriate_abstentions": 0,
+              "consequential_errors": 0,
+              "correct_assertions": 0,
+              "evaluated_tasks": 0,
+              "model_calls": 0,
+              "scheduled_tasks": 0,
+              "scientifically_attained_tasks": 0,
+              "scientifically_complete_records": 0,
+              "target_slots": 0,
+              "technical_failures": 0,
+              "unassessed_assertions": 0,
+              "unnecessary_abstentions": 0,
+              "unsupported_assertions": 0,
+              "useful_partial_observations": 0,
+              "verified_derivations": 0
+            },
+            "fully_matched": true,
+            "matched_reviewed_cases": 4,
+            "scientific_improvements": [],
+            "scientific_regressions": []
+          }
+        }
+      ],
+      "selected": {
+        "accepted_unique_observations": 1,
+        "appropriate_abstentions": 1,
+        "available": true,
+        "consequential_errors": 0,
+        "correct_assertions": 3,
+        "evaluated_tasks": 4,
+        "model_calls": 38,
+        "scheduled_tasks": 4,
+        "scientifically_attained_tasks": 1,
+        "scientifically_complete_records": 1,
+        "target_slots": 7,
+        "technical_failures": 0,
+        "unassessed_assertions": 3,
+        "unnecessary_abstentions": 0,
+        "unsupported_assertions": 0,
+        "useful_partial_observations": 1,
+        "verified_derivations": 0
+      },
+      "selection": {
+        "decisions": [
+          {
+            "decision": "unavailable_in_matched_comparison",
+            "round": 1
+          },
+          {
+            "decision": "rejected",
+            "reason": "The candidate exceeded a frozen scientific integrity limit.",
+            "round": 3
+          }
+        ],
+        "selected": {
+          "accepted_unique_observations": 1,
+          "appropriate_abstentions": 1,
+          "available": true,
+          "consequential_errors": 0,
+          "correct_assertions": 3,
+          "evaluated_tasks": 4,
+          "model_calls": 38,
+          "scheduled_tasks": 4,
+          "scientifically_attained_tasks": 1,
+          "scientifically_complete_records": 1,
+          "target_slots": 7,
+          "technical_failures": 0,
+          "unassessed_assertions": 3,
+          "unnecessary_abstentions": 0,
+          "unsupported_assertions": 0,
+          "useful_partial_observations": 1,
+          "verified_derivations": 0
+        },
+        "selected_round": null,
+        "selection_basis": "Original proposal order, shared frozen parent and complete matched scientific review.",
+        "status": "assessed"
+      },
+      "status": "completed"
+    }
+  }
+}

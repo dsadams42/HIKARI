@@ -1,0 +1,16 @@
+{
+  "candidate_evaluation_slots_authorized_per_origin": 4,
+  "candidate_scientific_runtime_commit": "4350c46ed91ffb9f65a4ddcd5a34a44d078100b4",
+  "change": "Allow restoring the unique omitted feedback reference for the same originally proposed operation and target.",
+  "first_freeze_sha256": "e537d22c4761c5ab0d509409e086d1d203a576baf0ecd2f6cb2c5a042aac2071",
+  "first_terminal_ledger_sha256": "e1a20af8dab91f5e654c0c063b2923f62cbdfa16631de29617d5e774c47dc8cb",
+  "frozen_amendment_sha256": "f6146d0e28f89418263fb3d59a92e013bb3dfdbef55a9ca9a6223e8e55b87926",
+  "frozen_manifest_sha256": "002cb2f0a7caa60161128ec8cc4f95a1a52bebad6508da40ef5eefcecc58b8c6",
+  "model_proposals_authorized": 0,
+  "reused_receipt_count": 28,
+  "scientific_conditions": "Same parent, sources, reviewer, projection, compiler, holdouts excluded, scoring policy and budgets as the first pass.",
+  "selection": "Earliest actual typed repair satisfying the corrected binding for each original parent. No candidate outcomes available at selection.",
+  "source_proposal_rounds": [
+    1
+  ]
+}

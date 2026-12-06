@@ -1,0 +1,52 @@
+{
+  "codex_version": "codex-cli 0.173.0",
+  "experiment": "experiment-004",
+  "freeze_date_utc": "2026-12-06T05:35:53.166420+00:00",
+  "frozen_manifest_sha256": "e537d22c4761c5ab0d509409e086d1d203a576baf0ecd2f6cb2c5a042aac2071",
+  "hikari_commit": "5a2b5094098fdef3e5a74c26180d2631ba80fc68",
+  "model": "gpt-6.2-sol",
+  "original_experiment_freeze": "0b3c65fd7795f03521610d76da9da0e05069565a2f5c4475710b4d5ffeb6c01b",
+  "parents": {
+    "demonstration-02": {
+      "archived_development_replicate": "t2-r01",
+      "package_digest": "91e918847ee25d0cb69d3d32b5c179c099b366e8e43658ff39dc8a16bdc87bc3"
+    },
+    "objective-01": {
+      "archived_development_replicate": "t1-r01",
+      "package_digest": "f3049c6f1a4b491c94509c004e1adefe3ffc9d0601b5ec505035967962830584"
+    }
+  },
+  "pinned_input_digests": {
+    "protocol/common-authority.json": "52cea7206f13c2e51c1ab80bc469d855be234b0bc296d943799486964e144a31",
+    "protocol/formula-authority.json": "74b952bf1f9c196ec0df90c4ab2dfb755a5180a6b2cb9a5e2b8c6423f4a5d372",
+    "protocol/reviewer-context.json": "55d1a19861f75afda6d0140f659998ef4c0df57f120fd0747cb8b64b68b2fd0d",
+    "restricted/development-cases.json": "5f417b09d734d76c4eda1de6d11803febc332d375065188c5072448226dbad6f",
+    "restricted/parents/demonstration-02.json": "57069348da385083ce76443ded55c5b48a2798ad384ff4a20aab080903bdddfb",
+    "restricted/parents/objective-01.json": "900cd517af776a78eed5014bdca3ffbcfa2461b2cd7d9c7858a448da6ba7a135"
+  },
+  "planned_slot_count": 48,
+  "resources": {
+    "maximum_baseline_and_mutation_cells": 32,
+    "maximum_confirmation_cells": 16,
+    "maximum_learned_search_wall_seconds_per_arm": 12600,
+    "maximum_mutation_rounds_per_arm": 3,
+    "maximum_technical_repairs_per_proposal": 1,
+    "maximum_total_reasoning_dispatches": 912,
+    "maximum_total_scientific_dispatches": 48,
+    "parallel_cells_max": 2,
+    "pause_at_reported_tokens": 11000000,
+    "review_or_learner_call_wall_seconds": 135,
+    "runtime_calls_direct_or_formula": 12,
+    "runtime_calls_repeated": 32,
+    "runtime_external_tools": 0,
+    "runtime_wall_seconds_repeated": 540,
+    "runtime_wall_seconds_single": 360
+  },
+  "review_context_digest": "abbe8494f0c28802e863955b059be7c57d67b1b41c83c8626da75d8c1bce2f14",
+  "selection": {
+    "candidates": "Frozen scientific admissibility and Pareto dominance; outcome vectors deduplicate target-backed claims and abstentions.",
+    "confirmation": "For the final retained revision of each origin, run its immediate parent and the selected revision on all four development cases under the original budgets.",
+    "parents": "Earliest archived executable replicate per supervision condition with all four baseline cells and judgments complete. Held-out measures and development scores are unused."
+  },
+  "software_content_sha256": "54cb95a6468bed8bad023ef1d00603a3c89faf0b4b0022a8234d56486a225350"
+}

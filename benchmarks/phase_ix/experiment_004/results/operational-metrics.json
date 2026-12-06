@@ -1,0 +1,229 @@
+{
+  "copied_usage_or_dispatch_receipts_excluded": {
+    "baseline_dispatches": 16,
+    "qualitative_diagnosis": 12,
+    "scientific_correspondence": 16,
+    "scientific_runtime": 144,
+    "source_first_reconstruction": 8
+  },
+  "definitions": [
+    "A persisted request establishes a recorded attempt. A missing provider response leaves usage unmeasured.",
+    "Input plus output counts only provider-reported values; cached input is already included in input.",
+    "Wall durations are summed across receipts. Overlapping calls can make this larger than elapsed clock time.",
+    "External tool use was disallowed by the fixed-evidence protocol. Provider billing and independent human review are unmeasured."
+  ],
+  "frozen_authorization": {
+    "maximum_baseline_and_mutation_cells": 32,
+    "maximum_confirmation_cells": 16,
+    "maximum_learned_search_wall_seconds_per_arm": 12600,
+    "maximum_mutation_rounds_per_arm": 3,
+    "maximum_technical_repairs_per_proposal": 1,
+    "maximum_total_reasoning_dispatches": 912,
+    "maximum_total_scientific_dispatches": 48,
+    "parallel_cells_max": 2,
+    "pause_at_reported_tokens": 11000000,
+    "review_or_learner_call_wall_seconds": 135,
+    "runtime_calls_direct_or_formula": 12,
+    "runtime_calls_repeated": 32,
+    "runtime_external_tools": 0,
+    "runtime_wall_seconds_repeated": 540,
+    "runtime_wall_seconds_single": 360
+  },
+  "human_intervention_minutes": null,
+  "known_input_plus_output_tokens": 3421433,
+  "model": {
+    "cached_input_tokens": {
+      "reported_sum": 905984,
+      "total": 187,
+      "with_value": 186
+    },
+    "input_tokens": {
+      "reported_sum": 3333343,
+      "total": 187,
+      "with_value": 186
+    },
+    "model_wall_seconds": {
+      "reported_sum": 1713.3345586306532,
+      "total": 187,
+      "with_value": 150
+    },
+    "output_tokens": {
+      "reported_sum": 88090,
+      "total": 187,
+      "with_value": 186
+    },
+    "reasoning_calls": {
+      "reported_sum": 186,
+      "total": 187,
+      "with_value": 186
+    },
+    "requests_archived": 187,
+    "requests_without_archived_response": 0,
+    "responses_archived": 187
+  },
+  "model_by_stage": {
+    "mutation_proposal": {
+      "cached_input_tokens": {
+        "reported_sum": 0,
+        "total": 6,
+        "with_value": 6
+      },
+      "input_tokens": {
+        "reported_sum": 98706,
+        "total": 6,
+        "with_value": 6
+      },
+      "model_wall_seconds": {
+        "reported_sum": null,
+        "total": 6,
+        "with_value": 0
+      },
+      "output_tokens": {
+        "reported_sum": 2942,
+        "total": 6,
+        "with_value": 6
+      },
+      "reasoning_calls": {
+        "reported_sum": 6,
+        "total": 6,
+        "with_value": 6
+      },
+      "requests_archived": 6,
+      "requests_without_archived_response": 0,
+      "responses_archived": 6
+    },
+    "qualitative_diagnosis": {
+      "cached_input_tokens": {
+        "reported_sum": 12160,
+        "total": 11,
+        "with_value": 11
+      },
+      "input_tokens": {
+        "reported_sum": 458918,
+        "total": 11,
+        "with_value": 11
+      },
+      "model_wall_seconds": {
+        "reported_sum": null,
+        "total": 11,
+        "with_value": 0
+      },
+      "output_tokens": {
+        "reported_sum": 11213,
+        "total": 11,
+        "with_value": 11
+      },
+      "reasoning_calls": {
+        "reported_sum": 11,
+        "total": 11,
+        "with_value": 11
+      },
+      "requests_archived": 11,
+      "requests_without_archived_response": 0,
+      "responses_archived": 11
+    },
+    "scientific_correspondence": {
+      "cached_input_tokens": {
+        "reported_sum": 24832,
+        "total": 16,
+        "with_value": 15
+      },
+      "input_tokens": {
+        "reported_sum": 344522,
+        "total": 16,
+        "with_value": 15
+      },
+      "model_wall_seconds": {
+        "reported_sum": null,
+        "total": 16,
+        "with_value": 0
+      },
+      "output_tokens": {
+        "reported_sum": 6561,
+        "total": 16,
+        "with_value": 15
+      },
+      "reasoning_calls": {
+        "reported_sum": 15,
+        "total": 16,
+        "with_value": 15
+      },
+      "requests_archived": 16,
+      "requests_without_archived_response": 0,
+      "responses_archived": 16
+    },
+    "scientific_runtime": {
+      "cached_input_tokens": {
+        "reported_sum": 868992,
+        "total": 150,
+        "with_value": 150
+      },
+      "input_tokens": {
+        "reported_sum": 2346022,
+        "total": 150,
+        "with_value": 150
+      },
+      "model_wall_seconds": {
+        "reported_sum": 1713.3345586306532,
+        "total": 150,
+        "with_value": 150
+      },
+      "output_tokens": {
+        "reported_sum": 63340,
+        "total": 150,
+        "with_value": 150
+      },
+      "reasoning_calls": {
+        "reported_sum": 150,
+        "total": 150,
+        "with_value": 150
+      },
+      "requests_archived": 150,
+      "requests_without_archived_response": 0,
+      "responses_archived": 150
+    },
+    "source_first_reconstruction": {
+      "cached_input_tokens": {
+        "reported_sum": 0,
+        "total": 4,
+        "with_value": 4
+      },
+      "input_tokens": {
+        "reported_sum": 85175,
+        "total": 4,
+        "with_value": 4
+      },
+      "model_wall_seconds": {
+        "reported_sum": null,
+        "total": 4,
+        "with_value": 0
+      },
+      "output_tokens": {
+        "reported_sum": 4034,
+        "total": 4,
+        "with_value": 4
+      },
+      "reasoning_calls": {
+        "reported_sum": 4,
+        "total": 4,
+        "with_value": 4
+      },
+      "requests_archived": 4,
+      "requests_without_archived_response": 0,
+      "responses_archived": 4
+    }
+  },
+  "monetary_cost": null,
+  "production_dispatch_receipts": 16,
+  "production_elapsed_seconds_summed": {
+    "reported_sum": 1742.064,
+    "total": 16,
+    "with_value": 16
+  },
+  "production_reported_reasoning_calls": {
+    "reported_sum": 150,
+    "total": 48,
+    "with_value": 16
+  },
+  "public_acquisition_requests": null
+}

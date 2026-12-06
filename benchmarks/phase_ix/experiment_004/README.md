@@ -11,3 +11,13 @@ The pilot has eight baseline slots, twenty-four mutation slots and at most sixte
 All reviewer judgments are AI-assisted. Independent human and fresh OASIS QAQC agreement remain unmeasured. This pilot can measure development search and replay observations. The effect of historical demonstrations on generalization requires a separately frozen comparison.
 
 [Experiment 003 trace audit](experiment-003-trace-audit.md)
+
+## Recorded outcome
+
+Two archived parents completed eight corrected-runtime baseline executions. The learner returned three initial typed proposals and three technical repairs for the objective-only parent. Its first-pass repair gate rejected restored feedback IDs. The admission amendment revalidated two distinct repairs using their exact original model responses. The third repair targeted an operation outside its grounded hypothesis. No additional proposal calls were dispatched during recovery.
+
+Both recovered proposals compiled for all four cases. They added provisional extraction guidance about source-supported effective dates. Eight matched candidate production runs followed. One independent review timed out, leaving its candidate incompletely evaluated. The fully reviewed candidate attained one of four tasks, equal to its baseline, and exceeded the frozen limit for unassessed assertions. Neither candidate produced a verified derivation or was retained. No confirmation runs were triggered.
+
+The study reached terminal dispositions for all 48 slots and dispatched 16 distinct scientific production cells. It archived 187 model requests and 3.42 million reported tokens. The result demonstrates admissible proposal application and real empirical comparison in the development partition. A reproducible scientific performance gain remains unestablished.
+
+[Assessment](results/final-assessment.md) · [Machine-readable outcome](results/experiment-004-outcome.json) · [Mutation registry and schema](results/mutation-registry.json) · [Resource accounting](results/operational-metrics.json)

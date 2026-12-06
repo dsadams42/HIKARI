@@ -285,3 +285,5 @@ changes remain on the scientist's review path. [Experimental scoring](clustered_
 # Scientific development feedback
 
 The iterative adapter can use an independent scientific review contract for empirical candidate comparison. The contract binds the evaluator, authority, development partition, candidate package, and sealed judgments. Scientific admissibility checks precede Pareto comparison. Bounded feedback can suggest persistent edits to supported configuration components. Holdout evaluations and final adjudications remain outside adaptation.
+
+Scientific search uses typed operations against the exact parent package. It derives identifiers, versions, ledger provenance, and a complete diff from the operation. Archived execution references and the sealed judgment establish the scope of a trial. Independently checked evidence can establish a defect. A plausible hypothesis authorizes only a bounded evaluation against the same frozen development tasks.
