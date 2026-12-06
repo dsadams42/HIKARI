@@ -4,7 +4,7 @@
 
 ### Generalized by design. Specialized through learning.
 
-**Status:** HIKARI v0.2 development candidate · Objective-driven experimental research system
+**Status:** HIKARI v0.2 development candidate · Consolidated scientific research baseline
 
 </div>
 
@@ -35,7 +35,7 @@ The project investigates whether scientific intelligence can be **generalized at
 | **Architectural philosophy** | Generalized infrastructure with project-specific intelligence |
 | **Initial reasoning backend** | Codex CLI, behind a replaceable interface; deterministic mock for tests |
 | **Long-term reasoning backend** | Planned — model-agnostic, including locally hosted language models |
-| **Initial benchmark** | Planned — OASIS / Population Digital Twin |
+| **Initial benchmark** | OASIS / Population Density Table · Bounded comparative studies |
 | **Development status** | Research and development |
 | **Tagline** | Generalized by design. Specialized through learning. |
 
@@ -393,5 +393,7 @@ For local HTTP previewing from the repository root, any simple static file serve
 
 The authoritative identity reference is [`docs/project_identity.md`](docs/project_identity.md), the governing research specification is [`docs/research_brief.md`](docs/research_brief.md), and implemented architecture is documented in [`docs/architecture.md`](docs/architecture.md).
 
-Codex native web search is live-verified for one bounded public USGS query. Its retrieval representation is citation-backed but model-mediated and is not a byte-exact source snapshot. Live Firecrawl is implemented but not verified because no authorized credential or external request budget is available. Real PDT/OASIS adaptation, independently authored frozen-framework transfer, confirmatory treatment comparisons, local-model testing, enterprise authentication, and production deployment remain future work. The current synthetic results establish integrated functionality only; they do not establish scientific effectiveness, generalization, or noninferiority to OASIS. See [`docs/independent_transfer_protocol.md`](docs/independent_transfer_protocol.md).
+Bounded studies demonstrated source-backed evidence extraction and execution of generalized scientific workflows, including authorized deterministic calculations and justified withholding. Independent source-first review distinguished supported observations from incomplete products. The mutation pilot applied and executed two typed configuration edits. Reproducible learning improvement, generalization, and production scientific validation remain unestablished. Human scientific adjudication remains pending.
+
+The historical protocols, publication-safe results, and reproduction instructions are available for [Experiment 001](benchmarks/phase_ix/experiment_001/README.md), [Experiment 002](benchmarks/phase_ix/experiment_002/README.md), [Experiment 003](benchmarks/phase_ix/experiment_003/README.md), and [Experiment 004](benchmarks/phase_ix/experiment_004/README.md). The [independent Experiment 003 review](benchmarks/phase_ix/experiment_003/independent_evaluation/README.md), [comparative audit](audits/oasis_hikari_comparative_2026-12-06/executive_summary.md), and [scientific realignment assessment](docs/scientific_realignment/assessment.md) describe the evidence and limitations of this checkpoint.
 

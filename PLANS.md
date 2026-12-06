@@ -17,9 +17,10 @@ This document tracks implementation status against the foundational [research br
 - [x] Add independent sealed reconstruction, structured scientific judgment, and development-only diagnostic feedback.
 - [x] Integrate the empirical admissibility and candidate policy into iterative adaptation.
 - [x] Complete the paired Experiment 003 fixed-evidence comparison and package blinded test products.
-- [ ] Obtain independent scientific adjudication of the test outputs. The primary study produced no distinct retained revisions to compare.
+- [x] Publish the independent AI-assisted review of the test outputs.
+- [ ] Obtain human scientific adjudication. The primary study produced no distinct retained revisions to compare.
 
-[Experiment 003 protocol](benchmarks/phase_ix/experiment_003/README.md) · [Outcome assessment](benchmarks/phase_ix/experiment_003/results/assessment.md)
+[Experiment 003 protocol](benchmarks/phase_ix/experiment_003/README.md) · [Outcome assessment](benchmarks/phase_ix/experiment_003/results/assessment.md) · [Independent review](benchmarks/phase_ix/experiment_003/independent_evaluation/README.md)
 
 - [x] Validate typed edits and grounded repair scope against the same independent scientific review.
 - [x] Reproduce both baselines and evaluate the two valid archived mutations in Experiment 004.
