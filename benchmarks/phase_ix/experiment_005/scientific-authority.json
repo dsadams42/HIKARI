@@ -1,0 +1,30 @@
+{
+  "authority_id": "experiment-005-evidence-authority",
+  "provenance": "Investigator assignment sections 4, 6, 8, 9 and 11 and the confirmed scientific realignment.",
+  "objective": "Collect relevant, attributable, source-backed facility population observations and useful component measurements for PDT evidence review.",
+  "rules": [
+    "Use only the supplied evidence in this fixed-evidence route. Each task identifies the requested measurements and entity targets in its objective. No separate structured caller inputs are mandatory.",
+    "Retain the measured entity, measurement meaning, value, unit, relevant population or inventory scope, source anchors and consequential qualifiers. Retain additional context when available.",
+    "Attribute at the narrowest source-supported facility and measurement scope. A source-local named attribution can suffice without a canonical identifier. Preserve time only at the precision supported and never substitute publication date for event, reference or effective time.",
+    "A capacity, a many-event aggregate, a planned figure and an operating or observed count are different quantities. A room, bed or staffing component is not an observed population. Keep relevant supported components even when other inputs remain unresolved.",
+    "Do not calculate a final population, assume occupancy or impute missing analyst inputs. Do not invent unsupported detail. Preserve a supported component independently of completeness or release readiness.",
+    "Withhold an unsupported requested measurement, explain the missing or conflicting evidence when possible, and preserve separately valid observations. Traceable science and evidence must be reviewed before release."
+  ],
+  "output_design": {
+    "fields": [
+      {
+        "name": "measure_value",
+        "data_type": "number",
+        "description": "One separately attributed source-backed count or component value. Retain its meaning, unit, scope, source anchor and any consequential qualifiers in observation context.",
+        "required": false
+      },
+      {
+        "name": "patient_presence",
+        "data_type": "number",
+        "required": false,
+        "description": "Number of patients physically present when this measurement is requested and independently evidenced. Never use licensed or staffed beds as a patient count."
+      }
+    ],
+    "scope_note": "OASIS-equivalent scientific evidence. An exact date, registry identifier, coordinates and final PDT calculations are conditional on scientific authority and not mandatory for these cases."
+  }
+}
