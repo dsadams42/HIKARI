@@ -23,7 +23,9 @@ from hikari.workflow.scientific_artifacts import ArtifactAccess, ArtifactScope
 PILOT = ExecutionApproval.EXPERIMENTAL
 TASK = ScientificTask(task_id="monitoring", objective="Find district readings.", parameters={})
 EVIDENCE = EvidenceInput(source_uri="https://source.example/readings", media_type="text/plain",
-                         content=b"On June 1, 2024, district A reported 18 C and district B reported 20 C.")
+                         content=b"On June 1, 2024, district A reported 18 C and district B reported 20 C.",
+                         publisher="District monitoring office",
+                         metadata={"source_locator": "2024 return, table 1", "evidence_fidelity": "excerpt"})
 REFERENCE_SOURCE = "https://source.example/districts"
 LAYER = {
     "type": "FeatureCollection",
@@ -76,7 +78,7 @@ def _package(*, composed=True, blocked=False):
     return ProjectPackage.model_validate(source)
 
 
-def _application(path, *, blocked=False):
+def _application(path, *, blocked=False, malformed_projection=False):
     def respond(request):
         if "observation" in request.context:
             supported = request.context["observation"]["value"] == 18
@@ -87,7 +89,9 @@ def _application(path, *, blocked=False):
             {"observation_id": f"reading-{code}", "entity_id": f"district-{code}", "entity_type": "district",
              "entity_label": f"District {code}", "attribute_id": "temperature", "value_json": str(value), "unit": "C",
              "evidence_fragment_ids": [fragment], "missing_reason": "", "conflict_group": "",
-             "geographic_context_json": json.dumps({"code": code, "grain": "district"}),
+             "geographic_context_json": json.dumps({
+                 "code": code, "grain": ["district"] if malformed_projection and code == "A" else "district",
+             }),
              "temporal_context_json": '{"reference_date":"2024-06-01"}'}
             for code, value in ([("A", 18), ("B", 20)] if blocked else [("A", 18)])
         ]}
@@ -146,6 +150,9 @@ def test_composed_run_resumes_with_persisted_reference_and_releases_reviewed_sou
     evidence = json.loads(view[0]["evidence_json"])[0]
     assert evidence["source_sha256"] == hashlib.sha256(EVIDENCE.content).hexdigest()
     assert evidence["artifact_id"] and evidence["locator"]
+    assert evidence["publisher"] == "District monitoring office"
+    assert evidence["source_locator"] == "2024 return, table 1"
+    assert evidence["evidence_fidelity"] == "excerpt"
     with pytest.raises(ValueError, match="source observations individually"):
         service.review(run.run_id, decision=REVIEW)
     application.review.accept(observed.observation_id, reviewer_id="test-scientist", rationale="Checked test source.")
@@ -153,6 +160,33 @@ def test_composed_run_resumes_with_persisted_reference_and_releases_reviewed_sou
     links = json.loads(service.export(run.run_id, "links"))
     assert [(row["observation_id"], row["reference_id"], row["status"]) for row in links] == [
         (observed.observation_id, "A", "matched")]
+
+
+
+def test_non_scalar_context_projection_retains_supported_evidence_and_withholds_link(tmp_path):
+    application = _application(tmp_path, malformed_projection=True)
+    run = application.execute_local(
+        _package(), TASK, (EVIDENCE,), run_id="projection", approval=PILOT,
+        artifact_resources={"boundaries": _resource()},
+    ).workflow
+    assert run.state is WorkflowState.REQUIRES_HUMAN_INPUT, {
+        name: operation.error for name, operation in run.operations.items() if operation.error
+    }
+    scope = ArtifactScope(project_id=run.workflow.project_id, package_digest=run.workflow.package_digest,
+                          task_id=TASK.task_id, run_id=run.run_id)
+    service = application.artifact_workflows
+    transfer = run.operations["artifact-inputs"].output
+    observation, = application.observations()
+    row, = json.loads(service.store.read(transfer["artifacts"]["measurements"], scope=scope))
+    assert row["observation_id"] == observation.observation_id
+    assert row["grain"] is None and json.loads(row["geographic_context_json"])["grain"] == ["district"]
+    assert transfer["context_projection_issues"] == [{
+        "dataset": "measurements", "observation_id": observation.observation_id,
+        "field": "grain", "path": "geographic_context.grain", "reason": "non_scalar_context",
+    }]
+    link_ref = service.inspect(run.run_id)["deliverables"]["links"]
+    link, = json.loads(service.store.read(link_ref["artifact_id"], scope=scope))
+    assert link["reference_id"] is None and link["reason"] == "missing_grain"
 
 
 def test_composed_run_keeps_scientifically_unresolved_rows_in_review(tmp_path):
@@ -177,10 +211,8 @@ def test_composed_run_keeps_scientifically_unresolved_rows_in_review(tmp_path):
 @pytest.mark.parametrize(("max_calls", "deferred"), [(2, True), (3, False)])
 def test_composed_run_records_why_semantic_validation_requires_review(tmp_path, max_calls, deferred):
     application = _application(tmp_path, blocked=True)
+    # Two entities yield two observations of the same declared attribute.
     package = _package(blocked=True)
-    package = package.model_copy(update={"output_schema": {
-        "type": "object", "properties": {"temperature": {"type": "number"}, "reading_note": {"type": "string"}},
-    }})
     run = application.execute_local(
         package, TASK, (EVIDENCE,), run_id="semantic-budget", approval=PILOT,
         budget=ExecutionBudget(max_reasoning_calls=max_calls, max_tool_calls=0),

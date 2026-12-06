@@ -2215,6 +2215,25 @@
               "title": "Expected Ids",
               "type": "array"
             },
+            "geometry_types": {
+              "default": [
+                "Polygon",
+                "MultiPolygon"
+              ],
+              "description": "Geometry types approved for the declared reference purpose and grain.",
+              "items": {
+                "enum": [
+                  "Point",
+                  "Polygon",
+                  "MultiPolygon"
+                ],
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "title": "Geometry Types",
+              "type": "array"
+            },
             "id_field": {
               "maxLength": 128,
               "minLength": 1,
@@ -2302,7 +2321,7 @@
         "Bounded valid CRS84 Polygon and MultiPolygon features. Source authority and an expected identifier roster are declared explicitly.",
         "Preparation preserves reference scope. Scientific attribution requires separate review."
       ],
-      "purpose": "Qualify a byte-preserved bounded public CRS84 polygon reference",
+      "purpose": "Qualify a byte-preserved bounded public CRS84 point or polygon reference",
       "requires_provider": false,
       "requires_reasoning": false,
       "review_required": true,
@@ -2334,6 +2353,25 @@
               "minLength": 1,
               "title": "Expected Grain",
               "type": "string"
+            },
+            "geometry_types": {
+              "default": [
+                "Polygon",
+                "MultiPolygon"
+              ],
+              "description": "Geometry types approved for the declared reference purpose and grain.",
+              "items": {
+                "enum": [
+                  "Point",
+                  "Polygon",
+                  "MultiPolygon"
+                ],
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "title": "Geometry Types",
+              "type": "array"
             },
             "observation_end_field": {
               "anyOf": [
@@ -2510,7 +2548,7 @@
         "Supplied CRS84 polygons and declared reference authority, grain and validity. Exact identifiers or scoped normalized names.",
         "Ambiguity, unknown periods and invalid geometry remain visible. Measurement attribution and geographic disclosure require separate review."
       ],
-      "purpose": "Resolve dated geographic references against a scoped polygon release",
+      "purpose": "Resolve dated geographic references against scoped points or polygons",
       "requires_provider": false,
       "requires_reasoning": false,
       "review_required": true,

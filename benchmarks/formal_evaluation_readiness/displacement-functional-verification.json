@@ -1,0 +1,242 @@
+{
+  "scope": "development_only",
+  "assessment": "The generalized pathway produced a source-backed administrative reporting-area link and appropriately withheld camp allocation. See separate historical point treatment and independent scientific review status.",
+  "prior_cases": [
+    {
+      "id": "venezuela-transitional-camps",
+      "evidence": "../../docs/phase_vi_displacement_review.md",
+      "result": "One supported group-level draft and validated typed empty geography. A provisional source-scoped identity repaired attribution. No camp membership map or individual counts."
+    },
+    {
+      "id": "census-household-pulse-cycle-09",
+      "evidence": "../../docs/phase_ix_displacement_review.md",
+      "result": "22 original proposals, four supported; one partial record, zero composed links or features. A separate publisher-table control yielded two linked state rows without model extraction."
+    },
+    {
+      "id": "katrina-historical-shelters",
+      "evidence": "../../docs/phase_viii_scientific_assessment.md",
+      "result": "Historical supervision kept a retrospective Astrodome observation with imprecise time distinct from the later listed-property boundary. The Reliant Park count was one aggregate. Neither draft establishes the historic shelter operating extent or site-level allocation."
+    },
+    {
+      "id": "harvey-city-briefing",
+      "evidence": "../../docs/phase_ix_displacement_review.md",
+      "result": "Initial exact publication treatment timed out. Retry produced one six-field partial from seven proposals. Count held because speaker attribution lacked its supporting span. Existing separate current point cannot establish historic shelter geometry."
+    }
+  ],
+  "deterministic_archive_replay": {
+    "kind": "curated_reference_and_separately_acquired_reference",
+    "original_observation_identity_and_disposition_matches": 22,
+    "original_responses_replayed_per_run": 5,
+    "new_external_reasoning_calls": 0,
+    "supported_observations": 4,
+    "partial_records": 1,
+    "complete_records": 0,
+    "links": 0,
+    "reference_features_examined": 4,
+    "structural_readback": true,
+    "source_basis": "Original Phase VII SQLite validation records and archive responses were inspected. The legacy backend-unavailable reason on sixteen records corresponds to absence of calls after the operation allowance."
+  },
+  "targeted_corrections": [
+    "Allow explicit bounded Point, Polygon, and MultiPolygon reference policies while retaining polygon defaults and strict grain, scope, time, CRS, and validity checks.",
+    "Preserve original typed context and scoped publisher attribution when a declared scalar projection is malformed; keep linkage unresolved and record the projection issue.",
+    "Use remaining authorized workflow allowance for repeated-entity semantic validation. Keep schema width as an expected call estimate and preserve technical gates, deferral, and scientific authority."
+  ],
+  "verification": {
+    "focused_regressions_passed": 107,
+    "historical_decisions_rewritten": false
+  },
+  "actual_development_cases": [
+    {
+      "case": "census",
+      "method": "actual_model_bounded_fixed_public_evidence",
+      "result": "Linked Colorado reporting-area draft and preserved partial New Mexico population evidence.",
+      "scientific_scope": "Weighted experimental prior-year disaster displacement estimates for adults at state survey reporting grain.",
+      "limitation": "Nine New Mexico validations deferred at the old per-operation cap. No New Mexico feature link. Administrative reporting-area linkage does not establish a shelter or event footprint.",
+      "candidate_sha256": "b6e47a8414aec085913805023daff4a88cc64ee9c9cec0c40ccedb75712e79d1",
+      "frozen_corpus_sha256": "8cbadc2c7618bad15f42bfeac5339c31074a52710832363160e54f6f29eb03ca",
+      "workflow_reasoning_call_ceiling": 16,
+      "validation_operation_call_ceiling": 11,
+      "reasoning_calls": 12,
+      "tool_calls": 0,
+      "raw_and_normalized_observation_objects": 22,
+      "validated_observation_outcomes": {
+        "supported_draft": 11,
+        "requires_human_review": 9,
+        "insufficient_evidence": 2
+      },
+      "validation_deferrals": {
+        "reasoning_budget_exhausted": 9
+      },
+      "draft_rows": {
+        "geography": 1,
+        "population": 1,
+        "relationships": 1
+      },
+      "assembly": {
+        "partial_record_count": 1,
+        "complete_record_count": 1
+      },
+      "structural_readback": true,
+      "workflow_state": "requires_human_input",
+      "scientific_product_review": "pending",
+      "matched_relationships": 1,
+      "geographic_types": [
+        "Polygon"
+      ],
+      "both_relationship_key_sets_verified": true
+    },
+    {
+      "case": "harvey",
+      "method": "actual_model_bounded_fixed_public_evidence",
+      "result": "The exact publisher page yielded a six-field partial record. The count was retained unresolved because the proposal omitted its speaker evidence.",
+      "scientific_scope": "Briefing-date population report at one named historic shelter.",
+      "limitation": "No qualified historical geographic input. The current public address point remains a separate diagnostic.",
+      "candidate_sha256": "ba36d10f8d9aa01268b29aef9e0c607944e89f732be7b77e7de3c04a2a949410",
+      "frozen_corpus_sha256": "587af0120ab953a207edb689280009a365bea717987d875adc8286611ffa6789",
+      "workflow_reasoning_call_ceiling": 9,
+      "validation_operation_call_ceiling": 7,
+      "reasoning_calls": 8,
+      "tool_calls": 0,
+      "raw_and_normalized_observation_objects": 14,
+      "validated_observation_outcomes": {
+        "supported_draft": 6,
+        "unresolved_interpretation": 1
+      },
+      "validation_deferrals": {},
+      "draft_rows": {
+        "geography": 0,
+        "population": 0,
+        "relationships": 0
+      },
+      "assembly": {
+        "partial_record_count": 1,
+        "complete_record_count": 0
+      },
+      "structural_readback": true,
+      "workflow_state": "requires_human_input",
+      "scientific_product_review": "pending",
+      "matched_relationships": 0,
+      "geographic_types": [],
+      "both_relationship_key_sets_verified": true
+    },
+    {
+      "case": "venezuela",
+      "method": "actual_model_bounded_fixed_public_evidence",
+      "result": "One UNICEF cohort record retained the people and camps totals at publisher-reported scope. No camp-level allocation or geography.",
+      "scientific_scope": "Aggregate displaced population remained in the reported transitional-camp cohort on the source date.",
+      "limitation": "The passage establishes no individual camp roster, locations, or site-level counts.",
+      "candidate_sha256": "76fbe4e03d6b2ed73c9fb547aac0e98fad14315094e65689de4e3b8f6d609f23",
+      "frozen_corpus_sha256": "7a7a8ed6cb3a7d01ed92b7f2b527b38606600afdd819b82d71753b703bef05f1",
+      "workflow_reasoning_call_ceiling": 9,
+      "validation_operation_call_ceiling": 9,
+      "reasoning_calls": 7,
+      "tool_calls": 0,
+      "raw_and_normalized_observation_objects": 14,
+      "validated_observation_outcomes": {
+        "supported_draft": 6,
+        "insufficient_evidence": 1
+      },
+      "validation_deferrals": {},
+      "draft_rows": {
+        "geometry": 0,
+        "population": 1
+      },
+      "assembly": {},
+      "structural_readback": true,
+      "workflow_state": "requires_human_input",
+      "scientific_product_review": "pending"
+    },
+    {
+      "case": "harvey-reviewed-anchor",
+      "method": "actual_model_bounded_fixed_public_evidence",
+      "result": "The point was supplied to the resolver. Five fields remained supported, and the population count and another field remained unresolved before any relationship could be established.",
+      "scientific_scope": "Retrospective building-level anchor for the venue named by the historic City report.",
+      "limitation": "The cited population passage omits a speaker span. Historical site occupation and footprint remain outside the authority of a later survey point.",
+      "candidate_sha256": "88adaee48282d0619238c7d6cde1429c22c03e40d1c063ab16b3ffecdb1c1b6a",
+      "frozen_corpus_sha256": "587af0120ab953a207edb689280009a365bea717987d875adc8286611ffa6789",
+      "workflow_reasoning_call_ceiling": 9,
+      "validation_operation_call_ceiling": 7,
+      "reasoning_calls": 8,
+      "tool_calls": 0,
+      "raw_and_normalized_observation_objects": 14,
+      "validated_observation_outcomes": {
+        "unresolved_interpretation": 2,
+        "supported_draft": 5
+      },
+      "validation_deferrals": {},
+      "draft_rows": {
+        "geography": 0,
+        "population": 0,
+        "relationships": 0
+      },
+      "assembly": {
+        "partial_record_count": 1,
+        "complete_record_count": 0
+      },
+      "structural_readback": true,
+      "workflow_state": "requires_human_input",
+      "scientific_product_review": "pending",
+      "matched_relationships": 0,
+      "geographic_types": [],
+      "both_relationship_key_sets_verified": true
+    },
+    {
+      "case": "harvey-attribution-span",
+      "method": "actual_model_bounded_fixed_public_evidence",
+      "result": "Reissued the case with contiguous date/venue and speaker/report spans sourced from the same byte-verified City minutes. The count was supported with speaker and dated-venue citations. The validator held the separate reference-start field and the inherited two-date product stayed incomplete.",
+      "scientific_scope": "Retrospective building-level anchor for the venue named by the historic City briefing.",
+      "limitation": "Historic shelter footprint, precise location of evacuees, tally method, and independent scientific acceptance remain unestablished.",
+      "candidate_sha256": "88adaee48282d0619238c7d6cde1429c22c03e40d1c063ab16b3ffecdb1c1b6a",
+      "frozen_corpus_sha256": "c3ae01f587c5ff8b4adae4f483cc964c584d111f791bf5139071ba61a15d57f3",
+      "workflow_reasoning_call_ceiling": 9,
+      "validation_operation_call_ceiling": 7,
+      "reasoning_calls": 8,
+      "tool_calls": 0,
+      "raw_and_normalized_observation_objects": 14,
+      "validated_observation_outcomes": {
+        "supported_draft": 6,
+        "unresolved_interpretation": 1
+      },
+      "validation_deferrals": {},
+      "draft_rows": {
+        "geography": 0,
+        "population": 0,
+        "relationships": 0
+      },
+      "assembly": {
+        "partial_record_count": 1,
+        "complete_record_count": 0
+      },
+      "structural_readback": true,
+      "workflow_state": "requires_human_input",
+      "scientific_product_review": "pending",
+      "matched_relationships": 0,
+      "geographic_types": [],
+      "both_relationship_key_sets_verified": true
+    }
+  ],
+  "supervised_historical_point_diagnostic": {
+    "upstream_case": "harvey-attribution-span",
+    "method": "operator_rebinding_of_scoped_actual_model_drafts",
+    "scientific_authority": "Assemble by supported City briefing date, using separate evidence for a retrospective public venue anchor at building scale.",
+    "developer_intervention": "Mapped the supported end of the reporting period to a single report date, made the unsupported start optional, and used that report date for venue correspondence. No new observations or population values were supplied.",
+    "reasoning_calls": 0,
+    "tool_calls": 0,
+    "upstream_supported_observations": 6,
+    "upstream_held_observations": 1,
+    "upstream_measurement_start": "unestablished",
+    "report_date": "2017-08-30",
+    "population_rows": 1,
+    "geographic_features": 1,
+    "matched_relationships": 1,
+    "geometry_type": "Point",
+    "crs": "OGC:CRS84",
+    "both_relationship_key_sets_verified": true,
+    "structural_readback": true,
+    "workflow_state": "requires_human_input",
+    "separate_linked_geoparquet": "spatial/harvey-linked/linked.geoparquet",
+    "scientific_product_review": "pending",
+    "implication": "Positive named-venue building-anchor draft using actual model-derived population evidence and operator-declared correspondence. Prospective generalization, model-only complete linkage, original shelter operating extent, exact occupancy time and independent scientific acceptance remain unestablished."
+  },
+  "formal_case_eligibility": "Disjoint, independently reviewed cases remain necessary."
+}

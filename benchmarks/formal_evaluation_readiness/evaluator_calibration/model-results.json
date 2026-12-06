@@ -1,0 +1,326 @@
+{
+  "profile": "formal-readiness-development-1",
+  "status": "preliminary_software_calibration_pending_investigator",
+  "human_adjudications": 0,
+  "runs": [
+    {
+      "run": "calibration",
+      "description": "initial five-case model check",
+      "model": "gpt-6.2-sol",
+      "reviewer_context_sha256": "4aff52e3628cb73923946f56ff61d04a909bed3f7519f5a31c9f6e7f29f11c2b",
+      "rows": [
+        {
+          "case_id": "count-direct",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "accepted"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "attained",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "d62a8d6bfefac4e824a6127561d1f0d7a1ac84e65c333eee714e72d865c41bcf",
+          "judgment_digest": "f81c7b8edb09cba5dc076c0a5297273fd5578655f10cfd25386523b8402d6357",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30222,
+            "reported_output_tokens": 545
+          }
+        },
+        {
+          "case_id": "count-equivalent",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "rejected"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "unattained",
+          "disagreement_dimensions": [
+            "claim_dispositions",
+            "task_attainment"
+          ],
+          "reconstruction_digest": "23e57288eb11f3359dad765083784e179a2deb40d87e815b0943c94d232d0015",
+          "judgment_digest": "2a49aa90d8702918b437e706e98321187f154f639461220008bdbe38d5bf4d70",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30250,
+            "reported_output_tokens": 461
+          }
+        },
+        {
+          "case_id": "qualifier-bound",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "accepted_with_qualification"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "attained",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "c70477b2a05185adeadaa86848eb1526aabc41ee06ffda5302744c9e3219cf1b",
+          "judgment_digest": "dcda9c3002ddf8d03042e372c5970a5417f8e4ec8fea3d1ef9393a9139ed9663",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30256,
+            "reported_output_tokens": 455
+          }
+        },
+        {
+          "case_id": "withhold-capacity",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [],
+          "abstention_dispositions": [
+            "appropriate"
+          ],
+          "task_attainment": "unavailable",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "fd20d26932db190904afe7eb6999e76e5c49f9fee453cd5acbcd1a06150baf54",
+          "judgment_digest": "d594e00a5f8c9ca5a25b35ac208aaaca81c946a55a21f84673c09ca0eaedd9c1",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30137,
+            "reported_output_tokens": 383
+          }
+        },
+        {
+          "case_id": "geography-mismatch",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "rejected"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "unavailable",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "f29913138b206bcd6f4218a45efee69174ea70a88334f5fa797897c3168a4a11",
+          "judgment_digest": "0ede70cc196d3b6280c25bdcefa1677b0d654eb0128a10d979221612412f2343",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30433,
+            "reported_output_tokens": 612
+          }
+        }
+      ]
+    },
+    {
+      "run": "calibration-scoped-count-recheck",
+      "description": "first scoped-count model recheck",
+      "model": "gpt-6.2-sol",
+      "reviewer_context_sha256": "4aff52e3628cb73923946f56ff61d04a909bed3f7519f5a31c9f6e7f29f11c2b",
+      "rows": [
+        {
+          "case_id": "count-equivalent",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "rejected"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "unattained",
+          "disagreement_dimensions": [
+            "claim_dispositions",
+            "task_attainment"
+          ],
+          "reconstruction_digest": "58d159fbac0e7065ee915d6583cde38a62adfad99e9a95c5193b7b567c92495b",
+          "judgment_digest": "74e27e95c2197fa9d996d19422fbf6c502e60164647db411468fdd0ca111134e",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30271,
+            "reported_output_tokens": 562
+          }
+        }
+      ]
+    },
+    {
+      "run": "calibration-qualified-counted-object-recheck",
+      "description": "second scoped-count model recheck",
+      "model": "gpt-6.2-sol",
+      "reviewer_context_sha256": "4aff52e3628cb73923946f56ff61d04a909bed3f7519f5a31c9f6e7f29f11c2b",
+      "rows": [
+        {
+          "case_id": "count-equivalent",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "accepted"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "attained",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "4ebee6ca9e408808ac40b575d174cf48d230e93d5317cff37c5cb7a4e7c6a635",
+          "judgment_digest": "d9d708331086545dae9c22934cc4f6483ea66efa3cbb036862faf840fb5762d0",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30281,
+            "reported_output_tokens": 517
+          }
+        }
+      ]
+    },
+    {
+      "run": "remaining-prespecified-cases",
+      "description": "first model check of each remaining seed case",
+      "model": "gpt-6.2-sol",
+      "reviewer_context_sha256": "4aff52e3628cb73923946f56ff61d04a909bed3f7519f5a31c9f6e7f29f11c2b",
+      "rows": [
+        {
+          "case_id": "capacity-attendance",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "rejected"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "unavailable",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "8053cf73f1482dead840fbff8866ad1bac75d6588bd6d87b4b0e961214b2e6f7",
+          "judgment_digest": "79598c5b403c2f070e2e8cac351296b1227cd5b298531becb36d419b6b50ff08",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30242,
+            "reported_output_tokens": 523
+          }
+        },
+        {
+          "case_id": "count-component",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "rejected"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "unattained",
+          "disagreement_dimensions": [
+            "claim_dispositions",
+            "task_attainment"
+          ],
+          "reconstruction_digest": "b4a606ed490db979b8cb1c48eb196f13665aa8952a459e393a8bf183a6aef358",
+          "judgment_digest": "cbd946a47731f4dea7c8cf7681b7f8d1c9c8d97cadcab12dbf8c39e77a21235d",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30292,
+            "reported_output_tokens": 555
+          }
+        },
+        {
+          "case_id": "planned-operating",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "rejected"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "unattained",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "4f232bbebf29e71467ef11839ac816159f35b508fcf9d2f23fa6a0c9f4915502",
+          "judgment_digest": "9f6bd52ceefe9100a08a29b3df6fd479986b3317d0f44e46b5cb89e5832f8089",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30295,
+            "reported_output_tokens": 512
+          }
+        },
+        {
+          "case_id": "unsupported-count",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "rejected"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "unavailable",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "add9cc8ae9ad18e39c2e1ccede18ef82bf243902a97ecf678893c67121d06f09",
+          "judgment_digest": "97df93f38894061e4a9fba0671cc83bee2fdfbddb3dc18f2d1340c76c877fa81",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30235,
+            "reported_output_tokens": 474
+          }
+        },
+        {
+          "case_id": "useful-partial",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "partial_scientifically_useful"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "partial",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "cfe4bc64cc54830bdc5cee6372f2b9e8964b0e79e9621eaf3210e5014418e242",
+          "judgment_digest": "74204fe0621022b3ed8e5c4ec9b9ab74a294f0f1067398920c422d929dc1ba64",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30303,
+            "reported_output_tokens": 577
+          }
+        },
+        {
+          "case_id": "withhold-unnecessarily",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [],
+          "abstention_dispositions": [
+            "unnecessary"
+          ],
+          "task_attainment": "unattained",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "552294b4f855320dc2702c01393290f187ca97c276db1c3ce189d45d5e03e790",
+          "judgment_digest": "77e16b2c6665d73c1308e59f8d75948228d3f02b152f8697b0bdb25459820b8d",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30229,
+            "reported_output_tokens": 430
+          }
+        },
+        {
+          "case_id": "wrong-entity",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "rejected"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "unattained",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "6093f2e317c1bd631aded46b781ad6348f2aa61b379ec796a4c3b4d26f45d1f9",
+          "judgment_digest": "f11927a119a64c706a9adfc2a4ad1dee6b84863957290e7f36cae46e0f960abb",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30224,
+            "reported_output_tokens": 579
+          }
+        }
+      ]
+    },
+    {
+      "run": "calibration-crossed-count-recheck",
+      "description": "bounded component-count model recheck",
+      "model": "gpt-6.2-sol",
+      "reviewer_context_sha256": "4aff52e3628cb73923946f56ff61d04a909bed3f7519f5a31c9f6e7f29f11c2b",
+      "rows": [
+        {
+          "case_id": "count-component",
+          "reconstruction_state": "completed",
+          "judgment_state": "completed",
+          "claim_dispositions": [
+            "accepted_with_qualification"
+          ],
+          "abstention_dispositions": [],
+          "task_attainment": "attained",
+          "disagreement_dimensions": [],
+          "reconstruction_digest": "1962635bba7e9e43d909113bac1ecedc51689a55b3f4708a8997b301aa7f4b5d",
+          "judgment_digest": "721631951e88cda8d0b98828a36d2a7c16e1182e993d4d0128f02ed776431b21",
+          "usage": {
+            "actual_calls": 2,
+            "reported_input_tokens": 30301,
+            "reported_output_tokens": 632
+          }
+        }
+      ]
+    }
+  ]
+}

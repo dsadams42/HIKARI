@@ -1,0 +1,276 @@
+{
+  "scope": "development verification",
+  "statuses": [
+    "completed",
+    "failed",
+    "partial",
+    "deferred"
+  ],
+  "receipt_paths_are_relative_to_the_governed_archive": true,
+  "rows": [
+    {
+      "cell_id": "displacement-objective-01",
+      "end_state": "completed",
+      "scientific_state": "compiled_original",
+      "private_archive_receipt": "initialization/displacement-objective-01/original-recheck.json",
+      "receipt_file_sha256": "97a18234fa3234f472347b7b398aaf645cff4bf72b9a76926fadb3595d138284"
+    },
+    {
+      "cell_id": "displacement-objective-02",
+      "end_state": "completed",
+      "scientific_state": "compiled_original",
+      "private_archive_receipt": "initialization/displacement-objective-02/original-recheck.json",
+      "receipt_file_sha256": "99a8739430001129f152b03cf6752971208ac496004432f3dd4f8197e7a51589"
+    },
+    {
+      "cell_id": "oasis-historical-01",
+      "end_state": "completed",
+      "scientific_state": "compiled_original",
+      "private_archive_receipt": "initialization/oasis-historical-01/original-recheck.json",
+      "receipt_file_sha256": "c3f62983de1b4ec1696f9e09e81931c9dbdc109121b6fcf3f741cb5ab9200ed3"
+    },
+    {
+      "cell_id": "oasis-objective-01",
+      "end_state": "completed",
+      "scientific_state": "compiled_original",
+      "private_archive_receipt": "initialization/oasis-objective-01/original-recheck.json",
+      "receipt_file_sha256": "c4dbdfa25ed966943dae2c7faf309a5d26ba56c5b139d1548103ac864f755c65"
+    },
+    {
+      "cell_id": "displacement-objective-01-fixed",
+      "end_state": "completed",
+      "scientific_state": "review_pending",
+      "private_archive_receipt": "initialization/displacement-objective-01/fixed-execution/result.json",
+      "receipt_file_sha256": "168f2dbae53358504168435a023480a7b65c09ab65b1f662858ff4a3d5dcc3fd"
+    },
+    {
+      "cell_id": "displacement-objective-02-fixed",
+      "end_state": "completed",
+      "scientific_state": "review_pending",
+      "private_archive_receipt": "initialization/displacement-objective-02/fixed-execution/result.json",
+      "receipt_file_sha256": "123ee1238183f9d675a7d319f43c6309ab1e7729595161ca4dc0751dff754b95"
+    },
+    {
+      "cell_id": "readiness-oasis-discovery",
+      "end_state": "failed",
+      "scientific_state": "not_run",
+      "private_archive_receipt": "discovery/readiness-oasis-discovery/summary.json",
+      "receipt_file_sha256": "c07063d1d972bb9a32dde98afa3761eb2e33b661f060f792159f44e7b2ed46c8"
+    },
+    {
+      "cell_id": "readiness-oasis-recovery",
+      "end_state": "failed",
+      "scientific_state": "not_run",
+      "private_archive_receipt": "discovery/readiness-oasis-recovery/summary.json",
+      "receipt_file_sha256": "d8c46dc4ed3876862064840a91a1b802881b96c8cd67ea6fbc761296b60598c3"
+    },
+    {
+      "cell_id": "readiness-oasis-discovery-executed",
+      "end_state": "completed",
+      "scientific_state": "draft_only",
+      "private_archive_receipt": "discovery/retry-02/readiness-oasis-discovery/execution/summary.json",
+      "receipt_file_sha256": "fe837eb49c52e8eb46ba88132b1d7d06f5ad208b82944b967f36e1260b52a146"
+    },
+    {
+      "cell_id": "readiness-oasis-recovery-executed",
+      "end_state": "partial",
+      "scientific_state": "draft_only",
+      "private_archive_receipt": "discovery/retry-02/readiness-oasis-recovery/execution/summary.json",
+      "receipt_file_sha256": "e6e38795207f255480d9fe9e232cb5b9c517c01932b1611c11e63002daeb3bcd"
+    },
+    {
+      "cell_id": "census",
+      "end_state": "completed",
+      "scientific_state": "review_pending",
+      "private_archive_receipt": "spatial/census/summary.json",
+      "receipt_file_sha256": "99b37611d2350705a8de48fb1fa72061c00b42f655f9a874ff0f045645427595"
+    },
+    {
+      "cell_id": "harvey",
+      "end_state": "completed",
+      "scientific_state": "review_pending",
+      "private_archive_receipt": "spatial/harvey/summary.json",
+      "receipt_file_sha256": "14708d6e9a89b0fb04f34119d10606176843640fe3ee6c0111f457dbf6aa7ce4"
+    },
+    {
+      "cell_id": "venezuela",
+      "end_state": "completed",
+      "scientific_state": "review_pending",
+      "private_archive_receipt": "spatial/venezuela/summary.json",
+      "receipt_file_sha256": "00f3f5e6d9d2ce3c94459c8d06a00798fcb591f26c8d17102404115fd57f5c29"
+    },
+    {
+      "cell_id": "harvey-reviewed-anchor",
+      "end_state": "completed",
+      "scientific_state": "review_pending",
+      "private_archive_receipt": "spatial/harvey-reviewed-anchor/summary.json",
+      "receipt_file_sha256": "53701c1fe0089aea56a97c4f3da8fd531e9d15dd36eefc76d58d59eb9201a3f1"
+    },
+    {
+      "cell_id": "harvey-attribution-span",
+      "end_state": "completed",
+      "scientific_state": "review_pending",
+      "private_archive_receipt": "spatial/harvey-attribution-span/summary.json",
+      "receipt_file_sha256": "9246c6c935e19516e4322bd180abd71d46f1a84627bf5bdc5ff190e23d5de2ad"
+    },
+    {
+      "cell_id": "harvey-report-date-bound",
+      "end_state": "completed",
+      "scientific_state": "review_pending",
+      "private_archive_receipt": "spatial/harvey-report-date-bound/summary.json",
+      "receipt_file_sha256": "1742173464b2120c15fef7361f6f1dc621cba89e583e3cea0002454be5c65d40"
+    },
+    {
+      "cell_id": "refinement-original",
+      "end_state": "failed",
+      "scientific_state": "development_only",
+      "private_archive_receipt": "learning/optimizer.json",
+      "receipt_file_sha256": "9214bfd8a2ca1a42cba360f07d55434ad638f54a3d37c11119f93440b84b1aca"
+    },
+    {
+      "cell_id": "refinement-matched",
+      "end_state": "completed",
+      "scientific_state": "development_only",
+      "private_archive_receipt": "learning/retry-02/same-version-comparison.json",
+      "receipt_file_sha256": "70f72091f350a139a41d33a452b2bf99ae3f998ad32cb07a80c9d72354f3b8cf"
+    },
+    {
+      "cell_id": "refinement-confirmation",
+      "end_state": "completed",
+      "scientific_state": "development_only",
+      "private_archive_receipt": "learning/confirmation-03/same-version-comparison.json",
+      "receipt_file_sha256": "f291782ab784f38db85c6f280d6a120d4b8c49936ca2f6c3f4f09cb304141592"
+    },
+    {
+      "cell_id": "refinement-selection",
+      "end_state": "completed",
+      "scientific_state": "parent_retained",
+      "private_archive_receipt": "learning/selection.json",
+      "receipt_file_sha256": "2d24d20dcf759377101fb89e10d4de6850b87b257d7776dc1716ee7180ee28ec"
+    },
+    {
+      "cell_id": "calibration:count-direct",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration/count-direct/run-01/summary.json",
+      "receipt_file_sha256": "ff814c41fdb8ee92ff807a32dd52acb08da8d43fe4a3320784ff3bbd3f5ed2b5"
+    },
+    {
+      "cell_id": "calibration:count-equivalent",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration/count-equivalent/run-01/summary.json",
+      "receipt_file_sha256": "e47b67753924af347902330ab2e3c5103e9230a9de7d61804cf2ba5c217bdb2c"
+    },
+    {
+      "cell_id": "calibration:geography-mismatch",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration/geography-mismatch/run-01/summary.json",
+      "receipt_file_sha256": "d58a9bfa4720c1b68921960ab8a22e0a7716589113aeede5bdc7aa173a1df459"
+    },
+    {
+      "cell_id": "calibration:qualifier-bound",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration/qualifier-bound/run-01/summary.json",
+      "receipt_file_sha256": "e9df38397c438ece8466b3fcc5ca759b17ded95adb2385fbd6f95a2a64012321"
+    },
+    {
+      "cell_id": "calibration:withhold-capacity",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration/withhold-capacity/run-01/summary.json",
+      "receipt_file_sha256": "11dac3b6699425edad655ff5b926e24777f2725a6e276fe6512b42d1fc29e9c6"
+    },
+    {
+      "cell_id": "calibration-scoped-count-recheck:count-equivalent",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-scoped-count-recheck/count-equivalent/run-01/summary.json",
+      "receipt_file_sha256": "bdbe1fc7e35555b1cb93cec8ce58655bf1fe84a85768790b39d984381c4ffa44"
+    },
+    {
+      "cell_id": "calibration-qualified-counted-object-recheck:count-equivalent",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-qualified-counted-object-recheck/count-equivalent/run-01/summary.json",
+      "receipt_file_sha256": "23c2fd9d544bc0319b28747f1a5f6f5db6f8bbd4e1345529194ed784d8e872cd"
+    },
+    {
+      "cell_id": "calibration-remaining:capacity-attendance",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-remaining/capacity-attendance/capacity-attendance/run-01/summary.json",
+      "receipt_file_sha256": "fbf60fde10712a29399a83903bcfde75da8f145a2f8c4de6b6823ff5166e56f4"
+    },
+    {
+      "cell_id": "calibration-remaining:count-component",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-remaining/count-component/count-component/run-01/summary.json",
+      "receipt_file_sha256": "7aea35663ebf149d8e4cc1711be8369dcc2ac527447ebc1a0776c22dfaf1fd9c"
+    },
+    {
+      "cell_id": "calibration-remaining:planned-operating",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-remaining/planned-operating/planned-operating/run-01/summary.json",
+      "receipt_file_sha256": "94548170e82c29729446792ee20b0bd906450766c367c451f08f3932d912089c"
+    },
+    {
+      "cell_id": "calibration-remaining:unsupported-count",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-remaining/unsupported-count/unsupported-count/run-01/summary.json",
+      "receipt_file_sha256": "dfbb8872ebde04e5185fc538518038de9013019aa09b806ff643f2eeb6308b46"
+    },
+    {
+      "cell_id": "calibration-remaining:useful-partial",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-remaining/useful-partial/useful-partial/run-01/summary.json",
+      "receipt_file_sha256": "be16b47d6afa4b47fbe66a6d42f1d64241683d12264ff6271e06bb790ac9264a"
+    },
+    {
+      "cell_id": "calibration-remaining:withhold-unnecessarily",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-remaining/withhold-unnecessarily/withhold-unnecessarily/run-01/summary.json",
+      "receipt_file_sha256": "ff53c7fef66db203be0672bc8aa7a7ece9725df60e4bf128cf3fa435394bc041"
+    },
+    {
+      "cell_id": "calibration-remaining:wrong-entity",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-remaining/wrong-entity/wrong-entity/run-01/summary.json",
+      "receipt_file_sha256": "34ca56f19a43bc24af39e0fdec95a2510e4d367471fb635c1d939a940f91c224"
+    },
+    {
+      "cell_id": "calibration-crossed-count-recheck:count-component",
+      "end_state": "completed",
+      "scientific_state": "completed",
+      "private_archive_receipt": "review/calibration-crossed-count-recheck/count-component/run-01/summary.json",
+      "receipt_file_sha256": "16c99dfb9cdd4c3f814b9069d6916e540f69be6b22c3cdc8b35dc107c141cb30"
+    },
+    {
+      "cell_id": "live-filtering",
+      "end_state": "completed",
+      "scientific_state": "provisional_source_first",
+      "private_archive_receipt": "review/live-filtering/comparison.json",
+      "receipt_file_sha256": "1e87f2a969229dc2cf0b871b679519c6933498e634c5a2817847827035ac9833"
+    },
+    {
+      "cell_id": "formal-oasis-comparison",
+      "end_state": "deferred",
+      "scientific_state": "formal_roster_under_separate_custody",
+      "private_archive_receipt": null
+    },
+    {
+      "cell_id": "formal-displacement-qualitative-evaluation",
+      "end_state": "deferred",
+      "scientific_state": "formal_roster_under_separate_custody",
+      "private_archive_receipt": null
+    }
+  ]
+}

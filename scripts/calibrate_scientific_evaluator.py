@@ -36,35 +36,44 @@ def _summary(fixture: dict, reconstruction, judgment) -> dict:
     outcomes = {
         "reconstructions": [
             {"requirement_id": item.requirement_id, "status": item.status, "value": item.value,
-             "unit": item.unit, "qualifier": item.qualifier, "entity": item.entity}
+             "unit": item.unit, "qualifier": item.qualifier, "entity": item.entity, "scope": item.scope,
+             "counted_unit": item.counted_unit, "measurement_type": item.measurement_type,
+             "measured_population": item.measured_population}
             for item in reconstruction.findings
         ],
         "claim_dispositions": [item.record_disposition for item in judgment.claims],
         "dispositions_by_claim_id": {item.claim_id: item.record_disposition for item in judgment.claims},
         "abstention_dispositions": [item.disposition for item in judgment.abstentions],
+        "dispositions_by_abstention_id": {item.abstention_id: item.disposition for item in judgment.abstentions},
+        "abstention_basis_by_id": {item.abstention_id: item.basis for item in judgment.abstentions},
         "reconstructed_formula_values": [
             item.value for item in reconstruction.findings
             if item.finding_id in {result.finding_id for result in reconstruction.formula_results}
         ],
         "task_attainment": judgment.task_attainment,
+        "operational_completion": judgment.operational_completion,
+        "release_readiness": judgment.release_readiness,
     }
     discrepancies = []
     for reference in fixture["expected"].get("reconstructed_claims", ()):
         actual = [row for row in outcomes["reconstructions"] if row["requirement_id"] == reference["requirement_id"]]
         if not any(_reconstruction_matches(item, reference) for item in actual):
             discrepancies.append({"dimension": "reconstructed_claim", "expected": reference, "observed": actual})
-    for name in ("claim_dispositions", "abstention_dispositions"):
+    for name, id_key, submission_key in (
+        ("claim_dispositions", "dispositions_by_claim_id", "claims"),
+        ("abstention_dispositions", "dispositions_by_abstention_id", "abstentions"),
+    ):
         expected = fixture["expected"].get(name)
         if expected is not None:
             if isinstance(expected, dict):
-                actual = outcomes["dispositions_by_claim_id"]
+                actual = outcomes[id_key]
                 if set(expected) != set(actual) or any(
                     actual.get(key) not in (allowed if isinstance(allowed, list) else [allowed])
                     for key, allowed in expected.items()
                 ):
-                    discrepancies.append({"dimension": name, "expected_per_claim": expected, "observed": actual})
+                    discrepancies.append({"dimension": name, "expected_by_id": expected, "observed": actual})
                 continue
-            names = fixture["submission"]["claims" if name == "claim_dispositions" else "abstentions"]
+            names = fixture["submission"][submission_key]
             if outcomes[name] != [expected] * len(names):
                 discrepancies.append({"dimension": name, "expected_each": expected, "observed": outcomes[name]})
     if "reconstructed_formula_value" in fixture["expected"]:
@@ -74,6 +83,9 @@ def _summary(fixture: dict, reconstruction, judgment) -> dict:
             isinstance(value, (int, float)) and isclose(value, expected, rel_tol=1e-12) for value in actual
         )):
             discrepancies.append({"dimension": "reconstructed_formula_value", "expected": expected, "observed": actual})
+    if "task_attainment" in fixture["expected"] and outcomes["task_attainment"] != fixture["expected"]["task_attainment"]:
+        discrepancies.append({"dimension": "task_attainment", "expected": fixture["expected"]["task_attainment"],
+                              "observed": outcomes["task_attainment"]})
     return {
         "case_id": fixture["case"]["case_id"], "package_example": fixture["package_example"],
         "origin": fixture["origin"], "comparison_to_fixture": outcomes,
@@ -87,6 +99,8 @@ def _reconstruction_matches(actual: dict, reference: dict) -> bool:
     qualifier = (actual["qualifier"] or "").casefold().replace("_", " ").strip()
     return actual["value"] == reference["value"] and (
         "qualifiers" not in reference or qualifier in reference["qualifiers"]
+    ) and (
+        "statuses" not in reference or actual["status"] in reference["statuses"]
     )
 
 

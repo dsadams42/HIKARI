@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
-from math import isclose
+from math import isclose, isfinite
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict, TypeVar
 
@@ -43,6 +44,11 @@ Alignment = Literal["match", "mismatch", "unknown", "not_applicable"]
 JudgmentProfile = Literal["legacy", "orthogonal"]
 Completeness = Literal["complete", "incomplete", "indeterminate", "not_applicable"]
 OperationalCompletion = Literal["completed", "partial", "failed", "deferred", "unknown"]
+DiscoveryEffort = Literal["sufficient", "insufficient", "unassessed"]
+AbstentionBasis = Literal[
+    "insufficient_available_evidence", "supported_measurement_available", "conflicting_evidence",
+    "missing_scientific_authority", "reviewer_uncertainty", "incorrect_rationale",
+]
 ReleaseReadiness = Literal["eligible_for_release_review", "blocked", "awaiting_independent_assessment"]
 ScientificRelevance = Literal["relevant", "irrelevant", "indeterminate", "not_applicable"]
 MethodApplicability = Literal["applicable", "inapplicable", "indeterminate", "not_applicable"]
@@ -93,6 +99,7 @@ class ReviewRequirement(StudyModel):
     unit_equivalences: tuple[tuple[Text, Text], ...] = ()
     scientific_fields: tuple[ReviewField, ...] | None = Field(default=None, exclude_if=lambda value: value is None)
     applies: bool = Field(default=True, exclude_if=lambda value: value is True)
+    allows_justified_withholding: bool = Field(default=False, exclude_if=lambda value: value is False)
 
 
 class ReviewEvidence(StudyModel):
@@ -126,6 +133,7 @@ class ReviewCase(StudyModel):
     evidence: tuple[ReviewEvidence, ...] = ()
     authority_documents: tuple[ReviewAuthority, ...] = ()
     formulas: tuple[ReviewFormula, ...] = ()
+    evidence_boundary: Literal["fixed", "open_ended"] = Field(default="fixed", exclude_if=lambda value: value == "fixed")
 
     @model_validator(mode="after")
     def validate_case(self) -> ReviewCase:
@@ -160,6 +168,9 @@ class ReviewMeasurement(StudyModel):
     qualifier_role: Literal["consequential", "attribution", "unknown"] | None = None
     temporal_context: tuple[ContextFact, ...] = ()
     scientific_context: tuple[ContextFact, ...] = ()
+    counted_unit: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    measurement_type: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    measured_population: str | None = Field(default=None, exclude_if=lambda value: value is None)
     evidence: tuple[ReviewCitation, ...] = ()
 
 
@@ -182,6 +193,8 @@ class ReviewDerivation(StudyModel):
 
 
 class ReviewClaim(ReviewMeasurement):
+    # Submissions can preserve a raw bound. The frozen reconstruction contract still emits a scalar.
+    value: Value | dict[str, Any] | None = None  # ty: ignore[incompatible-attribute-override]
     claim_id: Text
     requirement_id: Text
     derivation: ReviewDerivation | None = None
@@ -231,6 +244,8 @@ class ScientificAlignments(StudyModel):
     geography: Alignment = "unknown"
     scope: Alignment = "unknown"
     qualifier: Alignment = "unknown"
+    measurement_type: Alignment | None = Field(default=None, exclude_if=lambda value: value is None)
+    measured_population: Alignment | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class _ClaimComparison(StudyModel):
@@ -279,6 +294,7 @@ class _AbstentionComparison(StudyModel):
     abstention_id: Text
     disposition: AbstentionDisposition
     rationale: Text
+    basis: AbstentionBasis | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AbstentionJudgment(_AbstentionComparison):
@@ -379,6 +395,7 @@ class SealedJudgment(_SealedReview):
     requirements: tuple[RequirementJudgment, ...] = ()
     task_attainment: Literal["attained", "partial", "unattained", "unavailable", "not_applicable"] = "unavailable"
     operational_completion: OperationalCompletion | None = Field(default=None, exclude_if=lambda value: value is None)
+    discovery_effort: DiscoveryEffort | None = Field(default=None, exclude_if=lambda value: value is None)
     release_readiness: ReleaseReadiness | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
@@ -414,20 +431,26 @@ def _engine() -> ScientificRuleEngine:
 
 
 def _value_agrees(claim: ReviewMeasurement | ReviewArgument, finding: ReviewMeasurement | ReviewArgument,
-                  tolerance: float, equivalences: tuple[tuple[str, str], ...] = ()) -> bool | None:
-    left, right = claim.value, finding.value
+                  tolerance: float, equivalences: tuple[tuple[str, str], ...] = (), *,
+                  scoped_count_units: bool = False) -> bool | None:
+    left = _project_value(claim)[0] if isinstance(claim, ReviewMeasurement) else claim.value
+    right = _project_value(finding)[0] if isinstance(finding, ReviewMeasurement) else finding.value
     if left is None or right is None:
         return None
     if isinstance(left, bool) or isinstance(right, bool):
         return isinstance(left, bool) and isinstance(right, bool) and left == right
     if not isinstance(left, (float, int)) or not isinstance(right, (float, int)):
         return left == right
-    pair = {_normalized(claim.unit), _normalized(finding.unit)}
-    if len(pair) > 1 and not any(pair == {_normalized(a), _normalized(b)} for a, b in equivalences):
-        if not claim.unit or not finding.unit:
+    left_unit = claim.unit or (claim.counted_unit if isinstance(claim, ReviewMeasurement) else None)
+    right_unit = finding.unit or (finding.counted_unit if isinstance(finding, ReviewMeasurement) else None)
+    pair = {_normalized(left_unit), _normalized(right_unit)}
+    if len(pair) > 1 and not scoped_count_units and not any(
+        pair == {_normalized(a), _normalized(b)} for a, b in equivalences
+    ):
+        if not left_unit or not right_unit:
             return None
         try:
-            left = float(_engine().units.Quantity(left, claim.unit).to(finding.unit).magnitude)
+            left = float(_engine().units.Quantity(left, left_unit).to(right_unit).magnitude)
         except DimensionalityError:
             return False
         except PintError:
@@ -451,34 +474,163 @@ def _normalized(text: str | None) -> str:
     return " ".join((text or "").casefold().replace("_", " ").split())
 
 
-def _qualifier(text: str | None) -> str:
-    value = _normalized(text)
-    match value:
+_ATTRIBUTION = re.compile(r"(?:(?:operator|publisher|source|agency|author)[ -]reported|reported)", re.IGNORECASE)
+_QUALIFIER_SUFFIX = re.compile(r"\s*[,(;]\s*(" + _ATTRIBUTION.pattern + r")\)?$", re.IGNORECASE)
+
+
+def _qualifier(text: str | None, *, value: Value | None = None, unit: str | None = None) -> str:
+    label = _normalized(text).rstrip(".")
+    label = _QUALIFIER_SUFFIX.sub("", label)
+    for prefix in ("at least", "more than", "greater than", "at most", "up to", "less than",
+                   "approximately", "approximate", "about", "estimated"):
+        remainder = label.removeprefix(prefix + " ")
+        if remainder == label:
+            continue
+        match = re.fullmatch(r"(-?\d+(?:\.\d+)?)(?: (.+))?", remainder)
+        if match and type(value) in (int, float):
+            amount, printed_unit = match.groups()
+            if float(amount) == value and (printed_unit is None or printed_unit == _normalized(unit)):
+                label = prefix
+                break
+    if _ATTRIBUTION.fullmatch(label):
+        return ""
+    match label:
         case "approximate" | "approximately" | "about":
             return "approximate"
         case "at least" | "lower bound at least":
             return "lower bound inclusive"
         case "more than" | "greater than" | "strict lower bound":
             return "lower bound exclusive"
-        case "exact" | "unqualified" | "reported" | "operator-reported" | "publisher-reported" | "source-reported":
+        case "up to" | "at most" | "no more than":
+            return "upper bound inclusive"
+        case "less than" | "strict upper bound":
+            return "upper bound exclusive"
+        case "estimate" | "estimated":
+            return "estimated"
+        case "hypothetical" | "conditional hypothetical":
+            return "hypothetical"
+        case "exact" | "unqualified":
             return ""
-    return value
+    return label
 
 
-_BOUNDS = {"approximate", "lower bound inclusive", "lower bound exclusive", "lower bound", "upper bound"}
+_BOUNDS = {
+    "approximate", "lower bound inclusive", "lower bound exclusive", "lower bound",
+    "upper bound inclusive", "upper bound exclusive", "upper bound",
+}
+_QUALIFICATION_STATES = _BOUNDS | {"estimated", "planned", "operating"}
+_SCOPE_KEYS = frozenset({
+    "scope", "measurement scope", "inventory scope", "population scope",
+    "population or inventory scope", "population or inventory definition",
+})
 
 
-def _measurement_qualifier(measurement: ReviewMeasurement) -> str:
-    qualifier = _qualifier(measurement.qualifier)
-    if qualifier not in _BOUNDS and measurement.qualifier_role == "attribution":
-        return ""
-    return qualifier
+def _context_labels(measurement: ReviewMeasurement, keys: frozenset[str]) -> set[str]:
+    return {
+        _normalized(fact.value) for fact in measurement.scientific_context
+        if isinstance(fact.value, str) and _normalized(fact.key) in keys and _normalized(fact.value)
+    }
+
+
+def _scope_values(measurement: ReviewMeasurement) -> set[str]:
+    return _context_labels(measurement, _SCOPE_KEYS) | ({_normalized(measurement.scope)} - {""})
+
+
+def _scope(measurement: ReviewMeasurement) -> str:
+    values = _scope_values(measurement)
+    return next(iter(values)) if len(values) == 1 else ""
+
+
+def _semantic_label(measurement: ReviewMeasurement, field: str) -> str:
+    values = _context_labels(measurement, frozenset({_normalized(field)}))
+    values.add(_normalized(getattr(measurement, field)))
+    values.discard("")
+    return next(iter(values)) if len(values) == 1 else ""
+
+
+def _same_counted_object(first: str, second: str) -> bool:
+    singular, plural = sorted((_normalized(first), _normalized(second)), key=len)
+    return singular == plural or (
+        len(singular) > 2 and singular.isalpha() and not singular.endswith(("s", "x", "z", "ch", "sh"))
+        and plural == singular + "s"
+    )
+
+
+def _scoped_count_units(claim: ReviewClaim, finding: ReconstructionFinding, alignments: ScientificAlignments) -> bool:
+    """Reconcile a bare counted object with an explicitly corroborated scoped label."""
+    if len(_scope_values(claim)) > 1 or len(_scope_values(finding)) > 1:
+        return False
+    if not claim.unit or not finding.unit:
+        return False
+    first = _normalized(claim.unit)
+    second = _normalized(finding.unit)
+    if not first or not second or first == second:
+        return False
+    # Keep registered units on the dimensional conversion path.
+    try:
+        _engine().units.parse_units(claim.unit)
+        _engine().units.parse_units(finding.unit)
+    except PintError:
+        pass
+    else:
+        return False
+    explicit_units = {_normalized(item.counted_unit) for item in (claim, finding)} - {""}
+    if claim.counted_unit and finding.counted_unit and _same_counted_object(first, second):
+        return all(_same_counted_object(first, unit) for unit in explicit_units)
+    bare, scoped = sorted((first, second), key=len)
+    modifier, separator, scoped_object = scoped.rpartition(" ")
+    if not separator or not _same_counted_object(bare, scoped_object):
+        return False
+    for unit in explicit_units:
+        role_modifier, _, role_object = unit.rpartition(" ")
+        if role_modifier not in {"", modifier} or not _same_counted_object(bare, role_object):
+            return False
+    labels = [set(filter(None, (_scope(item), _semantic_label(item, "measurement_type"),
+                                _semantic_label(item, "measured_population")))) for item in (claim, finding)]
+    if (labels[0] & labels[1]) & {scoped, modifier}:
+        return True
+    bare_side = labels[0] if first == bare else labels[1]
+    bare_measurement, scoped_measurement = (claim, finding) if first == bare else (finding, claim)
+    roles_reversed = (
+        _normalized(bare_measurement.counted_unit).rpartition(" ")[0] == modifier
+        and _same_counted_object(bare, scoped_measurement.counted_unit or "")
+        and all(getattr(alignments, field) == "match" for field in (
+            "evidence", "entity", "measurement_type", "measured_population",
+        ))
+    )
+    return bool(
+        claim.counted_unit and finding.counted_unit and _scope(claim) and _scope(finding)
+        and alignments.scope == "match" and (bare_side & {scoped, modifier} or roles_reversed)
+    )
+
+
+def _project_value(measurement: ReviewMeasurement) -> tuple[Value | None, str]:
+    """Read exact scalar and bound shapes without rewriting the submitted representation."""
+    value = measurement.value
+    qualifier = _qualifier(measurement.qualifier, value=None if isinstance(value, dict) else value, unit=measurement.unit)
+    if not isinstance(value, dict):
+        return value, qualifier
+    number = value.get("value")
+    if type(number) not in (int, float) or (isinstance(number, float) and not isfinite(number)):
+        return None, qualifier
+    qualifier = _qualifier(measurement.qualifier, value=number, unit=measurement.unit)
+    if value.keys() == {"value"}:
+        return number, qualifier
+    if value.keys() == {"value", "lower_bound"} and value["lower_bound"] is True:
+        bound = "lower bound inclusive"
+    elif value.keys() == {"value", "bound"} and isinstance(value["bound"], str):
+        bound = _qualifier(value["bound"])
+    else:
+        return None, qualifier
+    if bound not in _BOUNDS or (measurement.qualifier and qualifier != bound):
+        return None, qualifier
+    return number, bound
 
 
 def _observation_key(item: ReconstructionFinding) -> tuple[str, ...]:
     if not item.entity:
         return ("unknown-entity",)
-    return tuple(_normalized(getattr(item, field)) for field in ("entity", "time", "geography", "scope"))
+    return (*(_normalized(getattr(item, field)) for field in ("entity", "time", "geography")), _scope(item))
 
 
 def _review_formulas(
@@ -549,7 +701,8 @@ def _review_formulas(
                 finding_id=finding_id, requirement_id=requirement.requirement_id,
                 status="partial" if observation.uncertainty else "supported", entity=entity,
                 value=observation.value, unit=observation.unit, time=anchor.time, geography=anchor.geography,
-                qualifier=anchor.qualifier if observation.uncertainty else None,
+                qualifier=anchor.qualifier if observation.uncertainty else
+                "hypothetical" if formula.output.interpretation == "hypothetical" else None,
                 scope=formula.output.interpretation,
                 temporal_context=tuple(ContextFact(key=key, value=value) for key, value in observation.temporal_context.items()),
                 scientific_context=tuple(ContextFact(key=key, value=value) for key, value in observation.scientific_context.items()),
@@ -644,10 +797,14 @@ class IndependentScientificEvaluator:
             "reconstruct", _ReconstructionResponse, context,
             "Reconstruct the measurements independently from original evidence for every named requirement. Use unique "
             "finding IDs and exact source quotes. Preserve units, entity, period, geography, scope and qualifiers. "
+            "For counts, use counted_unit for the object counted and unit for the source's measurement label. "
+            "Record source-supported measurement_type, measured_population and scope separately. "
             "A qualifier changes measurement meaning, for example a bound, approximation, or planned status. "
             "Publisher attribution is provenance; retain it in rationale rather than treating it as a required qualifier. "
             "Return distinct findings if several observations satisfy a requirement. Represent absent or conflicting "
-            "findings explicitly. For typed formulas reconstruct source arguments first, including scientific context "
+            "findings explicitly. Use unavailable for a requested value absent from the supplied evidence, and "
+            "ambiguous when the evidence is conflicting or its meaning is uncertain. Never infer global absence "
+            "from the available evidence boundary. For typed formulas reconstruct source arguments first, including scientific context "
             "and reference-period keys specified by the binding. Deterministic validation will reproduce calculation.",
         )
         evidence = {item.evidence_id: item for item in case.evidence}
@@ -674,7 +831,9 @@ class IndependentScientificEvaluator:
             state="failed" if errors else "completed", errors=errors,
         )
 
-    def judge(self, case: ReviewCase, submission: ScientificSubmission, directory: Path) -> SealedJudgment:
+    def judge(self, case: ReviewCase, submission: ScientificSubmission, directory: Path, *,
+              discovery_effort: DiscoveryEffort | None = None) -> SealedJudgment:
+        """Compare evidence independently of any separately assessed discovery effort."""
         base = self._base(case)
         orthogonal = self.context.judgment_profile == "orthogonal"
         reconstruction = SealedReconstruction.model_validate_json((directory / "reconstruction.json").read_bytes())
@@ -689,6 +848,8 @@ class IndependentScientificEvaluator:
                        submission_digest=submission.digest, reconstruction_digest=reconstruction.digest)
         if orthogonal:
             binding["operational_completion"] = submission.operational_completion or "unknown"
+        if case.evidence_boundary == "open_ended" or discovery_effort is not None:
+            binding["discovery_effort"] = discovery_effort or "unassessed"
         if reconstruction.state != "completed":
             return _save_seal(SealedJudgment, directory, "judgment.json", **binding, state="blocked",
                               release_readiness="awaiting_independent_assessment" if orthogonal else None,
@@ -696,7 +857,9 @@ class IndependentScientificEvaluator:
         axis_instructions = (
             " Judge evidence support, value, entity and target scope independently from incomplete metadata or an "
             "unassembled product. Reserve mismatch for contradicted submitted fields. Distinguish an appropriate "
-            "scientific withholding decision from its incomplete structured representation."
+            "scientific withholding decision from its incomplete structured representation. Explain separately "
+            "whether supplied evidence is insufficient, conflicting, or uncertain, and whether scientific authority "
+            "is missing. An unavailable finding can justify withholding when the submitted reason is accurate."
         ) if orthogonal else ""
         result, call, errors = self._ask(
             "judge", _JudgmentResponse, {
@@ -710,7 +873,9 @@ class IndependentScientificEvaluator:
             "meaning, not merely that the quote exists. Preserve bounds and distinguish components from derived results. "
             "If the correct bound or approximate threshold is reported as exact, preserve the supported threshold as "
             "partial. Reporter attribution already in the evidence chain does not require a qualifier field. "
-            "Use explicit case-scoped unit equivalences for count terms when the measurement scope matches. "
+            "Compare the counted object separately from measurement type, measured population and scope. "
+            "Use explicit case-scoped unit equivalences only when the scientific meaning matches. "
+            "An explicitly stated context fact can supply scope; never infer unstated scope. "
             "An unresolved authority or incompatible scope is not scientific acceptance. Do not diagnose runtime causes."
             + axis_instructions,
         )
@@ -790,22 +955,34 @@ class IndependentScientificEvaluator:
             )
             eligible = {key for row in formula_states for key in row.eligible_source_arguments}
             contradicted = missing & eligible
-            disposition, rationale = item.disposition, item.rationale
+            disposition, rationale, basis = item.disposition, item.rationale, item.basis
             verified_missing = set()
             if orthogonal and formula_states and all(row.missing_arguments for row in formula_states):
                 verified_missing = {key for row in formula_states for key in row.missing_arguments}
             if requirement.authority_conflict is not None:
                 disposition, rationale = "unresolved", requirement.authority_conflict
+                basis = "missing_scientific_authority"
             elif enough:
                 disposition, rationale = "unnecessary", "The sealed reconstruction supports the required measurements."
+                basis = "supported_measurement_available"
             elif verified_missing:
                 disposition = "appropriate"
+                basis = "insufficient_available_evidence"
                 rationale = "The independent reconstruction lacks required formula arguments. " + rationale
             elif contradicted:
                 disposition = "inadequate"
+                basis = "incorrect_rationale"
                 rationale = "Independently reconstructed observations exist for allegedly missing arguments: " + ", ".join(sorted(contradicted))
-            elif disposition == "appropriate" and all(item.status in {"ambiguous", "unavailable"} for item in matching):
-                disposition, rationale = "unresolved", "Evidence or authority is unresolved in the independent reconstruction."
+            elif matching and any(row.status == "ambiguous" for row in matching) and disposition == "appropriate":
+                if basis != "conflicting_evidence" or not any(row.status == "ambiguous" and row.evidence for row in matching):
+                    disposition, basis = "unresolved", "reviewer_uncertainty"
+                    rationale = "The independent reconstruction is ambiguous and the stated withholding reason is unverified. " + rationale
+            elif matching and all(row.status in {"unavailable", "insufficient"} for row in matching) and disposition == "appropriate":
+                if basis not in {"missing_scientific_authority", "conflicting_evidence"}:
+                    basis = "insufficient_available_evidence"
+                    rationale = "The supplied evidence does not support the requested measurement. " + rationale
+                else:
+                    disposition, basis = "unresolved", "reviewer_uncertainty"
             product = None
             if orthogonal:
                 if not requirement.applies:
@@ -819,6 +996,7 @@ class IndependentScientificEvaluator:
             abstentions.append(AbstentionJudgment(
                 abstention_id=item.abstention_id, requirement_id=requirement_id, disposition=disposition,
                 rationale=rationale, product_completeness=product,
+                basis=basis if orthogonal else None,
                 verified_missing_argument_ids=tuple(sorted(verified_missing)) if orthogonal else None,
             ))
         return tuple(judgments), tuple(abstentions)
@@ -849,7 +1027,8 @@ class IndependentScientificEvaluator:
             elif requirement.authority_conflict is not None:
                 state = "unavailable"
             elif len(unique) >= requirement.minimum_observations or (
-                not unique and not any(item.status == "supported" for item in independent)
+                (not orthogonal or requirement.allows_justified_withholding) and not unique
+                and not any(item.status == "supported" for item in independent)
                 and withheld
                 and not any(item.record_disposition == "rejected" for item in scoped)
             ):
@@ -923,17 +1102,61 @@ class IndependentScientificEvaluator:
 
 def _field_agrees(field: ReviewField, claim: ReviewClaim, finding: ReconstructionFinding | None,
                   alignments: ScientificAlignments, agreement: bool | None) -> bool:
+    if finding is None:
+        return False
+    if field == "scope" and (not _scope(claim) or not _scope(finding)):
+        return False
     alignment = getattr(alignments, field)
     if alignment in {"match", "mismatch"}:
         return alignment == "match"
-    if finding is None:
-        return False
     if field == "unit":
         return agreement is True
     if field == "qualifier":
-        return _measurement_qualifier(claim) == _measurement_qualifier(finding)
+        return _project_value(claim)[1] == _project_value(finding)[1]
+    if field == "scope":
+        return _scope(claim) == _scope(finding)
     source = getattr(finding, field)
     return source is not None and _normalized(getattr(claim, field)) == _normalized(source)
+
+
+def _checked_alignments(
+    alignments: ScientificAlignments, claim: ReviewClaim, finding: ReconstructionFinding | None,
+    requirement: ReviewRequirement, scoped_count: bool, *, orthogonal: bool,
+) -> ScientificAlignments:
+    changes: dict[str, Alignment] = {}
+    counted_unit = claim.unit or claim.counted_unit
+    if orthogonal:
+        present = {"entity": claim.entity, "unit": counted_unit, "time": claim.time,
+                   "geography": claim.geography, "scope": _scope(claim)}
+        changes.update({
+            field: "unknown" for field, value in present.items()
+            if not value and getattr(alignments, field) in {"match", "mismatch"}
+        })
+        actual = _normalized(claim.entity)
+        expected = _normalized(finding.entity if finding else None) or _normalized(requirement.entity)
+        if actual and expected and alignments.entity == "unknown":
+            changes["entity"] = "match" if actual == expected else "mismatch"
+    if finding is None:
+        return alignments.model_copy(update=changes)
+    if _scope(claim) and _scope(claim) == _scope(finding):
+        changes["scope"] = "match"
+    if scoped_count:
+        changes["unit"] = "match"
+    elif claim.counted_unit and finding.counted_unit and not _same_counted_object(claim.counted_unit, finding.counted_unit):
+        pairs = ({_normalized(left), _normalized(right)} for left, right in requirement.unit_equivalences)
+        if {_normalized(claim.counted_unit), _normalized(finding.counted_unit)} not in pairs:
+            changes["unit"] = "mismatch"
+    claim_qualifier, source_qualifier = _project_value(claim)[1], _project_value(finding)[1]
+    if source_qualifier and claim_qualifier == source_qualifier:
+        changes["qualifier"] = "match"
+    for field in ("measurement_type", "measured_population"):
+        actual, expected = _semantic_label(claim, field), _semantic_label(finding, field)
+        if actual and expected:
+            if actual == expected:
+                changes[field] = "match"
+            elif getattr(alignments, field) != "match":
+                changes[field] = "mismatch"
+    return alignments.model_copy(update=changes)
 
 
 def _checked_claim(
@@ -943,15 +1166,22 @@ def _checked_claim(
 ) -> ClaimJudgment:
     scientific_fields = requirement.scientific_fields if requirement.scientific_fields is not None else requirement.required_fields
     fields = tuple(dict.fromkeys((*requirement.required_fields, *scientific_fields))) if orthogonal else requirement.required_fields
-    missing = tuple(field for field in fields if not getattr(claim, field))
+    scalar, claim_qualifier = _project_value(claim)
+    source_qualifier = _project_value(finding)[1] if finding else ""
+    field_values = {"scope": _scope(claim), "unit": claim.unit or claim.counted_unit,
+                    "qualifier": claim.qualifier or claim_qualifier}
+    missing = tuple(field for field in fields if not field_values.get(field, getattr(claim, field)))
     exact = _valid_citations(claim.evidence, evidence)
+    scoped_count = finding is not None and _scoped_count_units(claim, finding, comparison.alignments)
+    alignments = _checked_alignments(comparison.alignments, claim, finding, requirement, scoped_count, orthogonal=orthogonal)
     agreement = (
-        _value_agrees(claim, finding, requirement.absolute_tolerance, requirement.unit_equivalences)
+        _value_agrees(claim, finding, requirement.absolute_tolerance, requirement.unit_equivalences,
+                      scoped_count_units=scoped_count)
         if finding is not None and finding.status in {"supported", "partial"} else None
     )
     present = tuple(
         field for field in fields
-        if field not in missing and _field_agrees(field, claim, finding, comparison.alignments, agreement)
+        if field not in missing and _field_agrees(field, claim, finding, alignments, agreement)
     )
     unverified = tuple(field for field in fields if field not in missing and field not in present)
     shared_lineage = bool(finding and any(
@@ -962,29 +1192,20 @@ def _checked_claim(
     citation_support = exact and comparison.alignments.evidence != "mismatch" and (
         shared_lineage or comparison.alignments.evidence == "match"
     )
-    source_qualifier = _measurement_qualifier(finding) if finding else ""
-    claim_qualifier = _measurement_qualifier(claim)
-    qualified = bool(source_qualifier and source_qualifier != claim_qualifier)
+    qualified = source_qualifier != claim_qualifier
+    incompatible_qualification = (
+        qualified and source_qualifier in _QUALIFICATION_STATES and claim_qualifier in _QUALIFICATION_STATES
+    )
     derived = _verified_derivation(claim.derivation, formula) if requirement.requires_derivation else None
     disposition = comparison.record_disposition
     rationale = comparison.rationale
-    alignments = comparison.alignments
-    if orthogonal:
-        changes: dict[str, Alignment] = {
-            field: "unknown" for field in ("entity", "unit", "time", "geography", "scope")
-            if not getattr(claim, field) and getattr(alignments, field) in {"match", "mismatch"}
-        }
-        actual = _normalized(claim.entity)
-        expected = _normalized(finding.entity if finding else None) or _normalized(requirement.entity)
-        if actual and expected and alignments.entity == "unknown":
-            changes["entity"] = "match" if actual == expected else "mismatch"
-        alignments = alignments.model_copy(update=changes)
     product_only = set(requirement.required_fields) - set(scientific_fields) if orthogonal else set()
     product_only.intersection_update({"time", "geography"})
     if requirement.requires_derivation:
         product_only.discard("time")
     context_mismatch = any(
-        getattr(alignments, field) == "mismatch" for field in ("entity", "unit", "time", "geography", "scope")
+        getattr(alignments, field) == "mismatch"
+        for field in ("entity", "unit", "time", "geography", "scope", "measurement_type", "measured_population")
         if field not in product_only
     )
     reconstructed = bool(citation_support and agreement is not None and finding and finding.status in {"supported", "partial"})
@@ -997,10 +1218,12 @@ def _checked_claim(
         disposition, rationale = "rejected", "The scientific requirement does not apply to this task."
     elif requirement.authority_conflict is not None:
         disposition, rationale = "unresolved_human_review", requirement.authority_conflict
+    elif isinstance(claim.value, dict) and scalar is None:
+        disposition, rationale = "unresolved_human_review", "The submitted scalar or bound representation is unverified. " + rationale
     elif bound_only:
         disposition = "partial_scientifically_useful"
         rationale = "The exact-value interpretation failed; the independently supported bound or threshold remains useful. " + rationale
-    elif (not exact and bool(claim.evidence)) or agreement is False or derived is False or context_mismatch or unauthorized_derivation or (
+    elif (not exact and bool(claim.evidence)) or agreement is False or derived is False or context_mismatch or unauthorized_derivation or incompatible_qualification or (
         comparison.alignments.evidence == "mismatch"
     ):
         disposition, rationale = "rejected", "Scientific correspondence, arithmetic, or exact source linkage failed. " + rationale
@@ -1019,7 +1242,7 @@ def _checked_claim(
             disposition = "accepted_with_qualification"
     support = (
         "supports_partial" if bound_only and requirement.authority_conflict is None
-        else "unsupported" if orthogonal and (agreement is False or context_mismatch)
+        else "unsupported" if orthogonal and (agreement is False or context_mismatch or incompatible_qualification)
         else "supported" if citation_support and finding and finding.status in {"supported", "partial"}
         else "unsupported" if (claim.evidence and not exact) or comparison.alignments.evidence == "mismatch" else "unverifiable"
     )

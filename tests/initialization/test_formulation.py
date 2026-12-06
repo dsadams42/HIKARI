@@ -437,3 +437,142 @@ def test_explicit_caller_input_survives_initialization_and_model_disagreement():
         approval=ExecutionApproval.EXPERIMENTAL,
     )
     assert complete.report.executable
+
+
+@pytest.mark.parametrize(("invalid_unit", "diagnostic_message"), [
+    ("patients", "'patients' is not defined in the unit registry"),
+    ("licensed-bed", "Cannot add or subtract units in a unit expression"),
+    ("m/0", "division by zero"),
+])
+def test_formulation_repair_carries_exact_unit_diagnostic_without_scientific_override(invalid_unit, diagnostic_message):
+    from hikari.initialization import formulation
+
+    proposal = _proposal()
+    proposal["required_capabilities"] = ["evidence_extraction"]
+    proposal["scientific_constraints"] = [{
+        "description": "The reported quantity uses a count of people.",
+        "attribute": "prevalence-value",
+        "expected_type": "number",
+        "target_unit": invalid_unit,
+    }]
+
+    def reason(request):
+        assert "person" in request.context["deterministic_science"]["units"]["count_units"]
+        assert "scientific_validation" in request.context["deterministic_science"]["dependencies"]["scientific_constraints"]
+        repair = request.context.get("technical_repair")
+        if repair is None:
+            return proposal
+        assert repair["prior_proposal"] == proposal
+        assert any(
+            diagnostic["configuration_field"] == "scientific_constraints.0.target_unit"
+            and diagnostic["message"] == diagnostic_message
+            for diagnostic in repair["diagnostics"]
+        )
+        assert "scientific authority" in repair["correction_boundary"]
+        return {**proposal, "scientific_constraints": [{
+            **proposal["scientific_constraints"][0], "target_unit": "person",
+        }]}
+
+    capabilities = default_capability_registry()
+    service = ProjectFormulationService(MockReasoningBackend(reason), capabilities)
+    compiler = ProjectExecutionCompiler(capabilities)
+    task = ScientificTask(task_id="source-review", objective=_request().objective, parameters={})
+    initial = service.formulate(_request())
+    failed = compiler.compile(initial.package, task, approval=ExecutionApproval.EXPERIMENTAL)
+    assert not failed.report.executable
+    repair = formulation.FormulationRepairContext.from_compilation(initial, failed.report)
+    repaired = service.formulate(_request(), technical_repair=repair)
+    assert compiler.compile(repaired.package, task, approval=ExecutionApproval.EXPERIMENTAL).report.executable
+    assert repaired.package.objective == initial.package.objective
+    constraint, = repaired.package.validation_policy.constraints
+    assert constraint.constraint_id.startswith("constraint-")
+    assert constraint.target_unit == "person"
+
+
+def test_structural_validation_exposes_prior_candidate_and_precise_field():
+    proposal = _proposal()
+    proposal["attributes"][0]["json_type"] = "invalid-type"
+    capabilities = default_capability_registry()
+    service = ProjectFormulationService(MockReasoningBackend(proposal), capabilities)
+    with pytest.raises(FormulationError) as failed:
+        service.formulate(_request())
+    repair = failed.value.technical_repair
+    assert repair.prior_proposal == proposal
+    diagnostic, = repair.diagnostics
+    assert diagnostic.configuration_field == "attributes.0.json_type"
+    assert "string" in diagnostic.message
+
+
+def test_one_pass_search_policy_does_not_require_coverage():
+    proposal = _proposal()
+    proposal["required_capabilities"] = ["evidence_extraction"]
+    proposal["research_policies"] = {
+        "rationale": "Try a search probe for the reported measurement.",
+        "search_probe_policy": {"query_templates": ["{terminology} archive"]},
+    }
+    capabilities = default_capability_registry()
+    package = ProjectFormulationService(MockReasoningBackend(proposal), capabilities).formulate(_request()).package
+    assert package.search_probe_policy is not None
+    assert package.collection_policy is None
+    assert package.coverage_objective is None
+    outcome = ProjectExecutionCompiler(capabilities).compile(
+        package,
+        ScientificTask(task_id="one-pass-search", objective=package.objective, parameters={}),
+        approval=ExecutionApproval.EXPERIMENTAL,
+        externally_satisfied_capabilities=("information_discovery", "information_acquisition"),
+    )
+    assert outcome.report.executable
+    assert "coverage_assessment" not in {operation.capability_id for operation in outcome.workflow.operations}
+
+
+def test_formulation_supplies_administrative_ids_and_keeps_optional_context_optional():
+    proposal = _proposal()
+    proposal["required_capabilities"] = ["evidence_extraction"]
+    proposal["task_variables"] = [
+        {"input_path": path, "description": "Proposed source context.", "data_type": "string", "required": True}
+        for path in ("source_alias", "exact_date", "registry_id")
+    ]
+    proposal["conditional_requirements"][0].pop("requirement_id")
+    capabilities = default_capability_registry()
+    service = ProjectFormulationService(MockReasoningBackend(proposal), capabilities)
+    outcome = service.formulate(_request())
+    again = service.formulate(_request())
+    assert outcome.package.task_variables == again.package.task_variables
+    for variable in outcome.package.task_variables:
+        assert variable.variable_id.startswith("variable-")
+        assert not variable.required
+    assert outcome.package.conditional_requirements == again.package.conditional_requirements
+    assert outcome.package.conditional_requirements[0].requirement_id.startswith("conditional-")
+
+    compilation = ProjectExecutionCompiler(capabilities).compile(
+        outcome.package, ScientificTask(task_id="no-extra-metadata", objective=outcome.package.objective, parameters={}),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert compilation.report.executable
+    assert {operation.capability_id for operation in compilation.workflow.operations} == {
+        "task_binding", "evidence_extraction", "scientific_validation", "human_review",
+    }
+
+
+def test_local_evidence_brief_does_not_schedule_model_proposed_search():
+    proposal = _proposal()
+    proposal["required_capabilities"] = ["information_discovery", "information_acquisition", "evidence_extraction"]
+    proposal["research_policies"] = {
+        "rationale": "Suggest a supplemental archive search.",
+        "search_probe_policy": {"query_templates": ["{terminology} archive"]},
+        "quote_requirements": [{"attribute_id": "material-category"}],
+    }
+    capabilities = default_capability_registry()
+    service = ProjectFormulationService(MockReasoningBackend(proposal), capabilities)
+    outcome = service.formulate(_request(), scientific_task_brief={
+        "feasibility": {"proposal": {"evidence_mode": "local"}},
+    })
+    assert outcome.package.search_probe_policy is None
+    assert outcome.package.validation_policy.quote_requirements
+    assert outcome.backend_result.structured_output == proposal
+    compilation = ProjectExecutionCompiler(capabilities).compile(
+        outcome.package, ScientificTask(task_id="fixed-evidence", objective=outcome.package.objective, parameters={}),
+        approval=ExecutionApproval.EXPERIMENTAL,
+    )
+    assert compilation.report.executable
+    assert outcome.package.required_capabilities == ("evidence_extraction", "scientific_validation")

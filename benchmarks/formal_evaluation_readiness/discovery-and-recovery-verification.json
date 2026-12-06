@@ -1,0 +1,182 @@
+{
+  "cells": [
+    {
+      "state": "completed",
+      "case": "readiness-oasis-discovery",
+      "stop_reason": "row_quota_reached",
+      "rounds": 1,
+      "reasoning_calls": 2,
+      "acquisition_requests": 4,
+      "wall_seconds": 99.32,
+      "reported_input_tokens": 132009,
+      "reported_output_tokens": 991,
+      "package_sha256": "ce1f72a29e43405367fcd190b89211f69323591fd1cf8f750ae9ae2645e92949",
+      "task_sha256": "ebfca36041b2c410dceaae15e0e5d636f00f1daed2beb32c1c27d1e2695e6654",
+      "evidence_route": "codex-web-direct-http",
+      "planned_distinct_facilities": 1,
+      "distinct_candidate_facilities": 1,
+      "internally_supported_draft_observations": 1,
+      "runtime_candidate_observations": 3,
+      "runtime_validation_outcomes": {
+        "requires_human_review": 2,
+        "supported_draft": 1
+      },
+      "search_requests": 2,
+      "retrieval_attempts": 2,
+      "round_receipts": [
+        {
+          "round": 1,
+          "query_count": 2,
+          "retrieved_source_count": 1,
+          "extracted_observations": 3,
+          "search_probe_outcomes": [
+            "relevant_candidates",
+            "relevant_candidates"
+          ],
+          "table_progress": true
+        }
+      ],
+      "retained_provider_failures": [
+        {
+          "route": "direct-http",
+          "message": "robots.txt returned status 504"
+        }
+      ],
+      "raw_training_in_execution_requests": false,
+      "reviewed_or_released_records": 0,
+      "collection_sha256": "1440872bb0e0cbc3f9c6c661ace5ba994f6511197862e3e3a02bfc0d94d23eb3",
+      "acquisition_events_sha256": "b43cbede63e5db36cb93841e7e03dca6bb75024181134fee9310627f11e02881"
+    },
+    {
+      "state": "budget_exhausted",
+      "case": "readiness-oasis-recovery",
+      "stop_reason": "acquisition_budget_exhausted",
+      "rounds": 2,
+      "reasoning_calls": 2,
+      "acquisition_requests": 7,
+      "wall_seconds": 123.32,
+      "reported_input_tokens": 166250,
+      "reported_output_tokens": 1407,
+      "package_sha256": "5744a9540eff1bd7104982e015365e47f86dd8276f43b7001f3e8fe0e87dbb9a",
+      "task_sha256": "5dba0c2298cf91665337ad57a67d3fe4e46be0c80207ad2e255809d3264899bf",
+      "evidence_route": "codex-web-direct-http",
+      "planned_distinct_facilities": 2,
+      "distinct_candidate_facilities": 2,
+      "internally_supported_draft_observations": 1,
+      "runtime_candidate_observations": 4,
+      "runtime_validation_outcomes": {
+        "requires_human_review": 3,
+        "supported_draft": 1
+      },
+      "search_requests": 4,
+      "retrieval_attempts": 3,
+      "round_receipts": [
+        {
+          "round": 1,
+          "query_count": 2,
+          "retrieved_source_count": 2,
+          "extracted_observations": 4,
+          "search_probe_outcomes": [
+            "relevant_candidates",
+            "empty"
+          ],
+          "table_progress": true
+        },
+        {
+          "round": 2,
+          "query_count": 2,
+          "retrieved_source_count": 0,
+          "extracted_observations": 0,
+          "search_probe_outcomes": [
+            "relevant_candidates",
+            "empty"
+          ],
+          "table_progress": false
+        }
+      ],
+      "retained_provider_failures": [
+        {
+          "route": "direct-http",
+          "message": "direct HTTP response exceeds the byte limit"
+        }
+      ],
+      "raw_training_in_execution_requests": false,
+      "reviewed_or_released_records": 0,
+      "collection_sha256": "f90f9246897edcbbb6fb2d4035a3a156ef34779b867f02fdbad40b0eef0883cd",
+      "acquisition_events_sha256": "92fe097ed8bee3959a5dfe8b46dee9741af6beada60fc638887dc3ce7550c766"
+    }
+  ],
+  "prior_harness_attempts": {
+    "count": 2,
+    "state": "output-directory collision before provider dispatch"
+  },
+  "neutral_public_provider_probes": {
+    "codex_reasoning": {
+      "status": "succeeded",
+      "model": "gpt-6.2-sol",
+      "valid": true,
+      "usage": {
+        "input_tokens": 13493,
+        "cached_input_tokens": 0,
+        "output_tokens": 15,
+        "reasoning_calls": 1
+      },
+      "errors": [],
+      "wall_seconds": 5.14
+    },
+    "codex_web": {
+      "status": "succeeded",
+      "candidate_count": 2,
+      "requests": 2,
+      "wall_seconds": 12.82
+    },
+    "direct_http": {
+      "status": "succeeded",
+      "parser": "json-pointer-v1",
+      "fragments": 88,
+      "bytes": 3686,
+      "cache_hit": true
+    },
+    "firecrawl": {
+      "firecrawl_credential_present": false,
+      "firecrawl_authorized": false
+    }
+  },
+  "comparability": "HIKARI combined Codex search with original publisher-byte retrieval. The native pinned adapter can invoke live Codex web with public domain oversight. A matched provider and resource rehearsal is open.",
+  "independent_filtering_sample": {
+    "status": "completed",
+    "judgment_sha256": "6406a3e9c498d10b2154bab26366535c15afc8ec8752e63c2aad4f544dab8ab2",
+    "records": [
+      {
+        "claim_id": "live-claim-01",
+        "independent_disposition": "rejected",
+        "internal_disposition": [
+          "requires_human_review"
+        ],
+        "correctness": "unknown",
+        "evidence_support": "unsupported"
+      },
+      {
+        "claim_id": "live-claim-02",
+        "independent_disposition": "partial_scientifically_useful",
+        "internal_disposition": [
+          "supported_draft"
+        ],
+        "correctness": "correct",
+        "evidence_support": "supported"
+      },
+      {
+        "claim_id": "live-claim-03",
+        "independent_disposition": "rejected",
+        "internal_disposition": [
+          "requires_human_review"
+        ],
+        "correctness": "unknown",
+        "evidence_support": "unsupported"
+      }
+    ],
+    "source_boundary": "Bounded neutral room term filter over parsed acquired sources, with no submission in reconstruction.",
+    "human_adjudications": 0
+  },
+  "recovery_limit": "Live alternate retrieval after a provider failure and a quota follow-up were observed. Standalone actual probes of every requested ambiguity, missing-component and irrelevant-query scenario remain incomplete."
+}

@@ -32,7 +32,7 @@ class AttributeProposal(FormulationModel):
 
 
 class TaskVariableProposal(FormulationModel):
-    variable_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    variable_id: str | None = Field(default=None, pattern=IDENTIFIER_PATTERN)
     input_path: str = Field(min_length=1)
     description: str = Field(min_length=1)
     data_type: Literal["string", "number", "integer", "boolean", "array", "object"]
@@ -62,7 +62,7 @@ class ConditionClauseProposal(FormulationModel):
 
 
 class ConditionalRequirementProposal(FormulationModel):
-    requirement_id: str = Field(pattern=IDENTIFIER_PATTERN)
+    requirement_id: str | None = Field(default=None, pattern=IDENTIFIER_PATTERN)
     condition: ConditionClauseProposal
     requirement: str = Field(min_length=1)
     executable_rule_id: str | None = None

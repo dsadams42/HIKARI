@@ -36,7 +36,8 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                   confirm_fields=False, review_options=None, unresolved_across_revisions=False,
                   development_suite=None, observe_request=lambda request: None,
                   extraction=station_extraction, methods_require_collection=True, evidence_route='replay',
-                  scoped=False, prepare_history=None, candidate_population=None, hypothesis_strategy="predefined"):
+                  scoped=False, prepare_history=None, candidate_population=None, hypothesis_strategy="predefined",
+                  invalid_initial_formulation=False):
     calls = []
 
     def respond(request):
@@ -93,7 +94,7 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
             calls.append('design')
             methods = request.context['reviewed_induction']
             assert methods['methods']['modules'][0]['module_id'] == 'complete-records'
-            if methods['previous_review']:
+            if methods['previous_review'] and methods['previous_review']['checks']:
                 assert (methods['previous_review']['checks'][0]['disposition'] == 'revision'
                         or development_suite)
             needs_follow_up = bool(methods['previous_review']) and (not development_suite or any(
@@ -106,7 +107,8 @@ def reviewed_case(tmp_path, *, revise=True, invalid=False, unchanged=False, desi
                     'target_entities': [{'entity_type': 'station',
                         'description': f'Monitoring station. Draft {calls.count("design")}.'
                         if unresolved_across_revisions else 'Monitoring station.'}],
-                    'attributes': [{'attribute_id': item, 'description': item, 'json_type': 'number', 'required': True}
+                    'attributes': [{'attribute_id': item, 'description': item, 'json_type': ('invalid-unit-proposal' if invalid_initial_formulation and calls.count('design') == 1
+                                                  else 'number'), 'required': True}
                                    for item in ('temperature', 'conductance')],
                     'evidence_requirements': ['Cite each reported measurement.'],
                     'source_categories': ['Station field reports'], 'search_terminology': ['station'],
@@ -402,3 +404,36 @@ def test_guided_design_receives_reviewed_quotes_after_feasibility_revision(tmp_p
 
     package, _, _ = reviewed_case(tmp_path, scoped=True, prepare_history=prepare, observe_request=verify)
     assert package.extensions['scientific_intent']['historical_evidence_sha256']
+
+
+
+def test_guided_retry_receives_rejected_formulation_and_original_schema_path(tmp_path):
+    design_requests = []
+
+    def observe(request):
+        if request.request_id.startswith("formulation-"):
+            design_requests.append(request)
+
+    _, calls, trace = reviewed_case(
+        tmp_path, invalid_initial_formulation=True, observe_request=observe,
+    )
+    assert calls.count("design") == 2
+    assert trace["attempts"][0]["design_error"]
+    retry = design_requests[1].context["reviewed_induction"]
+    rejected = retry["previous_candidate_proposals"]["formulation"]["formulation"]
+    assert rejected["attributes"][0]["json_type"] == "invalid-unit-proposal"
+    assert any(
+        diagnostic["configuration_field"] == "formulation.attributes.0.json_type"
+        and "invalid-unit-proposal" in diagnostic["message"]
+        for diagnostic in retry["previous_review"]["technical_diagnostics"]
+    )
+
+
+def test_guided_multi_field_single_pass_does_not_require_complete_row_policy(tmp_path):
+    package, calls, trace = reviewed_case(
+        tmp_path, confirm_fields=True, methods_require_collection=False,
+        unchanged=True, premature_clearance=True, revise=False,
+    )
+    assert package.collection_policy is None
+    assert calls.count("design") == 1
+    assert trace["status"] == "ready_for_scientist"

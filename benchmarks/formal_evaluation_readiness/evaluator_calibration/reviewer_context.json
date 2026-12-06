@@ -1,0 +1,12 @@
+{
+  "context_id": "formal_readiness_development_calibration",
+  "version": "development-1",
+  "documents": [
+    {
+      "authority_id": "development-case-evidence",
+      "content": "Use the supplied evidence and exact quotes. Evaluate the requested entity, measurement, period and geographic reporting grain. Preserve supported components, quantities, bounds and scope. Capacity, plans and wider geographic counts cannot substitute for observations at the target grain. Withhold unsupported values and report why.",
+      "provenance": "experiment_specific"
+    }
+  ],
+  "judgment_profile": "orthogonal"
+}

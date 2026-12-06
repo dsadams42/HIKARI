@@ -1,4 +1,4 @@
-"""Resolve dated tabular geographic references against a supplied polygon release."""
+"""Resolve dated tabular geographic references against a supplied geographic reference."""
 
 from __future__ import annotations
 
@@ -16,7 +16,12 @@ from shapely.errors import GEOSException
 from shapely.geometry import shape
 
 from hikari.acquisition.base import AcquisitionProvider
-from hikari.datasets.geojson import MAX_COORDINATES, validate_crs84_geometry
+from hikari.datasets.geojson import (
+    DEFAULT_REFERENCE_GEOMETRY_TYPES,
+    MAX_COORDINATES,
+    ReferenceGeometryType,
+    validate_crs84_geometry,
+)
 from hikari.datasets.parquet import empty_scalar_dataset
 from hikari.datasets.profile import DatasetRead, read_dataset
 from hikari.inventory.tables import MAX_INPUT_BYTES
@@ -56,9 +61,15 @@ class GeographicReferencePolicy(OperatorConfig):
         min_length=1, max_length=500,
         description="Evidence citation and rationale for the reference register, grain, and asserted temporal validity.",
     )]
+    geometry_types: tuple[ReferenceGeometryType, ...] = Field(
+        default=DEFAULT_REFERENCE_GEOMETRY_TYPES, min_length=1, max_length=3,
+        description="Geometry types approved for the declared reference purpose and grain.",
+    )
 
     @model_validator(mode="after")
     def validate_matching_policy(self) -> GeographicReferencePolicy:
+        if len(set(self.geometry_types)) != len(self.geometry_types):
+            raise ValueError("Declared reference geometry types must be distinct.")
         has_names = self.observation_name_field is not None
         if has_names != (self.reference_name_field is not None):
             raise ValueError("Name matching needs both source and reference name fields.")
@@ -81,11 +92,17 @@ class _Feature:
     geometry: dict[str, JsonValue] | None
     geometry_issue: str | None
 
+    @property
+    def geometry_status(self) -> str:
+        if self.geometry is None:
+            return "invalid"
+        return "valid_crs84_point" if self.geometry["type"] == "Point" else "valid_crs84_polygon"
+
     def diagnostics(self, scope_status: Check) -> dict:
         return {
             "reference_id": self.identifier, "reference_feature": self.number,
             "reported_reference_name": self.name, "scope_status": scope_status,
-            "geometry_status": "valid_crs84_polygon" if self.geometry_issue is None else "invalid",
+            "geometry_status": self.geometry_status,
             "geometry_issue": self.geometry_issue,
         }
 
@@ -129,14 +146,14 @@ def _reference_features(dataset: DatasetRead, policy: GeographicReferencePolicy)
     for number, (record, geometry) in enumerate(zip(dataset.records, dataset.geometries, strict=True), 1):
         issue = None
         try:
-            if geometry is None or geometry.get("type") not in ("Polygon", "MultiPolygon"):
-                raise ValueError("The feature has no Polygon or MultiPolygon geometry.")
+            if geometry is None or geometry.get("type") not in policy.geometry_types:
+                raise ValueError("The feature does not use an approved reference geometry type.")
             coordinate_count += validate_crs84_geometry(geometry)
             if coordinate_count > MAX_COORDINATES:
                 raise OverflowError("The reference layer exceeds the bounded geometry processing limit.")
             decoded = shape(geometry)
             if decoded.is_empty or not decoded.is_valid or decoded.has_z or decoded.has_m:
-                raise ValueError("Use a valid, nonempty, two-dimensional polygon without geometry repair.")
+                raise ValueError("Use a valid, nonempty, two-dimensional feature without geometry repair.")
         except (AttributeError, IndexError, TypeError, ValueError, GEOSException) as exc:
             issue = str(exc)[:200]
         raw_name = record.get(policy.reference_name_field) if policy.reference_name_field else None
@@ -250,8 +267,7 @@ def _resolve(
         grain = _token(row.get(policy.observation_grain_field))
         grain_status = "unknown" if grain is None else "compatible" if grain == policy.expected_grain else "conflict"
         temporal_status, temporal_issue = _period(row, policy)
-        geometry_status = ("not_assessed" if feature is None else
-                           "valid_crs84_polygon" if feature.geometry is not None else "invalid")
+        geometry_status = "not_assessed" if feature is None else feature.geometry_status
         if status == "matched":
             if grain_status == "conflict":
                 status, reason = "conflict", "grain_conflict"

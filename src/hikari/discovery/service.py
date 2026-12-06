@@ -12,7 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from hikari.acquisition.base import (
     AcquisitionBudgetExceeded,
     AcquisitionError,
+    AcquisitionNotFound,
     AcquisitionProvider,
+    AcquisitionProviderError,
 )
 from hikari.acquisition.models import (
     PublicRetrievalIntent,
@@ -385,22 +387,32 @@ class ScientificDiscoveryService:
         on_retrieved: Callable[[str, RetrievedArtifact], None] | None = None,
     ) -> tuple[RetrievedArtifact, ...]:
         acquired = []
-        try:
-            for index, source in enumerate(result.selected, start=1):
-                artifact = (staged or {}).get(source.uri)
-                if artifact is None:
+        last_failure: AcquisitionError | None = None
+        for index, source in enumerate(result.selected, start=1):
+            artifact = (staged or {}).get(source.uri)
+            if artifact is None:
+                try:
                     artifact = self.provider.retrieve(RetrievalRequest(
                         request_id=f"discovery-retrieve-{index}", uri=source.uri,
                         intent=result.objective.public_retrieval_intent,
                         targeted_follow_up=result.targeted_reacquisition,
                     ))
-                    if on_retrieved is not None:
-                        on_retrieved(source.uri, artifact)
-                acquired.append(artifact)
-        except AcquisitionError as exc:
+                except (AcquisitionNotFound, AcquisitionProviderError) as exc:
+                    # Retrieval events retain each provider failure. An unavailable item
+                    # does not invalidate another candidate's accessible evidence.
+                    last_failure = exc
+                    continue
+                except AcquisitionError as exc:
+                    if not result.search_probes and not result.targeted_reacquisition:
+                        raise
+                    raise DiscoveryAcquisitionError(result, exc) from exc
+                if on_retrieved is not None:
+                    on_retrieved(source.uri, artifact)
+            acquired.append(artifact)
+        if not acquired and last_failure is not None:
             if not result.search_probes and not result.targeted_reacquisition:
-                raise
-            raise DiscoveryAcquisitionError(result, exc) from exc
+                raise last_failure
+            raise DiscoveryAcquisitionError(result, last_failure) from last_failure
         return tuple(acquired)
 
     @staticmethod

@@ -897,3 +897,50 @@ def test_mutation_feedback_choice_is_required_only_for_a_grounded_ambiguity(sele
             _bind_mutation(draft, "a" * 64, eligible, "feedback")
         return
     assert _bind_mutation(draft, "a" * 64, eligible, "feedback").addressed_feedback_ids == (selection,)
+
+
+def test_typed_mutation_repair_retains_rejected_proposal_and_exact_field(tmp_path: Path):
+    from hikari.backends.mock import MockReasoningBackend
+
+    registry, initial = _registry_with_initial(tmp_path)
+    original = registry.load(initial)
+    valid = {
+        "scientific_hypothesis": "Preserve the source measurement qualifier.",
+        "operation": {
+            "kind": "add_extraction_guidance",
+            "agent_id": original.agents[0].agent_id,
+            "guidance": "Preserve any qualifier explicitly linked to the value by its source.",
+        },
+        "expected_scientific_behavior": "Record the qualifier with the measurement.",
+        "constraints_to_preserve": ["Original attribution"],
+        "limitations": [],
+    }
+    rejected = {**valid, "operation": {**valid["operation"], "guidance": 42}}
+
+    def reason(request):
+        repair = request.context.get("technical_repair")
+        if repair is None:
+            return rejected
+        assert repair["initial_proposal"] == rejected
+        assert any(
+            issue["configuration_field"] == "operation.guidance"
+            and "string" in issue["message"]
+            for issue in repair["diagnostics"]
+        )
+        assert "same" in repair["correction_boundary"]
+        return valid
+
+    result = IterativePackageAdapter(MockReasoningBackend(reason), registry).refine(
+        initial_digest=initial,
+        evaluate_development=lambda p: _scientific_evaluation(p, attained=int(p != original)),
+        available_capabilities={"evidence_extraction"}, criteria=SelectionCriteria(),
+        limits=IterativeAdaptationLimits(
+            max_iterations=1, max_candidates=1, max_reasoning_calls=2, max_runtime_seconds=10,
+        ),
+        repair_requirements=_repair_for_scientific(), scientific_contract=_scientific_contract(),
+        revision_strategy="resampling",
+    )
+    attempts = result.iterations[0].mutation_attempts
+    assert [step.status for step in attempts] == ["invalid", "compiled"]
+    assert attempts[0].proposal == rejected
+    assert attempts[1].resolved_proposal["parent_digest"] == initial

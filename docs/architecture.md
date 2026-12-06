@@ -1,5 +1,9 @@
 # HIKARI Architecture
 
+## Scientific validation and formal evaluation boundary
+
+The compiler and application treat validation allowances, recorded evidence, internally supported drafts, independently assessed observations and product release as separate contracts. The two application checks reuse the same reasoning, evidence, validation, artifact and persistence infrastructure. Live discovery records selected candidates separately from retrieved sources. Spatial resolution can explicitly admit a qualified point reference, with geometry and temporal scope preserved in the review record. See the [readiness behavior audit](../benchmarks/formal_evaluation_readiness/configuration-behavior-matrix.json).
+
 Objective-driven formulation and demonstration adaptation use the same versioned typed formula specifications and binding validation when an investigator supplies catalog authority. Bindings remain provisional, and automatic execution still requires the scoped task, sourced argument values, and review controls.
 
 ## Status key

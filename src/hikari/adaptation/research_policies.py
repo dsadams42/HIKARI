@@ -54,7 +54,7 @@ class ResearchPolicyProposal(BaseModel):
             capabilities.append("geocoding")
         if self.search_probe_policy is not None:
             capabilities.extend(("information_discovery", "information_acquisition"))
-        if self.entity_evidence_alternatives or self.search_probe_policy is not None:
+        if self.entity_evidence_alternatives:
             capabilities.append("coverage_assessment")
         return tuple(capabilities)
 

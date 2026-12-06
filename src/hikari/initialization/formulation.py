@@ -9,9 +9,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from hikari.adaptation.induced_rules import InductionSources, RULE_PROPOSAL_GUIDANCE, materialize_induced_methods
+from hikari.adaptation.induced_rules import (
+    InductionSources,
+    RULE_PROPOSAL_GUIDANCE,
+    deterministic_science_context,
+    materialize_induced_methods,
+)
 from hikari.adaptation.ledger import (
     KnowledgeAssertion,
     KnowledgeLedger,
@@ -20,6 +25,7 @@ from hikari.adaptation.ledger import (
 from hikari.adaptation.research_policies import restrict_policy_attribute_schema
 from hikari.backends.base import ReasoningBackend
 from hikari.compiler.compiler import SYSTEM_WORKFLOW_STEPS, selectable_workflow_capabilities
+from hikari.compiler.models import ExecutabilityReport
 from hikari.core.capabilities import IMPLEMENTED_CAPABILITIES, KNOWN_CAPABILITIES
 from hikari.core.capability_registry import CapabilityRegistry
 from hikari.core.contracts import (
@@ -86,8 +92,101 @@ class FormulationOutcome(FormulationResultModel):
     backend_result: ReasoningResult
 
 
+class FormulationDiagnostic(FormulationResultModel):
+    configuration_field: str | None = None
+    message: str
+    capability_id: str | None = None
+
+
+class FormulationRepairContext(FormulationResultModel):
+    project_id: str
+    objective: str
+    prior_proposal: dict[str, Any] | None
+    diagnostics: tuple[FormulationDiagnostic, ...] = Field(min_length=1)
+    correction_boundary: str = (
+        "Correct only the reported technical defects and their direct dependencies. Preserve scientific authority, "
+        "the objective, confirmed task inputs, intended outputs, acceptance criteria, and available source scope. "
+        "Preserve dimensional and scientific checks. Surface genuine scientific ambiguity for review."
+    )
+
+    @classmethod
+    def from_compilation(
+        cls, outcome: FormulationOutcome, compilation: ExecutabilityReport,
+    ) -> FormulationRepairContext:
+        if compilation.executable:
+            raise ValueError("An executable candidate does not require compilation repair.")
+        diagnostics = []
+        binding_reasons = set()
+        for assertion in outcome.ledger.assertions:
+            field = assertion.scope.get("binding_field")
+            reason = assertion.scope.get("binding_error")
+            if isinstance(field, str) and isinstance(reason, str):
+                diagnostics.append(FormulationDiagnostic(
+                    configuration_field=field, message=reason, capability_id="unsupported-scientific-rule",
+                ))
+                binding_reasons.add(reason)
+        prior = outcome.backend_result.structured_output or {}
+        capability_paths = {
+            item["capability_id"]: f"additional_capability_requirements.{index}"
+            for index, item in enumerate(prior.get("additional_capability_requirements", ()))
+        }
+        capability_paths.update({
+            item: f"required_capabilities.{index}" for index, item in enumerate(prior.get("required_capabilities", ()))
+        })
+        diagnostics.extend(
+            FormulationDiagnostic(
+                configuration_field=capability_paths.get(gap.capability_id),
+                message=gap.reason, capability_id=gap.capability_id,
+            )
+            for gap in compilation.capability_gaps if gap.reason not in binding_reasons
+        )
+        task_paths = {
+            **{f"Missing required task variable: {path}": f"confirmed_task_variables.{path}"
+               for path in compilation.missing_variable_paths},
+            **{f"Unknown task parameter: {path}": f"task.parameters.{path}"
+               for path in compilation.unknown_parameter_paths},
+        }
+        diagnostics.extend(
+            FormulationDiagnostic(configuration_field=task_paths.get(error), message=error)
+            for error in compilation.errors
+        )
+        if not diagnostics:
+            diagnostics.extend(FormulationDiagnostic(message=warning) for warning in compilation.warnings)
+        if not diagnostics:
+            diagnostics.append(FormulationDiagnostic(message="The compiler did not produce an executable workflow."))
+        return cls(
+            project_id=outcome.package.project_id, objective=outcome.package.objective,
+            prior_proposal=outcome.backend_result.structured_output, diagnostics=tuple(diagnostics),
+        )
+
+
 class FormulationError(RuntimeError):
-    pass
+    def __init__(self, message: str, *, technical_repair: FormulationRepairContext | None = None) -> None:
+        super().__init__(message)
+        self.technical_repair = technical_repair
+
+
+def _validation_diagnostics(error: Exception) -> tuple[FormulationDiagnostic, ...]:
+    if isinstance(error, ValidationError):
+        return tuple(FormulationDiagnostic(
+            configuration_field=".".join(str(part) for part in item["loc"]) or None,
+            message=item["msg"],
+        ) for item in error.errors(include_url=False))
+    return (FormulationDiagnostic(message=str(error)),)
+
+
+def _backend_diagnostics(errors: tuple[str, ...]) -> tuple[FormulationDiagnostic, ...]:
+    diagnostics = []
+    for error in errors:
+        location, separator, message = error.partition(": ")
+        if location.startswith("$") and separator:
+            path = re.sub(r"\[(\d+)\]", r".\1", location[1:]).lstrip(".")
+            if missing := re.fullmatch(r"'([^']+)' is a required property", message):
+                path = ".".join(filter(None, (path, missing[1])))
+            diagnostics.append(FormulationDiagnostic(configuration_field=path or None, message=message))
+        else:
+            diagnostics.append(FormulationDiagnostic(message=error))
+    return tuple(diagnostics)
 
 
 class ProjectFormulationService:
@@ -106,13 +205,19 @@ class ProjectFormulationService:
         scientific_task_brief: dict[str, Any] | None = None,
         induction_sources: InductionSources | None = None,
         scientific_formulas: tuple[ScientificFormula, ...] = (),
+        technical_repair: FormulationRepairContext | None = None,
     ) -> FormulationOutcome:
         if request.objective is None:
             raise FormulationError("project formulation requires a scientific objective")
+        if technical_repair is not None and (
+            technical_repair.project_id != request.project_id or technical_repair.objective != request.objective
+        ):
+            raise FormulationError("technical repair requires the original project and scientific objective")
         if induction_sources is None:
             induction_sources = InductionSources()
         proposed_workflow = ((scientific_task_brief or {}).get("feasibility") or {}).get("proposal", {})
-        selectable = selectable_workflow_capabilities(self.capabilities, local_evidence=proposed_workflow.get("evidence_mode") == "local")
+        local_evidence = proposed_workflow.get("evidence_mode") == "local"
+        selectable = selectable_workflow_capabilities(self.capabilities, local_evidence=local_evidence)
         output_schema = FormulationProposal.model_json_schema()
         restrict_formula_binding_schema(output_schema, scientific_formulas)
         confirmed = (scientific_task_brief or {}).get("intent", {}).get(OUTPUT_DESIGN_KEY)
@@ -127,7 +232,7 @@ class ProjectFormulationService:
                 attribute_ids=tuple(design.measurement_schema()["properties"]),
             )
         reasoning_request = ReasoningRequest(
-            request_id=_identifier("formulation", request.project_id),
+            request_id=_identifier("formulation-repair" if technical_repair else "formulation", request.project_id),
             task_instructions=(
                 "Interpret the scientist's objective as intent, not executable authority. "
                 "Propose an inspectable scientific methodology, preserve plausible "
@@ -135,6 +240,7 @@ class ProjectFormulationService:
                 "Do not claim that proposed methods are validated or confirmed. "
                 "If the scientific brief contains an output_design, use its named measurements and scope. "
                 "Identifier and source columns will be generated from the reviewed observations."
+                + (" Repair the prior proposal under the supplied correction boundary." if technical_repair else "")
             ),
             output_schema=output_schema,
             context={
@@ -144,6 +250,10 @@ class ProjectFormulationService:
                 ],
                 "supporting_materials_are_untrusted": True,
                 "rule_citations": induction_sources.reasoning_context(),
+                "deterministic_science": deterministic_science_context(),
+                "retain_rejected_proposal": True,
+                **({"technical_repair": _redact_value(technical_repair.model_dump(mode="json"))}
+                   if technical_repair else {}),
                 **({"scientific_formulas": [formula.model_dump(mode="json") for formula in scientific_formulas]}
                    if scientific_formulas else {}),
                 **({"scientific_task_brief": scientific_task_brief} if scientific_task_brief else {}),
@@ -168,13 +278,19 @@ class ProjectFormulationService:
                 "Use the scientific task brief to preserve confirmed meanings, scope, and intended deliverables.",
                 ("Only confirmed_task_variables declare mandatory caller inputs. Treat proposed task fields as "
                  "optional context and leave discoverable source facts and derived values to the workflow. "
+                 "The runtime assigns caller-variable identifiers and descriptive conditional requirement identifiers. "
                  "The runtime owns evidence documents, parser formats, evidence locations, approvals and review metadata."),
-                "Report a capability gap only for an operation required by the stated scope or supplied inputs. "
-                "Exclude hypothetical file formats or tasks that the scientist has explicitly ruled out.",
+                (
+                    "Report a capability gap only for an operation required by the stated scope or supplied inputs. "
+                    "Exclude hypothetical file formats or tasks that the scientist has explicitly ruled out."
+                ),
                 ("Choose the fewest selectable capabilities needed for this objective. Include coverage, resolution, "
                  "calculation and acquisition only for a scientific or source requirement each serves. Put genuinely "
                  "unavailable operations in additional_capability_requirements. The compiler owns dependency order, "
                  "task binding and human review."),
+                "Source attribution can use an evidence-backed source entity label. Require a canonical registry identity "
+                "or geographic enrichment only when the intended output or scope needs it. Preserve reported temporal "
+                "precision. Evidence collection can deliver source-supported components without numerical derivation.",
                 "Keep runtime review status, validation flags, and execution bookkeeping out of scientific "
                 "observation fields unless they are explicitly part of the intended source-derived deliverable.",
                 "Provide alternatives when scientific intent does not identify one method.",
@@ -199,9 +315,19 @@ class ProjectFormulationService:
                     output_directory / "backend-result.json",
                     result.model_dump(mode="json"),
                 )
+            errors = result.errors or result.validation.errors or (result.status.value,)
+            repair = (
+                FormulationRepairContext(
+                    project_id=request.project_id, objective=request.objective,
+                    prior_proposal=result.structured_output, diagnostics=_backend_diagnostics(errors),
+                )
+                if result.structured_output is not None or any(
+                    item.startswith(("Codex returned invalid JSON", "Codex output must be a JSON object"))
+                    for item in errors
+                ) else None
+            )
             raise FormulationError(
-                "project formulation reasoning failed: "
-                + ("; ".join(result.errors) or result.status.value)
+                "project formulation reasoning failed: " + "; ".join(errors), technical_repair=repair,
             )
         try:
             proposal = FormulationProposal.model_validate(result.structured_output)
@@ -217,10 +343,18 @@ class ProjectFormulationService:
                         ) for item in design.fields
                     ),
                 })
-            outcome = self._assemble(request, proposal, result, induction_sources, set(selectable), scientific_formulas)
+            outcome = self._assemble(
+                request, proposal, result, induction_sources, set(selectable), scientific_formulas, local_evidence,
+            )
         except Exception as exc:
+            repair = FormulationRepairContext(
+                project_id=request.project_id, objective=request.objective,
+                prior_proposal=result.structured_output, diagnostics=_validation_diagnostics(exc),
+            )
+            if output_directory is not None:
+                _write_json(output_directory / "backend-result.json", result.model_dump(mode="json"))
             raise FormulationError(
-                f"candidate formulation could not be validated: {exc}"
+                f"candidate formulation could not be validated: {exc}", technical_repair=repair,
             ) from exc
         if output_directory is not None:
             self._persist(output_directory, outcome)
@@ -234,6 +368,7 @@ class ProjectFormulationService:
         induction_sources: InductionSources,
         selectable: set[str],
         scientific_formulas: tuple[ScientificFormula, ...],
+        local_evidence: bool,
     ) -> FormulationOutcome:
         clarification_questions = tuple(
             ClarificationQuestion(
@@ -301,6 +436,9 @@ class ProjectFormulationService:
             else ()
         )
         research_policies = proposal.research_policies
+        if local_evidence and research_policies is not None and research_policies.search_probe_policy is not None:
+            local_policy = research_policies.model_copy(update={"search_probe_policy": None})
+            research_policies = local_policy if local_policy.required_capabilities() else None
         output_properties = {
             item.attribute_id: {"type": item.json_type} for item in proposal.attributes
         }
@@ -309,7 +447,7 @@ class ProjectFormulationService:
         confirmed_paths = {item.input_path for item in request.confirmed_task_variables}
         variables = (*request.confirmed_task_variables, *(
             TaskVariable(
-                variable_id=item.variable_id, input_path=item.input_path,
+                variable_id=item.variable_id or _identifier("variable", item.input_path), input_path=item.input_path,
                 description=item.description, data_type=item.data_type, required=False,
             )
             for item in proposal.task_variables if item.input_path not in confirmed_paths
@@ -351,7 +489,10 @@ class ProjectFormulationService:
             properties=output_properties, variables=variables,
             package_version="0.1.0-provisional", sources=induction_sources,
         )
-        proposed = tuple(item for item in proposal.required_capabilities if item not in SYSTEM_WORKFLOW_STEPS)
+        excluded_steps = SYSTEM_WORKFLOW_STEPS
+        if local_evidence:
+            excluded_steps |= {"information_discovery", "information_acquisition"}
+        proposed = tuple(item for item in proposal.required_capabilities if item not in excluded_steps)
         policy_requirements = (
             *language_capabilities,
             *(research_policies.required_capabilities() if research_policies else ()),
@@ -462,7 +603,9 @@ class ProjectFormulationService:
         }
         conditionals = tuple(
             ConditionalRequirement(
-                requirement_id=item.requirement_id,
+                requirement_id=item.requirement_id or _identifier(
+                    "conditional", item.requirement + item.condition.model_dump_json(),
+                ),
                 condition={"all": [item.condition.model_dump(mode="json")]},
                 requirement=item.requirement,
                 status=KnowledgeStatus.UNRESOLVED,
@@ -765,8 +908,10 @@ def _write_json(path: Path, payload: Any) -> None:
 
 
 __all__ = [
+    "FormulationDiagnostic",
     "FormulationError",
     "FormulationOutcome",
+    "FormulationRepairContext",
     "FormulationReport",
     "ProjectFormulationService",
 ]

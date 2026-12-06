@@ -1,0 +1,112 @@
+{
+  "model": "gpt-6.2-sol",
+  "trials": [
+    {
+      "trial": "displacement-objective-01",
+      "original_package_sha256": "dcb15f6ef0897ed6d633f738b5d9ccc2372145c73e92ffeecbad6ea5a1a8236f",
+      "original_runtime_preflight": "compiled",
+      "actual_model_attempts": 2,
+      "historical_episodes_per_initial_request": 0,
+      "historical_rows_per_initial_request": 0,
+      "preserved_attempts": [
+        {
+          "attempt": 1,
+          "status": "compilation_rejected",
+          "seconds": 42.345
+        },
+        {
+          "attempt": 2,
+          "status": "compiled",
+          "seconds": 37.022,
+          "sha256": "63aa857c6871d7ceae66ab0b5c209ef0cea409d05479462a04b5a0dedab8ced6"
+        }
+      ],
+      "fixed_evidence_execution": {
+        "status": "requires_human_input",
+        "observations": 2,
+        "internal_review_states": {
+          "draft": 2
+        },
+        "same_candidate_sha256": true
+      }
+    },
+    {
+      "trial": "displacement-objective-02",
+      "original_package_sha256": "6719dc7a7052c4623fa8200c034078881a2c5ad66e5ed48431f93c0cb236ceaf",
+      "original_runtime_preflight": "compiled",
+      "actual_model_attempts": 2,
+      "historical_episodes_per_initial_request": 0,
+      "historical_rows_per_initial_request": 0,
+      "preserved_attempts": [
+        {
+          "attempt": 1,
+          "status": "compilation_rejected",
+          "seconds": 41.973
+        },
+        {
+          "attempt": 2,
+          "status": "compiled",
+          "seconds": 43.983,
+          "sha256": "47549fdd1dbc67d98ee4f19015b7d050480fd14d64c4518c9002ac3c77abe372"
+        }
+      ],
+      "fixed_evidence_execution": {
+        "status": "requires_human_input",
+        "observations": 2,
+        "internal_review_states": {
+          "draft": 2
+        },
+        "same_candidate_sha256": true
+      }
+    },
+    {
+      "trial": "oasis-historical-01",
+      "original_package_sha256": "5744a9540eff1bd7104982e015365e47f86dd8276f43b7001f3e8fe0e87dbb9a",
+      "original_runtime_preflight": "compiled",
+      "actual_model_attempts": 2,
+      "historical_episodes_per_initial_request": 2,
+      "historical_rows_per_initial_request": 14,
+      "preserved_attempts": [
+        {
+          "attempt": 1,
+          "status": "compilation_rejected",
+          "seconds": 49.463
+        },
+        {
+          "attempt": 2,
+          "status": "compiled",
+          "seconds": 49.471,
+          "sha256": "3d3bca79d96b7d7cc5c2e0923ecf3c53bf960459b7b7c4af59dde8f3ad1f0945"
+        }
+      ],
+      "fixed_evidence_execution": null
+    },
+    {
+      "trial": "oasis-objective-01",
+      "original_package_sha256": "ce1f72a29e43405367fcd190b89211f69323591fd1cf8f750ae9ae2645e92949",
+      "original_runtime_preflight": "compiled",
+      "actual_model_attempts": 2,
+      "historical_episodes_per_initial_request": 0,
+      "historical_rows_per_initial_request": 0,
+      "preserved_attempts": [
+        {
+          "attempt": 1,
+          "status": "compilation_rejected",
+          "seconds": 34.411
+        },
+        {
+          "attempt": 2,
+          "status": "compiled",
+          "seconds": 35.618,
+          "sha256": "7c360efd95480d479d4dbef472785f123150936f727b3cdccb8032d33bcf4aee"
+        }
+      ],
+      "fixed_evidence_execution": null
+    }
+  ],
+  "selected_candidate": "Original autonomous package when its corrected runtime preflight compiled.",
+  "protocol_deviation": "The launch helper initially omitted document parsing already supplied by the execution path. Four resulting unnecessary repair calls remain in the archive. All original candidates were recompiled unchanged with the actual dependencies. No model candidate was manually replaced.",
+  "displacement_product_boundary": "Learned observation-package runs and developer-bound composed product runs are separate endpoints.",
+  "snapshot_patch_sha256": "116cf2d4b63c6603d8acb25cd96ee29474c4833be990ea8d8e2d9030617c6cd0",
+  "base_commit": "581587e25484918bad186931dcc2e1f31dc80d36"
+}

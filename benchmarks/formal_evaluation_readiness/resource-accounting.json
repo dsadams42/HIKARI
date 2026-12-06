@@ -1,0 +1,70 @@
+{
+  "resources": {
+    "initialization": {
+      "receipted_requests": 14,
+      "input_tokens": 432365,
+      "output_tokens": 16804,
+      "missing_usage": 0
+    },
+    "discovery_reasoning": {
+      "receipted_requests": 4,
+      "input_tokens": 298259,
+      "output_tokens": 2398,
+      "missing_usage": 0
+    },
+    "displacement": {
+      "receipted_requests": 43,
+      "input_tokens": 694264,
+      "output_tokens": 16740,
+      "missing_usage": 0
+    },
+    "refinement": {
+      "receipted_requests": 9,
+      "input_tokens": 197970,
+      "output_tokens": 7851,
+      "missing_usage": 0
+    },
+    "live_source_review": {
+      "receipted_requests": 2,
+      "input_tokens": 34554,
+      "output_tokens": 1078,
+      "missing_usage": 0
+    },
+    "refinement_scientific_execution": {
+      "recorded_reasoning_attempts": 22,
+      "receipted_requests": 22,
+      "missing_usage": 0,
+      "input_tokens": 372507,
+      "output_tokens": 15134,
+      "capture_count": 6
+    },
+    "calibration": {
+      "receipted_requests": 30,
+      "input_tokens": 453971,
+      "output_tokens": 7817
+    },
+    "reasoning_provider_probe": {
+      "receipted_requests": 1,
+      "input_tokens": 13493,
+      "output_tokens": 15
+    },
+    "model_mediated_search": {
+      "receipted_requests": 7,
+      "input_tokens": 406852,
+      "output_tokens": 4938
+    }
+  },
+  "reported_token_total": 2977010,
+  "authorized_reported_token_ceiling": 10000000,
+  "discovery_search_requests": 6,
+  "discovery_retrieval_attempts": 5,
+  "monetary_cost": null,
+  "human_minutes": null,
+  "notes": "Only reported usage is totaled. Cached retrievals/search events are not charged as new model search calls. CLI versions and first unsuccessful probes are archived. Unknown usage, direct network request internals and monetary cost remain unavailable.",
+  "software_provenance": {
+    "base_commit": "581587e25484918bad186931dcc2e1f31dc80d36",
+    "initialization_and_refinement": "Retained source snapshot or exact local patch together with the original checkout commit and configuration digests.",
+    "other_probes": "Executed incrementally in the feature worktree as defects were reproduced and fixed. Retained per-run package, task, source and receipt fingerprints. Some intermediate probes lack an immutable worktree commit."
+  },
+  "authorized_uses": "Existing signed-in Codex CLI and public publisher sources. Historical model access was limited to the two approved masked pairs."
+}

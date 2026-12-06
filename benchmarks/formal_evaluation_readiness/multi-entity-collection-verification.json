@@ -1,0 +1,62 @@
+{
+  "cells": [
+    {
+      "case": "readiness-oasis-discovery",
+      "planned_distinct_facilities": 1,
+      "state": "completed",
+      "stop_reason": "row_quota_reached",
+      "distinct_candidate_facilities": 1,
+      "internally_supported_draft_observations": 1,
+      "runtime_candidate_observations": 3,
+      "round_receipts": [
+        {
+          "round": 1,
+          "query_count": 2,
+          "retrieved_source_count": 1,
+          "extracted_observations": 3,
+          "search_probe_outcomes": [
+            "relevant_candidates",
+            "relevant_candidates"
+          ],
+          "table_progress": true
+        }
+      ],
+      "reviewed_or_released_records": 0
+    },
+    {
+      "case": "readiness-oasis-recovery",
+      "planned_distinct_facilities": 2,
+      "state": "budget_exhausted",
+      "stop_reason": "acquisition_budget_exhausted",
+      "distinct_candidate_facilities": 2,
+      "internally_supported_draft_observations": 1,
+      "runtime_candidate_observations": 4,
+      "round_receipts": [
+        {
+          "round": 1,
+          "query_count": 2,
+          "retrieved_source_count": 2,
+          "extracted_observations": 4,
+          "search_probe_outcomes": [
+            "relevant_candidates",
+            "empty"
+          ],
+          "table_progress": true
+        },
+        {
+          "round": 2,
+          "query_count": 2,
+          "retrieved_source_count": 0,
+          "extracted_observations": 0,
+          "search_probe_outcomes": [
+            "relevant_candidates",
+            "empty"
+          ],
+          "table_progress": false
+        }
+      ],
+      "reviewed_or_released_records": 0
+    }
+  ],
+  "scientific_disposition": "Distinct candidates and a follow-up were recorded. The live two-facility target was not reached at the internal support gate. Independent review is reported separately."
+}

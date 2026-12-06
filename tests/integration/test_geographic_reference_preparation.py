@@ -37,7 +37,7 @@ def _source(tmp_path, identifiers=("08", "35"), crs=None, source_uri="https://ex
     return {"sample": source, "acquisition": report}
 
 
-def _run(tmp_path, inputs):
+def _run(tmp_path, inputs, **changes):
     operator = ARTIFACT_OPERATORS["geographic_reference_preparation"]
     config = operator.config_model.model_validate_json(json.dumps({
         "id_field": "GEOID", "property_map": {"code": "STUSAB"},
@@ -45,7 +45,7 @@ def _run(tmp_path, inputs):
         "scope_properties": {"country": "Test country", "admin_level": "state"},
         "expected_ids": ["08", "35"], "reference_vintage": "2024",
         "authority_basis": "Published administrative geometry for study display.",
-        "reuse_basis": "Public geo test fixture.",
+        "reuse_basis": "Public geo test fixture.", **changes,
     }))
     return operator.execute(config, inputs, workspace=tmp_path, provider=None)
 
@@ -84,3 +84,21 @@ def test_rejects_a_reference_different_from_the_received_bytes(tmp_path):
 def test_rejects_matching_bytes_from_a_different_reference_uri(tmp_path):
     with pytest.raises(ValueError, match="approved source URI"):
         _run(tmp_path, _source(tmp_path, source_uri="https://example.net/old-reference"))
+
+
+def test_prepares_only_explicitly_authorized_point_reference(tmp_path):
+    inputs = _source(tmp_path)
+    raw = json.loads(inputs["sample"].read_bytes())
+    for feature in raw["features"]:
+        feature["geometry"] = {"type": "Point", "coordinates": [-107, 33]}
+    inputs["sample"].write_text(json.dumps(raw), encoding="utf-8")
+    acquisition = json.loads(inputs["acquisition"].read_bytes())
+    acquisition["sample_sha256"] = hashlib.sha256(inputs["sample"].read_bytes()).hexdigest()
+    inputs["acquisition"].write_text(json.dumps(acquisition), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="geometry"):
+        _run(tmp_path, inputs)
+    outputs = _run(tmp_path, inputs, geometry_types=["Point"])
+    geography = json.loads(outputs["geography"].content)
+    assert [feature["geometry"]["type"] for feature in geography["features"]] == ["Point", "Point"]
+    assert json.loads(outputs["report"])["coordinate_count"] == 2

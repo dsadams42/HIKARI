@@ -1,5 +1,9 @@
 # HIKARI Living Development Plan
 
+## Formal evaluation readiness
+
+Read the [readiness evidence and protocols](benchmarks/formal_evaluation_readiness/README.md) before scheduling new scientific comparisons. Freeze the matched Study A task roster, approved supervision, acquisition allowances and reviewer criteria outside learner custody. Freeze Study B's shelter, reporting-area and withholding cases with a domain reviewer. A negative or tied development learning result remains a valid result for the separate methods assessment.
+
 ## Scientific realignment
 
 - [x] Assign scientific and operational requirements to their proper layers.

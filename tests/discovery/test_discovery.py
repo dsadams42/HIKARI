@@ -344,3 +344,28 @@ def test_search_probes_reserve_requested_capacity_to_acquire_evidence(tmp_path: 
     assert len(result.selected) == 1
     assert service.acquire_selected(result)[0].uri == "https://official.example/north-nitrogen"
     assert provider.budget.requests == 2
+
+
+def test_selected_source_failure_does_not_discard_another_source(tmp_path: Path) -> None:
+    lost = "https://publisher.example/missing"
+    retained = "https://publisher.example/report"
+    candidates = [
+        {"uri": uri, "title": "Municipal nitrogen report", "snippet": "Official nitrogen report",
+         "source_category": "institutional_report"}
+        for uri in (lost, retained)
+    ]
+    provider = _search_fixture(tmp_path, {"nitrogen official report": candidates})
+    provider.fixture["errors"] = {lost: "The publisher removed this document."}
+    service = ScientificDiscoveryService(provider)
+    result = service.discover(DiscoveryObjective(
+        scientific_need="Find municipal nitrogen measurements", terminology=("nitrogen",),
+        max_selected_sources=2,
+    ))
+    assert tuple(source.uri for source in result.selected) == (lost, retained)
+
+    acquired = service.acquire_selected(result)
+
+    assert tuple(item.uri for item in acquired) == (retained,)
+    events = [event for event in provider.cache.events() if event.operation == "retrieve"]
+    assert len(events) == 2
+    assert events[0].error and not events[1].error

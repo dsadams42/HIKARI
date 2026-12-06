@@ -12,7 +12,12 @@ from shapely.errors import GEOSException
 from shapely.geometry import shape
 
 from hikari.acquisition.base import AcquisitionProvider
-from hikari.datasets.geojson import MAX_COORDINATES, validate_crs84_geometry
+from hikari.datasets.geojson import (
+    DEFAULT_REFERENCE_GEOMETRY_TYPES,
+    MAX_COORDINATES,
+    ReferenceGeometryType,
+    validate_crs84_geometry,
+)
 from hikari.datasets.profile import read_dataset
 from hikari.inventory.catalog import public_uri_key
 from hikari.inventory.tables import MAX_INPUT_BYTES, read_json
@@ -35,9 +40,15 @@ class GeographicPreparationPolicy(OperatorConfig):
     reference_vintage: Identifier
     authority_basis: str = Field(min_length=1, max_length=500)
     reuse_basis: str = Field(min_length=1, max_length=500)
+    geometry_types: tuple[ReferenceGeometryType, ...] = Field(
+        default=DEFAULT_REFERENCE_GEOMETRY_TYPES, min_length=1, max_length=3,
+        description="Geometry types approved for the declared reference purpose and grain.",
+    )
 
     @model_validator(mode="after")
     def validate_projection(self) -> GeographicPreparationPolicy:
+        if len(set(self.geometry_types)) != len(self.geometry_types):
+            raise ValueError("Declared reference geometry types must be distinct.")
         if public_uri_key(self.approved_source_uri) is None:
             raise ValueError("Declare a credential-free public source URI for the scoped reference.")
         names = (*self.property_map, *self.scope_properties, "reference_id")
@@ -82,16 +93,16 @@ def _prepare(
         properties = {alias: row.get(source) for alias, source in policy.property_map.items()}
         if any(value is None or not isinstance(value, (str, int, float, bool)) for value in properties.values()):
             raise ValueError("Every mapped source property must be a present scalar.")
-        if geometry is None or geometry.get("type") not in {"Polygon", "MultiPolygon"}:
-            raise ValueError("The geographic reference requires Polygon or MultiPolygon geometry.")
+        if geometry is None or geometry.get("type") not in policy.geometry_types:
+            raise ValueError("The geographic reference does not use an approved geometry type.")
         coordinates += validate_crs84_geometry(geometry)
         if coordinates > MAX_COORDINATES:
             raise ValueError("The geographic reference exceeds the coordinate budget.")
         try:
-            polygon = shape(geometry)
+            decoded = shape(geometry)
         except (ValueError, TypeError, GEOSException) as exc:
             raise ValueError("The geographic reference contains invalid geometry.") from exc
-        if polygon.is_empty or not polygon.is_valid or polygon.has_z or polygon.has_m:
+        if decoded.is_empty or not decoded.is_valid or decoded.has_z or decoded.has_m:
             raise ValueError("The geographic reference contains invalid or non-2D geometry.")
         features.append({
             "type": "Feature", "id": identifier, "geometry": geometry,

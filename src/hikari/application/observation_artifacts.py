@@ -51,12 +51,12 @@ def _project_context(observation: Observation, path: str) -> Any:
     value = getattr(observation, key)
     for part in parts:
         value = value.get(part) if isinstance(value, dict) else None
-    if value is not None and type(value) not in {str, int, float, bool}:
-        raise ValueError("An observation context projection must resolve to a scalar or null.")
     return value
 
 
-def _row(app: ResearchApplication, observation: Observation, status: str, fields: dict[str, str]) -> dict[str, Any]:
+def _row(
+    app: ResearchApplication, observation: Observation, status: str, fields: dict[str, str],
+) -> tuple[dict[str, Any], list[dict[str, str]]]:
     identifier = observation.observation_id
     evidence = []
     for fragment_id in observation.evidence_fragment_ids:
@@ -65,10 +65,20 @@ def _row(app: ResearchApplication, observation: Observation, status: str, fields
         evidence.append({
             "fragment_id": fragment_id, "artifact_id": source.artifact_id, "source_uri": source.source_uri,
             "source_sha256": source.content_hash, "locator": fragment.location.model_dump(mode="json", exclude_none=True),
+            **({"publisher": source.publisher} if source.publisher else {}),
+            **{key: value for key in ("source_locator", "evidence_fidelity")
+               if isinstance(value := source.metadata.get(key), str) and value},
         })
     entity = app.repository.get_entity(observation.entity_id)
     derivation = app.repository.derivation_for_output(identifier)
     reference_date = observation.temporal_context.get("reference_date") or observation.temporal_context.get("date")
+    projected, issues = {}, []
+    for name, path in fields.items():
+        value = _project_context(observation, path)
+        if value is not None and type(value) not in {str, int, float, bool}:
+            issues.append({"observation_id": identifier, "field": name, "path": path, "reason": "non_scalar_context"})
+            value = None
+        projected[name] = value
     return {
         "observation_id": identifier, "entity_id": observation.entity_id,
         "entity_label": entity.labels[0] if entity.labels else None, "attribute_id": observation.attribute_id,
@@ -82,8 +92,8 @@ def _row(app: ResearchApplication, observation: Observation, status: str, fields
         "scientific_context_json": _json(observation.scientific_context),
         "metadata_json": _json({"uncertainty": observation.uncertainty, "extensions": observation.extensions}),
         "conflict_group": observation.conflict_group, "missing_reason": observation.missing_reason,
-        **{name: _project_context(observation, path) for name, path in fields.items()},
-    }
+        **projected,
+    }, issues
 
 
 def _collection_working_set(
@@ -243,13 +253,17 @@ def materialize(
             excluded.append({
                 "observation_id": identifier, "attribute_id": observation.attribute_id, "disposition": reason,
             })
-    artifacts, counts = {}, {}
+    artifacts, counts, projection_issues = {}, {}, []
     retained: set[str] = set()
     if receipt is not None and (not admitted or omissions.get("unsupported_derivation_input")):
         receipt["complete"] = False
     for name, view in handoff.datasets.items():
-        rows = [_row(app, observation, status, view.fields) for observation, status in admitted
-                if observation.attribute_id in view.attributes]
+        rows = []
+        for observation, status in admitted:
+            if observation.attribute_id in view.attributes:
+                row, issues = _row(app, observation, status, view.fields)
+                rows.append(row)
+                projection_issues.extend({"dataset": name, **issue} for issue in issues)
         retained.update(row["observation_id"] for row in rows)
         content = _json(rows).encode() if rows else _empty_dataset((*MATERIALIZED_COLUMNS, *view.fields))
         media_type = "application/json" if rows else "application/vnd.apache.parquet"
@@ -273,5 +287,6 @@ def materialize(
         "required_review_observation_ids": sorted(review_dependencies),
         "superseded_lineage_observation_ids": sorted(superseded_dependencies - review_dependencies),
         "omitted_by_disposition": dict(omissions), "excluded_observations": excluded,
+        **({"context_projection_issues": projection_issues} if projection_issues else {}),
         **collection_output,
     })

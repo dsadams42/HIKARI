@@ -1,0 +1,11 @@
+{
+  "partition": "development",
+  "common_objective": "Find publicly reported evidence of guest-room inventory at operating hotels in Hamburg, Germany. Keep planned openings, apartments, and room capacity distinct from operating guest-room count. Use only attributable measurements and preserve supported partial evidence. Produce evidence, without an occupancy estimate.",
+  "publisher_domains": ["www.leonardo-hotels.com", "leonardo-hotels.com", "int.hworld.com", "www.radissonhotels.com", "radissonhotels.com", "www.scandichotels.com", "scandichotels.com", "group.accor.com", "www.hilton.com", "hilton.com", "stories.hilton.com"],
+  "cells": [
+    {"task_id": "readiness-oasis-discovery", "treatment": "objective", "collection_target": 1, "initial_terminology": []},
+    {"task_id": "readiness-oasis-recovery", "treatment": "historical", "collection_target": 2, "initial_terminology": ["hospitality annual summary"]}
+  ],
+  "limits_per_cell": {"max_rounds": 3, "reasoning_calls": 12, "acquisition_requests": 12, "acquisition_candidates": 35, "acquisition_bytes": 2000000},
+  "initial_evidence": "none"
+}

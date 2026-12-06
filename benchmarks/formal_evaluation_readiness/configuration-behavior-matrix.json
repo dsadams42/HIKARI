@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "scope": "Workstream A7 audit of objective-driven, demonstration-driven, and typed empirical mutation configuration in the shared scientific runtime.",
+  "evidence_basis": "Source inspection and deterministic regression or replay fixtures. Runtime reachability establishes what a field can influence. The readiness package records measured model behavior separately.",
+  "fields": [
+    {
+      "field": "required_capabilities and workflow.steps",
+      "classification": "executable_configuration",
+      "owner": "Candidate methodology within the installed capability registry and reviewed scientific scope",
+      "consumer": "src/hikari/compiler/compiler.py::ProjectExecutionCompiler.compile and src/hikari/application/services.py::ResearchApplication",
+      "observable_effect": "Selects ordered, dependency-checked scientific operations and separates pre-workflow discovery, acquisition, and parsing from runtime graph nodes.",
+      "evidence": ["tests/compiler/test_compiler.py", "tests/initialization/test_formulation.py"]
+    },
+    {
+      "field": "confirmed_task_variables and conditional_requirements",
+      "classification": "deterministic_rule",
+      "owner": "Scientist supplies mandatory caller inputs and approves enforceable scientific requirements",
+      "consumer": "src/hikari/compiler/compiler.py::ProjectExecutionCompiler.compile and src/hikari/compiler/conditions.py",
+      "observable_effect": "Validates and binds the caller interface. Assembled model proposals remain optional. A conditional requirement needs a compatible scheduled rule and sufficient authority to become enforced.",
+      "evidence": ["tests/initialization/test_formulation.py", "tests/adaptation/test_induced_rules.py"]
+    },
+    {
+      "field": "search_probe_policy.query_templates",
+      "classification": "executable_configuration",
+      "owner": "Provisional methodology subject to the authorized evidence route",
+      "consumer": "src/hikari/discovery/service.py::ScientificDiscoveryService.discover",
+      "observable_effect": "Changes the ordered queries that can be dispatched after expanding approved task fields. Queries consume a bounded acquisition budget with capacity reserved for retrieval. A probe policy by itself allows single-pass execution. A reviewed local-evidence brief excludes model-proposed discovery or acquisition.",
+      "evidence": ["tests/discovery/test_discovery.py", "tests/initialization/test_formulation.py::test_one_pass_search_policy_does_not_require_coverage"]
+    },
+    {
+      "field": "DiscoveryObjective.terminology and initial_terminology",
+      "classification": "executable_configuration",
+      "owner": "Task or operator, with reviewed public first-round seeds where used",
+      "consumer": "src/hikari/discovery/service.py::ScientificDiscoveryService and src/hikari/collection/service.py::CollectionCoordinator",
+      "observable_effect": "Changes query terms, source relevance scoring, and the initial round seed under complete-row collection.",
+      "evidence": ["tests/discovery/test_discovery.py", "tests/collection/test_collection_loop.py"]
+    },
+    {
+      "field": "regional_discovery_policy",
+      "classification": "executable_configuration",
+      "owner": "Reviewed project methodology",
+      "consumer": "src/hikari/discovery/regional.py and src/hikari/application/services.py::ResearchApplication.execute_discovery",
+      "observable_effect": "Applies the task's declared regional binding and jurisdiction-specific terminology profile to the discovery objective.",
+      "evidence": ["tests/initialization/test_domain_research.py"]
+    },
+    {
+      "field": "DiscoveryObjective.preferred_source_categories and preferred_domains",
+      "classification": "executable_configuration",
+      "owner": "Task or operator",
+      "consumer": "src/hikari/discovery/service.py::ScientificDiscoveryService._rank",
+      "observable_effect": "Changes ranking of otherwise eligible sources using provider category and domain.",
+      "evidence": ["tests/discovery/test_discovery.py::test_package_guided_discovery_ranks_relevant_authoritative_source_and_retrieves_it"]
+    },
+    {
+      "field": "extensions.initialization.search_terminology and source_categories",
+      "classification": "model_facing_guidance",
+      "owner": "Unreviewed formulation proposal",
+      "consumer": "src/hikari/workbench/browser/static/app.js supplies suggested terminology; src/hikari/application/services.py::ResearchApplication._extract_observations includes project context",
+      "observable_effect": "Terminology appears as operator-reviewable suggestions. The free-text terms and categories have no direct effect on live search or ranking.",
+      "limitation": "Active search uses typed query policy and authorized task terminology or preferences. Import of raw formulation terms into live search would lack explicit public scope review."
+    },
+    {
+      "field": "Evidence route and AcquisitionBudget",
+      "classification": "executable_configuration",
+      "owner": "Operator selects an authorized provider and request, result, and byte ceilings",
+      "consumer": "src/hikari/application/services.py::ResearchApplication.execute_discovery and src/hikari/acquisition/base.py::BudgetTracker",
+      "observable_effect": "Controls provider selection, acquisition permissions, and when query or retrieval activity must stop.",
+      "evidence": ["tests/discovery/test_discovery.py", "tests/initialization/test_reviewed_induction.py"]
+    },
+    {
+      "field": "agents[].instructions, knowledge_rules and scientific observation descriptions",
+      "classification": "model_facing_guidance",
+      "owner": "Scientist authority and provisional methodology are separately recorded",
+      "consumer": "src/hikari/application/services.py::ResearchApplication._extract_observations",
+      "observable_effect": "Changes the reasoning request's evidence interpretation instructions and scientific package context. Typed extraction guidance mutations change this request deterministically.",
+      "evidence": ["tests/adaptation/test_scientific_mutation.py::test_extraction_mutation_is_deterministic_and_records_a_existing_ledger_entry"],
+      "limitation": "A prompt change alone establishes no improvement in source-backed observations."
+    },
+    {
+      "field": "validation_policy",
+      "classification": "deterministic_rule",
+      "owner": "Scientist supplies authoritative checks; induced checks retain tentative status",
+      "consumer": "src/hikari/application/services.py::ResearchApplication._validate_observations, src/hikari/validation/deterministic.py and src/hikari/validation/service.py",
+      "observable_effect": "Changes the evidence or literal quote required, the deterministic type, unit, range and applicability checks, and whether semantic evidence validation is scheduled. Tentative constraints yield warnings.",
+      "evidence": ["tests/adaptation/test_single_pass.py::test_learned_quote_policy_requires_package_approval_and_gates_review", "tests/adaptation/test_induced_rules.py"]
+    },
+    {
+      "field": "extensions.initialization.evidence_requirements, validation_requirements, transformation_proposals and derivation_proposals",
+      "classification": "model_facing_guidance",
+      "owner": "Provisional methodology proposal",
+      "consumer": "src/hikari/initialization/workflow_feasibility.py and src/hikari/application/services.py::ResearchApplication._extract_observations",
+      "observable_effect": "Adds narrative to the feasibility preview and extraction reasoning context. Typed rules and policies separately control executable calculations and checks."
+    },
+    {
+      "field": "declarative_rules and formula_bindings",
+      "classification": "deterministic_rule",
+      "owner": "Scientist defines authoritative operations or scope; provisional learned rules and bindings require review",
+      "consumer": "src/hikari/compiler/compiler.py, src/hikari/application/services.py::ResearchApplication._transform_observations, and src/hikari/transformations/engine.py",
+      "observable_effect": "Changes operands, conditions, computed fields, source acquisition requirements, units, and derivation provenance.",
+      "evidence": ["tests/adaptation/test_induced_rules.py", "tests/adaptation/test_scientific_mutation.py::test_task_argument_can_change_only_with_provisional_lineage_and_frozen_authorized_path"]
+    },
+    {
+      "field": "output_schema, observation handoff, and artifact workflow",
+      "classification": "executable_configuration",
+      "owner": "Scientific authority governs the output and handoff; candidate methodology implements that contract",
+      "consumer": "src/hikari/compiler/artifact_composition.py and src/hikari/application/observation_artifacts.py::materialize",
+      "observable_effect": "Selects which observations and evidence context enter typed datasets, how they bind to artifact operations, and which product rows are generated.",
+      "evidence": ["tests/compiler/test_artifact_composition.py", "tests/integration/test_observation_reference_continuity.py"]
+    },
+    {
+      "field": "coverage_objective and collection_policy.completion_rules",
+      "classification": "executable_configuration",
+      "owner": "Scientist defines scope and completion requirements; typed collection policy implements approved follow-up",
+      "consumer": "src/hikari/projects/models.py::ProjectPackage.coverage_for_task and src/hikari/collection/service.py::CollectionCoordinator",
+      "observable_effect": "Changes target entities, measurement alternatives, missing fields, provisional coverage, completed rows, and stopping eligibility. The count of scientific measurements alone does not require repeated collection.",
+      "evidence": ["tests/collection/test_search_table.py", "tests/collection/test_collection_loop.py"]
+    },
+    {
+      "field": "CollectionStrategy, CollectionBudget and collection_policy.max_rounds/max_requests",
+      "classification": "executable_configuration",
+      "owner": "Operator approves dispatch and resource limits within applicable package policy",
+      "consumer": "src/hikari/collection/service.py::CollectionCoordinator and src/hikari/collection/planning.py::plan_follow_up",
+      "observable_effect": "Changes permitted follow-up, which recovery gaps are planned, remaining search or reasoning capacity, and when evidence collection stops.",
+      "evidence": ["tests/collection/test_collection_loop.py", "tests/collection/test_operational_planning.py"]
+    },
+    {
+      "field": "Location, entity, language, and spatial policies",
+      "classification": "executable_configuration",
+      "owner": "Authorized project policy and route-specific providers",
+      "consumer": "src/hikari/compiler/compiler.py and src/hikari/application/services.py::ResearchApplication",
+      "observable_effect": "Schedules configured resolution, language, geocoding or spatial planning steps for scientific products that depend on them.",
+      "evidence": ["tests/initialization/test_formulation.py", "tests/application/test_multilingual_execution.py", "tests/integration/test_spatial_collection.py"]
+    },
+    {
+      "field": "parent_digest, package_version, knowledge ledger references and unique feedback binding",
+      "classification": "framework_owned_metadata",
+      "owner": "Framework builds identifiers, content digests and provenance from sealed inputs",
+      "consumer": "src/hikari/adaptation/mutation_search.py, src/hikari/adaptation/scientific_mutation.py and src/hikari/projects/lifecycle.py",
+      "observable_effect": "Identifies and preserves the candidate's exact lineage, development feedback and evaluation fingerprint. Changing administrative metadata alone does not establish a scientific behavior difference.",
+      "evidence": ["tests/adaptation/test_iterative.py", "tests/adaptation/test_scientific_mutation.py::test_scientific_version_dedup_ignores_different_feedback_bookkeeping"]
+    },
+    {
+      "field": "methodology alternatives and unsupported scientific proposals",
+      "classification": "provisional_or_ineffective_proposal",
+      "owner": "Reviewable formulation or adaptation output",
+      "consumer": "src/hikari/initialization/formulation.py and src/hikari/adaptation/induced_rules.py",
+      "observable_effect": "Records scientific alternatives and actionable admission findings. Unbound scientific operations have no executable consumer.",
+      "evidence": ["tests/initialization/test_formulation.py", "tests/adaptation/test_induced_rules.py"]
+    }
+  ]
+}

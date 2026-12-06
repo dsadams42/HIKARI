@@ -533,6 +533,8 @@ class CollectionCoordinator:
                 current, package, coverage, coverage_run_ids, report, set(working_state.revalidation_required_ids),
             )
             table_progress = search_table is not None and search_table.advanced(prior_table, coverage)
+            retrieved = self.store.staged_retrievals(current.collection_id, round_number) if workflow is not None else {}
+            acquired_uris = tuple(source.uri for source in discovery.selected if source.uri in retrieved)
             collection_round = CollectionRound(
                 round_number=round_number,
                 workflow_run_id=workflow_run_id if workflow is not None else None,
@@ -542,14 +544,8 @@ class CollectionCoordinator:
                 queries=discovery.queries,
                 search_probes=discovery.search_probes,
                 terminology_suggestions=discovery.terminology_suggestions,
-                acquired_source_uris=(
-                    tuple(item.uri for item in discovery.selected)
-                    if workflow is not None
-                    else ()
-                ),
-                reacquired_source_uris=(
-                    tuple(item.uri for item in discovery.selected) if discovery.targeted_reacquisition else ()
-                ),
+                acquired_source_uris=acquired_uris,
+                reacquired_source_uris=acquired_uris if discovery.targeted_reacquisition else (),
                 artifact_ids=artifact_ids,
                 observation_ids=observation_ids,
                 coverage_report=report,

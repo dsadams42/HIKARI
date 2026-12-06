@@ -284,6 +284,7 @@ class CodexCliBackend(ReasoningBackend):
                 if not validation.valid:
                     return ReasoningResult(
                         status=ReasoningStatus.FAILED,
+                        structured_output=output if request.context.get("retain_rejected_proposal") is True else None,
                         validation=validation,
                         backend_name="codex-cli",
                         backend_version=self._backend_version,

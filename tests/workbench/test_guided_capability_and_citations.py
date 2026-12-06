@@ -107,7 +107,7 @@ def test_missing_plan_capability_is_diagnostic_and_blocks_build(tmp_path, legacy
         _build(workspace, session)
 
 
-@pytest.mark.parametrize("capability", ["custom_scientific_tool", "document_ocr", "inventory_audit", "information_discovery"])
+@pytest.mark.parametrize("capability", ["custom_scientific_tool", "document_ocr", "inventory_audit", "geocoding"])
 def test_unavailable_scientific_tool_is_retained_as_a_gap_without_an_action(tmp_path, capability):
     def amend(request, response, resources):
         if request.request_id.startswith("formulation-"):
@@ -120,6 +120,21 @@ def test_unavailable_scientific_tool_is_retained_as_a_gap_without_an_action(tmp_
     assert capability not in candidate.package.workflow["steps"]
     assert all(capability not in agent.capabilities for agent in candidate.package.agents)
     assert review_candidate_workflow(candidate.package)["status"] == "blocked"
+
+
+
+def test_guided_local_evidence_omits_unrequested_external_search(tmp_path):
+    def amend(request, response, resources):
+        if request.request_id.startswith("formulation-"):
+            response["required_capabilities"].append("information_discovery")
+
+    workspace, session, _ = _workspace(tmp_path, amend)
+    _, candidate, _ = _build(workspace, session)
+
+    assert "information_discovery" not in candidate.package.required_capabilities
+    assert "information_discovery" not in candidate.package.workflow["steps"]
+    assert all(gap.capability_id != "information_discovery" for gap in candidate.package.capability_gaps)
+    assert review_candidate_workflow(candidate.package)["status"] == "ready_for_review"
 
 
 def test_adaptation_retains_required_known_tool_reported_as_unavailable(tmp_path):

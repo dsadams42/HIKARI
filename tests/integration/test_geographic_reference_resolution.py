@@ -117,6 +117,31 @@ def test_unknown_reference_period_keeps_the_candidate_without_geometry(tmp_path)
     assert geography["features"] == []
 
 
+
+def test_point_policy_keeps_distinct_matched_features_and_withholds_out_of_period_links(tmp_path):
+    point = {"type": "Point", "coordinates": [2.5, 38.5]}
+    features = [reference("north", "North", geometry=point), reference("south", "South", west=3)]
+    rows = [
+        reading(reported_code="north"),
+        reading(reading_id="r-2", reported_code="south", parent="South"),
+        reading(reading_id="r-3", reported_code="north", ends="2025-03-01"),
+    ]
+
+    old_links, old_geography, _ = run(tmp_path, rows, features)
+    assert old_links[0]["reason"] == "invalid_reference_geometry"
+    assert [item["id"] for item in old_geography["features"]] == ["south"]
+
+    links, geography, report = run(tmp_path, rows, features, geometry_types=["Point", "Polygon", "MultiPolygon"])
+    assert [(row["reference_id"], row["geometry_status"], row["reason"]) for row in links] == [
+        ("north", "valid_crs84_point", None),
+        ("south", "valid_crs84_polygon", None),
+        (None, "valid_crs84_point", "outside_reference_validity"),
+    ]
+    assert [item["id"] for item in geography["features"]] == ["north", "south"]
+    assert geography["features"][0]["geometry"] == point
+    assert report["findings"][0]["candidates"][0]["geometry_status"] == "valid_crs84_point"
+
+
 def test_oversized_relationship_report_stops_before_whole_artifact_encoding(tmp_path, monkeypatch):
     from hikari.datasets import geographic_reference
 

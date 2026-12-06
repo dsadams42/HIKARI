@@ -405,3 +405,225 @@ def test_orthogonal_review_keeps_source_support_for_product_only_mismatches(
         assert judgment.requirements[0].useful_partial_observations == 1
     else:
         assert judgment.requirements[0].useful_partial_observations == 0
+
+
+def _development_evaluator(backend):
+    context = ScientificReviewContext(context_id="developer-calibration", version="1", judgment_profile="orthogonal")
+    return IndependentScientificEvaluator(MockReasoningBackend(backend), context, expected_context_digest=context.digest)
+
+
+def _review_measurement(tmp_path, *, submitted=None, reconstructed=None, comparison=None, required_fields=("scope", "unit")):
+    quote = "Pine Clinic reported 40 staffed inpatient beds."
+    case = ReviewCase(
+        case_id="staffed-inventory", task_objective="Collect the source-supported staffed inpatient bed inventory.",
+        requirements=(ReviewRequirement(requirement_id="inventory", definition="Staffed inpatient bed inventory",
+                                        required_fields=required_fields),),
+        evidence=(ReviewEvidence(evidence_id="source", source_url="https://example.invalid/bulletin",
+                                 locator="paragraph 1", excerpt=quote),),
+    )
+    fields = {"value": 40, "entity": "Pine Clinic", "unit": "beds",
+              "evidence": [{"evidence_id": "source", "quote": quote}]}
+    submission = ScientificSubmission.model_validate({
+        "submission_id": "candidate", "operational_completion": "completed",
+        "claims": [{**fields, "claim_id": "c1", "requirement_id": "inventory", **(submitted or {})}],
+    })
+
+    def backend(request):
+        if request.request_id.startswith("reconstruct-"):
+            assert set(request.context) == {"review_case"}
+            return {"findings": [{
+                **fields, "finding_id": "f1", "requirement_id": "inventory", "scope": "staffed inpatient beds",
+                "status": "supported", "rationale": "Source inventory.", **(reconstructed or {}),
+            }]}
+        return {"claims": [{
+            "claim_id": "c1", "finding_id": "f1", "record_disposition": "accepted",
+            "rationale": "Source correspondence assessed.", **(comparison or {}),
+        }], "abstentions": []}
+
+    service = _development_evaluator(backend)
+    service.reconstruct(case, tmp_path)
+    return service.judge(case, submission, tmp_path)
+
+
+def test_scoped_count_unit_and_scope_from_context_preserve_original_labels(tmp_path):
+    result = _review_measurement(
+        tmp_path, submitted={"scientific_context": [{"key": "inventory_scope", "value": "staffed_inpatient_beds"}]},
+        reconstructed={"unit": "staffed inpatient beds"},
+        comparison={"alignments": {"scope": "unknown", "unit": "mismatch"}},
+    )
+    claim = result.claims[0]
+    assert claim.measurement_correctness == "correct"
+    assert claim.required_fields_satisfied == ("scope", "unit")
+    assert claim.record_disposition == "accepted"
+    assert claim.submitted_claim.unit == "beds"
+    assert claim.submitted_claim.scope is None
+    assert claim.independent_reconstruction.unit == "staffed inpatient beds"
+    assert claim.submitted_claim.evidence == claim.independent_reconstruction.evidence
+
+
+@pytest.mark.parametrize(("unit", "scope"), [
+    ("beds", "licensed inpatient beds"),
+    ("people", "staffed inpatient beds"),
+    ("rooms", "staffed inpatient beds"),
+])
+def test_count_labels_do_not_override_incompatible_scope_or_counted_objects(tmp_path, unit, scope):
+    result = _review_measurement(
+        tmp_path, submitted={"unit": unit, "scope": scope}, reconstructed={"unit": "staffed inpatient beds"},
+        comparison={"alignments": {"scope": "match", "unit": "match"}},
+    )
+    assert result.claims[0].record_disposition not in {"accepted", "accepted_with_qualification"}
+    assert result.requirements[0].complete_observations == 0
+
+
+def test_conflicting_explicit_scope_stays_unverified(tmp_path):
+    result = _review_measurement(
+        tmp_path, submitted={"scope": "staffed inpatient beds",
+                             "scientific_context": [{"key": "inventory_scope", "value": "licensed inpatient beds"}]},
+        comparison={"alignments": {"scope": "match"}},
+    )
+    claim = result.claims[0]
+    assert claim.required_fields_satisfied == ("unit",)
+    assert claim.record_disposition == "partial_scientifically_useful"
+    assert claim.submitted_claim.scope == "staffed inpatient beds"
+
+
+@pytest.mark.parametrize(("value", "qualifier", "source_qualifier", "expected"), [
+    ({"value": 40}, None, None, "accepted"),
+    ({"value": 40, "lower_bound": True}, None, "at least 40 beds", "accepted_with_qualification"),
+    ({"value": 40, "bound": "up to"}, "at most", "up to 40 beds", "accepted_with_qualification"),
+    ({"value": 40, "bound": "up to"}, "at least", "up to", "unresolved_human_review"),
+    ({"value": 40, "minimum": 41}, None, None, "unresolved_human_review"),
+    (40, None, "estimated", "partial_scientifically_useful"),
+    (40, "planned", "operating", "rejected"),
+])
+def test_scalar_and_bound_projection_keeps_qualifications(tmp_path, value, qualifier, source_qualifier, expected):
+    result = _review_measurement(
+        tmp_path, submitted={"value": value, "qualifier": qualifier},
+        reconstructed={"qualifier": source_qualifier},
+        required_fields=("unit",) if source_qualifier is None else ("unit", "qualifier"),
+    )
+    assert result.claims[0].record_disposition == expected
+    assert result.claims[0].submitted_claim.value == value
+    assert result.claims[0].independent_reconstruction.qualifier == source_qualifier
+
+
+def test_attribution_cleanup_preserves_bounds_and_scope(tmp_path):
+    result = _review_measurement(
+        tmp_path,
+        submitted={"qualifier": "at least", "scope": "staffed inpatient beds"},
+        reconstructed={"qualifier": "At least 40 beds (operator-reported)."},
+        comparison={"alignments": {"qualifier": "mismatch"}},
+        required_fields=("unit", "scope", "qualifier"),
+    )
+    claim = result.claims[0]
+    assert claim.record_disposition == "accepted_with_qualification"
+    assert claim.required_fields_satisfied == ("unit", "scope", "qualifier")
+    assert claim.independent_reconstruction.qualifier == "At least 40 beds (operator-reported)."
+
+
+def test_measurement_type_and_population_guard_matching_labels_and_values(tmp_path):
+    result = _review_measurement(
+        tmp_path, submitted={"scope": "staffed inpatient beds", "measurement_type": "licensed capacity",
+                             "measured_population": "inpatients"},
+        reconstructed={"measurement_type": "staffed inventory", "measured_population": "staffed inpatient beds"},
+        comparison={"alignments": {"scope": "match", "unit": "match"}},
+    )
+    claim = result.claims[0]
+    assert claim.record_disposition == "rejected"
+    assert claim.evidence_support == "unsupported"
+
+
+@pytest.mark.parametrize(("status", "operational_completion", "open_ended", "expected", "basis"), [
+    ("unavailable", "completed", False, "appropriate", "insufficient_available_evidence"),
+    ("unavailable", "completed", True, "appropriate", "insufficient_available_evidence"),
+    ("unavailable", "failed", True, "appropriate", "insufficient_available_evidence"),
+    ("ambiguous", "completed", False, "unresolved", "reviewer_uncertainty"),
+    ("supported", "completed", False, "unnecessary", "supported_measurement_available"),
+])
+def test_abstention_keeps_evidence_discovery_and_execution_separate(
+    tmp_path, status, operational_completion, open_ended, expected, basis,
+):
+    original = sample_case().model_dump()
+    if open_ended:
+        original["evidence_boundary"] = "open_ended"
+    case = ReviewCase.model_validate(original)
+    submission = sample_submission().model_copy(update={"claims": (), "operational_completion": operational_completion})
+
+    def backend(request):
+        raw = response(request)
+        if request.request_id.startswith("reconstruct-"):
+            raw["findings"][0].update(status=status)
+            if status == "unavailable":
+                raw["findings"][0].update(value=None, evidence=[])
+        else:
+            raw["claims"] = []
+        return raw
+
+    service = _development_evaluator(backend)
+    service.reconstruct(case, tmp_path)
+    judgment = service.judge(case, submission, tmp_path, discovery_effort="insufficient" if open_ended else None)
+    row = judgment.abstentions[0]
+    assert (row.disposition, row.basis) == (expected, basis)
+    assert judgment.operational_completion == operational_completion
+    assert judgment.discovery_effort == ("insufficient" if open_ended else None)
+    assert judgment.requirements[0].scientifically_justified_withholding == (expected == "appropriate")
+    assert judgment.task_attainment != "attained"
+    assert judgment.release_readiness != "eligible_for_release_review"
+
+
+@pytest.mark.parametrize("source_counted_unit", ["bed", "staffed inpatient bed"])
+def test_scoped_count_reuses_reviewed_scope_match_and_typed_counted_object(tmp_path, source_counted_unit):
+    result = _review_measurement(
+        tmp_path,
+        submitted={"counted_unit": "beds", "value": {"value": 40},
+                   "scientific_context": [{"key": "inventory_scope", "value": "staffed_inpatient_beds"}]},
+        reconstructed={"counted_unit": source_counted_unit, "unit": "staffed inpatient beds",
+                       "scope": "Operating census, limited to staffed inpatient beds"},
+        comparison={"alignments": {"scope": "match", "unit": "match",
+                                   "measurement_type": "match", "measured_population": "match"}},
+    )
+    claim = result.claims[0]
+    assert claim.record_disposition == "accepted"
+    assert claim.measurement_correctness == "correct"
+    assert claim.submitted_claim.counted_unit == "beds"
+    assert claim.independent_reconstruction.counted_unit == source_counted_unit
+
+
+@pytest.mark.parametrize(("source_counted_unit", "override", "expected"), [
+    ("staffed inpatient bed", {}, "accepted"),
+    ("staffed inpatient bed", {"evidence": "mismatch"}, "rejected"),
+    ("staffed inpatient bed", {"scope": "mismatch"}, "rejected"),
+    ("staffed inpatient room", {}, "rejected"),
+    ("licensed inpatient bed", {}, "rejected"),
+])
+def test_scoped_count_reconciles_reversed_unit_fields_only_when_evidence_and_meaning_match(
+    tmp_path, source_counted_unit, override, expected,
+):
+    result = _review_measurement(
+        tmp_path,
+        submitted={"unit": "staffed inpatient beds", "counted_unit": "beds",
+                   "scope": "staffed inpatient beds"},
+        reconstructed={"counted_unit": source_counted_unit, "unit": "beds",
+                       "scope": "Operating census at Pine Clinic"},
+        comparison={"alignments": {
+            "evidence": "match", "entity": "match", "scope": "match", "unit": "match",
+            "measurement_type": "match", "measured_population": "match", **override,
+        }},
+    )
+    claim = result.claims[0]
+    assert claim.record_disposition == expected
+    assert claim.submitted_claim.unit == "staffed inpatient beds"
+    assert claim.independent_reconstruction.counted_unit == source_counted_unit
+    assert result.requirements[0].complete_observations == (1 if expected == "accepted" else 0)
+
+
+def test_scoped_count_labels_do_not_override_registered_physical_dimensions(tmp_path):
+    result = _review_measurement(
+        tmp_path,
+        submitted={"unit": "second", "scope": "meter second"},
+        reconstructed={"unit": "meter second", "scope": "meter second"},
+        comparison={"alignments": {"scope": "match", "unit": "match"}},
+    )
+    claim = result.claims[0]
+    assert claim.measurement_correctness == "incorrect"
+    assert claim.record_disposition == "rejected"

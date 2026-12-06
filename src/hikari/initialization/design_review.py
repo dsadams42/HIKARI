@@ -222,6 +222,7 @@ class DesignerBackend(ReasoningBackend):
         self.policy_owner = policy_owner
         self.policy: CompleteRowCollectionPolicy | None = None
         self.calls: list[dict[str, Any]] = []
+        self.proposals: dict[str, dict[str, Any]] = {}
 
     def reason(self, request: ReasoningRequest) -> ReasoningResult:
         field = "formulation" if request.request_id.startswith("formulation-") else "adaptation"
@@ -241,14 +242,14 @@ class DesignerBackend(ReasoningBackend):
                   }}
         result = self.backend.reason(request.model_copy(update={
             "output_schema": schema,
-            "context": {**request.context, "reviewed_induction": self.packet},
+            "context": {**request.context, "retain_rejected_proposal": True, "reviewed_induction": self.packet},
             "task_instructions": request.task_instructions + (
                 " Implement the methods sheets and address the previous review using only supported typed policy. "
                 "Use collection_policy only for live/replay entity-complete collection with required coverage fields. "
                 "It invokes bounded follow-up on missing fields and requires a task-level complete-row target. "
-                "For a discovery task that needs several cited fields or alternative evidence sets, propose a "
-                "completion rule and bounded follow-up even if the brief does not ask for a loop. A completed "
-                "historical result does not establish that one search found all its evidence. In completion_rules, "
+                "When the intended product requires complete rows and source evidence may be split, propose a "
+                "completion rule and bounded follow-up. A completed historical result does not establish that one "
+                "search found all its evidence. In completion_rules, "
                 "required_fields are always required and any_of contains alternate sufficient sets of additional "
                 "fields. Use only declared scientific field IDs. Provide a rule for every demonstrated case when "
                 "its evidence fields differ, with the exact case_values in demonstrated field order. Otherwise "
@@ -274,6 +275,8 @@ class DesignerBackend(ReasoningBackend):
             "budget": ExecutionBudget(timeout_seconds=self.timeout),
         }))
         self.calls.append(_receipt(result))
+        if result.structured_output is not None:
+            self.proposals[field] = result.structured_output
         if result.status is ReasoningStatus.SUCCEEDED and result.structured_output is not None:
             payload = result.structured_output
             if payload["collection_policy"] is not None:
@@ -488,11 +491,10 @@ def run_design_review(
     if regional_policy is not None and route == "local":
         research_blockers.append("Regional discovery needs an approved replay or live discovery route.")
     trace["research_blockers"] = research_blockers
-    output_fields = brief.intent.output_design.fields if brief.intent.output_design else ()
     requires_collection = route != "local" and (
-        methods.collection_requirement == "complete_rows" or sum(field.required is True for field in output_fields) > 1
+        brief.intent.require_complete_rows or methods.collection_requirement == "complete_rows"
     )
-    previous = previous_compiled = None
+    previous = previous_compiled = previous_proposals = None
     outcome = None
     previous_basis = None
     previously_passing_cases: set[int] = set()
@@ -501,6 +503,7 @@ def run_design_review(
         progress("Building the candidate" if number == 0 else f"Revising the candidate · revision {number}")
         designer = DesignerBackend(backend, {"methods": trace["methods"], "previous_review": previous,
                                              "previous_compiled_candidate": previous_compiled,
+                                             "previous_candidate_proposals": previous_proposals,
                                              "domain_research": trace.get("domain_research"),
                                              "regional_discovery_policy": regional_policy.model_dump(mode="json") if regional_policy else None},
                                    timeout=brief.intent.limits.timeout_seconds,
@@ -515,9 +518,15 @@ def run_design_review(
             current_scope()
             attempt["design_error"] = _redact(str(exc)[:1200])
             previous = {"checks": [], "compiler_findings": [attempt["design_error"]]}
+            if isinstance(exc, FormulationError) and exc.technical_repair is not None:
+                repair = exc.technical_repair.model_dump(mode="json")
+                previous["technical_diagnostics"] = _redact(repair["diagnostics"])
+                previous["correction_boundary"] = repair["correction_boundary"]
             save()
             stop = "candidate_build_failed"
             continue
+        finally:
+            previous_proposals = _redact(designer.proposals) if designer.proposals else None
         stop = "revision_limit"
         try:
             package = _apply_policy(draft.package, designer.policy)
@@ -631,6 +640,12 @@ def run_design_review(
         attempt["review"] = _redact(critique.model_copy(update={"checks": tuple(checked)}).model_dump(mode="json"))
         previous = {**attempt["review"], "compiler_findings": attempt["compiled"]["blockers"],
                     "development_rehearsal": attempt.get("rehearsal"), "development_evaluation": development_feedback(evaluation)}
+        binding_diagnostics = [
+            {"configuration_field": assertion.scope["binding_field"], "message": assertion.scope["binding_error"]}
+            for assertion in draft.ledger.assertions if "binding_field" in assertion.scope and "binding_error" in assertion.scope
+        ]
+        if binding_diagnostics:
+            previous["technical_diagnostics"] = _redact(binding_diagnostics)
         previous_compiled = attempt["compiled"]
         save()
         dispositions = {item.disposition for item in checked}

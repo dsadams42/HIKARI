@@ -1,0 +1,878 @@
+{
+  "scope": "development_only",
+  "archive_root": "session-local formal evaluation readiness archive",
+  "path_basis": "Paths are relative to the local readiness archive and private run payloads are not bundled.",
+  "release_status": "draft_only_pending_scientific_and_disclosure_review",
+  "derived_linked_view": "The linked GeoParquet is an independently keyed view assembled from retained population, relationship and geographic draft records. No distributions or new measurements were calculated.",
+  "artifacts": [
+    {
+      "archive_path": "spatial/census/drafts/assembly.json",
+      "role": "Complete and partial records and unresolved assembly report",
+      "bytes": 12867,
+      "sha256": "f7672c7b0d83ea94aa8623de94cb9d07f42e0cb753194dc76e650ecf9284e3c7",
+      "scoped_artifact_id": "scientific-artifact-2191ce83e7c181df96f908a335763545bac49d9f13554b8670b1656874723c91"
+    },
+    {
+      "archive_path": "spatial/census/drafts/geography.parquet",
+      "role": "Linked geographic feature layer",
+      "bytes": 9968,
+      "sha256": "6b9987abaaf3a552726d34cff8e33e6a8e5ed22c335e88d64f2ca71dbebd34ea",
+      "scoped_artifact_id": "scientific-artifact-150a5cddbfc3adcbdb058a2de2e2020ccfd0368a1b711f113dcec8f12a3d49bc",
+      "rows": 1,
+      "columns": [
+        "geographic_grain",
+        "reference_id",
+        "reference_name",
+        "reference_vintage",
+        "feature_id",
+        "geometry"
+      ],
+      "geoparquet": {
+        "version": "1.1.0",
+        "crs": "OGC:CRS84",
+        "geometry_types": [
+          "Polygon"
+        ]
+      }
+    },
+    {
+      "archive_path": "spatial/census/drafts/observation-handoff.json",
+      "role": "Supported artifact transfer, excluded observation dispositions and reference lineage",
+      "bytes": 4324,
+      "sha256": "06cdffe3be17ba52d32bb252cb11e37131e81efd91f81b0c998a84faebb39ea3"
+    },
+    {
+      "archive_path": "spatial/census/drafts/observations-and-evidence.json",
+      "role": "Retained atomic proposals, evidence manifest, validation and observation review status",
+      "bytes": 103123,
+      "sha256": "5521ebc221502ee59812d6322845e472d731ee9596c86de7e2fe0819b8568728"
+    },
+    {
+      "archive_path": "spatial/census/drafts/population.parquet",
+      "role": "Population record table",
+      "bytes": 7719,
+      "sha256": "e2bd883c61eaac47459ec3102ed508ff399c30e1b5c57ed650d7c9bc8161eab4",
+      "scoped_artifact_id": "scientific-artifact-aaf912de61f7d5afe41890dd870877f070d6cb91bc723418d55cc318e1a3b8ef",
+      "rows": 1,
+      "columns": [
+        "count_recall",
+        "entity_id",
+        "field_lineage_json",
+        "measure_kind",
+        "population_count",
+        "population_definition",
+        "record_id",
+        "record_status",
+        "reference_date",
+        "reference_end",
+        "reference_start",
+        "reporting_scope",
+        "standard_error",
+        "state_name",
+        "state_postal_code",
+        "survey_window_end",
+        "survey_window_start"
+      ]
+    },
+    {
+      "archive_path": "spatial/census/drafts/readback.json",
+      "role": "Structural and foreign-key readback",
+      "bytes": 1471,
+      "sha256": "7dff74429f2f4aac3cd72f3632cb175be966a475b4a1b5a96e2d07a82025f977",
+      "scoped_artifact_id": "scientific-artifact-4d002e197b2879a21f27195b4a22686c5babb8cda1eb5ddda7b6a73986f8244a"
+    },
+    {
+      "archive_path": "spatial/census/drafts/relationships.parquet",
+      "role": "Population-to-geography relationship table",
+      "bytes": 4773,
+      "sha256": "2591cc9c6a83cee53fd71195601ed179bb996a000b16f51db350dad8d43e49c7",
+      "scoped_artifact_id": "scientific-artifact-2b3eb18948d82dac1be6c26c4268bc37cbbd52059c4453fe027d4b7846b647a4",
+      "rows": 1,
+      "columns": [
+        "geometry_status",
+        "grain_status",
+        "measurement_attribution",
+        "method",
+        "observation_id",
+        "observation_row",
+        "reason",
+        "reference_feature",
+        "reference_id",
+        "reference_vintage",
+        "relationship",
+        "scope_status",
+        "status",
+        "temporal_status"
+      ]
+    },
+    {
+      "archive_path": "spatial/census/drafts/resolution_report.json",
+      "role": "Reference correspondence and unresolved relationships",
+      "bytes": 2124,
+      "sha256": "d1d69462b144cd46ef37ab245f697893e298db54feab720db2d8cf864a6c0008",
+      "scoped_artifact_id": "scientific-artifact-3c775c961ff815e6dd908902a415dc1ebaf521674622530ec77c3306706a0ab7"
+    },
+    {
+      "archive_path": "spatial/census/drafts/review.json",
+      "role": "Artifact review activity record",
+      "bytes": 5,
+      "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+    },
+    {
+      "archive_path": "spatial/census/drafts/supported-observations.json",
+      "role": "Scoped supported observation table",
+      "bytes": 19968,
+      "sha256": "f2b010af72a231bc776babf9b49a81dfc9af73fdabde500bd6bd8652e63aea92"
+    },
+    {
+      "archive_path": "spatial/census/summary.json",
+      "role": "Runtime descriptive receipt",
+      "bytes": 41142,
+      "sha256": "99b37611d2350705a8de48fb1fa72061c00b42f655f9a874ff0f045645427595"
+    },
+    {
+      "archive_path": "spatial/census/frozen-corpus.json",
+      "role": "Frozen evidence and source digest receipt",
+      "bytes": 2100,
+      "sha256": "9f88513d3aaf23962bbb65955825ead27cab00dbdb8300a116e73b4fb0dc4e2a"
+    },
+    {
+      "archive_path": "spatial/census/compilation.json",
+      "role": "Compilation receipt",
+      "bytes": 414,
+      "sha256": "d534eb24446b223fd2eeea282d9f518cda33658731057172a631af5054f1b641"
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/assembly.json",
+      "role": "Complete and partial records and unresolved assembly report",
+      "bytes": 17086,
+      "sha256": "8d7ef2a8d752289811bb4bff934a16c5ae2b6d7d55b6d8ed871d8f71a28456ce",
+      "scoped_artifact_id": "scientific-artifact-3d9a88d04f41c93f9872e814bea217d1cb988b9bfaa9a3eba2a7b40614977466"
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/geography.parquet",
+      "role": "Linked geographic feature layer",
+      "bytes": 869,
+      "sha256": "cfca1bbf49fa3b7adb86fa555ca58d946075ca3eb49b014232756f4d452ba102",
+      "scoped_artifact_id": "scientific-artifact-d0dd3259f8906e2ca32d2e4d4cfdf8b0e5594f92bc29d1881e1a4861a1fb3965",
+      "rows": 0,
+      "columns": [
+        "reference_id",
+        "geometry"
+      ],
+      "geoparquet": {
+        "version": "1.1.0",
+        "crs": "OGC:CRS84",
+        "geometry_types": []
+      }
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/observation-handoff.json",
+      "role": "Supported artifact transfer, excluded observation dispositions and reference lineage",
+      "bytes": 2136,
+      "sha256": "1f0ab3e2307402aac498a8a09b4bc0b86958fe1e875f3e6a9cb9e4a240999b3b"
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/observations-and-evidence.json",
+      "role": "Retained atomic proposals, evidence manifest, validation and observation review status",
+      "bytes": 79611,
+      "sha256": "74299addb84e1412a31eea214ea58f187ab1c601ac791bfcda0f825e057897c9"
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/population.parquet",
+      "role": "Population record table",
+      "bytes": 2270,
+      "sha256": "fb909cd2374455b030b5c2b0fb51c5e401ba88b5fac63afec16e9562782b2bde",
+      "scoped_artifact_id": "scientific-artifact-38deb853de01df60eb62d11e8be3c72f08c84273302239ed809cbdf1ffcf65ed",
+      "rows": 0,
+      "columns": [
+        "record_id",
+        "record_status",
+        "field_lineage_json",
+        "entity_id",
+        "reference_date",
+        "measure_kind",
+        "population_count",
+        "population_definition",
+        "reference_end",
+        "reference_start",
+        "reporting_scope",
+        "shelter_name"
+      ]
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/readback.json",
+      "role": "Structural and foreign-key readback",
+      "bytes": 1366,
+      "sha256": "2d600033dba0c24d136e2fc10b992e233f24fc1c2bddb8c7193c9c49c8a05f1d",
+      "scoped_artifact_id": "scientific-artifact-ab75f59bd3857c3ab99c33c23be32ab2acf535d3eac2d469c1111313e1767a89"
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/relationships.parquet",
+      "role": "Population-to-geography relationship table",
+      "bytes": 2603,
+      "sha256": "9e8c594822e15966fa74393296531ee58bb089ab98ff3f4443197fa108173f2a",
+      "scoped_artifact_id": "scientific-artifact-bbe595b5e8fbd2bb0ca35fee677fbf3c85b9912bc2e3bcc8dd7fa56676a045eb",
+      "rows": 0,
+      "columns": [
+        "observation_id",
+        "observation_row",
+        "reference_id",
+        "reference_feature",
+        "reference_vintage",
+        "status",
+        "method",
+        "relationship",
+        "reason",
+        "scope_status",
+        "grain_status",
+        "temporal_status",
+        "geometry_status",
+        "measurement_attribution"
+      ]
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/resolution.json",
+      "role": "Reference correspondence and unresolved relationships",
+      "bytes": 1415,
+      "sha256": "0de163b07ecc45639c7c66344c7ef731e431f6da6a1754fa59e2b01d809a77c7",
+      "scoped_artifact_id": "scientific-artifact-696e3d5d1f1229d2f06331f273926cc88d707558b5b2f509eca477b0f77439a5"
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/review.json",
+      "role": "Artifact review activity record",
+      "bytes": 5,
+      "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/supported-shelter_observations.json",
+      "role": "Scoped supported observation table",
+      "bytes": 21150,
+      "sha256": "faf0b8ef30170ce8466797c7faada8859413f4b76ab4be0824918214b269a4d9"
+    },
+    {
+      "archive_path": "spatial/harvey/drafts/venue_profile.json",
+      "role": "Separate diagnostic current public venue reference profile",
+      "bytes": 484,
+      "sha256": "ac23f5f0de21d1145641b60c62b504857500c11a9a569e339c82b07dff21b4c7",
+      "scoped_artifact_id": "scientific-artifact-deb3b93f0c167b7d19d6825c3cccb7ebcb5d11e7be9ec6d14b56bf86372dc929"
+    },
+    {
+      "archive_path": "spatial/harvey/summary.json",
+      "role": "Runtime descriptive receipt",
+      "bytes": 47195,
+      "sha256": "14708d6e9a89b0fb04f34119d10606176843640fe3ee6c0111f457dbf6aa7ce4"
+    },
+    {
+      "archive_path": "spatial/harvey/frozen-corpus.json",
+      "role": "Frozen evidence and source digest receipt",
+      "bytes": 842,
+      "sha256": "d0f8fbb387a9317f285f6e3ceb86d08cb845a4e788d286059188c7820b7ff2b9"
+    },
+    {
+      "archive_path": "spatial/harvey/compilation.json",
+      "role": "Compilation receipt",
+      "bytes": 414,
+      "sha256": "d534eb24446b223fd2eeea282d9f518cda33658731057172a631af5054f1b641"
+    },
+    {
+      "archive_path": "spatial/venezuela/drafts/geometry.parquet",
+      "role": "Geometry draft",
+      "bytes": 873,
+      "sha256": "6ea99372785ca5c08e2d73f47f4142415202cb1e1bd60c17c6cf6de86baccc7d",
+      "scoped_artifact_id": "scientific-artifact-c0a6386ad0952beb5979bc08e6a0d1fd9a07ac851293d093ce3ffcb379b408af",
+      "rows": 0,
+      "columns": [
+        "observation_id",
+        "geometry"
+      ],
+      "geoparquet": {
+        "version": "1.1.0",
+        "crs": "OGC:CRS84",
+        "geometry_types": []
+      }
+    },
+    {
+      "archive_path": "spatial/venezuela/drafts/observation-handoff.json",
+      "role": "Supported artifact transfer, excluded observation dispositions and reference lineage",
+      "bytes": 1766,
+      "sha256": "5e7adb7f1068369b9b678826fc62d7166975d677032a37ee8c4d303184944516"
+    },
+    {
+      "archive_path": "spatial/venezuela/drafts/observations-and-evidence.json",
+      "role": "Retained atomic proposals, evidence manifest, validation and observation review status",
+      "bytes": 46731,
+      "sha256": "ba92b89baf15089e3fad249f3233281d0989246be98b3eaf50621b3259d4a680"
+    },
+    {
+      "archive_path": "spatial/venezuela/drafts/population.parquet",
+      "role": "Population record table",
+      "bytes": 6168,
+      "sha256": "14e29b3fa5e1abf2b842312b9bc0ffdb63aedb0fc3966b65c062e5bd9a3e19c1",
+      "scoped_artifact_id": "scientific-artifact-387323fa0e35efeb55dbc7a8440725f3a678db79288d228986d07ef6cf4d75e6",
+      "rows": 1,
+      "columns": [
+        "entity_id",
+        "field_lineage_json",
+        "link_status",
+        "population_count",
+        "population_definition",
+        "record_id",
+        "record_status",
+        "reference_date",
+        "reference_end",
+        "reference_start",
+        "reported_site_count",
+        "reporting_scope"
+      ]
+    },
+    {
+      "archive_path": "spatial/venezuela/drafts/review.json",
+      "role": "Artifact review activity record",
+      "bytes": 5,
+      "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+    },
+    {
+      "archive_path": "spatial/venezuela/drafts/structural_readback.json",
+      "role": "Structural product readback",
+      "bytes": 1109,
+      "sha256": "ba70af756b0a7d6dd47c7a34c91b20c2a692dbb1ec4156ce3016e0c78994ba16",
+      "scoped_artifact_id": "scientific-artifact-9fac469d0aaca818f383709a70909b48e945718e235c53e456386adaba778198"
+    },
+    {
+      "archive_path": "spatial/venezuela/drafts/supported-cohort_observations.json",
+      "role": "Scoped supported observation table",
+      "bytes": 14463,
+      "sha256": "3a7bb6213d43bccf4672d6cde602ca4a0db3237e6f464f8b11524278c61da590"
+    },
+    {
+      "archive_path": "spatial/venezuela/drafts/supported-shelter_geometry_observations.parquet",
+      "role": "Scoped supported observation table",
+      "bytes": 3154,
+      "sha256": "d71de310896ca80ff0eae73b0b1456f70cfa3df28ee675d8596e113d93f073e7",
+      "rows": 0,
+      "columns": [
+        "observation_id",
+        "entity_id",
+        "entity_label",
+        "attribute_id",
+        "value",
+        "value_json",
+        "unit",
+        "reference_date",
+        "evidence_json",
+        "review_status",
+        "validation_status",
+        "derivation_json",
+        "geographic_context_json",
+        "temporal_context_json",
+        "scientific_context_json",
+        "metadata_json",
+        "conflict_group",
+        "missing_reason"
+      ]
+    },
+    {
+      "archive_path": "spatial/venezuela/summary.json",
+      "role": "Runtime descriptive receipt",
+      "bytes": 7775,
+      "sha256": "00f3f5e6d9d2ce3c94459c8d06a00798fcb591f26c8d17102404115fd57f5c29"
+    },
+    {
+      "archive_path": "spatial/venezuela/frozen-corpus.json",
+      "role": "Frozen evidence and source digest receipt",
+      "bytes": 1264,
+      "sha256": "53990f0ce84e9c512889367dd1e7db075e1a97fc00ee14242a26284607cfb921"
+    },
+    {
+      "archive_path": "spatial/venezuela/compilation.json",
+      "role": "Compilation receipt",
+      "bytes": 414,
+      "sha256": "d534eb24446b223fd2eeea282d9f518cda33658731057172a631af5054f1b641"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/assembly.json",
+      "role": "Complete and partial records and unresolved assembly report",
+      "bytes": 14550,
+      "sha256": "3df5384ecdb198be2a88c89b544904474d175e091a4a9b19473d4d9095755614",
+      "scoped_artifact_id": "scientific-artifact-bf4a5a9740219686b555307b06a43d64ad68bc4452ee7670b000527506551729"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/geography.parquet",
+      "role": "Linked geographic feature layer",
+      "bytes": 869,
+      "sha256": "cfca1bbf49fa3b7adb86fa555ca58d946075ca3eb49b014232756f4d452ba102",
+      "scoped_artifact_id": "scientific-artifact-080b2b4a44ae7a9cd7e4435823f78a9eac514dd34a398381bca1cac84affc6a0",
+      "rows": 0,
+      "columns": [
+        "reference_id",
+        "geometry"
+      ],
+      "geoparquet": {
+        "version": "1.1.0",
+        "crs": "OGC:CRS84",
+        "geometry_types": []
+      }
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/observation-handoff.json",
+      "role": "Supported artifact transfer, excluded observation dispositions and reference lineage",
+      "bytes": 2135,
+      "sha256": "f801bf755f1afb7811c4e320252bd13836c166fff2aa959ae4346d3910bf1bec"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/observations-and-evidence.json",
+      "role": "Retained atomic proposals, evidence manifest, validation and observation review status",
+      "bytes": 83726,
+      "sha256": "6fa30004bfbeaead8ec3ff327a55f6a55916a7a1744fe588c794736650b5c82d"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/population.parquet",
+      "role": "Population record table",
+      "bytes": 2270,
+      "sha256": "fb909cd2374455b030b5c2b0fb51c5e401ba88b5fac63afec16e9562782b2bde",
+      "scoped_artifact_id": "scientific-artifact-4030843c3ccfc473fb751a22f4c527c487b9c71c6fdd0e79dd9c1f3d281e7fd5",
+      "rows": 0,
+      "columns": [
+        "record_id",
+        "record_status",
+        "field_lineage_json",
+        "entity_id",
+        "reference_date",
+        "measure_kind",
+        "population_count",
+        "population_definition",
+        "reference_end",
+        "reference_start",
+        "reporting_scope",
+        "shelter_name"
+      ]
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/readback.json",
+      "role": "Structural and foreign-key readback",
+      "bytes": 1366,
+      "sha256": "2d600033dba0c24d136e2fc10b992e233f24fc1c2bddb8c7193c9c49c8a05f1d",
+      "scoped_artifact_id": "scientific-artifact-eaaae2582a9dac116f329cfa400b63e8138553e10c4e7e4d82f61e45c1c28407"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/relationships.parquet",
+      "role": "Population-to-geography relationship table",
+      "bytes": 2603,
+      "sha256": "9e8c594822e15966fa74393296531ee58bb089ab98ff3f4443197fa108173f2a",
+      "scoped_artifact_id": "scientific-artifact-96729c0fff0db421f591ce47f857d299c5080fce7623c497008916b0d692e6a5",
+      "rows": 0,
+      "columns": [
+        "observation_id",
+        "observation_row",
+        "reference_id",
+        "reference_feature",
+        "reference_vintage",
+        "status",
+        "method",
+        "relationship",
+        "reason",
+        "scope_status",
+        "grain_status",
+        "temporal_status",
+        "geometry_status",
+        "measurement_attribution"
+      ]
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/resolution.json",
+      "role": "Reference correspondence and unresolved relationships",
+      "bytes": 1692,
+      "sha256": "c2432075a7bb7d2b55db3dc456fce24218f5ab00ede6f5d877e47f16521f1624",
+      "scoped_artifact_id": "scientific-artifact-46aa85196c73366eeb944baeaa5fda4eb6f90beaecb45ca3b15527698598de84"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/review.json",
+      "role": "Artifact review activity record",
+      "bytes": 5,
+      "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/supported-shelter_observations.json",
+      "role": "Scoped supported observation table",
+      "bytes": 17729,
+      "sha256": "5481f2313a92ad193ba17b08944dd70267cd37e202fa707cab510218bc225492"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/drafts/venue_profile.json",
+      "role": "Separate diagnostic current public venue reference profile",
+      "bytes": 484,
+      "sha256": "ac23f5f0de21d1145641b60c62b504857500c11a9a569e339c82b07dff21b4c7",
+      "scoped_artifact_id": "scientific-artifact-e09c8c0db022a3f4fa46ee124f12f2363c8f0e046c1b782f196e0d3ec598111b"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/summary.json",
+      "role": "Runtime descriptive receipt",
+      "bytes": 43533,
+      "sha256": "53701c1fe0089aea56a97c4f3da8fd531e9d15dd36eefc76d58d59eb9201a3f1"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/frozen-corpus.json",
+      "role": "Frozen evidence and source digest receipt",
+      "bytes": 842,
+      "sha256": "d0f8fbb387a9317f285f6e3ceb86d08cb845a4e788d286059188c7820b7ff2b9"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/compilation.json",
+      "role": "Compilation receipt",
+      "bytes": 414,
+      "sha256": "d534eb24446b223fd2eeea282d9f518cda33658731057172a631af5054f1b641"
+    },
+    {
+      "archive_path": "spatial/harvey-reviewed-anchor/historical-reference-manifest.json",
+      "role": "Operator-declared retrospective point provenance and scope",
+      "bytes": 2651,
+      "sha256": "6b6b7b45f6fd601ad44fa04bd598e3f77b004fc6f3650f3aec18ae8ab02df5c0"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/assembly.json",
+      "role": "Complete and partial records and unresolved assembly report",
+      "bytes": 14353,
+      "sha256": "f3f2b402321bf8c0b5ad8b84e6cfdb0808ecfd4fb3eb4ffece4b43a5ffc1761a",
+      "scoped_artifact_id": "scientific-artifact-64db1d3fe5ae5d281beb222b243e79f4d0d77ed20e57023fe51c5f8d833252a9"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/geography.parquet",
+      "role": "Linked geographic feature layer",
+      "bytes": 869,
+      "sha256": "cfca1bbf49fa3b7adb86fa555ca58d946075ca3eb49b014232756f4d452ba102",
+      "scoped_artifact_id": "scientific-artifact-38954e5a347eb5468e8e0e531c0ba668afeae283b7ddbb61d9bc212334b6657f",
+      "rows": 0,
+      "columns": [
+        "reference_id",
+        "geometry"
+      ],
+      "geoparquet": {
+        "version": "1.1.0",
+        "crs": "OGC:CRS84",
+        "geometry_types": []
+      }
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/observation-handoff.json",
+      "role": "Supported artifact transfer, excluded observation dispositions and reference lineage",
+      "bytes": 2135,
+      "sha256": "97c3a057e4fc4317d8bf53d329f3a80e0714106a7ff6357a2daf8bd487bd86c1"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/observations-and-evidence.json",
+      "role": "Retained atomic proposals, evidence manifest, validation and observation review status",
+      "bytes": 78104,
+      "sha256": "1db31482a324f09a2f4411621b800c7d538fe6f87ecfef02ba5c6427e9e1c9b6"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/population.parquet",
+      "role": "Population record table",
+      "bytes": 2270,
+      "sha256": "fb909cd2374455b030b5c2b0fb51c5e401ba88b5fac63afec16e9562782b2bde",
+      "scoped_artifact_id": "scientific-artifact-a71f3a844407a2f01fd6732e8ba13d41363b9af778f5e2de740745bb386e6639",
+      "rows": 0,
+      "columns": [
+        "record_id",
+        "record_status",
+        "field_lineage_json",
+        "entity_id",
+        "reference_date",
+        "measure_kind",
+        "population_count",
+        "population_definition",
+        "reference_end",
+        "reference_start",
+        "reporting_scope",
+        "shelter_name"
+      ]
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/readback.json",
+      "role": "Structural and foreign-key readback",
+      "bytes": 1366,
+      "sha256": "2d600033dba0c24d136e2fc10b992e233f24fc1c2bddb8c7193c9c49c8a05f1d",
+      "scoped_artifact_id": "scientific-artifact-a6e75d8670620e76ebfcda722da7ad8ae8088abc9edc0c75d0269e12a06b90e0"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/relationships.parquet",
+      "role": "Population-to-geography relationship table",
+      "bytes": 2603,
+      "sha256": "9e8c594822e15966fa74393296531ee58bb089ab98ff3f4443197fa108173f2a",
+      "scoped_artifact_id": "scientific-artifact-0ce29aaed8fac9a864bc84bcfac6876ffb4d1ffde17a0fcfc000c742e80a9f19",
+      "rows": 0,
+      "columns": [
+        "observation_id",
+        "observation_row",
+        "reference_id",
+        "reference_feature",
+        "reference_vintage",
+        "status",
+        "method",
+        "relationship",
+        "reason",
+        "scope_status",
+        "grain_status",
+        "temporal_status",
+        "geometry_status",
+        "measurement_attribution"
+      ]
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/resolution.json",
+      "role": "Reference correspondence and unresolved relationships",
+      "bytes": 1692,
+      "sha256": "c2432075a7bb7d2b55db3dc456fce24218f5ab00ede6f5d877e47f16521f1624",
+      "scoped_artifact_id": "scientific-artifact-cd58bbf02f8db218e2b76f59d5c6c0f74b4b6cf776f2b62576cd055bb8c2c226"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/review.json",
+      "role": "Artifact review activity record",
+      "bytes": 5,
+      "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/supported-shelter_observations.json",
+      "role": "Scoped supported observation table",
+      "bytes": 18772,
+      "sha256": "5054224526e67d0436f9e0b3f2c9f628dbec468dad12ca5fe5647953c86483a1"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/drafts/venue_profile.json",
+      "role": "Separate diagnostic current public venue reference profile",
+      "bytes": 484,
+      "sha256": "ac23f5f0de21d1145641b60c62b504857500c11a9a569e339c82b07dff21b4c7",
+      "scoped_artifact_id": "scientific-artifact-ff5e8098b670b52911734b156c6873babf4e421eeaade7795385d3c074e77faf"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/summary.json",
+      "role": "Runtime descriptive receipt",
+      "bytes": 43178,
+      "sha256": "9246c6c935e19516e4322bd180abd71d46f1a84627bf5bdc5ff190e23d5de2ad"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/frozen-corpus.json",
+      "role": "Frozen evidence and source digest receipt",
+      "bytes": 1793,
+      "sha256": "1a0f5f669d7b4a7efdfdcc732462019690f6c1cecd324ab359750454aa0acb65"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/compilation.json",
+      "role": "Compilation receipt",
+      "bytes": 414,
+      "sha256": "d534eb24446b223fd2eeea282d9f518cda33658731057172a631af5054f1b641"
+    },
+    {
+      "archive_path": "spatial/harvey-attribution-span/historical-reference-manifest.json",
+      "role": "Operator-declared retrospective point provenance and scope",
+      "bytes": 2651,
+      "sha256": "6b6b7b45f6fd601ad44fa04bd598e3f77b004fc6f3650f3aec18ae8ab02df5c0"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/assembly.json",
+      "role": "Complete and partial records and unresolved assembly report",
+      "bytes": 14351,
+      "sha256": "ab5a437c841edb34ef0f62f5704496d58ee24b0aaba23aadd4fdc0a71fe1aa73",
+      "scoped_artifact_id": "scientific-artifact-6d1b24f116bb60c45d5562e7a369ec1500ad5cd1c3d3029032a9d1d8053b7690"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/geography.parquet",
+      "role": "Linked geographic feature layer",
+      "bytes": 2873,
+      "sha256": "2195016a860e5e26a5de8c48fd8bfb3bddac864c2e64092525bdb55661140bdf",
+      "scoped_artifact_id": "scientific-artifact-855a2c1f3a46e7f42ef92a1e22c408b0ba0c9a702415e581032791f6dfe28af8",
+      "rows": 1
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/observation-handoff.json",
+      "role": "Supported artifact transfer, excluded observation dispositions and reference lineage",
+      "bytes": 372,
+      "sha256": "17ef8cb004fb2116ba368f1dd0de1b6833412c9d855c54c3419393b6ff4ae9ec"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/observations-and-evidence.json",
+      "role": "Retained atomic proposals, evidence manifest, validation and observation review status",
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/population.parquet",
+      "role": "Population record table",
+      "bytes": 6054,
+      "sha256": "9e2bd88a197e50f32412b47d7966df3de4645f3684bfa9423fbedb728a2d66a8",
+      "scoped_artifact_id": "scientific-artifact-d46517978ea7c70254b95e574e6aeb096483002fb41e0bd564894a92e0a921a6",
+      "rows": 1
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/readback.json",
+      "role": "Structural and foreign-key readback",
+      "bytes": 1475,
+      "sha256": "cdf9d451dcb58f2cd0bd1dd9af828468722093fe093e92ae52d4ec92b07eff63",
+      "scoped_artifact_id": "scientific-artifact-18712d91b532cd765511af4421463d1eb57338dc1cbfe865ad4a87bc32415751"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/relationships.parquet",
+      "role": "Population-to-geography relationship table",
+      "bytes": 5188,
+      "sha256": "f33140dd0cfcf9636ea2878bbf396d20e368d8011937b6145f83ff6f84a08bdc",
+      "scoped_artifact_id": "scientific-artifact-d092f618612112b748300c61452df85c78ec8543560a3126da0fff53d367c62c",
+      "rows": 1
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/resolution.json",
+      "role": "Reference correspondence and unresolved relationships",
+      "bytes": 2489,
+      "sha256": "2f4b4db0e4bd5c10b036942043df593ef4355335a396ec4d79fad2e7f5a0b964",
+      "scoped_artifact_id": "scientific-artifact-2d9444060d0286aa1fcc533117c3099e1fa89376aa5588417ae0b6f9091bf9de"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/review.json",
+      "role": "Artifact review activity record",
+      "bytes": 5,
+      "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/supported-shelter_observations.json",
+      "role": "Scoped derivative input or result",
+      "bytes": 18772,
+      "sha256": "5054224526e67d0436f9e0b3f2c9f628dbec468dad12ca5fe5647953c86483a1"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/drafts/venue_profile.json",
+      "role": "Separate diagnostic current public venue reference profile",
+      "bytes": 484,
+      "sha256": "ac23f5f0de21d1145641b60c62b504857500c11a9a569e339c82b07dff21b4c7",
+      "scoped_artifact_id": "scientific-artifact-ded7228733ef18e252585f68b8dec7bd8632fab6f0264bcd31f53ae43b1b70b8"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/source-lineage.json",
+      "role": "Exact original draft input hashes, eligible observations and held date proposal",
+      "bytes": 4363,
+      "sha256": "21534a5cd6309463e4675483d878a9dceb8afdb63fa5149bd764fd303786dee9"
+    },
+    {
+      "archive_path": "spatial/harvey-report-date-bound/summary.json",
+      "role": "Developer-bound report-date treatment receipt",
+      "bytes": 44693,
+      "sha256": "1742173464b2120c15fef7361f6f1dc621cba89e583e3cea0002454be5c65d40"
+    },
+    {
+      "archive_path": "spatial/census-linked/linked.geoparquet",
+      "role": "Self-contained linked spatial review view derived from already supported run artifacts",
+      "bytes": 18335,
+      "sha256": "61753153d20dc8ca48066cc7830bb01436da9ed92b1e63336f1d36f12ad69ec8",
+      "rows": 1,
+      "columns": [
+        "count_recall",
+        "entity_id",
+        "field_lineage_json",
+        "geographic_grain",
+        "geographic_relationship",
+        "measure_kind",
+        "measurement_attribution",
+        "population_count",
+        "population_definition",
+        "record_id",
+        "record_status",
+        "reference_date",
+        "reference_end",
+        "reference_id",
+        "reference_start",
+        "reference_vintage",
+        "reporting_scope",
+        "standard_error",
+        "state_name",
+        "state_postal_code",
+        "survey_window_end",
+        "survey_window_start",
+        "feature_id",
+        "geometry"
+      ]
+    },
+    {
+      "archive_path": "spatial/census-linked/readback.json",
+      "role": "Linked view structural readback",
+      "bytes": 1105,
+      "sha256": "ef7389b0251e0983594476904358c4da7864c8d8102ade0104c721c2bf192985"
+    },
+    {
+      "archive_path": "spatial/census-linked/receipt.json",
+      "role": "Linked view input/output SHA-256 and draft status",
+      "bytes": 494,
+      "sha256": "8c71ebbf177a21c620e6822301b9588ddf91250ed6c3683131bb1191e46f328b"
+    },
+    {
+      "archive_path": "spatial/harvey-linked/linked.geoparquet",
+      "role": "Self-contained linked spatial review view derived from already supported run artifacts",
+      "bytes": 9426,
+      "sha256": "a9ddb392a15ede1f7400af6fb2721f000b23ecf7397a3653fcadd312575d431e",
+      "rows": 1,
+      "columns": [
+        "entity_id",
+        "field_lineage_json",
+        "geographic_grain",
+        "geographic_relationship",
+        "measure_kind",
+        "measurement_attribution",
+        "population_count",
+        "population_definition",
+        "record_id",
+        "record_status",
+        "reference_date",
+        "reference_id",
+        "reference_start",
+        "reference_vintage",
+        "report_date",
+        "reporting_scope",
+        "shelter_name",
+        "feature_id",
+        "geometry"
+      ]
+    },
+    {
+      "archive_path": "spatial/harvey-linked/readback.json",
+      "role": "Linked view structural readback",
+      "bytes": 954,
+      "sha256": "b14c34900de68d7c6af58125b2b8d8d6872bc985fe91b55268d76376e87ffb9e"
+    },
+    {
+      "archive_path": "spatial/harvey-linked/receipt.json",
+      "role": "Linked view input/output SHA-256 and draft status",
+      "bytes": 494,
+      "sha256": "f12ec9780960bcbe543857d700e01e6b30a10888eec40e03599b18e31a273552"
+    },
+    {
+      "archive_path": "spatial/harvey-public-sources/houston-first-board-2023.pdf",
+      "role": "PDF pp. 21–22, signed NAD83 venue column survey and corroborating dated map",
+      "bytes": 14623065,
+      "sha256": "640086c4398ddf413d67a2c7b137c5cc275a62383079126481def169b8dcccca",
+      "source_uri": "https://www.houstonfirst.com/media/uploads/attachments/bod_agenda_packet_08.03.23_with_presentation.pdf"
+    },
+    {
+      "archive_path": "spatial/harvey-public-sources/houston-first-bid-2017.pdf",
+      "role": "PDF p. 7, Section B, venue name and address in pre-event procurement",
+      "bytes": 611359,
+      "sha256": "9900eafbee9a10ef61ce2f0216abdfe407e7cf9f50b7a15b14ece82f83b368ea",
+      "source_uri": "https://www.houstonfirst.com/static/media/uploads/attachments/janitorial_best_value_bid_%28final_version%29_21017.pdf"
+    },
+    {
+      "archive_path": "spatial/harvey-public-sources/houston-closure-2017.html",
+      "role": "September 19, 2017 press release on the closing of the shelter at the named venue",
+      "bytes": 51291,
+      "sha256": "21f118dee760bd6de1d92d660aeae68bbc70cc23b42b5e02e112ef8ae5fb8403",
+      "source_uri": "https://cohips.houstontx.gov/hcdrecovery/press/2017/0919.html"
+    },
+    {
+      "archive_path": "spatial/harvey-public-sources/harvey-venue-point.geojson",
+      "role": "Separately staged provisional building-level geographic reference",
+      "bytes": 589,
+      "sha256": "49e25e8bb1af2ddc618e2dd0a9fa82cb570caed0919d94cd24dde8035fda8d90"
+    },
+    {
+      "archive_path": "spatial/harvey-public-sources/historical-reference-manifest.json",
+      "role": "Separately staged provisional building-level geographic reference",
+      "bytes": 2651,
+      "sha256": "6b6b7b45f6fd601ad44fa04bd598e3f77b004fc6f3650f3aec18ae8ab02df5c0"
+    }
+  ]
+}

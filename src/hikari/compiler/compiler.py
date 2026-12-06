@@ -569,6 +569,11 @@ def _build_operations(
     previous: str | None = None
     for step in steps:
         geocoding_policy = package.location_resolution_policy if step == "geocoding" else None
+        expected_calls = _expected_reasoning_calls(package, step)
+        # The same declared attribute can yield observations for several entities.
+        # The runtime also caps this operation at the workflow's remaining allowance.
+        operation_calls = (workflow_budget.max_reasoning_calls
+                           if step == "scientific_validation" and expected_calls else max(1, expected_calls))
         operation_id = step.replace("_", "-")
         if step == "task_binding":
             kind = OperationKind.SYSTEM
@@ -654,9 +659,7 @@ def _build_operations(
                 },
                 budget=(
                     ExecutionBudget(
-                        max_reasoning_calls=max(
-                            1, _expected_reasoning_calls(package, step)
-                        ),
+                        max_reasoning_calls=operation_calls,
                         max_tool_calls=(
                             min(geocoding_policy.max_lookups, workflow_budget.max_tool_calls)
                             if geocoding_policy is not None else 0
@@ -667,7 +670,7 @@ def _build_operations(
                     if kind is OperationKind.CAPABILITY
                     else ExecutionBudget()
                 ),
-                expected_reasoning_calls=_expected_reasoning_calls(package, step),
+                expected_reasoning_calls=expected_calls,
                 expected_tool_calls=int(geocoding_policy is not None),
                 retryable=kind is OperationKind.CAPABILITY,
                 requires_human_input=kind is OperationKind.HUMAN_GATE,

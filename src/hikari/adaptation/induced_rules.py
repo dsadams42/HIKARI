@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from tokenize import TokenError
 from typing import Literal
 
 from pint import UndefinedUnitError, UnitRegistry
@@ -13,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeOrigin
 from hikari.compiler.conditions import matches_task_type, validate_task_condition
 from hikari.core.contracts import IDENTIFIER_PATTERN
-from hikari.core.units import scientific_unit_registry
+from hikari.core.units import scientific_unit_conventions, scientific_unit_registry
 from hikari.projects.models import CapabilityGap, InducedScientificRule, KnowledgeStatus, TaskVariable, UnresolvedKnowledge
 from hikari.transformations.models import DeclarativeRule, RuleOperator
 from hikari.validation.models import ConstraintStatus, ValueConstraint
@@ -40,7 +41,7 @@ class CategoryMapping(BaseModel):
 class _RuleProposal(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    rule_id: str = Field(pattern=IDENTIFIER_PATTERN, max_length=100)
+    rule_id: str | None = Field(default=None, pattern=IDENTIFIER_PATTERN, max_length=100)
     description: str = Field(min_length=1, max_length=2000)
     supporting_demonstration_ids: tuple[str, ...] = Field(default=(), max_length=30)
     supporting_context_artifact_ids: tuple[str, ...] = Field(default=(), max_length=30)
@@ -90,8 +91,38 @@ RULE_PROPOSAL_GUIDANCE = (
     "supporting_demonstration_ids and supplied context artifact IDs in supporting_context_artifact_ids. "
     "Use scientific_constraints for field type, exact target unit, numeric bounds or allowed values. "
     "The runtime abstains when a required operand is unavailable. Describe unsupported requirements separately. "
-    "Do not fill derived fields by copying an apparent result from an example."
+    "Use deterministic_science.units for executable unit expressions. Keep population, scope and "
+    "measurement meaning in scientific fields and descriptions. The runtime assigns rule identifiers "
+    "unless a rule needs a named cross-reference. Do not fill derived fields by copying an apparent result from an example."
 )
+
+
+def deterministic_science_context() -> dict[str, object]:
+    return {
+        "units": scientific_unit_conventions(),
+        "operation_inputs": {
+            operator.value: count
+            for operators, count in ((_UNARY, 1), (_BINARY, 2), (_VARIADIC, "one or more"))
+            for operator in sorted(operators, key=lambda item: item.value)
+        },
+        "dependencies": {
+            "executable_rules": ("evidence_synthesis", "scientific_validation"),
+            "scientific_constraints": ("scientific_validation",),
+        },
+    }
+
+
+class _RuleBindingError(ValueError):
+    def __init__(self, field: str, message: str) -> None:
+        super().__init__(message)
+        self.field = field
+
+
+def _parse_unit(registry: UnitRegistry, unit: str, field: str) -> None:
+    try:
+        registry.parse_units(unit)
+    except (ArithmeticError, TokenError, ValueError, UndefinedUnitError) as exc:
+        raise _RuleBindingError(field, str(exc)) from exc
 
 
 @dataclass(frozen=True)
@@ -153,8 +184,20 @@ def materialize_induced_methods(
     used_ids: set[str] = set()
     producers: set[str] = set()
     allowed_context = sources.context_artifact_ids | ({context_artifact_id} if context_artifact_id else set())
-    for item in (*proposals, *constraints):
+    entries = (
+        *((f"executable_rules.{index}", item) for index, item in enumerate(proposals)),
+        *((f"scientific_constraints.{index}", item) for index, item in enumerate(constraints)),
+    )
+    for field_path, item in entries:
         excluded = {"supporting_context_artifact_ids"} if not item.supporting_context_artifact_ids else set()
+        rule_id = item.rule_id
+        if rule_id is None:
+            excluded.add("rule_id")
+            fingerprint = hashlib.sha256(item.model_dump_json(exclude=excluded).encode()).hexdigest()[:20]
+            prefix = "rule" if isinstance(item, ExecutableRuleProposal) else "constraint"
+            rule_id = f"{prefix}-{fingerprint}"
+            item = item.model_copy(update={"rule_id": rule_id})
+            excluded.remove("rule_id")
         material = item.model_dump_json(exclude=excluded)
         digest = hashlib.sha256(material.encode()).hexdigest()[:20]
         assertion_id = "induced-" + digest
@@ -179,31 +222,32 @@ def materialize_induced_methods(
                 raise ValueError(f"unknown demonstration references: {sorted(unknown)}")
             if unknown := set(item.supporting_context_artifact_ids) - allowed_context:
                 raise ValueError(f"unknown context references: {sorted(unknown)}")
-            if item.rule_id in used_ids:
+            if rule_id in used_ids:
                 raise ValueError(f"duplicate rule identifier {item.rule_id}")
-            used_ids.add(item.rule_id)
+            used_ids.add(rule_id)
             if isinstance(item, ExecutableRuleProposal):
                 if item.output_attribute in producers:
                     raise ValueError("multiple proposed producers for one field require scientific resolution")
                 if set(item.input_attributes) & pending:
                     raise ValueError("self, forward or unresolved rule dependency")
-                rule = _calculation(item, properties, types, unit_registry)
+                rule = _calculation(item, rule_id, properties, types, unit_registry)
                 rules.append(rule)
                 producers.add(item.output_attribute)
                 pending.remove(item.output_attribute)
                 consumer = "declarative_rule"
             else:
-                checks.append(_constraint(item, properties, unit_registry))
+                checks.append(_constraint(item, rule_id, properties, unit_registry))
                 consumer = "validation_constraint"
             scope.update({"consumer": consumer, "runtime_rule_id": item.rule_id})
             records.append(InducedScientificRule(
-                rule_id=item.rule_id, assertion_id=assertion_id, consumer=consumer,
+                rule_id=rule_id, assertion_id=assertion_id, consumer=consumer,
                 description=item.description, origin=origin.value, supporting_demonstration_ids=support,
                 alternative_interpretations=item.alternative_interpretations,
             ))
         except (ValueError, UndefinedUnitError) as exc:
             reason = str(exc)
             scope["binding_error"] = reason
+            scope["binding_field"] = f"{field_path}.{exc.field}" if isinstance(exc, _RuleBindingError) else field_path
             issue_id = "unresolved-" + digest
             if not any(existing.issue_id == issue_id for existing in unresolved):
                 unresolved.append(UnresolvedKnowledge(
@@ -228,18 +272,21 @@ def materialize_induced_methods(
 
 
 def _calculation(
-    item: ExecutableRuleProposal, properties: Mapping[str, Mapping[str, object]],
+    item: ExecutableRuleProposal, rule_id: str, properties: Mapping[str, Mapping[str, object]],
     types: Mapping[str, str], unit_registry: UnitRegistry | None,
 ) -> DeclarativeRule:
-    operator = RuleOperator(item.operator)
+    try:
+        operator = RuleOperator(item.operator)
+    except ValueError as exc:
+        raise _RuleBindingError("operator", str(exc)) from exc
     if operator not in _OPERATORS:
-        raise ValueError(f"operator {item.operator} is outside the supported induction grammar")
+        raise _RuleBindingError("operator", f"operator {item.operator} is outside the supported induction grammar")
     attributes = set(item.input_attributes) | {item.output_attribute}
     if missing := attributes - properties.keys():
         raise ValueError(f"unknown scientific attributes: {sorted(missing)}")
     count = len(item.input_attributes)
     if (operator in _UNARY and count != 1) or (operator in _BINARY and count != 2):
-        raise ValueError(f"invalid number of inputs for {operator.value}")
+        raise _RuleBindingError("input_attributes", f"invalid number of inputs for {operator.value}")
     output_type = properties[item.output_attribute].get("type")
     if operator not in {RuleOperator.TYPE_CONVERSION, RuleOperator.CATEGORICAL_MAPPING}:
         if output_type not in _NUMERIC or any(properties[key].get("type") not in _NUMERIC for key in item.input_attributes):
@@ -247,9 +294,9 @@ def _calculation(
     if item.output_unit and unit_registry is not None:
         if operator in {RuleOperator.TYPE_CONVERSION, RuleOperator.CATEGORICAL_MAPPING}:
             raise ValueError("Type conversion and category mapping cannot relabel physical units. Use unit conversion.")
-        unit_registry.parse_units(item.output_unit)
+        _parse_unit(unit_registry, item.output_unit, "output_unit")
     if operator is RuleOperator.UNIT_CONVERSION and not item.output_unit:
-        raise ValueError("unit conversion requires a target output unit")
+        raise _RuleBindingError("output_unit", "unit conversion requires a target output unit")
     parameters = {}
     if operator is RuleOperator.TYPE_CONVERSION:
         if not item.target_type or (output_type != item.target_type and not (output_type == "number" and item.target_type == "integer")):
@@ -270,9 +317,12 @@ def _calculation(
         raise ValueError("operator parameters do not match the selected operator")
     condition = item.condition.model_dump(mode="json") if item.condition else None
     if condition is not None:
-        validate_task_condition(condition, types)
+        try:
+            validate_task_condition(condition, types)
+        except ValueError as exc:
+            raise _RuleBindingError("condition", str(exc)) from exc
     return DeclarativeRule(
-        rule_id=item.rule_id, version="1.0.0", operator=operator,
+        rule_id=rule_id, version="1.0.0", operator=operator,
         input_attribute_ids=item.input_attributes, output_attribute_id=item.output_attribute,
         output_unit=item.output_unit, parameters=parameters, condition=condition,
         assumptions=item.assumptions,
@@ -281,17 +331,17 @@ def _calculation(
 
 
 def _constraint(
-    item: ValidationConstraintProposal, properties: Mapping[str, Mapping[str, object]],
+    item: ValidationConstraintProposal, rule_id: str, properties: Mapping[str, Mapping[str, object]],
     unit_registry: UnitRegistry | None,
 ) -> ValueConstraint:
     if item.attribute not in properties:
-        raise ValueError(f"unknown scientific attribute: {item.attribute}")
+        raise _RuleBindingError("attribute", f"unknown scientific attribute: {item.attribute}")
     if item.target_unit is not None and unit_registry is not None:
-        unit_registry.parse_units(item.target_unit)
+        _parse_unit(unit_registry, item.target_unit, "target_unit")
     if all(value is None for value in (item.expected_type, item.target_unit, item.minimum, item.maximum)) and not item.allowed_values:
         raise ValueError("a scientific constraint requires a validation criterion")
     return ValueConstraint(
-        constraint_id=item.rule_id, attribute_id=item.attribute, expected_type=item.expected_type,
+        constraint_id=rule_id, attribute_id=item.attribute, expected_type=item.expected_type,
         minimum=item.minimum, maximum=item.maximum, allowed_values=item.allowed_values,
         status=ConstraintStatus.TENTATIVE,
         **({"target_unit": item.target_unit} if item.target_unit else {}),

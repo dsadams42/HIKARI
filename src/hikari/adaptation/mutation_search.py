@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, get_args
+
+from pydantic import ValidationError
 
 from hikari.adaptation.iterative import (
     AdaptationIteration,
@@ -19,6 +21,7 @@ from hikari.adaptation.iterative import (
     ObjectiveRepairRequirements,
 )
 from hikari.adaptation.scientific_mutation import (
+    MutationOperation,
     ScientificMutationDraft,
     ScientificMutationProposal,
     apply_scientific_mutation_with_receipt,
@@ -36,10 +39,53 @@ from hikari.projects.loader import compare_packages, package_digest
 
 
 def _operation_scope(proposal: ScientificMutationProposal | ScientificMutationDraft) -> tuple[str, str | None]:
-    operation = proposal.operation.model_dump(mode="json")
+    scope = _raw_operation_scope(proposal.model_dump())
+    assert scope is not None
+    return scope
+
+
+def _raw_operation_scope(raw: dict[str, Any] | None) -> tuple[str, str | None] | None:
+    operation = raw.get("operation") if raw else None
+    if not isinstance(operation, dict) or not isinstance(operation.get("kind"), str):
+        return None
     target = next((operation[key] for key in ("agent_id", "rule_id", "formula_rule_id", "attribute_id")
-                   if key in operation), None)
+                   if isinstance(operation.get(key), str)), None)
     return operation["kind"], target
+
+
+_OPERATION_SCHEMA_NAMES = {
+    get_args(operation.model_fields["kind"].annotation)[0]: operation.__name__
+    for operation in get_args(MutationOperation)
+}
+
+
+def _mutation_repair_context(
+    raw: dict[str, Any] | None, failure: str, validation: ValidationError | None = None,
+) -> dict[str, Any]:
+    diagnostics = [{"configuration_field": None, "message": failure}]
+    if validation is not None:
+        diagnostics = []
+        scope = _raw_operation_scope(raw)
+        operation_schema = _OPERATION_SCHEMA_NAMES.get(scope[0]) if scope else None
+        for issue in validation.errors(include_url=False):
+            path = issue["loc"]
+            if operation_schema is not None and len(path) > 1 and path[0] == "operation":
+                if path[1] != operation_schema:
+                    continue
+                path = (path[0], *path[2:])
+            diagnostics.append({
+                "configuration_field": ".".join(map(str, path)) or None,
+                "message": issue["msg"],
+            })
+    return {
+        "validation_failure": failure,
+        "initial_proposal": raw,
+        "diagnostics": diagnostics,
+        "correction_boundary": (
+            "Correct the same typed operation and grounded target in feedback-driven repair. Preserve scientific "
+            "authority and acceptance criteria. The runtime binds parent identity and unique authorized feedback."
+        ),
+    }
 
 
 def _grounded_matches(
@@ -156,6 +202,7 @@ def refine_with_mutations(
         context: dict[str, Any] = {
             "strategy": strategy, "editable_configuration": editable,
             "scientific_requirements": requirements.scientific_requirements,
+            "retain_rejected_proposal": True,
         }
         if strategy == "feedback":
             context["hypotheses"] = eligible
@@ -167,7 +214,7 @@ def refine_with_mutations(
             } for row in history]
         attempts: list[MutationAttempt] = []
         candidate = proposal = None
-        initial_draft = None
+        initial_scope = None
         initial_proposal = None
         backend_name = type(adapter.backend).__name__
         backend_version = None
@@ -200,30 +247,43 @@ def refine_with_mutations(
                 attempts.append(MutationAttempt(request_id=request.request_id, repair=attempt == 2,
                                                 status="unavailable", diagnostic=str(exc)[:600]))
                 break
-            problem = "; ".join(result.errors) or result.status.value
+            problem = "; ".join(result.errors or result.validation.errors) or result.status.value
             if result.usage is not None and result.usage.reasoning_calls > 1:
                 attempts.append(MutationAttempt(request_id=request.request_id, repair=attempt == 2,
                                                 status="unavailable", diagnostic="Provider exceeded the call budget."))
                 break
-            if result.status is not ReasoningStatus.SUCCEEDED and raw is None:
-                if result.usage is not None or problem.startswith(("Codex returned invalid JSON",
-                                                                    "Codex output must be a JSON object")):
-                    attempts.append(MutationAttempt(request_id=request.request_id, repair=attempt == 2,
-                                                    status="invalid", diagnostic=problem[:600]))
-                    context = {**context, "technical_repair": {"validation_failure": problem[:600]}}
+            if result.status is not ReasoningStatus.SUCCEEDED:
+                if raw is not None or result.usage is not None or problem.startswith((
+                    "Codex returned invalid JSON", "Codex output must be a JSON object",
+                )):
+                    validation = None
+                    if raw is not None:
+                        try:
+                            ScientificMutationDraft.model_validate(raw)
+                        except ValidationError as exc:
+                            validation = exc
+                        scope = _raw_operation_scope(raw)
+                        if initial_scope is None and scope is not None and scope[1] is not None:
+                            initial_scope = scope
+                    attempts.append(MutationAttempt(
+                        request_id=request.request_id, repair=attempt == 2,
+                        status="invalid", proposal=raw, diagnostic=problem,
+                    ))
+                    context = {**context, "technical_repair": _mutation_repair_context(raw, problem, validation)}
                     continue
                 attempts.append(MutationAttempt(request_id=request.request_id, repair=attempt == 2,
-                                                status="unavailable", diagnostic=problem[:600]))
+                                                status="unavailable", diagnostic=problem))
                 break
             candidate = None
             proposal = None
             applied = None
             try:
                 draft = ScientificMutationDraft.model_validate(raw)
-                if strategy == "feedback" and initial_draft is not None and _operation_scope(initial_draft) != _operation_scope(draft):
+                scope = _operation_scope(draft)
+                if strategy == "feedback" and initial_scope is not None and initial_scope != scope:
                     raise ValueError("technical repair cannot substitute a different grounded operation or target")
-                if initial_draft is None:
-                    initial_draft = draft
+                if initial_scope is None:
+                    initial_scope = scope
                 proposal = _bind_mutation(draft, parent_fingerprint, eligible, strategy)
                 if initial_proposal is not None:
                     check_technical_repair(initial_proposal, proposal, eligible, strategy)
@@ -246,11 +306,11 @@ def refine_with_mutations(
                     request_id=request.request_id, repair=attempt == 2,
                     status="compile_failed" if receipt is not None else "invalid",
                     proposal=raw, resolved_proposal=proposal.model_dump(mode="json") if proposal else None,
-                    diagnostic=str(exc)[:600], receipt=receipt,
+                    diagnostic=str(exc), receipt=receipt,
                 ))
-                context = {**context, "technical_repair": {
-                    "validation_failure": str(exc)[:600], "initial_proposal": raw,
-                }}
+                context = {**context, "technical_repair": _mutation_repair_context(
+                    raw, str(exc), exc if isinstance(exc, ValidationError) else None,
+                )}
                 if "already evaluated" in str(exc):
                     break
                 continue

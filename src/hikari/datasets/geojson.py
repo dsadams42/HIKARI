@@ -6,6 +6,9 @@ from typing import Literal
 GeometryType = Literal["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon",
                        "GeometryCollection"]
 MAX_COORDINATES = 150_000
+ReferenceGeometryType = Literal["Point", "Polygon", "MultiPolygon"]
+DEFAULT_REFERENCE_GEOMETRY_TYPES: tuple[ReferenceGeometryType, ...] = ("Polygon", "MultiPolygon")
+
 _COORDINATE_DEPTH = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineString": 2, "Polygon": 2, "MultiPolygon": 3}
 
 

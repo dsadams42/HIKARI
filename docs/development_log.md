@@ -1,5 +1,11 @@
 # HIKARI Development Log
 
+## 2026-12-06 — Formal evaluation readiness
+
+- Preserved Experiment 005's original ancestry and outcomes on the readiness branch.
+- Corrected formulation and mutation admission, review correspondence and abstentions, bounded acquisition fallback and point-capable scientific geography.
+- Archived bounded actual-model checks, their failures and partial outputs, independent AI-assisted evaluator calibration and the draft formal protocols. [Readiness package](../benchmarks/formal_evaluation_readiness/README.md)
+
 ## 2026-12-06 — Scientific and architectural realignment
 
 - Assigned ownership and applicability for 58 scientific and operational requirements and traced 12 consequential restrictions.

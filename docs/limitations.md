@@ -1,5 +1,9 @@
 # Current Limitations and Blockers
 
+## Formal study readiness
+
+Comparable live acquisition must be frozen and verified against the pinned native checkpoint. Search and publisher-byte paths can have different access, limits and failure modes. The public Germany examples are synthetic. Only the separately authorized masked historical drafts entered the current authentic supervision check. The geographic link gate can decline linkage while preserving valid population or location evidence. Independent calibration and investigator approval govern release. See the [current readiness limitations](../benchmarks/formal_evaluation_readiness/remaining-limitations.md).
+
 ## Implemented but intentionally narrow
 
 - Phase IX publisher-byte collection requires the explicitly authorized

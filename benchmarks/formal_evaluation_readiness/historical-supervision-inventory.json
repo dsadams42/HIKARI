@@ -1,0 +1,66 @@
+{
+  "original": {
+    "episodes": 6,
+    "records": 50,
+    "records_per_episode": [
+      10,
+      8,
+      8,
+      10,
+      6,
+      8
+    ],
+    "fingerprint_matches": 95,
+    "fingerprint_failures": 0,
+    "status": "historical drafts, governed",
+    "artifacts": [
+      "task and product pairs",
+      "source manifest and later reviews",
+      "pipeline QA",
+      "execution traces",
+      "archived project methodology and formula catalogue context",
+      "curation package"
+    ]
+  },
+  "generalized_derivative": {
+    "exact_pair_file_matches": 12,
+    "evidence_provenance": "later model-mediated rechecks"
+  },
+  "curation": {
+    "package_sha256": "7db1eb423bae2473856b2ef62bb603c8e5b1842fe07430d45a2a1363a21dc5fc",
+    "historical_sources": 45,
+    "retained_claim_associations": 73,
+    "unlocated_quote_in_later_extract": 62,
+    "unavailable_later_retrieval": 11,
+    "excluded_claim_associations": 90,
+    "scientist_adjudications": 0,
+    "disposition": "Local record supports curation and gap identification. Original contemporaneous evidence remains unresolved."
+  },
+  "masked_training": {
+    "role": "provisional historical product supervision",
+    "episodes": 2,
+    "records": 14,
+    "pair_fingerprint_matches": 2,
+    "profiles": [
+      "restaurants",
+      "hotels_and_motels"
+    ],
+    "scope": "Previously approved exact masked pairs. Other profiles, raw source evidence, logs and scientific reviewer materials remain at governed custody."
+  },
+  "phase_viii": {
+    "formula_enabled_package_recovered": true,
+    "package_file_sha256": "da1ae6e5efdb243a922bafcdde9ff04cf3366eb85c186230dc4d3afbf1d6e751",
+    "role": "Earlier conditional computation reference, secondary to the readiness evidence-collection endpoint"
+  },
+  "native_oasis": {
+    "verified_clean_worktree": true,
+    "commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+    "historical_reference": "benchmarks/phase_ix/experiment_002/training-preparation.json"
+  },
+  "synthetic_mirror": {
+    "episodes": 6,
+    "records": 50,
+    "role": "Public structure examples, with illustrative values."
+  },
+  "prospective_evaluation_material_exposure": false
+}

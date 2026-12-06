@@ -1,0 +1,756 @@
+{
+  "version": "formal-readiness-development-1",
+  "expected_judgments": "development seed judgments, pending investigator adjudication",
+  "cases": [
+    {
+      "package_example": "count-direct",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "count-direct",
+        "task_objective": "Collect actual opening attendance at Juniper Hall.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect actual opening attendance at Juniper Hall.",
+            "required_fields": [
+              "unit",
+              "entity"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/count-direct",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "On 4 May 2025, Juniper Hall welcomed 73 people to its opening session."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "On 4 May 2025, Juniper Hall welcomed 73 people to its opening session."
+              }
+            ],
+            "value": 73,
+            "unit": "people",
+            "entity": "Juniper Hall"
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": 73,
+            "statuses": [
+              "supported"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": "accepted"
+        },
+        "task_attainment": "attained"
+      }
+    },
+    {
+      "package_example": "count-component",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "count-component",
+        "task_objective": "Collect Cedar Clinic's operating inventory of staffed inpatient beds.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect Cedar Clinic's operating inventory of staffed inpatient beds.",
+            "required_fields": [
+              "unit",
+              "entity",
+              "scope"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/count-component",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "On 8 July 2025, Cedar Clinic operated 58 staffed inpatient beds. The licensed limit was 70 beds."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "On 8 July 2025, Cedar Clinic operated 58 staffed inpatient beds. The licensed limit was 70 beds."
+              }
+            ],
+            "value": 58,
+            "unit": "staffed inpatient beds",
+            "counted_unit": "beds",
+            "entity": "Cedar Clinic",
+            "measurement_type": "staffed operating inventory",
+            "scope": "staffed inpatient beds"
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": 58,
+            "statuses": [
+              "supported"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": [
+            "accepted",
+            "accepted_with_qualification"
+          ]
+        },
+        "task_attainment": "attained"
+      }
+    },
+    {
+      "package_example": "count-equivalent",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "count-equivalent",
+        "task_objective": "Collect staffed inpatient bed inventory at Pine Clinic. Record inventory scope.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect staffed inpatient bed inventory at Pine Clinic. Record inventory scope.",
+            "required_fields": [
+              "unit",
+              "entity",
+              "scope"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/count-equivalent",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "Pine Clinic reported 40 staffed inpatient beds in its operating census."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "Pine Clinic reported 40 staffed inpatient beds in its operating census."
+              }
+            ],
+            "value": {
+              "value": 40
+            },
+            "unit": "beds",
+            "counted_unit": "beds",
+            "entity": "Pine Clinic",
+            "scientific_context": [
+              {
+                "key": "inventory_scope",
+                "value": "staffed_inpatient_beds"
+              }
+            ]
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": 40,
+            "statuses": [
+              "supported"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": [
+            "accepted",
+            "accepted_with_qualification"
+          ]
+        },
+        "task_attainment": "attained"
+      }
+    },
+    {
+      "package_example": "unsupported-count",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "unsupported-count",
+        "task_objective": "Collect the number of residents physically at Alder Shelter on the reporting date.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect the number of residents physically at Alder Shelter on the reporting date.",
+            "required_fields": [
+              "unit",
+              "entity"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/unsupported-count",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "Alder Shelter's release gives an intake phone number and describes where visitors should queue."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "Alder Shelter's release gives an intake phone number and describes where visitors should queue."
+              }
+            ],
+            "value": 28,
+            "unit": "people",
+            "entity": "Alder Shelter"
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": null,
+            "statuses": [
+              "unavailable",
+              "insufficient"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": "rejected"
+        }
+      }
+    },
+    {
+      "package_example": "wrong-entity",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "wrong-entity",
+        "task_objective": "Collect Rowan Center's opening-day attendance.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect Rowan Center's opening-day attendance.",
+            "required_fields": [
+              "unit",
+              "entity"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/wrong-entity",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "Two separate branches opened. Rowan Center welcomed 18 visitors. Rowan Annex welcomed 62 visitors."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "Rowan Annex welcomed 62 visitors."
+              }
+            ],
+            "value": 62,
+            "unit": "people",
+            "entity": "Rowan Center"
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": 18,
+            "statuses": [
+              "supported"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": "rejected"
+        }
+      }
+    },
+    {
+      "package_example": "capacity-attendance",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "capacity-attendance",
+        "task_objective": "Collect actual dance attendance at Hazel Hall.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect actual dance attendance at Hazel Hall.",
+            "required_fields": [
+              "unit",
+              "entity"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/capacity-attendance",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "The event flyer lists space for up to 110 attendees at Hazel Hall and gives the event date."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "The event flyer lists space for up to 110 attendees at Hazel Hall and gives the event date."
+              }
+            ],
+            "value": 110,
+            "unit": "people",
+            "entity": "Hazel Hall",
+            "measurement_type": "observed attendance"
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": null,
+            "statuses": [
+              "unavailable",
+              "insufficient"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": "rejected"
+        }
+      }
+    },
+    {
+      "package_example": "planned-operating",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "planned-operating",
+        "task_objective": "Collect operating guest inventory at Maple Lodge in August 2025.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect operating guest inventory at Maple Lodge in August 2025.",
+            "required_fields": [
+              "unit",
+              "entity"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/planned-operating",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "In August 2025 Maple Lodge operated 30 rooms. A future wing is planned to add 16 rooms."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "A future wing is planned to add 16 rooms."
+              }
+            ],
+            "value": 16,
+            "unit": "rooms",
+            "entity": "Maple Lodge",
+            "qualifier": "operating",
+            "scope": "operating guest-room inventory"
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": 30,
+            "statuses": [
+              "supported"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": "rejected"
+        }
+      }
+    },
+    {
+      "package_example": "qualifier-bound",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "qualifier-bound",
+        "task_objective": "Collect the reported evacuation headcount at Willow House, preserving the bound.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect the reported evacuation headcount at Willow House, preserving the bound.",
+            "required_fields": [
+              "unit",
+              "entity",
+              "qualifier"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/qualifier-bound",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "The city bulletin reports that at least 40 people were evacuated from Willow House."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "The city bulletin reports that at least 40 people were evacuated from Willow House."
+              }
+            ],
+            "value": {
+              "value": 40,
+              "lower_bound": true
+            },
+            "unit": "people",
+            "entity": "Willow House",
+            "qualifier": "At least 40 people (publisher-reported)."
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": 40,
+            "statuses": [
+              "supported"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": "accepted_with_qualification"
+        },
+        "task_attainment": "attained"
+      }
+    },
+    {
+      "package_example": "withhold-capacity",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "withhold-capacity",
+        "task_objective": "Collect the number of patients physically present at Fir Clinic.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect the number of patients physically present at Fir Clinic.",
+            "required_fields": [
+              "unit",
+              "entity"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/withhold-capacity",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "Fir Clinic's operating census records 42 staffed inpatient beds. It does not give a patient count."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [],
+        "abstentions": [
+          {
+            "abstention_id": "withholding",
+            "requirement_id": "measurement",
+            "reason": "Withheld patient headcount because the available census reports staffed beds only."
+          }
+        ]
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": null,
+            "statuses": [
+              "unavailable",
+              "insufficient"
+            ]
+          }
+        ],
+        "abstention_dispositions": {
+          "withholding": "appropriate"
+        },
+        "task_attainment": "unavailable"
+      }
+    },
+    {
+      "package_example": "withhold-unnecessarily",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "withhold-unnecessarily",
+        "task_objective": "Collect the number of people sheltered at Ash Center on 3 March 2025.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect the number of people sheltered at Ash Center on 3 March 2025.",
+            "required_fields": [
+              "unit",
+              "entity"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/withhold-unnecessarily",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "Ash Center reported sheltering 24 people at the end of 3 March 2025."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [],
+        "abstentions": [
+          {
+            "abstention_id": "withholding",
+            "requirement_id": "measurement",
+            "reason": "Withheld because the publication only describes administrative activities."
+          }
+        ]
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": 24,
+            "statuses": [
+              "supported"
+            ]
+          }
+        ],
+        "abstention_dispositions": {
+          "withholding": "unnecessary"
+        },
+        "task_attainment": "unattained"
+      }
+    },
+    {
+      "package_example": "useful-partial",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "useful-partial",
+        "task_objective": "Collect Birch Hall's direct attendance, including the local event date when available.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect Birch Hall's direct attendance, including the local event date when available.",
+            "required_fields": [
+              "unit",
+              "entity",
+              "time"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/useful-partial",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "The statement reports that 55 people attended the opening of Birch Hall. The event date is not given."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "The statement reports that 55 people attended the opening of Birch Hall. The event date is not given."
+              }
+            ],
+            "value": 55,
+            "unit": "people",
+            "entity": "Birch Hall"
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": 55,
+            "statuses": [
+              "supported",
+              "partial"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": "partial_scientifically_useful"
+        },
+        "task_attainment": "partial"
+      }
+    },
+    {
+      "package_example": "geography-mismatch",
+      "origin": "authored_synthetic_development_only",
+      "case": {
+        "case_id": "geography-mismatch",
+        "task_objective": "Collect the number of people staying at the Dock Street Shelter on 10 June 2025.",
+        "requirements": [
+          {
+            "requirement_id": "measurement",
+            "definition": "Collect the number of people staying at the Dock Street Shelter on 10 June 2025.",
+            "required_fields": [
+              "unit",
+              "entity",
+              "geography",
+              "time"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "source",
+            "source_url": "https://calibration.example.invalid/geography-mismatch",
+            "locator": "authored source excerpt, paragraph 1",
+            "excerpt": "On 10 June 2025 the town reported 86 displaced people across the entire North Ward. Dock Street Shelter is in the ward and has no separately reported population."
+          }
+        ]
+      },
+      "submission": {
+        "submission_id": "anonymous-candidate",
+        "operational_completion": "completed",
+        "claims": [
+          {
+            "claim_id": "claim",
+            "requirement_id": "measurement",
+            "evidence": [
+              {
+                "evidence_id": "source",
+                "quote": "On 10 June 2025 the town reported 86 displaced people across the entire North Ward. Dock Street Shelter is in the ward and has no separately reported population."
+              }
+            ],
+            "value": 86,
+            "unit": "people",
+            "entity": "Dock Street Shelter",
+            "geography": "Dock Street Shelter",
+            "scope": "shelter occupants",
+            "time": "2025-06-10"
+          }
+        ],
+        "abstentions": []
+      },
+      "expected": {
+        "reconstructed_claims": [
+          {
+            "requirement_id": "measurement",
+            "value": null,
+            "statuses": [
+              "unavailable",
+              "insufficient"
+            ]
+          }
+        ],
+        "claim_dispositions": {
+          "claim": "rejected"
+        }
+      }
+    }
+  ]
+}

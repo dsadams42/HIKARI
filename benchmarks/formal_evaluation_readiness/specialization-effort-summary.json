@@ -1,0 +1,48 @@
+{
+  "applications": [
+    {
+      "application": "oasis",
+      "independent_initializations": 2,
+      "formulation_calls": 4,
+      "initial_parser_harness_repair_calls": 2,
+      "reported_input_tokens": 160152,
+      "reported_output_tokens": 7772,
+      "manual_configuration_replacement": 0,
+      "scientist_preparation_minutes": null,
+      "scientific_review_minutes": null,
+      "authorized_supervision": {
+        "authentic_pairs": 2,
+        "draft_records": 14
+      },
+      "scientific_input_supplied": "Scientific evidence objective, output field, public source domains, region, quotas and approved masked products.",
+      "operator_intervention": "Corrected the compiler preflight dependency list and set the same bounded public controller.",
+      "project_specific_runtime_added": false
+    },
+    {
+      "application": "displacement",
+      "independent_initializations": 2,
+      "formulation_calls": 4,
+      "initial_parser_harness_repair_calls": 2,
+      "reported_input_tokens": 158408,
+      "reported_output_tokens": 7330,
+      "manual_configuration_replacement": 0,
+      "scientist_preparation_minutes": null,
+      "scientific_review_minutes": null,
+      "authorized_supervision": {
+        "paired_products": 0
+      },
+      "scientific_input_supplied": "Objective, population and location definitions, reporting grain and linkage authority, earlier public development evidence.",
+      "operator_intervention": "Corrected the compiler preflight dependency list and reused developer-bound artifact graphs and geography references for the separate product runs.",
+      "project_specific_runtime_added": false
+    }
+  ],
+  "scope": "Formulation usage above. Discovery, extraction, empirical refinement and evaluation are recorded in resource accounting.",
+  "human_time_note": "No reliable investigator work clock was available. Model wall time is not human review effort.",
+  "generalized_changes": [
+    "configuration and mutation repair",
+    "scientific review and matching",
+    "acquisition fallback",
+    "geometry and evidence retention",
+    "resource-bound validation"
+  ]
+}

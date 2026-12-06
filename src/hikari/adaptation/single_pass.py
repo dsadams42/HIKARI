@@ -15,7 +15,7 @@ from hikari.adaptation.ledger import KnowledgeAssertion, KnowledgeLedger, Knowle
 from hikari.adaptation.source_context import build_source_context
 from hikari.adaptation.induced_rules import (
     ExecutableRuleProposal, ProposedTaskCondition, RULE_PROPOSAL_GUIDANCE,
-    InductionSources, ValidationConstraintProposal, materialize_induced_methods,
+    InductionSources, ValidationConstraintProposal, deterministic_science_context, materialize_induced_methods,
 )
 from hikari.adaptation.research_policies import DemonstrationResearchPolicyProposal, restrict_policy_attribute_schema
 from hikari.backends.base import ReasoningBackend
@@ -506,6 +506,7 @@ class SinglePassAdapter:
             output_schema=output_schema,
             context={
                 **_context(collection, output_design),
+                "deterministic_science": deterministic_science_context(),
                 "rule_citations": induction_sources.reasoning_context(),
                 **({"scientific_formulas": [formula.model_dump(mode="json") for formula in scientific_formulas]}
                    if scientific_formulas else {}),

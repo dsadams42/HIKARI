@@ -1,0 +1,49 @@
+{
+  "python_full": {
+    "command": "python -m pytest -q tests benchmarks/phase_ix/experiment_005",
+    "passed": 1468,
+    "skipped": 13,
+    "seconds": 333.15,
+    "local_log_sha256": "b0f6310fc9dff8c85f3228ea037412136911f9fc0e0cfe2f9f69693fc11ab361",
+    "loopback_enabled": true
+  },
+  "python_final_touched_contracts": {
+    "command": "python -m pytest -q tests/initialization/test_formulation.py tests/adaptation/test_induced_rules.py tests/evaluation/test_scientific_review.py",
+    "passed": 80,
+    "skipped": 0,
+    "seconds": 5.54,
+    "local_log_sha256": "64321edf4df6e6229bac4990673ed275b9496a46e5a5152749376abc9feb409c"
+  },
+  "workbench_javascript": {
+    "command": "node --test tests/workbench/*.mjs",
+    "scheduled": 43,
+    "passed": 43,
+    "failed": 0,
+    "local_log_sha256": "fb83067c37b6e093d417e7961c6df0fa6e29cfcb82e48471e09a1c0efe3e7fb7"
+  },
+  "added_regressions": [
+    "repair diagnostics and unit conventions",
+    "local evidence and single-pass routing",
+    "scientific counted-unit and withholding correspondence",
+    "fallback after item-local acquisition failure",
+    "point versus polygon policy",
+    "semantic validation allowance for repeated entities"
+  ],
+  "earlier_iterations": [
+    {
+      "state": "sandbox_limited",
+      "cause": "Loopback binding denied under the initial sandbox."
+    },
+    {
+      "state": "one_failed_test",
+      "cause": "The prior workbench expectation treated unrequested model-suggested web search as a blocking local-evidence gap. The revised regression verifies it remains excluded while genuine capability gaps are preserved."
+    }
+  ],
+  "additional_checks": {
+    "capability_inventory": "verified",
+    "publication_package_ruff": "passed",
+    "touched_file_ruff": "35 findings versus 36 baseline findings on the same paths. No additional rule-count category.",
+    "touched_source_ty": "Five diagnostics reproduced on the original source.",
+    "notes": "The final targeted contract run followed the bound-rule-ID type refinement and last import formatting. The full suite was launched before these local cleanups. Opt-in test integrations are reported as skipped; separately executed live checks are in the operational ledgers."
+  }
+}
