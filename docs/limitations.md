@@ -6,6 +6,9 @@ Comparable live acquisition must be frozen and verified against the pinned nativ
 
 ## Implemented but intentionally narrow
 
+- The formal functional study found uneven capture of original publisher evidence, variable gross usage for live search, and incomplete facility runs in both HIKARI treatments. The displacement runs exercised operator-staged evidence and established only partial scientific products. Human adjudication of scientific scope, correspondence and geographic linkage is pending. [Formal study limitations](../benchmarks/formal_functional_evaluation/06_report_ready/final-assessment.md)
+
+
 - Phase IX publisher-byte collection requires the explicitly authorized
   `codex-web-direct-http` route and publisher allowlist. A checkpoint binds
   its acquisition route. The controlled HTML and CSV checks establish evidence

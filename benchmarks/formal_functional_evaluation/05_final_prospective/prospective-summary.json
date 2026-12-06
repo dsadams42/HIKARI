@@ -1,0 +1,216 @@
+{
+  "scope": "Reserved within-assignment prospective study. Learner and reviewer custody were separated under one research account.",
+  "oasis": [
+    {
+      "case": "C-A-1",
+      "profile": "stadiums",
+      "retained_learned_treatment": "T1",
+      "runs": [
+        {
+          "variant": "native",
+          "state": "completed",
+          "reasoning_calls": 2,
+          "wall_seconds": 78.44,
+          "observations": 2,
+          "stop_reason": null,
+          "reported_model_tokens": 228943
+        },
+        {
+          "variant": "revised",
+          "state": "budget_exhausted",
+          "reasoning_calls": 0,
+          "wall_seconds": 35.75,
+          "observations": 0,
+          "stop_reason": "acquisition_budget_exhausted",
+          "reported_model_tokens": 0,
+          "acquisition_operations": {
+            "search": 1,
+            "retrieve": 2
+          },
+          "reported_search_tokens": 36636
+        },
+        {
+          "variant": "original",
+          "state": "budget_exhausted",
+          "reasoning_calls": 2,
+          "wall_seconds": 107.14,
+          "observations": 2,
+          "stop_reason": "maximum_rounds_reached",
+          "reported_model_tokens": 340257,
+          "acquisition_operations": {
+            "search": 2,
+            "retrieve": 4
+          },
+          "reported_search_tokens": 121399
+        }
+      ],
+      "source_first_review": {
+        "T0": {
+          "task_attainment": "unattained",
+          "complete_requested_findings": 0,
+          "additional_useful_partial_findings": 0,
+          "distinct_facility_names_complete": 0,
+          "review_state": "completed",
+          "claims_submitted": 2,
+          "claims_unresolved": 2,
+          "claims_with_sealed_decision": 2,
+          "withholdings_submitted": 0,
+          "abstention_dispositions_pooled": {}
+        },
+        "T1": {
+          "task_attainment": null,
+          "complete_requested_findings": 0,
+          "additional_useful_partial_findings": 0,
+          "distinct_facility_names_complete": 0,
+          "review_state": "not_assessed",
+          "claims_submitted": 0,
+          "claims_unresolved": 0,
+          "claims_with_sealed_decision": 0,
+          "withholdings_submitted": 0,
+          "abstention_dispositions_pooled": {}
+        },
+        "T1_original": {
+          "task_attainment": "unattained",
+          "complete_requested_findings": 0,
+          "additional_useful_partial_findings": 0,
+          "distinct_facility_names_complete": 0,
+          "review_state": "completed",
+          "claims_submitted": 1,
+          "claims_unresolved": 1,
+          "claims_with_sealed_decision": 1,
+          "withholdings_submitted": 1,
+          "abstention_dispositions_pooled": {
+            "contradictory": 1
+          }
+        }
+      },
+      "evaluator_reconstruction_state": "completed"
+    },
+    {
+      "case": "C-A-2",
+      "profile": "hospital_clinic_with_beds",
+      "retained_learned_treatment": "T2",
+      "runs": [
+        {
+          "variant": "native",
+          "state": "completed",
+          "reasoning_calls": 2,
+          "wall_seconds": 131.82,
+          "observations": 2,
+          "stop_reason": null,
+          "reported_model_tokens": 500400
+        },
+        {
+          "variant": "revised",
+          "state": "budget_exhausted",
+          "reasoning_calls": 2,
+          "wall_seconds": 134.64,
+          "observations": 4,
+          "stop_reason": "maximum_rounds_reached",
+          "reported_model_tokens": 435870,
+          "acquisition_operations": {
+            "search": 2,
+            "retrieve": 4
+          },
+          "reported_search_tokens": 156431
+        },
+        {
+          "variant": "original",
+          "state": "not_scheduled",
+          "reasoning_calls": null,
+          "wall_seconds": null,
+          "observations": null,
+          "stop_reason": null,
+          "reported_model_tokens": null
+        }
+      ],
+      "source_first_review": {
+        "T0": {
+          "task_attainment": "unattained",
+          "complete_requested_findings": 0,
+          "additional_useful_partial_findings": 0,
+          "distinct_facility_names_complete": 0,
+          "review_state": "completed",
+          "claims_submitted": 2,
+          "claims_unresolved": 2,
+          "claims_with_sealed_decision": 2,
+          "withholdings_submitted": 0,
+          "abstention_dispositions_pooled": {}
+        },
+        "T2": {
+          "task_attainment": "unattained",
+          "complete_requested_findings": 0,
+          "additional_useful_partial_findings": 0,
+          "distinct_facility_names_complete": 0,
+          "review_state": "completed",
+          "claims_submitted": 0,
+          "claims_unresolved": 0,
+          "claims_with_sealed_decision": 0,
+          "withholdings_submitted": 4,
+          "abstention_dispositions_pooled": {
+            "appropriate": 4
+          }
+        }
+      },
+      "evaluator_reconstruction_state": "completed"
+    }
+  ],
+  "displacement": [
+    {
+      "case": "C-B-1",
+      "outcome": "partially_completed",
+      "execution_kind": "model_composed",
+      "reported_tokens": 176905,
+      "reported_calls": 7,
+      "raw_observations": 41,
+      "wall_seconds": 251.026,
+      "evaluator_reconstruction_state": "failed",
+      "evaluator_comparison_state": "not_assessed",
+      "artifact_types": {},
+      "artifact_rows": {},
+      "science": {
+        "T1": {
+          "claims_with_sealed_decision": 0,
+          "claims_with_verified_source_support": 0,
+          "claims_rejected": 0
+        }
+      },
+      "binding_method": "operator-bounded public source evidence; model-proposed observation and artifact stages",
+      "receipt_sha256": "4d9c21f94e680181dad9fba99c97879890f355cd7580666ce82a3e3c7cb732f3"
+    },
+    {
+      "case": "C-B-2",
+      "outcome": "observation_compile_blocked",
+      "execution_kind": "none",
+      "reported_tokens": 71615,
+      "reported_calls": 2,
+      "raw_observations": 0,
+      "wall_seconds": 74.244,
+      "evaluator_reconstruction_state": "completed",
+      "evaluator_comparison_state": "not_assessed",
+      "artifact_types": {},
+      "artifact_rows": {},
+      "science": {
+        "T1": {
+          "claims_with_sealed_decision": 0,
+          "claims_with_verified_source_support": 0,
+          "claims_rejected": 0
+        }
+      },
+      "binding_method": "operator-bounded public source evidence; model-proposed observation and artifact stages",
+      "receipt_sha256": "420880ef3fbcf3285e731de62a9a8614dc0744aba9e4a98949a84700a0ce8ec0"
+    }
+  ],
+  "maturity_notes": {
+    "FR-01": "Final HIKARI ran both facility and displacement endpoints. Same runtime and different scientific authorities.",
+    "FR-02": "Previously pinned packages reused, including one historical treatment. Prospective cases were excluded from induction.",
+    "FR-03": "One prospective displacement case compiled and extracted 41 raw observations. The other failed to compile on an unavailable capability. No complete specialization outcome.",
+    "FR-04": "One revised facility case submitted four appropriate withholdings. No complete or useful partial measurements earned prospective credit. Displacement drafts were not independently assessed.",
+    "FR-05": "Live search and retrieval ran for each facility cell. Byte and round limits still prevented revised operational completion.",
+    "FR-06": "Facility collection and displacement observation formulation were exercised on reserved cases. Displacement used staged public sources and failed to finish products.",
+    "FR-07": "No complete released product in either prospective domain. One displacement case produced raw observations with artifact stages blocked. The other stopped at compilation.",
+    "FR-08": "Versioned learned packages remained pinned. No new prospectively evaluated modification.",
+    "FR-09": "No internal empirical revision or internally refined treatment was introduced.",
+    "FR-10": "Source-first review sealed both facility comparisons, with no complete or partial credit. One displacement source review timed out and the other lacked candidate records. Human adjudication is pending."
+  }
+}

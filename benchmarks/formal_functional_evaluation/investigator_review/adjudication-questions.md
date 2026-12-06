@@ -19,3 +19,10 @@ The sealed AI-assisted judgments are provisional. Record confirmed, corrected, r
 10. Confirm any separate provenance, CRS, time, component authority, unresolved relationships and release conditions on the draft outputs.
 
 The review packets and original scientific materials remain in the governed local archive. Human approval was not available during the automated assignment.
+
+## Reserved-case addendum
+
+11. For C-A-1, adjudicate the native reported audience counts against captured wording, event date, venue identity and count scope. Treat the original HIKARI claim's missing treatment-local citation separately from the corroborating pooled source. Reconsider the contradictory pooled withholding only under the evidence available to the run.
+12. For C-A-2, decide whether the supplemental publisher PDF can support admission of two historical site activity counts. Verify the continuous inpatient stay definition and specialist, time, and location qualifiers. Preserve the four appropriate HIKARI withholdings under the frozen comparison.
+13. For C-B-1, distinguish registration counts from physical presence before making a population claim. The automated independent reconstruction timed out. Review the saved drafts without attributing any released population or geography to the case.
+14. For C-B-2, confirm the event-level source measure and whether additional evidence could justify narrower allocation, a dated qualified geometry, or a defensible relationship. No candidate product was available.

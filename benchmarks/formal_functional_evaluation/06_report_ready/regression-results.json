@@ -1,0 +1,37 @@
+{
+  "final_full": {
+    "summary_line": "1480 passed, 13 skipped in 224.27s (0:03:44)",
+    "log_sha256": "6950d98d3533be949961029426ed3b4f19f26dedc3262515b21ab39984fe64ed"
+  },
+  "cycle_one_projection": {
+    "summary_line": "39 passed in 3.44s",
+    "log_sha256": "8ba3e07962b6ab0032cfb7e178bedc28e232677b1c817319d1e751546e6dacea"
+  },
+  "cycle_one_full_initial": {
+    "summary_line": "3 failed, 1472 passed, 13 skipped in 227.97s (0:03:47)",
+    "log_sha256": "c7bea33ba809b4ff3d2cd350be97200b8fb58006de4fd7986d65920245a38c74"
+  },
+  "cycle_one_snapshot_recheck": {
+    "summary_line": "4 passed in 1.03s",
+    "log_sha256": "f3c4cdf48008c7e202b864f4f2fb73719a70152d7a94e1bef5430e7760e328db"
+  },
+  "workbench_javascript": {
+    "passed": 43,
+    "failed": 0
+  },
+  "notes": "The first cycle-one full snapshot omitted examples and branding files. All four relevant checks passed using the complete committed archive. The cycle-two full run used the exact complete source tree. The final recheck ran the default Python tests and the seven Experiment 005 benchmark checks separately, reproducing the combined result.",
+  "final_recheck": {
+    "repository_python_tests": {
+      "summary_line": "1473 passed, 13 skipped in 213.46s (0:03:33)",
+      "log_sha256": "2d58b63ac1a1438615cfd742aa55c906c923ef80bf11761e1dc3936f0e3ad540"
+    },
+    "experiment_005_benchmark_tests": {
+      "summary_line": "7 passed in 0.38s",
+      "log_sha256": "04da4a1ef16d2966b66b717dcd535d2104616be8ba69a5d926074d78f2d8946f"
+    },
+    "workbench_javascript": {
+      "summary_line": "43 passed, 0 failed",
+      "log_sha256": "d8d88f3926c9a95c7a4e4ee23a9807daf1d069e5889c1c74e5712e9f32c91bd3"
+    }
+  }
+}

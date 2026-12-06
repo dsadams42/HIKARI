@@ -1,5 +1,9 @@
 # HIKARI Living Development Plan
 
+## Formal functional evaluation
+
+The [completed local evaluation](benchmarks/formal_functional_evaluation/06_report_ready/final-assessment.md) records the initial and final software checkpoints, two bounded development cycles, and prospective outcomes. The [investigator packet](benchmarks/formal_functional_evaluation/investigator_review/adjudication-questions.md) tracks independent scientific decisions that remain open. The next comparison requires its own frozen protocol.
+
 ## Formal evaluation readiness
 
 Read the [readiness evidence and protocols](benchmarks/formal_evaluation_readiness/README.md) before scheduling new scientific comparisons. Freeze the matched Study A task roster, approved supervision, acquisition allowances and reviewer criteria outside learner custody. Freeze Study B's shelter, reporting-area and withholding cases with a domain reviewer. A negative or tied development learning result remains a valid result for the separate methods assessment.

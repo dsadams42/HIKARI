@@ -1,0 +1,65 @@
+{
+  "initial_source_commit": "872b5b89bfdf3f4cbe7e7698e95f4600bf8448f3",
+  "final_source_commit": "92d7a1ee151c30e4a56e15a40d7a689af60bbfa5",
+  "implementation_commits": [
+    {
+      "commit": "5305d3dc21f15c90b230ee54070c564a9aff1f71",
+      "subject": "Remove redundant multilingual copies of untranslated evidence",
+      "files": [
+        {
+          "status": "M",
+          "repository_path": "src/hikari/application/services.py"
+        },
+        {
+          "status": "M",
+          "repository_path": "tests/integration/test_multilingual_workflow.py"
+        }
+      ],
+      "retention": "retained"
+    },
+    {
+      "commit": "61e5c1e028f05a74c19b18b52abcef76c4d6b120",
+      "subject": "Separate observation formulation from incomplete artifact composition",
+      "files": [
+        {
+          "status": "M",
+          "repository_path": "src/hikari/initialization/artifact_formulation.py"
+        },
+        {
+          "status": "M",
+          "repository_path": "src/hikari/initialization/formulation.py"
+        },
+        {
+          "status": "M",
+          "repository_path": "tests/initialization/test_formulation.py"
+        },
+        {
+          "status": "M",
+          "repository_path": "tests/integration/test_observation_reference_continuity.py"
+        }
+      ],
+      "retention": "retained"
+    },
+    {
+      "commit": "92d7a1ee151c30e4a56e15a40d7a689af60bbfa5",
+      "subject": "Bind artifact readback contracts to exact declared input ports",
+      "files": [
+        {
+          "status": "M",
+          "repository_path": "src/hikari/datasets/readback.py"
+        },
+        {
+          "status": "M",
+          "repository_path": "src/hikari/initialization/artifact_formulation.py"
+        },
+        {
+          "status": "M",
+          "repository_path": "tests/integration/test_observation_reference_continuity.py"
+        }
+      ],
+      "retention": "retained"
+    }
+  ],
+  "reverted": [],
+  "scope": "Implementation and directly associated tests. Protocol, benchmark runner and reporting commits remain separate."
+}

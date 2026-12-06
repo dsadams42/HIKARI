@@ -6,6 +6,8 @@ The compiler and application treat validation allowances, recorded evidence, int
 
 Objective-driven formulation and demonstration adaptation use the same versioned typed formula specifications and binding validation when an investigator supplies catalog authority. Bindings remain provisional, and automatic execution still requires the scoped task, sourced argument values, and review controls.
 
+Opt-in composed formulation can obtain an observation package and a separate typed partial artifact graph with explicit omitted deliverables. Each stage retains its own validation and diagnostics. The extraction prompt keeps untranslated source text in its original fragment and includes a secondary language view only when interpretation or translation adds information. [Formal functional evaluation](../benchmarks/formal_functional_evaluation/06_report_ready/final-assessment.md)
+
 ## Status key
 
 - **Implemented:** present in the repository and covered by tests.

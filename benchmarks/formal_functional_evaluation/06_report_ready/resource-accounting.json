@@ -1,0 +1,178 @@
+{
+  "reported_token_ceiling": 10000000,
+  "reported_gross_tokens": 7871323,
+  "reported_headroom_under_ceiling": 2128677,
+  "meter_basis": "Externally reported gross input plus output, including cached input when reported. Native usage comes from raw Codex turn events. Unreported amounts are excluded from arithmetic and tracked separately. The reported total does not estimate monetary cost.",
+  "reported_tokens_by_lane": {
+    "preflight-native": {
+      "input_tokens": 82694,
+      "output_tokens": 3214,
+      "receipted_units": 1,
+      "usage_unavailable": 0,
+      "reported_tokens": 85908
+    },
+    "prospective-native": {
+      "input_tokens": 721374,
+      "output_tokens": 7969,
+      "receipted_units": 4,
+      "usage_unavailable": 0,
+      "reported_tokens": 729343
+    },
+    "baseline-native": {
+      "input_tokens": 859548,
+      "output_tokens": 12479,
+      "receipted_units": 8,
+      "usage_unavailable": 0,
+      "reported_tokens": 872027
+    },
+    "preflight-hikari": {
+      "input_tokens": 134959,
+      "output_tokens": 15,
+      "receipted_units": 1,
+      "usage_unavailable": 0,
+      "reported_tokens": 134974
+    },
+    "prospective-hikari": {
+      "input_tokens": 773460,
+      "output_tokens": 2667,
+      "receipted_units": 4,
+      "usage_unavailable": 0,
+      "reported_tokens": 776127
+    },
+    "baseline-hikari": {
+      "input_tokens": 707895,
+      "output_tokens": 4132,
+      "receipted_units": 10,
+      "usage_unavailable": 0,
+      "reported_tokens": 712027
+    },
+    "preflight-web": {
+      "input_tokens": 92465,
+      "output_tokens": 1877,
+      "receipted_units": 2,
+      "usage_unavailable": 0,
+      "reported_tokens": 94342
+    },
+    "prospective-web": {
+      "input_tokens": 308321,
+      "output_tokens": 6145,
+      "receipted_units": 5,
+      "usage_unavailable": 0,
+      "reported_tokens": 314466
+    },
+    "baseline-web": {
+      "input_tokens": 2007265,
+      "output_tokens": 21832,
+      "receipted_units": 17,
+      "usage_unavailable": 0,
+      "reported_tokens": 2029097
+    },
+    "initialization": {
+      "input_tokens": 236851,
+      "output_tokens": 11383,
+      "receipted_units": 6,
+      "usage_unavailable": 0,
+      "reported_tokens": 248234
+    },
+    "prospective-displacement": {
+      "input_tokens": 233835,
+      "output_tokens": 14685,
+      "receipted_units": 9,
+      "usage_unavailable": 0,
+      "reported_tokens": 248520
+    },
+    "baseline-displacement": {
+      "input_tokens": 203596,
+      "output_tokens": 8986,
+      "receipted_units": 10,
+      "usage_unavailable": 4,
+      "reported_tokens": 212582
+    },
+    "development-displacement": {
+      "input_tokens": 253098,
+      "output_tokens": 13728,
+      "receipted_units": 13,
+      "usage_unavailable": 2,
+      "reported_tokens": 266826
+    },
+    "preflight-calibration": {
+      "input_tokens": 30143,
+      "output_tokens": 357,
+      "receipted_units": 1,
+      "usage_unavailable": 0,
+      "reported_tokens": 30500
+    },
+    "prospective-independent-review": {
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "receipted_units": 8,
+      "usage_unavailable": 1,
+      "undivided_reported_tokens": 160896,
+      "reported_tokens": 160896
+    },
+    "baseline-independent-review": {
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "receipted_units": 14,
+      "usage_unavailable": 0,
+      "undivided_reported_tokens": 789637,
+      "reported_tokens": 789637
+    },
+    "development-independent-review": {
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "receipted_units": 4,
+      "usage_unavailable": 0,
+      "undivided_reported_tokens": 72531,
+      "reported_tokens": 72531
+    },
+    "development-oasis-public-control": {
+      "input_tokens": 91597,
+      "output_tokens": 1689,
+      "receipted_units": 6,
+      "usage_unavailable": 0,
+      "reported_tokens": 93286
+    }
+  },
+  "allocations": {
+    "preflight": {
+      "frozen_allocation": 500000,
+      "reported_tokens": 345724,
+      "reported_variance": -154276
+    },
+    "baseline_formulation_and_execution": {
+      "frozen_allocation": 4600000,
+      "reported_tokens": 4073967,
+      "reported_variance": -526033
+    },
+    "baseline_independent_scientific_review": {
+      "frozen_allocation": 1300000,
+      "reported_tokens": 789637,
+      "reported_variance": -510363
+    },
+    "development_and_matched_reevaluation": {
+      "frozen_allocation": 1250000,
+      "reported_tokens": 432643,
+      "reported_variance": -817357
+    },
+    "prospective_execution_and_review_reserved": {
+      "frozen_allocation": 2200000,
+      "reported_tokens": 2229352,
+      "reported_variance": 29352
+    }
+  },
+  "unallocated_shared_margin_in_frozen_plan": 150000,
+  "unreported_usage_units": 7,
+  "overshoot_explanation": {
+    "native_prospective_plan_allowance": 520000,
+    "native_prospective_reported": 729343,
+    "native_largest_single_call_reported": 474060,
+    "prospective_displacement_case_B01_admission": 170000,
+    "prospective_displacement_case_B01_reported": 176905,
+    "reason": "Admission checks usage before another call. An admitted call can finish above a forecast or observed-use threshold. The reserved prospective allocation was exceeded; no further dispatches were made after that was known."
+  },
+  "unavailable_metrics": {
+    "billing_cost": null,
+    "consolidated_human_intervention_time": null
+  }
+}

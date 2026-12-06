@@ -1,0 +1,87 @@
+{
+  "cohort": "Frozen original facility comparison",
+  "treatments": {
+    "T0": {
+      "scheduled_cells": 6,
+      "operationally_completed_cells": 2,
+      "attempted_initializations": null,
+      "compiled_exact_initial_proposals_after_harness_fix": null,
+      "initialization_reported_tokens": null,
+      "recorded_execution_reasoning_calls": 8,
+      "elapsed_cell_seconds_sum": 319.11,
+      "recorded_execution_tokens": 872027,
+      "acquisition": {
+        "reported_codex_native_web_actions": {
+          "search": 14,
+          "other": 3,
+          "find_in_page": 3
+        }
+      },
+      "scientific_comparisons": 2,
+      "complete_observed_findings": 0,
+      "useful_partial_observed_findings": 0,
+      "complete_findings_per_million_execution_tokens": 0.0,
+      "useful_partial_findings_per_million_execution_tokens": 0.0,
+      "human_specialization_minutes": null,
+      "billing_cost": null
+    },
+    "T1": {
+      "scheduled_cells": 6,
+      "operationally_completed_cells": 0,
+      "attempted_initializations": 3,
+      "compiled_exact_initial_proposals_after_harness_fix": 3,
+      "initialization_reported_tokens": 121408,
+      "recorded_execution_reasoning_calls": 4,
+      "elapsed_cell_seconds_sum": 376.35,
+      "recorded_execution_tokens": 1206074,
+      "acquisition": {
+        "archive_cell_receipts": 5,
+        "logged_search_and_retrieval_operations": {
+          "search": 8,
+          "retrieve": 12
+        }
+      },
+      "scientific_comparisons": 2,
+      "complete_observed_findings": 0,
+      "useful_partial_observed_findings": 0,
+      "complete_findings_per_million_execution_tokens": 0.0,
+      "useful_partial_findings_per_million_execution_tokens": 0.0,
+      "human_specialization_minutes": null,
+      "billing_cost": null
+    },
+    "T2": {
+      "scheduled_cells": 6,
+      "operationally_completed_cells": 0,
+      "attempted_initializations": 3,
+      "compiled_exact_initial_proposals_after_harness_fix": 3,
+      "initialization_reported_tokens": 126826,
+      "recorded_execution_reasoning_calls": 6,
+      "elapsed_cell_seconds_sum": 454.27,
+      "recorded_execution_tokens": 1535050,
+      "acquisition": {
+        "archive_cell_receipts": 5,
+        "logged_search_and_retrieval_operations": {
+          "search": 9,
+          "retrieve": 11
+        }
+      },
+      "scientific_comparisons": 3,
+      "complete_observed_findings": 0,
+      "useful_partial_observed_findings": 2,
+      "complete_findings_per_million_execution_tokens": 0.0,
+      "useful_partial_findings_per_million_execution_tokens": 1.303,
+      "human_specialization_minutes": null,
+      "billing_cost": null
+    }
+  },
+  "notes": [
+    "Source capture paths and search-action taxonomies differ by runner. Acquisition counts are descriptive rather than common effort units.",
+    "Execution token denominators include metered native calls or metered HIKARI inference and search. Initialization and scientific review are separate.",
+    "Scientific yield is the observed yield in sealed comparisons. Deferred, unassessed and failed cells remain in the available operational denominator.",
+    "Elapsed times sum recorded per-cell wall times rather than estimate calendar makespan or staff effort."
+  ],
+  "operational_interventions": [
+    "Required parameters were added to the benchmark fixture and the six original proposals were recompiled unchanged.",
+    "Native and HIKARI cases were separated by their predeclared lane caps. The cohort retained failed and resource-deferred cells."
+  ]
+}

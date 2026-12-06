@@ -1,5 +1,11 @@
 # HIKARI Development Log
 
+## 2026-12-06 — Formal functional evaluation
+
+- Froze and executed matched native and HIKARI facility comparisons, operator-staged displacement cases and a reserved prospective partition.
+- Reduced duplicate source text and corrected observation-stage admission and exact artifact readback bindings. Preserved all scientific constraints, failures, abstentions and partial products.
+- Sealed the engineering changes before evaluating reserved cases. [Final assessment and disposition](../benchmarks/formal_functional_evaluation/06_report_ready/final-assessment.md)
+
 ## 2026-12-06 — Formal evaluation readiness
 
 - Preserved Experiment 005's original ancestry and outcomes on the readiness branch.

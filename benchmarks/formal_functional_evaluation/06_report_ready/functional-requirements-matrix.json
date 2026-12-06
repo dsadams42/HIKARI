@@ -1,0 +1,124 @@
+{
+  "rows": [
+    {
+      "requirement_id": "FR-01",
+      "requirement": "Shared generalized scientific framework",
+      "prior_maturity": "Demonstrated",
+      "baseline_evidence": "Common registry/compiler/runtime executed OASIS discovery. The same representation reached displaced-population formulation and extraction.",
+      "observed_deficiencies": "Observation and artifact coordination was fragile.",
+      "implemented_corrections": "Existing operations retained. Separated stage responsibilities and made exact readback bindings usable.",
+      "matched_reevaluation_evidence": "Observed both project families using the same framework.",
+      "prospective_evidence": "Final HIKARI ran both facility and displacement endpoints. Same runtime and different scientific authorities.",
+      "final_maturity": "Demonstrated",
+      "remaining_limitation": "Quantitative efficiency and scientific transfer are distinct."
+    },
+    {
+      "requirement_id": "FR-02",
+      "requirement": "Historical demonstration ingestion",
+      "prior_maturity": "Demonstrated",
+      "baseline_evidence": "Two exact approved masked episodes and 14 draft rows reached each of the three T2 initializers.",
+      "observed_deficiencies": "Authentic available supervision covered only restaurants and lodging.",
+      "implemented_corrections": "None to scientific data governance. Exact transfer receipts retained.",
+      "matched_reevaluation_evidence": "The same compiled packages were frozen for prospective work.",
+      "prospective_evidence": "Previously pinned packages reused, including one historical treatment. Prospective cases were excluded from induction.",
+      "final_maturity": "Demonstrated",
+      "remaining_limitation": "Four other facility profiles remain unrepresented in approved training."
+    },
+    {
+      "requirement_id": "FR-03",
+      "requirement": "Autonomous scientific specialization",
+      "prior_maturity": "Demonstrated",
+      "baseline_evidence": "All six original HIKARI OASIS proposals compiled; initial fixture error preserved. Two Study B observation packages failed to compile.",
+      "observed_deficiencies": "Some artifact requirements blocked observation planning and full displacement composition remained unresolved.",
+      "implemented_corrections": "Explicit observation-stage formulation and optional typed partial composition.",
+      "matched_reevaluation_evidence": "Both revised matched observation proposals compiled, with separate graph diagnostics.",
+      "prospective_evidence": "One prospective displacement case compiled and extracted 41 raw observations. The other failed to compile on an unavailable capability. No complete specialization outcome.",
+      "final_maturity": "Partially demonstrated",
+      "remaining_limitation": "Complete autonomous specialized product creation remains unestablished."
+    },
+    {
+      "requirement_id": "FR-04",
+      "requirement": "Source-backed extraction and validation",
+      "prior_maturity": "Demonstrated",
+      "baseline_evidence": "The learned T2 school cell yielded two independently supported partials; other counts and withheld evidence have mixed review states.",
+      "observed_deficiencies": "Projection, bilingual unit correspondence, incomplete original capture and duplicate context reduced apparent yield.",
+      "implemented_corrections": "Removed duplicate untranslated evidence from model request. Kept evaluator standards frozen.",
+      "matched_reevaluation_evidence": "Same raw numbers/internal dispositions and one useful partial per arm in the public paired control.",
+      "prospective_evidence": "One revised facility case submitted four appropriate withholdings. No complete or useful partial measurements earned prospective credit. Displacement drafts were not independently assessed.",
+      "final_maturity": "Demonstrated",
+      "remaining_limitation": "Available evidence and evaluation coverage vary. No general precision gain established."
+    },
+    {
+      "requirement_id": "FR-05",
+      "requirement": "Open-ended discovery and acquisition",
+      "prior_maturity": "Partially demonstrated",
+      "baseline_evidence": "Real provider searches, direct retrieval, candidate captures and repeated collection occurred.",
+      "observed_deficiencies": "Robots access, byte and reasoning ceilings and runtime costs led to open shortfalls.",
+      "implemented_corrections": "Reduced redundant extraction context. Left publisher authority and budgets unchanged.",
+      "matched_reevaluation_evidence": "Controlled inference duplicates decreased. Live source conditions cannot isolate its effect.",
+      "prospective_evidence": "Live search and retrieval ran for each facility cell. Byte and round limits still prevented revised operational completion.",
+      "final_maturity": "Partially demonstrated",
+      "remaining_limitation": "Dependable multi-entity attainment and access parity are unestablished."
+    },
+    {
+      "requirement_id": "FR-06",
+      "requirement": "Cross-project specialization",
+      "prior_maturity": "Partially demonstrated",
+      "baseline_evidence": "Both domains used one runtime; Study B graphs and validated outputs remained difficult.",
+      "observed_deficiencies": "Available product operations and scientific linkage were treated as blockages at the wrong stage.",
+      "implemented_corrections": "Scoped downstream artifact assembly separately and preserved partial configuration outcomes.",
+      "matched_reevaluation_evidence": "Study B partial graphs proposed under frozen authority. Scope-specific public inputs persisted.",
+      "prospective_evidence": "Facility collection and displacement observation formulation were exercised on reserved cases. Displacement used staged public sources and failed to finish products.",
+      "final_maturity": "Partially demonstrated",
+      "remaining_limitation": "Operator-staged references and inputs remain part of this evaluation."
+    },
+    {
+      "requirement_id": "FR-07",
+      "requirement": "End-to-end scientific products",
+      "prior_maturity": "Partially demonstrated",
+      "baseline_evidence": "Native structural completion in two cells; HIKARI had no completed facility cells or materialized Study B products.",
+      "observed_deficiencies": "Study B composition omitted outputs, required readback keys were mismatched, and extraction timed out.",
+      "implemented_corrections": "Support typed partial graphs with explicit omissions and exact-bound readback normalization.",
+      "matched_reevaluation_evidence": "Same learned artifact proposals passed technical compilation after binding correction.",
+      "prospective_evidence": "No complete released product in either prospective domain. One displacement case produced raw observations with artifact stages blocked. The other stopped at compilation.",
+      "final_maturity": "Partially demonstrated",
+      "remaining_limitation": "Full autonomous release-ready linked products need evidence and domain validation."
+    },
+    {
+      "requirement_id": "FR-08",
+      "requirement": "Persistent configuration modification",
+      "prior_maturity": "Demonstrated",
+      "baseline_evidence": "Earlier readiness verified typed package mutation. This study persisted all six actual original learned packages.",
+      "observed_deficiencies": "The assignment evaluated engineering interventions, not new internal empirical mutations.",
+      "implemented_corrections": "Versioned engineering source separately. No mutation of pinned learned packages.",
+      "matched_reevaluation_evidence": "Paired public replay froze one unchanged package; provenance and versions are retained.",
+      "prospective_evidence": "Versioned learned packages remained pinned. No new prospectively evaluated modification.",
+      "final_maturity": "Demonstrated",
+      "remaining_limitation": "Earlier mutation result and persistence evidence do not establish performance gains."
+    },
+    {
+      "requirement_id": "FR-09",
+      "requirement": "Empirical scientific improvement through evaluated experience",
+      "prior_maturity": "Not demonstrated",
+      "baseline_evidence": "No internally learned refinement was introduced in this formal evaluation.",
+      "observed_deficiencies": "Prior isolated correctness improvement traded off partial evidence credit.",
+      "implemented_corrections": "Framework corrections only, with matched evaluation. No new optimizer.",
+      "matched_reevaluation_evidence": "Technical effects observed; no attributed learned effect.",
+      "prospective_evidence": "No internal empirical revision or internally refined treatment was introduced.",
+      "final_maturity": "Not demonstrated",
+      "remaining_limitation": "An independently powered internally refined treatment remains future work."
+    },
+    {
+      "requirement_id": "FR-10",
+      "requirement": "Independent evaluation and fitness for use",
+      "prior_maturity": "Partially demonstrated",
+      "baseline_evidence": "Treatment-blinded source-first judgments and separate evidence custody established provisional review. Some competing outputs were unassessed.",
+      "observed_deficiencies": "Publisher capture gaps and projection/equivalence mismatches impeded complete review.",
+      "implemented_corrections": "Preserved original criteria and recorded separate source corroboration and adjudication requests.",
+      "matched_reevaluation_evidence": "Matched source-first review used the same evaluator and kept disagreements visible.",
+      "prospective_evidence": "Source-first review sealed both facility comparisons, with no complete or partial credit. One displacement source review timed out and the other lacked candidate records. Human adjudication is pending.",
+      "final_maturity": "Partially demonstrated",
+      "remaining_limitation": "Human scientific approval and independently governed release remain pending."
+    }
+  ]
+}

@@ -336,6 +336,8 @@ distinct scientific units and specify any relationship or aggregation policy
 explicitly. Computation requires a single evidence execution scope. An external
 artifact cannot be substituted for a generated view.
 
+Opt-in formulation may propose a typed subset of artifact deliverables and record omitted ones alongside the observation package. In generated readback configurations, product keys identify declared input ports. A deliverable alias can be normalized during formulation when it resolves to exactly the same producer and output port as one declared input and introduces no key collision. Compiler and runtime validation still require the canonical port key.
+
 Approval and review remain separate. The artifact review requires acceptance of
 the underlying observations and their reviewed computation inputs, and any
 executed structural readback must pass. Reopen the original run to inspect its
