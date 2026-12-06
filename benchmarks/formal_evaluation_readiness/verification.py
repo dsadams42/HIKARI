@@ -67,9 +67,11 @@ def digest(path: Path) -> str:
 class ReceiptedBackend(ReasoningBackend):
     """Use the real CLI and durably record served requests and observable responses."""
 
-    def __init__(self, output: Path, max_calls: int, *, model: str = MODEL) -> None:
+    def __init__(
+        self, output: Path, max_calls: int, *, model: str = MODEL, timeout_seconds: float = 110,
+    ) -> None:
         self.output = output
-        self.backend = codex_backend(output, authorized=True, model=model, timeout_seconds=110)
+        self.backend = codex_backend(output, authorized=True, model=model, timeout_seconds=timeout_seconds)
         self.max_calls = max_calls
         self.calls = 0
 

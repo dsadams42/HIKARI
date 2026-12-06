@@ -33,6 +33,7 @@ from hikari.core.contracts import (
     ReasoningStatus,
     ReasoningUsage,
 )
+from hikari.datasets.readback import ARTIFACT_READBACK_INPUTS
 from hikari.demonstrations.episode_selection import PreparedLearningView
 from hikari.demonstrations.models import DatasetPartition, IngestionStatus
 from hikari.demonstrations.products import episode_product_context, projected_products
@@ -211,22 +212,51 @@ def _capabilities(workflow: ArtifactWorkflow) -> tuple[str, ...]:
     return tuple(dict.fromkeys(step.capability_id for step in workflow.steps))
 
 
+def _artifact_step(
+    step: _ProposedStep, deliverables: dict[str, dict[str, str]],
+) -> dict[str, Any]:
+    configuration = _configuration(step.configuration_json)
+    bindings = _named_bindings(step.bindings)
+    products = configuration.get("products")
+    if (step.capability_id == "artifact_readback" and isinstance(products, dict)
+            and products.keys() - set(ARTIFACT_READBACK_INPUTS)):
+        if any(isinstance(product, dict) and product.get("relations") for product in products.values()):
+            raise ValueError("Artifact readback configuration.products must use exact input port names for related products.")
+        canonical = {}
+        for name, product in products.items():
+            port = name
+            if name not in ARTIFACT_READBACK_INPUTS:
+                matches = tuple(
+                    key for key in ARTIFACT_READBACK_INPUTS
+                    if key in bindings and bindings[key] == deliverables.get(name)
+                )
+                if len(matches) != 1:
+                    raise ValueError(f"Artifact readback configuration.products.{name} needs one exact bound input port.")
+                port, = matches
+            if port in canonical:
+                raise ValueError(f"Artifact readback configuration.products has more than one entry for {port}.")
+            canonical[port] = product
+        configuration["products"] = canonical
+    return {
+        "operation_id": step.operation_id,
+        "capability_id": step.capability_id,
+        "configuration": configuration,
+        "bindings": bindings,
+        "depends_on": step.depends_on,
+    }
+
+
 def _validated_workflow(
     proposed: _ProposedGraph, request: ArtifactFormulationRequest, registry: CapabilityRegistry,
 ) -> ArtifactWorkflow:
     if sum(len(step.configuration_json.encode("utf-8")) for step in proposed.steps) > _MAX_CONFIGURATION_BYTES:
         raise ValueError("The proposal exceeds the total configuration size limit.")
+    deliverables = _named_bindings(proposed.deliverables)
     workflow = ArtifactWorkflow.model_validate({
         "version": proposed.version,
         "inputs": request.inputs,
-        "steps": [{
-            "operation_id": step.operation_id,
-            "capability_id": step.capability_id,
-            "configuration": _configuration(step.configuration_json),
-            "bindings": _named_bindings(step.bindings),
-            "depends_on": step.depends_on,
-        } for step in proposed.steps],
-        "deliverables": _named_bindings(proposed.deliverables),
+        "steps": [_artifact_step(step, deliverables) for step in proposed.steps],
+        "deliverables": deliverables,
     })
     validate_artifact_graph(workflow, registry, _capabilities(workflow), variable_types={})
     steps = {step.operation_id: registry.get(step.capability_id) for step in workflow.steps}

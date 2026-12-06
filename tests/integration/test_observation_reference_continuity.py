@@ -333,3 +333,52 @@ def test_partial_composition_requires_outputs_and_a_reason_for_every_omission(
     assert candidate.extensions["artifact_workflow"]["inputs"] == {"source_measurements": "scientific_dataset"}
     assert candidate.extensions["artifact_formulation_omissions"] == result.omitted_deliverables
     assert not result.observation_handoff.reference_inputs
+
+
+def test_artifact_readback_advertises_input_port_keys_in_model_configuration():
+    configuration = default_capability_registry().get("artifact_readback").configuration_parameters
+    products = configuration["properties"]["products"]
+    assert products["required"] == ["dataset"]
+    assert set(products["propertyNames"]["enum"]) == {"dataset", "related_dataset"}
+
+
+@pytest.mark.parametrize(("configured_names", "duplicate_target", "expected"), [
+    (["population"], False, True),
+    (["unknown"], False, False),
+    (["population", "dataset"], False, False),
+    (["population"], True, False),
+])
+def test_composed_readback_alias_requires_one_exact_input_binding(configured_names, duplicate_target, expected):
+    package = _package(composed=False)
+    request = ArtifactFormulationRequest(
+        objective=TASK.objective, inputs={},
+        deliverables={"population": "parquet_table", "readback": "artifact_readback_report"},
+    )
+    readback_bindings = [{"name": "dataset", "source": "render", "port": "dataset"}]
+    if duplicate_target:
+        readback_bindings.append({"name": "related_dataset", "source": "render", "port": "dataset"})
+    response = {
+        "observation_views": [{"name": "measurements", "attributes": ["temperature"], "fields": []}],
+        "workflow": {"version": "1.0", "steps": [
+            {"operation_id": "render", "capability_id": "parquet_export", "configuration_json": "{}",
+             "depends_on": [], "bindings": [{"name": "dataset", "source": "input", "port": "measurements"}]},
+            {"operation_id": "check", "capability_id": "artifact_readback", "depends_on": [],
+             "configuration_json": json.dumps({"products": {
+                 name: {"format": "parquet", "primary_key": ["observation_id"]} for name in configured_names
+             }}), "bindings": readback_bindings},
+        ], "deliverables": [
+            {"name": "population", "source": "render", "port": "dataset"},
+            {"name": "readback", "source": "check", "port": "report"},
+        ]},
+        "unresolved": [],
+    }
+    result = propose_composed_workflow(
+        package, request, backend=MockReasoningBackend(response), external_transfer_authorized=True,
+    )
+    if not expected:
+        assert result.workflow is None
+        assert "configuration.products" in result.unresolved[0]
+        return
+    config = result.workflow.steps[1].configuration
+    assert config == {"products": {"dataset": {"format": "parquet", "primary_key": ["observation_id"]}}}
+    assert result.workflow.steps[1].bindings["dataset"] == result.workflow.deliverables["population"]
