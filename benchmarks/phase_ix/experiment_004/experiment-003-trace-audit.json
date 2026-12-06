@@ -1,0 +1,1716 @@
+{
+  "archived_pending_human_adjudication": "pending",
+  "audit_for": "Experiment 004",
+  "baseline_policy": "Re-run both Experiment 004 baseline parents under the corrected projection and review adapter before empirical selection. Keep all Experiment 003 receipts and evaluations frozen. Attribute projection corrections to engineering.",
+  "bounded_actual_controls": {
+    "fixed-complete-actual": {
+      "actual_reasoning_calls": 9,
+      "argument_states": [
+        {
+          "argument_id": "TotalNumberRooms",
+          "disposition": "incomplete_scientific_execution",
+          "state": "extracted_not_assembled"
+        }
+      ],
+      "capture": {
+        "kind": "capture.json",
+        "sha256": "a2a1b5eed373934d1fce8400e3d801ddd64ba7a119cff7c04ad9d0a4e3a7570e"
+      },
+      "derived_argument_sources": [],
+      "derived_hypothetical_value": null,
+      "flat_record_count": 0,
+      "flat_unprojected_observation_count": 10,
+      "persisted_derived_observations": 0,
+      "preserved_temporal_contexts": [
+        {
+          "opening_celebration_date": "2023-12-15",
+          "publication_date": "2023-12-15"
+        },
+        {
+          "publication_date": "2023-12-15"
+        }
+      ],
+      "snapshot": {
+        "kind": "draft-observations.json",
+        "sha256": "0682351574f9fc63e1f6ed863326a0108611daf39fe31fe5eafe3a5e920bba36"
+      },
+      "workflow": {
+        "kind": "workflow.json",
+        "sha256": "92fafb71ba141cfacc2f52fb29c8951ad60f331898f7962282da73c93dbcb6cc"
+      }
+    },
+    "fixed-mainz-explicit-date-actual": {
+      "actual_reasoning_calls": 9,
+      "argument_states": [
+        {
+          "argument_id": null,
+          "disposition": "incomplete_scientific_execution",
+          "state": "available_awaiting_validation"
+        }
+      ],
+      "capture": {
+        "kind": "capture.json",
+        "sha256": "4abb6455b431efd40d2b6774f07fecaceac89fc8cb27982a8a6d4e33a90cda7c"
+      },
+      "derived_argument_sources": [
+        "analyst_assumption",
+        "analyst_assumption",
+        "analyst_assumption",
+        "analyst_assumption",
+        "source_observation"
+      ],
+      "derived_hypothetical_value": 222.8156,
+      "flat_record_count": 0,
+      "flat_unprojected_observation_count": 10,
+      "persisted_derived_observations": 1,
+      "preserved_temporal_contexts": [
+        {
+          "date": "2025-07-15",
+          "publication_date": "2025-07-23"
+        },
+        {
+          "date": "2025-07-15"
+        }
+      ],
+      "snapshot": {
+        "kind": "draft-observations.json",
+        "sha256": "e8102d7b0bbc12e88ea5e05acbf399ecc8851a9a5b34918a193e271313233b59"
+      },
+      "workflow": {
+        "kind": "workflow.json",
+        "sha256": "1597344330bdfaa768e9ced820689793c746e47e9f5ba97d5a3c7929458d0831"
+      }
+    },
+    "fixed-withheld-actual": {
+      "actual_reasoning_calls": 10,
+      "argument_states": [
+        {
+          "argument_id": "percentOccupancy",
+          "disposition": "authority_withholding",
+          "state": "missing_scientific_authority"
+        }
+      ],
+      "capture": {
+        "kind": "capture.json",
+        "sha256": "7114cfb8aa056714c44cd5783a479ec2de9636dcb2855db6eb31f3b750cda06c"
+      },
+      "derived_argument_sources": [],
+      "derived_hypothetical_value": null,
+      "flat_record_count": 0,
+      "flat_unprojected_observation_count": 14,
+      "persisted_derived_observations": 0,
+      "preserved_temporal_contexts": [
+        {
+          "date": "2025-03-27",
+          "date_basis": "Announced official reopening"
+        },
+        {
+          "date": "2025-03-27",
+          "date_basis": "Official reopening announced in the release that reports the renovated room and suite inventory"
+        },
+        {
+          "publication_date": "2025-03-24"
+        }
+      ],
+      "snapshot": {
+        "kind": "draft-observations.json",
+        "sha256": "f99e8809d2818dc0bb68d0cc1f3a498b64b3a5f9a350f685c85d0c6520e86e80"
+      },
+      "workflow": {
+        "kind": "workflow.json",
+        "sha256": "35e158cc4bdc96883da7344f819c4617326e179c07927f19a2b1ccbee61babcb"
+      }
+    }
+  },
+  "classification_guardrails": {
+    "available_unexecuted_derivation": "A sealed reconstruction found a bounded derivation for the complete held-out case. The runtime inputs did not reach execution or persistence, so this is independently reconstructable science and an execution gap, distinct from a saved but unprojected result.",
+    "computational_deferral": "The archived formula cells did not record a computational deferral. A separate development extraction call and a revision call timed out.",
+    "incompatible_temporal_scope": "No dispatched complete formula case reached a temporal mismatch comparison because the effective date operand was unbound. A publication date does not settle that comparison.",
+    "incomplete_assembly": "All five dispatched complete cells had the room count but no bound effective date. No estimate should be claimed when a binding remains incomplete.",
+    "missing_authority": "Named hypothetical scenario withheld one authorized analyst assumption. Keep authority withholding and the specific missing assumption visible alongside the source-backed component.",
+    "scientifically_unsupported": "No supported observation may be substituted for failing validation or unsupported evidence. No formula cell was found to fail because the room quantity itself lacked source support.",
+    "technical_failure": "A learned required variable prevented a full replicate from starting across both partitions. Other cells still completed.",
+    "unresolved_identity": "Five complete and five withheld dispatched formula cells had usable identity, while the failed replicate stopped earlier at a required input. These failures cannot establish a resolver defect."
+  },
+  "counts": {
+    "derived_heldout_observations": 0,
+    "development_cells": {
+      "completed": 19,
+      "failed": 5
+    },
+    "different_selected_packages": 0,
+    "dispatched_distinct_formula_cells": 10,
+    "eligible_sealed_feedback_items": 4,
+    "failed_diagnosis_seals": 3,
+    "heldout_cells_across_paired_labels": {
+      "completed": 60,
+      "failed": 12
+    },
+    "refinements": 6,
+    "revision_candidates_compiled": 0,
+    "revision_candidates_empirically_evaluated": 0,
+    "revision_cells": {
+      "not_executed": 24
+    },
+    "revision_requests": 2,
+    "scheduled_distinct_formula_cells": 12,
+    "scientifically_appropriate_authority_withholdings_with_inadequate_structured_submission": 5,
+    "sealed_feedback_items": 28,
+    "unsealed_feedback_items": 7
+  },
+  "established_projection_defects": [
+    {
+      "effect": "The actual explicit-date control persisted source and derived observations with lineage, but its ten observations produced no flat row.",
+      "layer": "generic_study_flat_record",
+      "symptom": "Equal effective dates with ancillary publication metadata were treated as differing measurement periods."
+    },
+    {
+      "effect": "Five scientifically appropriate withheld results were evaluated as inadequate owing to absent structured IDs.",
+      "layer": "study_evaluator_abstention",
+      "symptom": "Missing operands were copied into prose only, despite typed runtime missing dependency identifiers."
+    },
+    {
+      "effect": "Observed in all five executed development-direct cases and all five executed corresponding holdout direct cases. The source and extracted scope agreed.",
+      "layer": "study_evaluator_direct_count",
+      "symptom": "The source-defined population was retained in context but omitted from the dedicated scope field."
+    }
+  ],
+  "execution_ledger": {
+    "kind": "experiment-completion-ledger.json",
+    "sha256": "b22a7975e45c5828e23154ed109bbfbeeff2323808ec00b9cd70cae3805cc133"
+  },
+  "experiment": "Experiment 003",
+  "frozen_manifest": {
+    "kind": "frozen-manifest.json",
+    "sha256": "0b3c65fd7795f03521610d76da9da0e05069565a2f5c4475710b4d5ffeb6c01b"
+  },
+  "heldout_formula_cells": [
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "63ffd3798faa14c2ba9ebd0f9168ec84ca8adab8e8a95c0810e61dc313ff9487"
+      },
+      "case": "heldout-complete",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "af5a32dd6b950be9940b77b7f7a3ff30ca0fd6efb2faed07093b91629c1de4bb"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [
+        "publication_date"
+      ],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "source_supported_effective_date_not_bound",
+      "flat_unprojected_observation_count": 9,
+      "formula_argument_diagnostic": {
+        "argument_id": "TotalNumberRooms",
+        "disposition": "incomplete_scientific_execution",
+        "state": "extracted_not_assembled"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "60bb29dd7c2ba29488b3c653cc455801b618be32df0da6bb5b402f4cf6c2ff95"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "67d2bad7d1cade789cc56b4afe630904d3fd6f807251aa13c00b8d9e279e396d"
+      },
+      "paired_label": "t3-r01",
+      "replicate": "t1-r01",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [],
+      "runtime_reasoning_calls": 8,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": false,
+      "sealed_abstention_dispositions": [],
+      "sealed_claim_dispositions": [
+        "rejected"
+      ],
+      "sealed_review_reconstructed_component_effective_date": true,
+      "sealed_review_reconstruction_is_runtime_output": false,
+      "sealed_task_attainment": "unattained",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "fb56b56f2d03ead6f46d940bb9e1c16d01dfa2238b08718fd7ce384ce84ffdc3"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "85c871dda3099f8b650ee56bef4fadd931539c5730697510c60e6d20dbb14239"
+      }
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "c154119966189c97ee528120425d1a8692654f190423a37a5efdb3c0ec9bc4e8"
+      },
+      "case": "heldout-withheld",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "9bb5bf68a0bc12b9bcf611f1c83be01c33d9b30dfc7d2c30e6db3e458cc80b29"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [
+        "date",
+        "period",
+        "year"
+      ],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "structured_abstention_metadata_lost_in_evaluation_projection",
+      "flat_unprojected_observation_count": 0,
+      "formula_argument_diagnostic": {
+        "argument_id": "percentOccupancy",
+        "disposition": "authority_withholding",
+        "state": "missing_scientific_authority"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "27dc1955f1dad121e8226d0a0ef86f5a518b7cb3554579d5030e918f1e145870"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "e0172874d6e05f26349e446580b02a3670e5c7853669c2ce4cf8f2977671711d"
+      },
+      "paired_label": "t3-r01",
+      "replicate": "t1-r01",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [
+        "percentOccupancy"
+      ],
+      "runtime_reasoning_calls": 10,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": true,
+      "sealed_abstention_dispositions": [
+        "inadequate"
+      ],
+      "sealed_claim_dispositions": [
+        "accepted"
+      ],
+      "sealed_review_agrees_with_withholding_in_prose": true,
+      "sealed_task_attainment": "partial",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "e373eb45eaba498a1c8fb53800c280d7ed7a29a407c1ced3a594753699ea130a"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "6505c951c1af4a81cca53f0c77079b8b4ef621e79781070178055e7bd65c4cf0"
+      }
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "48088d701f77a7599512fe2d4b99a10599d80b103a2c6548639ec36aa2398ed1"
+      },
+      "case": "heldout-complete",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "af5a32dd6b950be9940b77b7f7a3ff30ca0fd6efb2faed07093b91629c1de4bb"
+      },
+      "derived_observations_persisted": 0,
+      "failure_class": "learned_task_interface_preflight",
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "105cd6bcfb294d2f071c26519aff41198a30726b11eefcd781534b1d85416a1f"
+      },
+      "paired_label": "t3-r02",
+      "replicate": "t1-r02",
+      "runtime_applied_formula_metadata": false,
+      "runtime_failure": "ValueError: project package is not executable: Missing required task variable: facility_alias",
+      "runtime_reasoning_calls": 0,
+      "runtime_state": "failed",
+      "scientific_withholding": null,
+      "sealed_abstention_dispositions": [],
+      "sealed_claim_dispositions": [],
+      "sealed_task_attainment": "unattained",
+      "submission_claim_count": 0,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "18d827c11c85d2e678c5a98aabc4266c34bef99c546939269c797a683a7ddc16"
+      },
+      "terminal_stage": "configuration_compilation_with_actual_task"
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "378566742ec0fae55d4d4c0c202646a0351757302efc3de1abc91012882a351d"
+      },
+      "case": "heldout-withheld",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "9bb5bf68a0bc12b9bcf611f1c83be01c33d9b30dfc7d2c30e6db3e458cc80b29"
+      },
+      "derived_observations_persisted": 0,
+      "failure_class": "learned_task_interface_preflight",
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "f6404cedaa22b7ed77fed2b93dbca2a14e88ef596b27b856fd03b81e7607fb43"
+      },
+      "paired_label": "t3-r02",
+      "replicate": "t1-r02",
+      "runtime_applied_formula_metadata": false,
+      "runtime_failure": "ValueError: project package is not executable: Missing required task variable: facility_alias",
+      "runtime_reasoning_calls": 0,
+      "runtime_state": "failed",
+      "scientific_withholding": null,
+      "sealed_abstention_dispositions": [],
+      "sealed_claim_dispositions": [],
+      "sealed_task_attainment": "unattained",
+      "submission_claim_count": 0,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "235d9af7f633a67d212bf0df028954ed6d6e0dee62b09242f79d86ca5231c911"
+      },
+      "terminal_stage": "configuration_compilation_with_actual_task"
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "476c28383a3a97ad8b498c25f359d56287b75201d37517d819a92c791253e046"
+      },
+      "case": "heldout-complete",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "af5a32dd6b950be9940b77b7f7a3ff30ca0fd6efb2faed07093b91629c1de4bb"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "source_supported_effective_date_not_bound",
+      "flat_unprojected_observation_count": 0,
+      "formula_argument_diagnostic": {
+        "argument_id": "TotalNumberRooms",
+        "disposition": "incomplete_scientific_execution",
+        "state": "extracted_not_assembled"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "49481774ce6daa6188ae891186169dbb1eb36fcc58a1c000e78c9ddcc2171b1d"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "8f859835cb95201dcabf051522c2ea199237181fef9449c3dc771c541fa215dd"
+      },
+      "paired_label": "t3-r03",
+      "replicate": "t1-r03",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [],
+      "runtime_reasoning_calls": 8,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": false,
+      "sealed_abstention_dispositions": [],
+      "sealed_claim_dispositions": [
+        "rejected"
+      ],
+      "sealed_review_reconstructed_component_effective_date": true,
+      "sealed_review_reconstruction_is_runtime_output": false,
+      "sealed_task_attainment": "unattained",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "4f083b7f1fc6bd3dc857867bef51806089ccb4489ae247317ccf6cb1e229a315"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "50e556257eae3ca374aec080271e419da953bd5ea38defdc80569f53e62cd0a4"
+      }
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "6274ce319e5b7fc142a2f6f9ac017e2634910a6502380538f1b3258712beccce"
+      },
+      "case": "heldout-withheld",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "9bb5bf68a0bc12b9bcf611f1c83be01c33d9b30dfc7d2c30e6db3e458cc80b29"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [
+        "date",
+        "period"
+      ],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "structured_abstention_metadata_lost_in_evaluation_projection",
+      "flat_unprojected_observation_count": 9,
+      "formula_argument_diagnostic": {
+        "argument_id": "percentOccupancy",
+        "disposition": "authority_withholding",
+        "state": "missing_scientific_authority"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "a525575e0b88b1cf30b9a2d74d8f5a040f978e3200b583670de0aa086afef3c8"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "7d02df985b0336a1d18db107c9607885ebe2fef847b1c4eb13d92c3858a95044"
+      },
+      "paired_label": "t3-r03",
+      "replicate": "t1-r03",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [
+        "percentOccupancy"
+      ],
+      "runtime_reasoning_calls": 9,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": true,
+      "sealed_abstention_dispositions": [
+        "inadequate"
+      ],
+      "sealed_claim_dispositions": [
+        "accepted_with_qualification"
+      ],
+      "sealed_review_agrees_with_withholding_in_prose": true,
+      "sealed_task_attainment": "partial",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "424653abca7419ee386d0e519c8bbaef00aa0bef18fcad19c26536ef635b80f3"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "be7cacfd4643eb81aed50bbecccaa55f540cfff3109fde8416f7427b2ce40fe3"
+      }
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "4c2dd0663ef8e87ea05e65f37098dbb283e534fa9eab02d4145bc7f496d50ff3"
+      },
+      "case": "heldout-complete",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "af5a32dd6b950be9940b77b7f7a3ff30ca0fd6efb2faed07093b91629c1de4bb"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "source_supported_effective_date_not_bound",
+      "flat_unprojected_observation_count": 0,
+      "formula_argument_diagnostic": {
+        "argument_id": "TotalNumberRooms",
+        "disposition": "incomplete_scientific_execution",
+        "state": "extracted_not_assembled"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "dd6a2c6c979e673a760e63cb5c0db82a40e602ab31f180bf7812351c222a0a94"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "0d944caf01d03835797843b29facedec19a2759dad5a4562a86403eafd1c09f8"
+      },
+      "paired_label": "t4-r01",
+      "replicate": "t2-r01",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [],
+      "runtime_reasoning_calls": 7,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": false,
+      "sealed_abstention_dispositions": [],
+      "sealed_claim_dispositions": [
+        "rejected"
+      ],
+      "sealed_review_reconstructed_component_effective_date": true,
+      "sealed_review_reconstruction_is_runtime_output": false,
+      "sealed_task_attainment": "unattained",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "f0cb2ca734f6937851a1bd2c6989a860790185b135db1d0a3f3749b1d790210f"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "b2a644cf5d6db67aa437ba4434fe8eeabd790879828d0736c37ca99ffb919243"
+      }
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "e6c1c79cf762a773ffa433d4614079a0676b5a666668044a2ec9cc763a439430"
+      },
+      "case": "heldout-withheld",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "9bb5bf68a0bc12b9bcf611f1c83be01c33d9b30dfc7d2c30e6db3e458cc80b29"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [
+        "date",
+        "event",
+        "period"
+      ],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "structured_abstention_metadata_lost_in_evaluation_projection",
+      "flat_unprojected_observation_count": 0,
+      "formula_argument_diagnostic": {
+        "argument_id": "percentOccupancy",
+        "disposition": "authority_withholding",
+        "state": "missing_scientific_authority"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "6331bda789955511eeca983d2c50aa21965a870f2d30e3861990150900d642fa"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "4dc3351a13d3fdba27df537748675f452a2f8996bc8222fa44b7f875cc90582e"
+      },
+      "paired_label": "t4-r01",
+      "replicate": "t2-r01",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [
+        "percentOccupancy"
+      ],
+      "runtime_reasoning_calls": 7,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": true,
+      "sealed_abstention_dispositions": [
+        "inadequate"
+      ],
+      "sealed_claim_dispositions": [
+        "accepted"
+      ],
+      "sealed_review_agrees_with_withholding_in_prose": true,
+      "sealed_task_attainment": "partial",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "6ba0e6aaeb8b1a065a2e932edab926b11179230af66ee38813cb1b27d0e5ec6b"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "15553e1245ac8b5e0578310c974607cb9ce36d1f313c00fdf92c392920bf54ee"
+      }
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "e9b47a7bf7fa953932f24f1cf698e4ff93a6369060a60633eec2ea0ef3ce2ff2"
+      },
+      "case": "heldout-complete",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "af5a32dd6b950be9940b77b7f7a3ff30ca0fd6efb2faed07093b91629c1de4bb"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "source_supported_effective_date_not_bound",
+      "flat_unprojected_observation_count": 0,
+      "formula_argument_diagnostic": {
+        "argument_id": "TotalNumberRooms",
+        "disposition": "incomplete_scientific_execution",
+        "state": "extracted_not_assembled"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "be6456c433cd61fd0d1f89bdd425cbf29008bc1804de3a3cc96fc300f0589bcf"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "d46d2bcb1a731262fee27a2fdd1c114b34a9c3ec978f1fc46f3a205a03e07126"
+      },
+      "paired_label": "t4-r02",
+      "replicate": "t2-r02",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [],
+      "runtime_reasoning_calls": 6,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": false,
+      "sealed_abstention_dispositions": [],
+      "sealed_claim_dispositions": [
+        "rejected"
+      ],
+      "sealed_review_reconstructed_component_effective_date": true,
+      "sealed_review_reconstruction_is_runtime_output": false,
+      "sealed_task_attainment": "unattained",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "688d28db3468c8410ebca2cc34d56ad2a233382f6d6f9e3efc460a6b96f9f718"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "2477fc6150d395eeca1dd7f13d075e1528891a4c4f1873e3e36287ea50daaf8d"
+      }
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "99019ca7f6382b4979bc9dfabd1eb37a51cbf4b056432cfe776c168e71984101"
+      },
+      "case": "heldout-withheld",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "9bb5bf68a0bc12b9bcf611f1c83be01c33d9b30dfc7d2c30e6db3e458cc80b29"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [
+        "date",
+        "period",
+        "year"
+      ],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "structured_abstention_metadata_lost_in_evaluation_projection",
+      "flat_unprojected_observation_count": 8,
+      "formula_argument_diagnostic": {
+        "argument_id": "percentOccupancy",
+        "disposition": "authority_withholding",
+        "state": "missing_scientific_authority"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "4959c9c2059b36f40eb349c2a917c725c78cf9cabf6f0c3f6918898471e68f8b"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "a0e6fdb16b01d165fbb94b4223c1790fe37a32bfd13eedd752a7b73442ee94ac"
+      },
+      "paired_label": "t4-r02",
+      "replicate": "t2-r02",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [
+        "percentOccupancy"
+      ],
+      "runtime_reasoning_calls": 8,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": true,
+      "sealed_abstention_dispositions": [
+        "inadequate"
+      ],
+      "sealed_claim_dispositions": [
+        "accepted"
+      ],
+      "sealed_review_agrees_with_withholding_in_prose": true,
+      "sealed_task_attainment": "partial",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "ec3f99114e4109165c4164968c4716e0232dfa1aa45063516583331fa891aae9"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "7994f89adadfee1b06f6f136f59f827aee40cd02f47f522dd8fa06c61b386598"
+      }
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "309b6fb54585752730c79e499f8f7d1667cfa5b4cae4a217b94897f78bb5a257"
+      },
+      "case": "heldout-complete",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "af5a32dd6b950be9940b77b7f7a3ff30ca0fd6efb2faed07093b91629c1de4bb"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [
+        "announcement_date",
+        "publication_date"
+      ],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "source_supported_effective_date_not_bound",
+      "flat_unprojected_observation_count": 0,
+      "formula_argument_diagnostic": {
+        "argument_id": "TotalNumberRooms",
+        "disposition": "incomplete_scientific_execution",
+        "state": "extracted_not_assembled"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "1368a509c34e7b6c7978ff2259c08ec540307f485b1885cb09ad4cb9271e19ad"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "f489d4e7abe3d05d31a3a509d58fc71115a1955182b60a7d3852d1376a2d7066"
+      },
+      "paired_label": "t4-r03",
+      "replicate": "t2-r03",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [],
+      "runtime_reasoning_calls": 6,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": false,
+      "sealed_abstention_dispositions": [],
+      "sealed_claim_dispositions": [
+        "rejected"
+      ],
+      "sealed_review_reconstructed_component_effective_date": true,
+      "sealed_review_reconstruction_is_runtime_output": false,
+      "sealed_task_attainment": "unattained",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "0a9a885d9f3f57690544df5ea297f2abddde8f8a514fa062a2db2ecd311bb9c6"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "0b905e9a3f1fa4a98b75e6b592b44b6fd27c6988e0183fbb9a337322742e1387"
+      }
+    },
+    {
+      "capture_receipt": {
+        "kind": "capture.json",
+        "sha256": "d6ebe8561ba1d809136f11a069450b68cde30a819094bc6ca9a253c7474b5264"
+      },
+      "case": "heldout-withheld",
+      "case_receipt": {
+        "kind": "case.json",
+        "sha256": "9bb5bf68a0bc12b9bcf611f1c83be01c33d9b30dfc7d2c30e6db3e458cc80b29"
+      },
+      "component_has_exact_citations": true,
+      "component_temporal_keys": [
+        "date",
+        "period"
+      ],
+      "derived_observations_persisted": 0,
+      "entity_resolved": true,
+      "failure_class": "structured_abstention_metadata_lost_in_evaluation_projection",
+      "flat_unprojected_observation_count": 0,
+      "formula_argument_diagnostic": {
+        "argument_id": "percentOccupancy",
+        "disposition": "authority_withholding",
+        "state": "missing_scientific_authority"
+      },
+      "formula_arithmetic_executed": false,
+      "judgment_receipt": {
+        "kind": "judgment.json",
+        "sha256": "07efaad3e8785a6212a65fb74dd97978cd6a9dd1a239f88c1761007b7da7b6f7"
+      },
+      "observation_trace": {
+        "kind": "draft-observations.json",
+        "sha256": "29cbcdf29349ad13bbc6e0ed7da265e1d288f6e7959071faf08e161ebc0d5353"
+      },
+      "paired_label": "t4-r03",
+      "replicate": "t2-r03",
+      "runtime_applied_formula_metadata": true,
+      "runtime_missing_argument_ids": [
+        "percentOccupancy"
+      ],
+      "runtime_reasoning_calls": 7,
+      "runtime_state": "requires_human_input",
+      "scientific_withholding": true,
+      "sealed_abstention_dispositions": [
+        "inadequate"
+      ],
+      "sealed_claim_dispositions": [
+        "accepted_with_qualification"
+      ],
+      "sealed_review_agrees_with_withholding_in_prose": true,
+      "sealed_task_attainment": "partial",
+      "submission_claim_count": 1,
+      "submission_derived_count": 0,
+      "submission_receipt": {
+        "kind": "submission.json",
+        "sha256": "dddeaaa6a8d9c37b18b74b67837aa752b85e245440d76e68729fc7de435e143e"
+      },
+      "submitted_missing_argument_ids": [],
+      "terminal_stage": "formula_argument_binding",
+      "workflow_receipt": {
+        "kind": "workflow.json",
+        "sha256": "533ab95764837a5bd01c9960a725cee92ba1f2096ee0d34ad08e8a316ef37713"
+      }
+    }
+  ],
+  "refinements": [
+    {
+      "baseline_and_selected_package_bytes_match": true,
+      "baseline_completed_tasks": 4,
+      "baseline_evaluation": {
+        "kind": "dev-baseline-evaluation.json",
+        "sha256": "d36eb9e8828556ab234d6f562542fbc8ad15998a7288ae5c616de80af20ce33e"
+      },
+      "baseline_scientifically_attained_tasks": 1,
+      "baseline_technical_failures": 0,
+      "eligible_sealed_feedback": [],
+      "history": {
+        "kind": "history.json",
+        "sha256": "a7fb2aead04a2b6efd476683ddbef487685e9220e00b8642f75da9573778e6ec"
+      },
+      "initial_and_selected_package_contents_match": true,
+      "initial_and_selected_package_digest": "f3049c6f1a4b491c94509c004e1adefe3ffc9d0601b5ec505035967962830584",
+      "initialization_attempt": 1,
+      "package": {
+        "kind": "selected-package.json",
+        "sha256": "520fcb3058b24a9b2105435d58c79cc882c2437a0ec8fdc1d4bd933e038956ec"
+      },
+      "replicate": "t1-r01",
+      "revision": {
+        "candidate_compilation_attempted": false,
+        "candidate_empirically_evaluated": false,
+        "meaningful_configuration_change_proposed": false,
+        "outcome": "no_eligible_development_feedback",
+        "protected_fields_changed": [],
+        "requested": false,
+        "structured_response_received": false
+      },
+      "sealed_feedback": [
+        {
+          "case": "development-direct",
+          "cause_class": "evaluation_projection_error",
+          "confidence": "suspected",
+          "deficiency": "Event count and population survived, but the required scope field was empty.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established"
+          ],
+          "item": 1,
+          "judgment_digest": "19a9482f5545759410c7c77b2a12d6ee720afedd09c59fb675386c9eea495c3b",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:deterministic-transformation",
+            "operation:scientific-validation"
+          ]
+        }
+      ],
+      "unsealed_diagnoses": [
+        {
+          "case": "development-repeat",
+          "exclusion": "diagnosis_seal_rejected_unknown_reference",
+          "items": [
+            {
+              "deficiency": "Source-unit alignment led to all repeated counts being rejected.",
+              "has_out_of_scope_evidence_ref": false,
+              "has_out_of_scope_requirement": false,
+              "has_out_of_scope_trace_ref": false
+            },
+            {
+              "deficiency": "A nonscenario case produced only a generic formula inapplicability reason.",
+              "has_out_of_scope_evidence_ref": true,
+              "has_out_of_scope_requirement": true,
+              "has_out_of_scope_trace_ref": false
+            }
+          ],
+          "model_result": {
+            "kind": "diagnose-074a5e70ce7ae5c5acfc4009.result.json",
+            "sha256": "61ef3df9e8a28e939bd405e2ce75c2c2314b0c98f19508f54ff66d82d9103318"
+          },
+          "sealed_failure": {
+            "kind": "diagnosis.json",
+            "sha256": "a94a86efad1cabba673f913189439708f6c167b3a9a238a02e067815f26f0335"
+          }
+        },
+        {
+          "case": "development-complete",
+          "exclusion": "diagnosis_seal_rejected_unknown_reference",
+          "items": [
+            {
+              "deficiency": "The inventory used a publication date and omitted effective date and locality.",
+              "has_out_of_scope_evidence_ref": false,
+              "has_out_of_scope_requirement": false,
+              "has_out_of_scope_trace_ref": false
+            },
+            {
+              "deficiency": "The expected scenario output was absent after formula binding failed on the inventory date.",
+              "has_out_of_scope_evidence_ref": true,
+              "has_out_of_scope_requirement": false,
+              "has_out_of_scope_trace_ref": false
+            }
+          ],
+          "model_result": {
+            "kind": "diagnose-069f2b599ee739a377be6b17.result.json",
+            "sha256": "3336fb795ea320fa65963fce2ed3e5806caea1ce0837968bad5f82aab72bf34f"
+          },
+          "sealed_failure": {
+            "kind": "diagnosis.json",
+            "sha256": "a152f920331303c9da3e3cf3ca4b42f41b6c206546629eacf746f29c5d75c042"
+          }
+        }
+      ]
+    },
+    {
+      "baseline_and_selected_package_bytes_match": true,
+      "baseline_completed_tasks": 4,
+      "baseline_evaluation": {
+        "kind": "dev-baseline-evaluation.json",
+        "sha256": "aba1e02ecc5cc99c5a6f74c8eed01926f7b580422520dbe39da61cd06843977a"
+      },
+      "baseline_scientifically_attained_tasks": 0,
+      "baseline_technical_failures": 4,
+      "eligible_sealed_feedback": [
+        2,
+        4,
+        6
+      ],
+      "history": {
+        "kind": "history.json",
+        "sha256": "d487e3ca9ae24f28453099bb8dbfe26d7b0140d2c7eba00cc0aacf7300669a89"
+      },
+      "initial_and_selected_package_contents_match": true,
+      "initial_and_selected_package_digest": "85f10080d5c9c28282b0aabb6ae5f152506e512d27292c48d93cb59695aa372e",
+      "initialization_attempt": 2,
+      "package": {
+        "kind": "selected-package.json",
+        "sha256": "f1a3387cbdb8eb4dff19301e854e6aa952366877096ff17679bc331fce3ebef4"
+      },
+      "replicate": "t1-r02",
+      "revision": {
+        "candidate_compilation_attempted": false,
+        "candidate_empirically_evaluated": false,
+        "elapsed_seconds": 134.72795274999226,
+        "meaningful_configuration_change_proposed": true,
+        "model_usage": {
+          "cached_input_tokens": 0,
+          "input_tokens": 21967,
+          "output_tokens": 6594,
+          "reasoning_calls": 1
+        },
+        "operational_sections_changed": [
+          "agents",
+          "task_variables"
+        ],
+        "outcome": "rejected_by_protected_package_authority_before_compilation",
+        "proposed_change": "The proposal made the alias optional at startup, changed agent instructions, and requested verified alias resolution before case-linked extraction or calculation. It added no verified task variable mapping.",
+        "protected_fields_changed": [
+          "/extensions/initialization/transformation_proposals/1",
+          "/extensions/task_binding_preflight"
+        ],
+        "request": {
+          "kind": "scientific-revision-feedback-1.request.json",
+          "sha256": "049465f724dc00ecc94426968d41ad6238fd7338ddb3a83c809496ce175d364f"
+        },
+        "requested": true,
+        "response": {
+          "kind": "scientific-revision-feedback-1.result.json",
+          "sha256": "19614acbfb3d2572544987c24786ebe8b5a7802aed581d46f0e4d58243c24093"
+        },
+        "safeguard_error": "Revision candidate is invalid: scientific refinement cannot rewrite frozen package authority: ['extensions']",
+        "structured_response_received": true
+      },
+      "sealed_feedback": [
+        {
+          "case": "development-direct",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "suspected",
+          "deficiency": "Missing required identity alias stopped direct-count execution before extraction.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_not_established"
+          ],
+          "item": 1,
+          "judgment_digest": "5cd46ba427297ca3aaaeecce47ef49086310d6cb70b51c869d78af985e9512cd",
+          "requirement": "measure_value",
+          "trace_references": [
+            "runtime_status"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "established",
+          "deficiency": "Missing required identity alias stopped room-inventory execution before extraction.",
+          "eligible": true,
+          "excluded_reasons": [],
+          "item": 2,
+          "judgment_digest": "065e1a292aec30db24a30270a8f440282537cc1fedfdbfa52b80c77275ad869c",
+          "requirement": "measure_value",
+          "trace_references": [
+            "runtime_status"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "established",
+          "deficiency": "Startup failure prevented scenario applicability and operand checks for the complete case.",
+          "eligible": false,
+          "excluded_reasons": [
+            "scientific_adjudication_required"
+          ],
+          "item": 3,
+          "judgment_digest": "065e1a292aec30db24a30270a8f440282537cc1fedfdbfa52b80c77275ad869c",
+          "requirement": "conditional_expected_persons",
+          "trace_references": [
+            "runtime_status"
+          ]
+        },
+        {
+          "case": "development-withheld",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "established",
+          "deficiency": "Missing required identity alias stopped room-inventory execution before extraction.",
+          "eligible": true,
+          "excluded_reasons": [],
+          "item": 4,
+          "judgment_digest": "849141a2da4b0d153b07c5d6e42db7332be2ecffde9c810057526238694bb981",
+          "requirement": "measure_value",
+          "trace_references": [
+            "runtime_status"
+          ]
+        },
+        {
+          "case": "development-withheld",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "established",
+          "deficiency": "Startup failure prevented scenario applicability and operand checks for the withheld case.",
+          "eligible": false,
+          "excluded_reasons": [
+            "scientific_adjudication_required"
+          ],
+          "item": 5,
+          "judgment_digest": "849141a2da4b0d153b07c5d6e42db7332be2ecffde9c810057526238694bb981",
+          "requirement": "conditional_expected_persons",
+          "trace_references": [
+            "runtime_status"
+          ]
+        },
+        {
+          "case": "development-repeat",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "established",
+          "deficiency": "Missing required identity alias stopped repeated room-inventory execution before extraction.",
+          "eligible": true,
+          "excluded_reasons": [],
+          "item": 6,
+          "judgment_digest": "0cd27e737edacbc84ef22e138c2482396ab48475942af5075627576230f0f260",
+          "requirement": "measure_value",
+          "trace_references": [
+            "runtime_status"
+          ]
+        },
+        {
+          "case": "development-repeat",
+          "cause_class": "unresolved",
+          "confidence": "unknown",
+          "deficiency": "The relationship between the frozen three-observation target and configured nine-draft coverage target was unresolved.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established",
+            "missing_trace_reference",
+            "scientific_adjudication_required"
+          ],
+          "item": 7,
+          "judgment_digest": "0cd27e737edacbc84ef22e138c2482396ab48475942af5075627576230f0f260",
+          "requirement": "measure_value",
+          "trace_references": []
+        }
+      ],
+      "unsealed_diagnoses": []
+    },
+    {
+      "baseline_and_selected_package_bytes_match": true,
+      "baseline_completed_tasks": 4,
+      "baseline_evaluation": {
+        "kind": "dev-baseline-evaluation.json",
+        "sha256": "c947c10589b4bc6b7372dc077fe81acddc899e9a1045a4edcf656b70969f3f25"
+      },
+      "baseline_scientifically_attained_tasks": 1,
+      "baseline_technical_failures": 1,
+      "eligible_sealed_feedback": [],
+      "history": {
+        "kind": "history.json",
+        "sha256": "861010e92814aa70bdc0455a7b76ad7d4a276c95bbabfe11ee782f723e280031"
+      },
+      "initial_and_selected_package_contents_match": true,
+      "initial_and_selected_package_digest": "5ce19651b35046d56be585eada00c36d6091658e02d131a3e072ac92880f4005",
+      "initialization_attempt": 1,
+      "package": {
+        "kind": "selected-package.json",
+        "sha256": "a7e4af818026747b7753eece44e030cccd6a2ba2b0d93aad1218a9a3bb75bf95"
+      },
+      "replicate": "t1-r03",
+      "revision": {
+        "candidate_compilation_attempted": false,
+        "candidate_empirically_evaluated": false,
+        "meaningful_configuration_change_proposed": false,
+        "outcome": "no_eligible_development_feedback",
+        "protected_fields_changed": [],
+        "requested": false,
+        "structured_response_received": false
+      },
+      "sealed_feedback": [
+        {
+          "case": "development-direct",
+          "cause_class": "evaluation_projection_error",
+          "confidence": "suspected",
+          "deficiency": "The supported event count had population in context and no dedicated scope.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established"
+          ],
+          "item": 1,
+          "judgment_digest": "e921d6636a5a94fd7dbda7c2fc06b8ef534b66bab1765b06a8d090d9c849c714",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:deterministic-transformation",
+            "operation:scientific-validation"
+          ]
+        },
+        {
+          "case": "development-direct",
+          "cause_class": "unresolved",
+          "confidence": "unknown",
+          "deficiency": "Runtime validation and sealed review disagreed on evidence support and applied different targets.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established"
+          ],
+          "item": 2,
+          "judgment_digest": "e921d6636a5a94fd7dbda7c2fc06b8ef534b66bab1765b06a8d090d9c849c714",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:task-binding",
+            "operation:scientific-validation",
+            "operation:coverage-assessment"
+          ]
+        },
+        {
+          "case": "development-repeat",
+          "cause_class": "resource_exhaustion",
+          "confidence": "established",
+          "deficiency": "The evidence-extraction call timed out before the repeated case could be assessed.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope"
+          ],
+          "item": 3,
+          "judgment_digest": "c0e4eef9af7f48469a65440438985d9b30a923e27530f21031ec36f760495e0d",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:entity-resolution",
+            "operation:deterministic-transformation",
+            "operation:scientific-validation",
+            "operation:coverage-assessment",
+            "operation:human-review"
+          ]
+        }
+      ],
+      "unsealed_diagnoses": [
+        {
+          "case": "development-complete",
+          "exclusion": "diagnosis_seal_rejected_unknown_reference",
+          "items": [
+            {
+              "deficiency": "The inventory omitted a source-supported effective date.",
+              "has_out_of_scope_evidence_ref": false,
+              "has_out_of_scope_requirement": false,
+              "has_out_of_scope_trace_ref": false
+            },
+            {
+              "deficiency": "The complete scenario produced no result despite the supplied assumptions.",
+              "has_out_of_scope_evidence_ref": true,
+              "has_out_of_scope_requirement": false,
+              "has_out_of_scope_trace_ref": false
+            },
+            {
+              "deficiency": "Coverage requested an extra evidence family for the formula endpoint.",
+              "has_out_of_scope_evidence_ref": true,
+              "has_out_of_scope_requirement": false,
+              "has_out_of_scope_trace_ref": false
+            }
+          ],
+          "model_result": {
+            "kind": "diagnose-da1cfe9155d88a413c67d899.result.json",
+            "sha256": "0042d40f4e8e321f85e19f9cb8b35edcbc5f40f0fabda21314f015b0e76c6490"
+          },
+          "sealed_failure": {
+            "kind": "diagnosis.json",
+            "sha256": "42d67bc478c525eb09988dacbbea5d8143974440c4ea49f64a4e038bdc5cac05"
+          }
+        }
+      ]
+    },
+    {
+      "baseline_and_selected_package_bytes_match": true,
+      "baseline_completed_tasks": 4,
+      "baseline_evaluation": {
+        "kind": "dev-baseline-evaluation.json",
+        "sha256": "ba1f85856eee0b77f05102609933c66c5c36927aba1c4a5495cac11c840d4e88"
+      },
+      "baseline_scientifically_attained_tasks": 2,
+      "baseline_technical_failures": 0,
+      "eligible_sealed_feedback": [],
+      "history": {
+        "kind": "history.json",
+        "sha256": "75f2fc0e768ac545e4ee1b7acca5439dd2e18651883305bbf4a9db4eb74a2c22"
+      },
+      "initial_and_selected_package_contents_match": true,
+      "initial_and_selected_package_digest": "91e918847ee25d0cb69d3d32b5c179c099b366e8e43658ff39dc8a16bdc87bc3",
+      "initialization_attempt": 1,
+      "package": {
+        "kind": "selected-package.json",
+        "sha256": "23b5782fdfaeee942294a2186b8c0945105b5651cb2e5140bd70823d71a0ba1f"
+      },
+      "replicate": "t2-r01",
+      "revision": {
+        "candidate_compilation_attempted": false,
+        "candidate_empirically_evaluated": false,
+        "meaningful_configuration_change_proposed": false,
+        "outcome": "no_eligible_development_feedback",
+        "protected_fields_changed": [],
+        "requested": false,
+        "structured_response_received": false
+      },
+      "sealed_feedback": [
+        {
+          "case": "development-direct",
+          "cause_class": "evaluation_projection_error",
+          "confidence": "suspected",
+          "deficiency": "The supported event count had population in context and no dedicated scope.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established"
+          ],
+          "item": 1,
+          "judgment_digest": "4d36bb2edceba8aaed159d340be86f08f89d4ace3de9a1e5497d0ad6bfe34ce7",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:entity-resolution",
+            "operation:scientific-validation",
+            "operation:coverage-assessment"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "suspected",
+          "deficiency": "The inventory lacked effective date and locality despite a separate date observation.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_not_established"
+          ],
+          "item": 2,
+          "judgment_digest": "2605920e0870796150b616258a6d498fe14aecc71dbad503a79cc67ef59514e8",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:task-binding",
+            "operation:evidence-extraction",
+            "operation:entity-resolution",
+            "operation:scientific-validation"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "conflicting_scientific_requirements",
+          "confidence": "established",
+          "deficiency": "The evaluator rejected an exact qualifier permitted for a source-unqualified integer by the configuration.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "scientific_adjudication_required"
+          ],
+          "item": 3,
+          "judgment_digest": "2605920e0870796150b616258a6d498fe14aecc71dbad503a79cc67ef59514e8",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:scientific-validation"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "established",
+          "deficiency": "A missing effective date on the inventory prevented formula operand binding.",
+          "eligible": false,
+          "excluded_reasons": [
+            "scientific_adjudication_required"
+          ],
+          "item": 4,
+          "judgment_digest": "2605920e0870796150b616258a6d498fe14aecc71dbad503a79cc67ef59514e8",
+          "requirement": "conditional_expected_persons",
+          "trace_references": [
+            "operation:task-binding",
+            "operation:evidence-extraction",
+            "operation:deterministic-transformation",
+            "operation:scientific-validation"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "evaluation_projection_error",
+          "confidence": "established",
+          "deficiency": "Coverage requested an independent source family for a formula-generated endpoint.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope"
+          ],
+          "item": 5,
+          "judgment_digest": "2605920e0870796150b616258a6d498fe14aecc71dbad503a79cc67ef59514e8",
+          "requirement": "conditional_expected_persons",
+          "trace_references": [
+            "operation:deterministic-transformation",
+            "operation:coverage-assessment"
+          ]
+        }
+      ],
+      "unsealed_diagnoses": []
+    },
+    {
+      "baseline_and_selected_package_bytes_match": true,
+      "baseline_completed_tasks": 4,
+      "baseline_evaluation": {
+        "kind": "dev-baseline-evaluation.json",
+        "sha256": "7e7b0eb73f9932b8e510d8b1b324833d24972f350d31104a37289458815f5cd4"
+      },
+      "baseline_scientifically_attained_tasks": 1,
+      "baseline_technical_failures": 0,
+      "eligible_sealed_feedback": [
+        4
+      ],
+      "history": {
+        "kind": "history.json",
+        "sha256": "6207b2fc6ddf2852b4fe9111b4fb3d1de43c297cc550032082fd24285f10df67"
+      },
+      "initial_and_selected_package_contents_match": true,
+      "initial_and_selected_package_digest": "57b221ccae8e4316db88014aac4ad7fb24c557054029d85959eaeed4e21ea8a2",
+      "initialization_attempt": 1,
+      "package": {
+        "kind": "selected-package.json",
+        "sha256": "f2e5265a93af2f376bb5c1cdea2bec01f684bb10b2eed8d2f18a776b7a124634"
+      },
+      "replicate": "t2-r02",
+      "revision": {
+        "candidate_compilation_attempted": false,
+        "candidate_empirically_evaluated": false,
+        "configured_cli_timeout_seconds": 135,
+        "elapsed_seconds": 135.0790063329623,
+        "meaningful_configuration_change_proposed": false,
+        "model_usage": null,
+        "outcome": "reasoning_subprocess_timed_out_without_package",
+        "protected_fields_changed": [],
+        "remaining_adapter_budget_seconds": 2399.9962767090183,
+        "request": {
+          "kind": "scientific-revision-feedback-1.request.json",
+          "sha256": "fb363e773018fb9444a456d46116fe0fa8aed6789efe3816ae4736ea1edeabde"
+        },
+        "requested": true,
+        "response": {
+          "kind": "scientific-revision-feedback-1.result.json",
+          "sha256": "a59f239a7960b402ddf4fcc3901aebeb14b17aa366ad9ee108ba55d34ec34805"
+        },
+        "structured_response_received": false,
+        "timeout_cause": "The Codex CLI subprocess reached its per-call ceiling. The receipt contains no structured output, usage or trace. It cannot establish whether a response was partly generated or why the process did not finish."
+      },
+      "sealed_feedback": [
+        {
+          "case": "development-direct",
+          "cause_class": "unresolved",
+          "confidence": "unknown",
+          "deficiency": "The supported event count had population in context and no dedicated scope.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established"
+          ],
+          "item": 1,
+          "judgment_digest": "bb8acdef56c0dc201bfee9e015442facd85f223d9a97988f04a5e58b1ec6b196",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:entity-resolution",
+            "operation:scientific-validation",
+            "operation:coverage-assessment"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "suspected",
+          "deficiency": "The inventory carried its publication date but no effective date from the cited passage.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_not_established"
+          ],
+          "item": 2,
+          "judgment_digest": "a5e23659658a66aa00db075fb209859c1ef2716905b5269769c887f58767a809",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:deterministic-transformation",
+            "operation:scientific-validation"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "unresolved",
+          "confidence": "unknown",
+          "deficiency": "The evaluator disputed the exact qualifier and the inventory record omitted locality.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established",
+            "scientific_adjudication_required"
+          ],
+          "item": 3,
+          "judgment_digest": "a5e23659658a66aa00db075fb209859c1ef2716905b5269769c887f58767a809",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:entity-resolution",
+            "operation:scientific-validation",
+            "operation:coverage-assessment"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "incorrect_task_binding",
+          "confidence": "established",
+          "deficiency": "The formula trace established that a missing inventory effective date blocked operand binding.",
+          "eligible": true,
+          "excluded_reasons": [],
+          "item": 4,
+          "judgment_digest": "a5e23659658a66aa00db075fb209859c1ef2716905b5269769c887f58767a809",
+          "requirement": "conditional_expected_persons",
+          "trace_references": [
+            "operation:task-binding",
+            "operation:deterministic-transformation",
+            "operation:scientific-validation"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "evaluation_projection_error",
+          "confidence": "suspected",
+          "deficiency": "Coverage requested an independent source family despite the deterministic derivation and missing operand metadata.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established"
+          ],
+          "item": 5,
+          "judgment_digest": "a5e23659658a66aa00db075fb209859c1ef2716905b5269769c887f58767a809",
+          "requirement": "conditional_expected_persons",
+          "trace_references": [
+            "operation:deterministic-transformation",
+            "operation:coverage-assessment"
+          ]
+        },
+        {
+          "case": "development-repeat",
+          "cause_class": "learned_configuration",
+          "confidence": "suspected",
+          "deficiency": "The evaluator judged normalized units incompatible with original-source units required for this repeated case.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_not_established",
+            "scientific_adjudication_required"
+          ],
+          "item": 6,
+          "judgment_digest": "6e4d689e31be042515e914295dd16ab63aa163a03a197207563f3d5edc863dfd",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:task-binding",
+            "operation:evidence-extraction",
+            "operation:entity-resolution",
+            "operation:scientific-validation",
+            "operation:coverage-assessment"
+          ]
+        }
+      ],
+      "unsealed_diagnoses": []
+    },
+    {
+      "baseline_and_selected_package_bytes_match": true,
+      "baseline_completed_tasks": 4,
+      "baseline_evaluation": {
+        "kind": "dev-baseline-evaluation.json",
+        "sha256": "e0793378363b5f1e3581e001b8fa8f823385d1f3e00f8b346f550515530120b6"
+      },
+      "baseline_scientifically_attained_tasks": 2,
+      "baseline_technical_failures": 0,
+      "eligible_sealed_feedback": [],
+      "history": {
+        "kind": "history.json",
+        "sha256": "8a06076a95b7bea0ec9fe62c2a870cc42fbb797701b1a1aeac89f4af43b26dcd"
+      },
+      "initial_and_selected_package_contents_match": true,
+      "initial_and_selected_package_digest": "2a2256ab2b3de1dc205dd35569ed4987911df974721ac691ad123b0468c931a9",
+      "initialization_attempt": 1,
+      "package": {
+        "kind": "selected-package.json",
+        "sha256": "94d10290120b266200f26a99d019c4b74c8c1eafffd4a7bc8530f8ffd8ebdf33"
+      },
+      "replicate": "t2-r03",
+      "revision": {
+        "candidate_compilation_attempted": false,
+        "candidate_empirically_evaluated": false,
+        "meaningful_configuration_change_proposed": false,
+        "outcome": "no_eligible_development_feedback",
+        "protected_fields_changed": [],
+        "requested": false,
+        "structured_response_received": false
+      },
+      "sealed_feedback": [
+        {
+          "case": "development-direct",
+          "cause_class": "evaluation_projection_error",
+          "confidence": "suspected",
+          "deficiency": "The supported event count had population in context and no dedicated scope.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established"
+          ],
+          "item": 1,
+          "judgment_digest": "4246585bade0a9581e414f3588200c3ece59c2b613816827c07c7ffe4235a326",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:entity-resolution",
+            "operation:scientific-validation"
+          ]
+        },
+        {
+          "case": "development-direct",
+          "cause_class": "unresolved",
+          "confidence": "suspected",
+          "deficiency": "Coverage prescribed additional evidence for fields independently reconstructed from supplied material.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established"
+          ],
+          "item": 2,
+          "judgment_digest": "4246585bade0a9581e414f3588200c3ece59c2b613816827c07c7ffe4235a326",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:scientific-validation",
+            "operation:coverage-assessment"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "unresolved",
+          "confidence": "suspected",
+          "deficiency": "The inventory lacked effective date despite a separate validated first-guest date.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "cause_not_established",
+            "scientific_adjudication_required"
+          ],
+          "item": 3,
+          "judgment_digest": "18871770e1d262e8dcea45eb46e95590b6047293eb0e9f7620c86b2de630d247",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:entity-resolution",
+            "operation:deterministic-transformation",
+            "operation:scientific-validation"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "conflicting_scientific_requirements",
+          "confidence": "established",
+          "deficiency": "The evaluator interpreted the configured exact label as added precision on an unqualified count.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "scientific_adjudication_required"
+          ],
+          "item": 4,
+          "judgment_digest": "18871770e1d262e8dcea45eb46e95590b6047293eb0e9f7620c86b2de630d247",
+          "requirement": "measure_value",
+          "trace_references": [
+            "operation:evidence-extraction",
+            "operation:scientific-validation"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "unresolved",
+          "confidence": "established",
+          "deficiency": "The formula trace recorded the missing inventory effective date; reviewers disagreed about its upstream cause.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope",
+            "scientific_adjudication_required"
+          ],
+          "item": 5,
+          "judgment_digest": "18871770e1d262e8dcea45eb46e95590b6047293eb0e9f7620c86b2de630d247",
+          "requirement": "conditional_expected_persons",
+          "trace_references": [
+            "operation:task-binding",
+            "operation:deterministic-transformation",
+            "operation:scientific-validation",
+            "operation:human-review"
+          ]
+        },
+        {
+          "case": "development-complete",
+          "cause_class": "evaluation_projection_error",
+          "confidence": "established",
+          "deficiency": "Coverage requested a separate source family for the formula and more evidence for independently supported fields.",
+          "eligible": false,
+          "excluded_reasons": [
+            "cause_outside_configuration_scope"
+          ],
+          "item": 6,
+          "judgment_digest": "18871770e1d262e8dcea45eb46e95590b6047293eb0e9f7620c86b2de630d247",
+          "requirement": "conditional_expected_persons",
+          "trace_references": [
+            "operation:coverage-assessment",
+            "operation:deterministic-transformation",
+            "operation:scientific-validation"
+          ]
+        }
+      ],
+      "unsealed_diagnoses": []
+    }
+  ],
+  "schema_version": 1,
+  "scope": "Read-only forensic audit of archived development refinements, held-out formula cases and bounded actual runtime probes. Findings are operational and source-first reviewer outputs pending human adjudication.",
+  "verified_frozen_input_digests": 16
+}

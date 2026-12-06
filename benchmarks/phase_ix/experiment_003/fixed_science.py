@@ -121,6 +121,15 @@ def scoped_identity_package(package, row):
     })
 
 
+def bind_fixed_task(package, row, authority):
+    task = ScientificTask.model_validate(row["task"])
+    known = {var.input_path for var in package.task_variables}
+    parameters = {key:value for key,value in task.parameters.items() if key in known}
+    return task.model_copy(update={"objective": task.objective + "\n\nShared scientific authority\n"
+                                  + json.dumps(authority,ensure_ascii=False,sort_keys=True),
+                                  "parameters":parameters})
+
+
 def fixed_run(args):
     if args.canary is not None and _isolation_probe(args.canary).probe != "permission_denied":
         raise ValueError("Evaluator custody must be inaccessible before dispatch.")
@@ -130,12 +139,7 @@ def fixed_run(args):
     package = load_project_package(args.candidate)
     original_digest = package_digest(package)
     package = scoped_identity_package(package, row)
-    task = ScientificTask.model_validate(row["task"])
-    known = {var.input_path for var in package.task_variables}
-    parameters = {key:value for key,value in task.parameters.items() if key in known}
-    task = task.model_copy(update={"objective": task.objective + "\n\nShared scientific authority\n"
-                                  + json.dumps(supplied,ensure_ascii=False,sort_keys=True),
-                                  "parameters":parameters})
+    task = bind_fixed_task(package, row, supplied)
     corpus, _ = evidence_bundle(row)
     output = args.output
     output.mkdir(parents=True)
@@ -144,11 +148,11 @@ def fixed_run(args):
         "learned_package_digest":original_digest,"runtime_package_digest":package_digest(package),
         "task_sha256":canonical_digest(row),"corpus_digest":corpus.digest,
         "public_identity_overlay":package_digest(package)!=original_digest,
-        "undeclared_task_parameters":sorted(set(row["task"]["parameters"])-known),
+        "undeclared_task_parameters":sorted(set(row["task"]["parameters"])-task.parameters.keys()),
     })
     schema = OutputDesign.model_validate(common["training_scope"]["output_design"]).measurement_schema()
     spec = StudyRunSpec(
-        arm_id=args.arm, experiment_id="oasis-experiment-003", comparison="practical",
+        arm_id=args.arm, experiment_id=getattr(args, "experiment_id", "oasis-experiment-003"), comparison="practical",
         treatment="t3_learned_package", route="compiled", replicate=args.replicate,
         framework_version=args.framework_version, framework_digest=args.framework_digest,
         task=task, corpus=corpus, output_schema=schema, package=package,
@@ -164,7 +168,16 @@ def fixed_run(args):
     print(capture)
 
 
-def scientific_submission(row, directory, *, submission_id=None):
+def submission_scope(scientific_context, *, direct=False):
+    for name in ("inventory_scope", "population_scope", "scope", "measurement_scope"):
+        if value := scientific_context.get(name):
+            if isinstance(value, str):
+                return value
+    population = scientific_context.get("population")
+    return population if direct and isinstance(population, str) and population.strip() else None
+
+
+def scientific_submission(row, directory, *, submission_id=None, preserve_scientific_fields=False):
     corpus, evidence = evidence_bundle(row)
     anchors = {fragment["fragment_id"]:(source,fragment["content"])
                for material, source in zip(corpus.sources, evidence, strict=True)
@@ -228,7 +241,7 @@ def scientific_submission(row, directory, *, submission_id=None):
             claim_id=o["observation_id"],requirement_id=field,value=o["value"],unit=o.get("unit"),entity=label,
             time=temporal.get("date") or temporal.get("effective_date") or temporal.get("event_date") or temporal.get("period"),
             geography=geographic.get("municipality") or geographic.get("locality") or geographic.get("country"),
-            scope=ctx.get("inventory_scope") or ctx.get("population_scope") or ctx.get("scope") or ctx.get("measurement_scope"),
+            scope=submission_scope(ctx, direct=preserve_scientific_fields and row["measurement_kind"]=="direct"),
             qualifier=ctx.get("qualifier") or (o.get("uncertainty") or {}).get("qualifier"),
             temporal_context=facts(temporal),scientific_context=facts(ctx),evidence=tuple(citations),derivation=derivation,
         ))
@@ -242,12 +255,15 @@ def scientific_submission(row, directory, *, submission_id=None):
                 if not item.get("rule_id","").startswith("formula-"):
                     continue
                 reason = " ".join(item.get("reasons",[]))
-                if item.get("missing_dependency_ids"):
-                    reason += " Missing arguments: " + ", ".join(item["missing_dependency_ids"]) + "."
+                missing = tuple(item.get("missing_dependency_ids", ()))
+                if missing:
+                    reason += " Missing arguments: " + ", ".join(missing) + "."
                 if reason and reason not in seen:
                     seen.add(reason)
-                    abstentions.append(ReviewAbstention(abstention_id=f"rule-{canonical_digest(item)[:20]}",
-                                                         requirement_id=DERIVED,reason=reason))
+                    abstentions.append(ReviewAbstention(
+                        abstention_id=f"rule-{canonical_digest(item)[:20]}", requirement_id=DERIVED, reason=reason,
+                        missing_argument_ids=missing if preserve_scientific_fields else (),
+                    ))
     return ScientificSubmission(submission_id=submission_id or directory.name,claims=tuple(claims),abstentions=tuple(abstentions))
 
 
@@ -256,6 +272,7 @@ def main():
     for key in ("case","common","candidate","output"):
         parser.add_argument("--"+key,type=Path,required=True)
     parser.add_argument("--canary",type=Path)
+    parser.add_argument("--experiment-id",default="oasis-experiment-003")
     for key in ("arm","framework-version","framework-digest","codex-version","model"):
         parser.add_argument("--"+key,required=True)
     for key in ("calls","seconds","replicate"):

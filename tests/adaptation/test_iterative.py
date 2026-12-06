@@ -21,6 +21,7 @@ from hikari.adaptation.iterative import (
 )
 from hikari.backends.base import ReasoningBackend
 from hikari.backends.mock import MockReasoningBackend
+from hikari.core.contracts import ReasoningRequest, ReasoningResult, ReasoningStatus, ValidationReport
 from hikari.demonstrations.models import DatasetPartition
 from hikari.evaluation.metrics import EvaluationMetrics
 from hikari.persistence.database import Database
@@ -493,6 +494,56 @@ def _repair_for_scientific():
     )
 
 
+def test_typed_scientific_mutation_repairs_invalid_target_and_preserves_incumbent_authority(tmp_path: Path):
+    registry, initial = _registry_with_initial(tmp_path)
+    original = registry.load(initial)
+    repairs = []
+    evaluated = []
+
+    class MutationBackend(ReasoningBackend):
+        def reason(self, request: ReasoningRequest) -> ReasoningResult:
+            assert "proposed_package_json" not in request.output_schema.get("properties", {})
+            repair = request.context.get("technical_repair")
+            repairs.append(repair)
+            return ReasoningResult(
+                status=ReasoningStatus.SUCCEEDED, backend_name="mutation-fixture",
+                validation=ValidationReport(valid=True),
+                structured_output={
+                    "parent_digest": initial, "addressed_feedback_ids": [],
+                    "scientific_hypothesis": "Evidence instructions can preserve the observed qualifier.",
+                    "operation": {
+                        "kind": "add_extraction_guidance",
+                        "agent_id": original.agents[0].agent_id if repair else "absent-agent",
+                        "guidance": "Preserve the stated qualifier when it is explicitly supported.",
+                    },
+                    "expected_scientific_behavior": "Preserve source qualifier.",
+                    "constraints_to_preserve": ["Source attribution"],
+                    "limitations": [],
+                },
+            )
+
+    def evaluate(package):
+        evaluated.append(package)
+        return _scientific_evaluation(package, attained=int(package != original))
+
+    result = IterativePackageAdapter(MutationBackend(), registry).refine(
+        initial_digest=initial, evaluate_development=evaluate,
+        available_capabilities={"evidence_extraction"}, criteria=SelectionCriteria(),
+        limits=IterativeAdaptationLimits(
+            max_iterations=1, max_candidates=1, max_reasoning_calls=2, max_runtime_seconds=10,
+        ),
+        repair_requirements=_repair_for_scientific(), scientific_contract=_scientific_contract(),
+        revision_strategy="resampling",
+    )
+    assert len(repairs) == 2 and repairs[0] is None and repairs[1]
+    assert len(evaluated) == 2
+    assert evaluated[1].objective == original.objective
+    assert evaluated[1].extensions == original.extensions
+    assert result.reasoning_calls_used == 2
+    assert result.iterations[0].decision is CandidateDecision.ACCEPTED
+    assert [step.status for step in result.iterations[0].mutation_attempts] == ["invalid", "compiled"]
+
+
 def test_scientific_refinement_uses_verified_feedback_and_retains_improved_draft(tmp_path: Path):
     registry, initial = _registry_with_initial(tmp_path)
     package = _package()
@@ -522,7 +573,7 @@ def test_scientific_refinement_uses_verified_feedback_and_retains_improved_draft
             max_iterations=2, max_candidates=2, max_reasoning_calls=2, max_runtime_seconds=2,
         ),
         criteria=SelectionCriteria(), repair_requirements=_repair_for_scientific(),
-        scientific_contract=_scientific_contract(),
+        scientific_contract=_scientific_contract(), historical_full_package=True,
     )
     assert result.selected_digest != initial
     assert registry.describe(result.selected_digest).state is PackageState.EXECUTABLE
@@ -561,7 +612,7 @@ def test_scientific_control_samples_with_no_evaluation_feedback(tmp_path: Path):
             max_iterations=1, max_candidates=1, max_reasoning_calls=1, max_runtime_seconds=2,
         ),
         criteria=SelectionCriteria(), repair_requirements=_repair_for_scientific(),
-        scientific_contract=_scientific_contract(), revision_strategy="resampling",
+        scientific_contract=_scientific_contract(), historical_full_package=True, revision_strategy="resampling",
     )
     assert result.selected_digest != initial
     assert "development_evaluation" not in backend.requests[0].context
@@ -599,6 +650,7 @@ def test_scientific_guard_preserves_evidence_and_excludes_mixed_partitions(tmp_p
         ),
         "criteria": SelectionCriteria(), "repair_requirements": _repair_for_scientific(),
         "scientific_contract": _scientific_contract(),
+        "historical_full_package": True,
     }
     result = adapter.refine(evaluate_development=evaluate, **options)
     assert result.selected_digest == initial
@@ -643,7 +695,7 @@ def test_scientific_tradeoff_is_archived_without_replacing_incumbent(tmp_path: P
             max_iterations=1, max_candidates=1, max_reasoning_calls=1, max_runtime_seconds=2,
         ),
         criteria=SelectionCriteria(), repair_requirements=_repair_for_scientific(),
-        scientific_contract=_scientific_contract(),
+        scientific_contract=_scientific_contract(), historical_full_package=True,
     )
     iteration, = result.iterations
     assert iteration.decision is CandidateDecision.ALTERNATIVE
@@ -679,7 +731,7 @@ def test_scientific_resampling_uses_initial_package_across_accepted_proposals(tm
             max_iterations=2, max_candidates=2, max_reasoning_calls=2, max_runtime_seconds=2,
         ),
         criteria=SelectionCriteria(), repair_requirements=approval,
-        scientific_contract=_scientific_contract(), revision_strategy="resampling",
+        scientific_contract=_scientific_contract(), historical_full_package=True, revision_strategy="resampling",
     )
     first, second = result.iterations
     assert first.decision is CandidateDecision.ACCEPTED
@@ -759,7 +811,7 @@ def test_scientific_refinement_stops_when_findings_cannot_guide_configuration(tm
             max_iterations=1, max_candidates=1, max_reasoning_calls=1, max_runtime_seconds=2,
         ),
         criteria=SelectionCriteria(), repair_requirements=_repair_for_scientific(),
-        scientific_contract=_scientific_contract(),
+        scientific_contract=_scientific_contract(), historical_full_package=True,
     )
     assert result.selected_digest == initial
     assert result.reasoning_calls_used == 0

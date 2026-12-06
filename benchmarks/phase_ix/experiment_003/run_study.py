@@ -145,7 +145,7 @@ class RecordedReviewBackend(ReasoningBackend):
                 timeout_seconds=135, external_transfer_authorized=True, model=MODEL,
                 backend_version=study.frozen["codex_version"],
             ), runner=lambda args, payload, timeout: run_process(
-                study.isolated_command(args, final=False), payload, timeout,
+                study.isolated_command(args, final=False, learner=True), payload, timeout,
             ))
         else:
             self.backend = codex_backend(directory, authorized=True, model=MODEL, timeout_seconds=135)
@@ -198,6 +198,9 @@ class Paths:
 
 
 class Experiment:
+    experiment_id = "oasis-experiment-003"
+    preserve_scientific_fields = False
+
     def __init__(self, root):
         self.paths=Paths(root)
         self.frozen=read(self.paths.protocol/"frozen-manifest.json")
@@ -267,10 +270,14 @@ class Experiment:
         with ThreadPoolExecutor(max_workers=self.resources["parallel_cells_max"]) as pool:
             list(pool.map(run,items))
 
-    def isolated_command(self, command, *, final):
+    def extra_hidden_paths(self, *, learner):
+        return ()
+
+    def isolated_command(self, command, *, final, learner=False):
         hidden = [self.paths.review]
         if not final:
             hidden.append(self.paths.private/"holdout-cases.json")
+        hidden.extend(self.extra_hidden_paths(learner=learner))
         profile="(version 1)(allow default)" + "".join(
             f"(deny file-read* (subpath {json.dumps(str(path))}))(deny file-write* (subpath {json.dumps(str(path))}))"
             for path in hidden
@@ -423,6 +430,7 @@ class Experiment:
                      "--framework-version",self.frozen["hikari_commit"][:12],
                      "--framework-digest",self.frozen["software_content_sha256"],
                      "--codex-version",self.frozen["codex_version"],"--model",MODEL,
+                     "--experiment-id",self.experiment_id,
                      "--calls",str(calls),"--seconds",str(seconds),"--replicate",str(int(arm[-2:]))]
             if not self.paths.canary.is_file():
                 raise ValueError("The real evaluator-custody canary is missing.")
@@ -437,7 +445,10 @@ class Experiment:
         if holdout and capture and capture.get("isolation",{}).get("probe")!="permission_denied":
             raise RuntimeError("Independent-test evaluator custody was not demonstrated.")
         case=requirement_case(row,self.authority,self.formula)
-        submission=scientific_submission(row,output,submission_id="measure-"+canonical_digest(key)[:25])
+        submission=scientific_submission(
+            row, output, submission_id="measure-"+canonical_digest(key)[:25],
+            preserve_scientific_fields=self.preserve_scientific_fields,
+        )
         submission_path=directory/"submission.json"
         if not submission_path.is_file():
             write(submission_path,submission.model_dump(mode="json"))

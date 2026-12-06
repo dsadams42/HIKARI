@@ -1,0 +1,237 @@
+"""Empirical search over typed edits to immutable scientific configurations."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from typing import Any
+
+from hikari.adaptation.iterative import (
+    AdaptationIteration,
+    CandidateDecision,
+    CandidatePreflight,
+    DevelopmentEvaluator,
+    IterativeAdaptationLimits,
+    IterativeAdaptationResult,
+    IterativePackageAdapter,
+    MutationAttempt,
+    MutationHypotheses,
+    ObjectiveRepairRequirements,
+)
+from hikari.adaptation.scientific_mutation import (
+    ScientificMutationProposal,
+    apply_scientific_mutation_with_receipt,
+    mutation_context,
+    scientific_configuration_digest,
+)
+from hikari.adaptation.scientific_refinement import (
+    RevisionStrategy,
+    ScientificRefinementContract,
+    preserve_scientific_safeguards,
+)
+from hikari.core.contracts import ExecutionBudget, ReasoningRequest, ReasoningStatus
+from hikari.projects.lifecycle import PackageState
+from hikari.projects.loader import compare_packages, package_digest
+
+
+def _check_targets(proposal: ScientificMutationProposal, eligible: dict[str, Any], strategy: RevisionStrategy) -> None:
+    ids = proposal.addressed_feedback_ids
+    if strategy == "resampling":
+        if ids:
+            raise ValueError("sampling control cannot cite development feedback")
+        return
+    if not ids or not set(ids) <= eligible.keys():
+        raise ValueError("proposal must cite authorized development hypothesis identifiers")
+    operation = proposal.operation.model_dump(mode="json")
+    target = next((operation[key] for key in ("agent_id", "rule_id", "formula_rule_id", "attribute_id")
+                   if key in operation), None)
+    if not all(target in eligible[ref]["operations"].get(operation["kind"], ()) for ref in ids):
+        raise ValueError("mutation operation or target is outside the cited hypothesis")
+
+
+def refine_with_mutations(
+    adapter: IterativePackageAdapter,
+    *,
+    initial_digest: str,
+    evaluate: DevelopmentEvaluator,
+    capabilities: set[str],
+    limits: IterativeAdaptationLimits,
+    requirements: ObjectiveRepairRequirements,
+    contract: ScientificRefinementContract,
+    strategy: RevisionStrategy,
+    hypotheses: MutationHypotheses | None,
+    preflight: CandidatePreflight | None,
+    checkpoint: Callable[[AdaptationIteration], None] | None,
+) -> IterativeAdaptationResult:
+    if strategy not in ("feedback", "resampling"):
+        raise ValueError("unknown revision strategy")
+    if strategy == "feedback" and hypotheses is None:
+        raise ValueError("typed scientific search requires independently verified development hypotheses")
+    started = time.monotonic()
+    initial = adapter.lifecycle.load(initial_digest)
+    if initial.objective != requirements.authoritative_objective:
+        raise ValueError("repair objective does not match the original candidate")
+    package = initial
+    initial_fields = initial.model_dump(mode="json")
+    evaluation = evaluate(package)
+    incumbent = adapter._checked_development(contract, evaluation, initial_digest)
+    seen = {scientific_configuration_digest(package)}
+    history: list[AdaptationIteration] = []
+    alternatives: list[str] = []
+    reasoning_calls = evaluated = candidate_slots = 0
+
+    for index in range(1, limits.max_iterations + 1):
+        if (reasoning_calls >= limits.max_reasoning_calls or candidate_slots >= limits.max_candidates
+                or time.monotonic() - started >= limits.max_runtime_seconds):
+            break
+        parent = initial if strategy == "resampling" else package
+        parent_fingerprint = package_digest(parent)
+        eligible = hypotheses(parent, incumbent) if hypotheses is not None and strategy == "feedback" else {}
+        if strategy == "feedback":
+            if not eligible:
+                break
+            if not set(eligible) <= {item.feedback_id for item in incumbent.feedback}:
+                raise ValueError("hypotheses do not belong to the incumbent sealed development evaluation")
+        context = {"parent_digest": parent_fingerprint, "editable_configuration": mutation_context(
+            parent, available_capabilities=capabilities),
+            "scientific_requirements": requirements.scientific_requirements}
+        if strategy == "feedback":
+            context["hypotheses"] = eligible
+            context["prior_trials"] = [{
+                "parent": row.proposer_parent_digest, "hypothesis": row.proposal_rationale,
+                "decision": row.decision.value,
+                "candidate_outcomes": row.candidate_evaluation.scientific.outcomes.model_dump(mode="json")
+                if row.candidate_evaluation and row.candidate_evaluation.scientific else None,
+            } for row in history]
+        attempts: list[MutationAttempt] = []
+        candidate = proposal = None
+        first_hypothesis = None
+        backend_name = type(adapter.backend).__name__
+        backend_version = None
+        for attempt in (1, 2):
+            if (reasoning_calls >= limits.max_reasoning_calls
+                    or time.monotonic() - started >= limits.max_runtime_seconds):
+                break
+            request = ReasoningRequest(
+                request_id=f"scientific-mutation-{index}-a{attempt}",
+                task_instructions=(
+                    "Propose one bounded typed scientific configuration mutation. Use the exact parent fingerprint "
+                    "and an operation and target authorized for the cited hypothesis. Add operational guidance only "
+                    "when it preserves scientific authority and applies to future observations of the same type. "
+                    "Keep expected values, case names, and task-specific answers out of all configuration edits. "
+                    "Use no feedback IDs in the sampling control. A technical repair corrects the same hypothesis."
+                ),
+                context=context,
+                output_schema=ScientificMutationProposal.model_json_schema(),
+                budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0, timeout_seconds=150),
+            )
+            reasoning_calls += 1
+            raw = None
+            try:
+                result = adapter.backend.reason(request)
+                backend_name, backend_version = result.backend_name, result.backend_version
+                raw = result.structured_output
+            except Exception as exc:  # noqa: BLE001 - preserve provider failures in the experimental trajectory.
+                attempts.append(MutationAttempt(request_id=request.request_id, repair=attempt == 2,
+                                                status="unavailable", diagnostic=str(exc)[:600]))
+                break
+            problem = "; ".join(result.errors) or result.status.value
+            if result.usage is not None and result.usage.reasoning_calls > 1:
+                attempts.append(MutationAttempt(request_id=request.request_id, repair=attempt == 2,
+                                                status="unavailable", diagnostic="Provider exceeded the call budget."))
+                break
+            if result.status is not ReasoningStatus.SUCCEEDED and raw is None:
+                attempts.append(MutationAttempt(request_id=request.request_id, repair=attempt == 2,
+                                                status="unavailable", diagnostic=problem[:600]))
+                break
+            candidate = None
+            applied = None
+            try:
+                proposal = ScientificMutationProposal.model_validate(raw)
+                identity = (proposal.scientific_hypothesis, frozenset(proposal.addressed_feedback_ids))
+                if first_hypothesis is not None and identity != first_hypothesis:
+                    raise ValueError("technical repair must address the same scientific hypothesis")
+                first_hypothesis = identity
+                _check_targets(proposal, eligible, strategy)
+                applied = apply_scientific_mutation_with_receipt(parent, proposal, available_capabilities=capabilities)
+                proposed = applied.package
+                fingerprint = scientific_configuration_digest(proposed)
+                if fingerprint in seen:
+                    raise ValueError("scientific behavior already evaluated")
+                adapter._validate_revision(parent, proposed)
+                adapter._validate_objective_repair(proposed, requirements, initial_fields, parent)
+                preserve_scientific_safeguards(initial, proposed)
+                if preflight is not None:
+                    preflight(proposed, index, attempt)
+                candidate = proposed
+            except (OSError, TypeError, ValueError) as exc:
+                receipt = applied.receipt.model_dump(mode="json") if applied is not None else None
+                attempts.append(MutationAttempt(
+                    request_id=request.request_id, repair=attempt == 2,
+                    status="compile_failed" if receipt is not None else "invalid",
+                    proposal=raw, diagnostic=str(exc)[:600], receipt=receipt,
+                ))
+                context = {**context, "technical_repair": {
+                    "validation_failure": str(exc)[:600], "initial_proposal": raw,
+                }}
+                if "already evaluated" in str(exc):
+                    break
+                continue
+            attempts.append(MutationAttempt(
+                request_id=request.request_id, repair=attempt == 2, status="compiled", proposal=raw,
+                candidate_digest=package_digest(candidate), receipt=applied.receipt.model_dump(mode="json"),
+            ))
+            seen.add(fingerprint)
+            break
+
+        candidate_evaluation = None
+        decision = CandidateDecision.FAILED
+        rationale = attempts[-1].diagnostic if attempts else "Mutation budget expired."
+        if candidate is not None:
+            candidate_slots += 1
+            try:
+                descriptor = adapter.lifecycle.register(candidate, parent_digest=parent_fingerprint)
+                if descriptor.parent_digest != parent_fingerprint:
+                    raise ValueError("candidate lifecycle parent does not match the proposal")
+                candidate_digest = descriptor.package_digest
+                if descriptor.state is PackageState.CANDIDATE:
+                    adapter.lifecycle.validate(candidate_digest, actor="scientific-mutation",
+                                               rationale="Typed mutation and scientific authority verified.")
+                if descriptor.state in (PackageState.CANDIDATE, PackageState.VALIDATED):
+                    adapter.lifecycle.mark_executable(candidate_digest, available_capabilities=capabilities,
+                                                      actor="scientific-mutation", rationale="Candidate preflight completed.")
+                candidate_evaluation = evaluate(candidate)
+                evaluated += 1
+                resolution = adapter._checked_development(contract, candidate_evaluation, candidate_digest)
+                status, rationale = contract.assess(incumbent.outcomes, resolution.outcomes)
+                decision = CandidateDecision(status)
+                if decision is CandidateDecision.ALTERNATIVE:
+                    alternatives.append(candidate_digest)
+                elif decision is CandidateDecision.REJECTED and descriptor.state is not PackageState.REJECTED:
+                    adapter.lifecycle.reject(candidate_digest, actor="scientific-mutation", rationale=rationale)
+            except (OSError, ValueError, RuntimeError) as exc:
+                rationale = f"Candidate evaluation unavailable: {exc}"
+        record = AdaptationIteration(
+            iteration=index, parent_digest=package_digest(package),
+            proposer_parent_digest=parent_fingerprint,
+            candidate_digest=package_digest(candidate) if candidate is not None else None,
+            proposal_rationale=proposal.scientific_hypothesis if proposal else None,
+            addressed_failure_ids=proposal.addressed_feedback_ids if proposal else (),
+            changed_components=compare_packages(parent, candidate).changed_sections if candidate else (),
+            parent_evaluation=evaluation, candidate_evaluation=candidate_evaluation,
+            decision=decision, decision_rationale=rationale or "Mutation failed.",
+            backend_name=backend_name, backend_version=backend_version,
+            proposed_package=candidate, mutation_attempts=tuple(attempts),
+        )
+        history.append(record)
+        if checkpoint is not None:
+            checkpoint(record)
+        if decision is CandidateDecision.ACCEPTED and candidate is not None and candidate_evaluation is not None:
+            package, evaluation, incumbent = candidate, candidate_evaluation, resolution
+
+    return IterativeAdaptationResult(
+        initial_digest=initial_digest, selected_digest=package_digest(package), selected_evaluation=evaluation,
+        iterations=tuple(history), reasoning_calls_used=reasoning_calls, candidates_evaluated=evaluated,
+        elapsed_seconds=time.monotonic() - started, scientific_contract=contract, revision_strategy=strategy,
+        alternative_digests=tuple(item for item in alternatives if item != package_digest(package)),
+    )

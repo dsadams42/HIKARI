@@ -102,6 +102,16 @@ class CandidateDecision(str, Enum):
     ALTERNATIVE = "alternative"
 
 
+class MutationAttempt(IterativeModel):
+    request_id: str
+    status: str
+    repair: bool
+    proposal: dict[str, Any] | None = None
+    diagnostic: str | None = None
+    candidate_digest: str | None = None
+    receipt: dict[str, Any] | None = None
+
+
 class AdaptationIteration(IterativeModel):
     iteration: int = Field(gt=0)
     parent_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -117,6 +127,7 @@ class AdaptationIteration(IterativeModel):
     proposer_parent_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     proposed_package: ProjectPackage | None = None
     changed_components: tuple[str, ...] = ()
+    mutation_attempts: tuple[MutationAttempt, ...] = ()
 
 
 class IterativeAdaptationResult(IterativeModel):
@@ -133,6 +144,8 @@ class IterativeAdaptationResult(IterativeModel):
 
 
 DevelopmentEvaluator = Callable[[ProjectPackage], DevelopmentEvaluation]
+MutationHypotheses = Callable[[ProjectPackage, ScientificDevelopmentReceipt], dict[str, Any]]
+CandidatePreflight = Callable[[ProjectPackage, int, int], None]
 
 
 class IterativePackageAdapter:
@@ -153,7 +166,22 @@ class IterativePackageAdapter:
         repair_requirements: ObjectiveRepairRequirements | None = None,
         scientific_contract: ScientificRefinementContract | None = None,
         revision_strategy: RevisionStrategy = "feedback",
+        mutation_hypotheses: MutationHypotheses | None = None,
+        compile_candidate: CandidatePreflight | None = None,
+        checkpoint_iteration: Callable[[AdaptationIteration], None] | None = None,
+        historical_full_package: bool = False,
     ) -> IterativeAdaptationResult:
+        if scientific_contract is not None and not historical_full_package:
+            from hikari.adaptation.mutation_search import refine_with_mutations
+
+            if repair_requirements is None:
+                raise ValueError("scientific refinement requires explicit objective and safeguard constraints")
+            return refine_with_mutations(
+                self, initial_digest=initial_digest, evaluate=evaluate_development,
+                capabilities=available_capabilities, limits=limits, requirements=repair_requirements,
+                contract=scientific_contract, strategy=revision_strategy, hypotheses=mutation_hypotheses,
+                preflight=compile_candidate, checkpoint=checkpoint_iteration,
+            )
         started = time.monotonic()
         current_digest = initial_digest
         initial_package = self.lifecycle.load(initial_digest)

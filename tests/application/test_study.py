@@ -457,6 +457,28 @@ def test_study_fails_closed_on_multiple_measurements_for_one_record_key(
     assert "projection is incomplete" in result.error
 
 
+def test_study_projects_compatible_measurements_with_distinct_publication_metadata(tmp_path: Path) -> None:
+    schema = _SCHEMA | {"properties": _SCHEMA["properties"] | {"reference_period": {"type": "string"}}}
+    path = capture_study_run(_spec(output_schema=schema), tmp_path / "runtime", backend=_backend(observation_variants=(
+        {"observation_id": "value", "temporal_context_json": '{"date": "2024-03-01"}'},
+        {
+            "observation_id": "period", "attribute_id": "reference_period", "value_json": '"2024-03-01"',
+            "temporal_context_json": '{"date": "2024-03-01", "publication_date": "2024-03-20"}',
+        },
+    )))
+    capture = StudyCapture.model_validate_json(path.read_bytes())
+    assert capture.draft.schema_valid == 1
+    assert capture.draft.records[0]["value"] == 4.5
+    assert capture.draft.records[0]["reference_period"] == "2024-03-01"
+    assert capture.draft.unprojected_observation_count == 0
+    trace = json.loads((path.parent / "draft-observations.json").read_bytes())["observations"]
+    contexts = {item["observation"]["attribute_id"]: item["observation"]["temporal_context"] for item in trace}
+    assert contexts == {
+        "value": {"date": "2024-03-01"},
+        "reference_period": {"date": "2024-03-01", "publication_date": "2024-03-20"},
+    }
+
+
 def test_partial_study_review_captures_decisions_without_closing_gate(tmp_path: Path) -> None:
     path = capture_study_run(_spec(), tmp_path, backend=_backend(observation_variants=(
         {"observation_id": "first"},

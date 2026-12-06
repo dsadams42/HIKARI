@@ -240,7 +240,12 @@ def _run_snapshot(
             attribute for attribute, count in Counter(item.attribute_id for item in items).items()
             if count > 1
         )
-        periods = {canonical_digest(item.temporal_context) for item in items if item.temporal_context}
+        # Publication dates describe the evidence source. The observation snapshot above retains them.
+        observation_periods = (
+            {key: value for key, value in item.temporal_context.items() if key != "publication_date"}
+            for item in items
+        )
+        periods = {canonical_digest(period) for period in observation_periods if period}
         problems = []
         if repeated:
             problems.append("repeated fields: " + ", ".join(repeated))

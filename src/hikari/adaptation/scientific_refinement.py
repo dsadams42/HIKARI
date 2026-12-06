@@ -57,6 +57,8 @@ class ScientificOutcomeVector(_ScientificModel):
     model_calls: Count
     unassessed_assertions: Count = 0
     scientifically_complete_records: Count | None = None
+    verified_derivations: Count | None = None
+    useful_partial_observations: Count | None = None
     provider_requests: Count | None = None
     total_reported_tokens: Count | None = None
     wall_seconds: float | None = Field(default=None, ge=0)
@@ -79,6 +81,7 @@ class ScientificOutcomeVector(_ScientificModel):
             -self.correct_assertions, -self.appropriate_abstentions,
             self.unnecessary_abstentions, self.technical_failures,
             -self.scientifically_complete_records if self.scientifically_complete_records is not None else None,
+            -self.verified_derivations if self.verified_derivations is not None else None,
         )
 
     def operational_cost(self) -> tuple[float | int | None, ...]:
