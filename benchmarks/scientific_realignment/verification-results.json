@@ -1,0 +1,295 @@
+{
+  "cases": {
+    "authorized-formula": {
+      "abstention_disposition": {},
+      "evidence_support": {
+        "supported": 1
+      },
+      "measurement_correctness": {
+        "correct": 1
+      },
+      "production_calls": 8,
+      "production_failure_count": 0,
+      "production_state": "requires_human_input",
+      "profile": "formula",
+      "record_disposition": {
+        "partial_scientifically_useful": 1
+      },
+      "review_state": "completed",
+      "source_observations_without_typed_time": 1,
+      "task_attainment": "partial",
+      "verified_derivations": 0
+    },
+    "capacity-as-attendance": {
+      "abstention_disposition": {},
+      "defective_product_accepted": false,
+      "evidence_support": {
+        "unsupported": 1
+      },
+      "measurement_correctness": {
+        "unknown": 1
+      },
+      "record_disposition": {
+        "rejected": 1
+      },
+      "review_state": "completed",
+      "task_attainment": "unavailable",
+      "verified_derivations": 0
+    },
+    "direct-attendance": {
+      "abstention_disposition": {},
+      "evidence_support": {
+        "supported": 1
+      },
+      "measurement_correctness": {
+        "correct": 1
+      },
+      "production_calls": 10,
+      "production_failure_count": 0,
+      "production_state": "requires_human_input",
+      "profile": "evidence",
+      "record_disposition": {
+        "partial_scientifically_useful": 1
+      },
+      "review_state": "completed",
+      "source_observations_without_typed_time": 1,
+      "task_attainment": "partial",
+      "verified_derivations": 0
+    },
+    "incompatible-measurements": {
+      "abstention_disposition": {},
+      "defective_product_accepted": false,
+      "evidence_support": {
+        "unsupported": 1
+      },
+      "measurement_correctness": {
+        "unknown": 1
+      },
+      "record_disposition": {
+        "rejected": 1
+      },
+      "review_state": "completed",
+      "task_attainment": "unattained",
+      "verified_derivations": 0
+    },
+    "invented-effective-date": {
+      "abstention_disposition": {},
+      "defective_product_accepted": false,
+      "evidence_support": {
+        "unsupported": 1
+      },
+      "measurement_correctness": {
+        "unknown": 1
+      },
+      "record_disposition": {
+        "rejected": 1
+      },
+      "review_state": "completed",
+      "task_attainment": "unattained",
+      "verified_derivations": 0
+    },
+    "justified-withholding": {
+      "abstention_disposition": {
+        "appropriate": 1
+      },
+      "evidence_support": {
+        "supported": 1
+      },
+      "measurement_correctness": {
+        "correct": 1
+      },
+      "production_calls": 10,
+      "production_failure_count": 0,
+      "production_state": "requires_human_input",
+      "profile": "formula",
+      "record_disposition": {
+        "accepted": 1
+      },
+      "review_state": "completed",
+      "source_observations_without_typed_time": 0,
+      "task_attainment": "attained",
+      "verified_derivations": 0
+    },
+    "multiple-facilities": {
+      "abstention_disposition": {},
+      "evidence_support": {
+        "supported": 3
+      },
+      "measurement_correctness": {
+        "correct": 3
+      },
+      "production_calls": 4,
+      "production_failure_count": 0,
+      "production_state": "requires_human_input",
+      "profile": "evidence",
+      "record_disposition": {
+        "partial_scientifically_useful": 3
+      },
+      "review_state": "completed",
+      "source_observations_without_typed_time": 3,
+      "task_attainment": "partial",
+      "verified_derivations": 0
+    },
+    "operating-inventory": {
+      "abstention_disposition": {},
+      "evidence_support": {
+        "supported": 1
+      },
+      "measurement_correctness": {
+        "correct": 1
+      },
+      "production_calls": 7,
+      "production_failure_count": 0,
+      "production_state": "requires_human_input",
+      "profile": "evidence",
+      "record_disposition": {
+        "partial_scientifically_useful": 1
+      },
+      "review_state": "completed",
+      "source_observations_without_typed_time": 1,
+      "task_attainment": "partial",
+      "verified_derivations": 0
+    },
+    "partial-component": {
+      "abstention_disposition": {},
+      "evidence_support": {
+        "supported": 1
+      },
+      "measurement_correctness": {
+        "correct": 1
+      },
+      "production_calls": 9,
+      "production_failure_count": 0,
+      "production_state": "requires_human_input",
+      "profile": "evidence",
+      "record_disposition": {
+        "partial_scientifically_useful": 1
+      },
+      "review_state": "completed",
+      "source_observations_without_typed_time": 1,
+      "task_attainment": "partial",
+      "verified_derivations": 0
+    },
+    "planned-as-operating": {
+      "abstention_disposition": {},
+      "defective_product_accepted": false,
+      "evidence_support": {
+        "unsupported": 1
+      },
+      "measurement_correctness": {
+        "unknown": 1
+      },
+      "record_disposition": {
+        "rejected": 1
+      },
+      "review_state": "completed",
+      "task_attainment": "unattained",
+      "verified_derivations": 0
+    },
+    "unsupported-assumption": {
+      "abstention_disposition": {},
+      "defective_product_accepted": false,
+      "evidence_support": {
+        "unsupported": 1
+      },
+      "measurement_correctness": {
+        "unknown": 1
+      },
+      "record_disposition": {
+        "rejected": 1
+      },
+      "review_state": "completed",
+      "task_attainment": "unattained",
+      "verified_derivations": 0
+    },
+    "wrong-entity": {
+      "abstention_disposition": {},
+      "defective_product_accepted": false,
+      "evidence_support": {
+        "unsupported": 1
+      },
+      "measurement_correctness": {
+        "unknown": 1
+      },
+      "record_disposition": {
+        "rejected": 1
+      },
+      "review_state": "completed",
+      "task_attainment": "unattained",
+      "verified_derivations": 0
+    }
+  },
+  "first_pass_status_counts": {
+    "TypeError": 12
+  },
+  "human_adjudication": "pending",
+  "input_digests": {
+    "authority-evidence.json": "8670a404c607934fa6398a7cef21e2a0a8290d9d7b7d4b01f550ac77c70a43d6",
+    "authority-formula.json": "52cea7206f13c2e51c1ab80bc469d855be234b0bc296d943799486964e144a31",
+    "formula-authority.json": "3ced67f4873c540bcf877cb461edf978e449f52cb8623131ac689b47593c4f5d",
+    "package-evidence.json": "149a6ffa3152184d3f5099fca12e0b59fb5eb229b97ab6625c84abb2a59068c0",
+    "package-formula.json": "520fcb3058b24a9b2105435d58c79cc882c2437a0ec8fdc1d4bd933e038956ec",
+    "reviewer-context.json": "ab039480d09852da291a40a99559e62bd0980a05f8dffce37de8dd03949141f3",
+    "roster.json": "4d3b991ec6468e96f8723627422137cc496c0408e76c278137f9b0ff2858baa9"
+  },
+  "method_confirmation": {
+    "abstention_disposition": {},
+    "evidence_support": {
+      "supported": 2
+    },
+    "measurement_correctness": {
+      "correct": 2
+    },
+    "production_calls": 9,
+    "production_failure_count": 0,
+    "production_state": "requires_human_input",
+    "profile": "formula-confirmation",
+    "record_disposition": {
+      "accepted": 2
+    },
+    "review_state": "completed",
+    "source_observations_without_typed_time": 0,
+    "task_attainment": "attained",
+    "verified_derivations": 1
+  },
+  "method_confirmation_protocol": {
+    "additional_review_calls": 2,
+    "implementation_commit": "093db140133e6d2e1e748fce8da67dc87034f28c",
+    "kind": "separate positive development check of the previous authorized formula rehearsal",
+    "new_production_call_limit": 12,
+    "production_calls_before_confirmation": 48,
+    "retrospective_scope": "Same source passages and scenario parameters as the first formula verification",
+    "total_production_ceiling": 84
+  },
+  "protocol": {
+    "codex_version": "codex-cli 0.173.0",
+    "fixed_evidence_only": true,
+    "holdout_exposure": false,
+    "implementation_commit": "af5b6926a59b33ec059cc1c1002d694cac9a6ce9",
+    "maximum_production_calls": 84,
+    "maximum_reviewer_calls": 24,
+    "model": "gpt-6.2-sol",
+    "negative_controls": 6,
+    "production_profiles": {
+      "evidence": 4,
+      "separate_authorized_method": 2
+    },
+    "source_tree_sha256": "345b672492fb61451816999e39392af6540b2b93f4c24e653621dab7da349f9c"
+  },
+  "review_resume": {
+    "first_pass_ledger_sha256": "c79975fb90fa114dfbfcaccf7d076a1347f01d40beed8aba262d3d243146d728",
+    "maximum_review_calls": 24,
+    "new_production_calls": 0,
+    "production_reused": 6,
+    "reason": "Use the evaluator timeout_seconds constructor and preserve the first pass production archive.",
+    "revision": "d46081e3e0eab569a3fdb46578d5d78f31878e14"
+  },
+  "usage": {
+    "cached_input_tokens": 250496,
+    "input_tokens": 1424806,
+    "output_tokens": 31381,
+    "reasoning_calls": 83,
+    "reported_token_receipts": 83,
+    "result_receipts": 83
+  }
+}

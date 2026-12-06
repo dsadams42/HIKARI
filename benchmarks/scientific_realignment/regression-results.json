@@ -1,0 +1,21 @@
+{
+  "suite": "PYTHONPATH=src:scripts python -m pytest -q",
+  "verified_source_commit": "c227c14",
+  "passed": 1419,
+  "skipped": 13,
+  "failed": 0,
+  "elapsed_seconds": 328.8,
+  "first_full_pass": {
+    "passed": 1413,
+    "skipped": 13,
+    "failed": 6,
+    "issue": "Guided browser fixtures and counted pilot launch depended on generic coverage defaults."
+  },
+  "corrective_verification": {
+    "browser_regressions_passed": 6,
+    "adjacent_browser_and_collection_tests_passed": 22,
+    "runtime_formula_focused_tests_passed": 96,
+    "review_and_refinement_tests_passed": 85,
+    "learning_and_compiler_tests_passed": 157
+  }
+}

@@ -1,5 +1,11 @@
 # HIKARI Development Log
 
+## 2026-12-06 — Scientific and architectural realignment
+
+- Assigned ownership and applicability for 58 scientific and operational requirements and traced 12 consequential restrictions.
+- Separated source attribution from registry matching, protected typed partial evidence, and made optional workflow stages and inferred inputs conditional.
+- Verified the evidence-only baseline and separately authorized formula and withholding cases with real model reasoning, plus source-first negative controls. [Scientific realignment assessment](scientific_realignment/assessment.md)
+
 ## 2026-12-06 — Experiment 004 scientific configuration mutation
 
 - Audited all six Experiment 003 refinement histories and separated scientific execution gaps from output projection defects.

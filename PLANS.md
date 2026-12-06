@@ -1,5 +1,14 @@
 # HIKARI Living Development Plan
 
+## Scientific realignment
+
+- [x] Assign scientific and operational requirements to their proper layers.
+- [x] Preserve attributed and partial evidence independently of downstream completeness.
+- [x] Verify a minimal evidence workflow, strict method checks, and independent negative controls.
+- [ ] Resolve project-dependent scope and release decisions before an independent generalization study.
+
+[Scientific realignment assessment](docs/scientific_realignment/assessment.md)
+
 This document tracks implementation status against the foundational [research brief](docs/research_brief.md). Checked items require repository evidence and passing validation.
 
 ## Evaluation-driven induction

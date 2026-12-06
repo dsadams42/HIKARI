@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "phase_ix" / "experiment_003"))
 
-from fixed_science import evidence_bundle, fixed_run, read, requirement_case, scientific_submission, write
+from fixed_science import fixed_run, read, requirement_case, scientific_submission, write
 
 from hikari.backends.base import ReasoningBackend
 from hikari.evaluation.scientific_review import (
