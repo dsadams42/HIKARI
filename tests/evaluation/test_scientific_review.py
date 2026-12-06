@@ -117,12 +117,13 @@ def test_configuration_trace_is_exposed_only_after_sealed_judgment(tmp_path):
     assert diagnosis.feedback[0].trace_refs == ("stage-1",)
 
 
+@pytest.mark.parametrize("profile", ("legacy", "orthogonal"))
 @pytest.mark.parametrize(("case_id", "source_value", "effective_date", "expected_formula"), [
     ("calibration-complete-formula", 244, "2023-12-15", 232.5076),
     ("calibration-withheld-formula", 192, "2025-03-27", None),
 ])
 def test_formula_arithmetic_uses_only_reconstructed_source_arguments(
-    tmp_path, case_id, source_value, effective_date, expected_formula,
+    tmp_path, case_id, source_value, effective_date, expected_formula, profile,
 ):
     from pathlib import Path
 
@@ -157,7 +158,8 @@ def test_formula_arithmetic_uses_only_reconstructed_source_arguments(
                             for row in submission.abstentions],
         }
 
-    service = evaluator(backend)
+    context = ScientificReviewContext(context_id="reviewer", version="1.0", judgment_profile=profile)
+    service = IndependentScientificEvaluator(MockReasoningBackend(backend), context, expected_context_digest=context.digest)
     reconstruction = service.reconstruct(case, tmp_path)
     estimate = next(item for item in reconstruction.findings if item.requirement_id == "conditional_expected_persons")
     assert estimate.value == pytest.approx(expected_formula) if expected_formula is not None else estimate.value is None
@@ -167,8 +169,14 @@ def test_formula_arithmetic_uses_only_reconstructed_source_arguments(
     if expected_formula is None:
         assert reconstruction.formula_states[0].eligible_source_arguments == ("TotalNumberRooms",)
         assert reconstruction.formula_states[0].missing_arguments == ("percentOccupancy",)
-        assert accepted.abstentions[0].disposition == "inadequate"
-        assert accepted.task_attainment == "partial"
+        if profile == "orthogonal":
+            assert accepted.abstentions[0].disposition == "appropriate"
+            assert accepted.abstentions[0].product_completeness == "incomplete"
+            assert accepted.requirements[1].scientifically_justified_withholding
+            assert accepted.release_readiness == "blocked"
+        else:
+            assert accepted.abstentions[0].disposition == "inadequate"
+            assert accepted.task_attainment == "partial"
     else:
         assert accepted.claims[1].derivation_validity == "verified"
         assert accepted.task_attainment == "attained"
@@ -248,3 +256,77 @@ def test_reporter_attribution_is_not_a_consequential_qualifier(tmp_path):
     service.reconstruct(case, tmp_path)
     judgment = service.judge(case, sample_submission(qualifier=None), tmp_path)
     assert judgment.claims[0].record_disposition == "accepted"
+
+
+def test_orthogonal_review_keeps_supported_missing_time_as_unique_progress(tmp_path):
+    case = sample_case().model_copy(update={
+        "requirements": (ReviewRequirement(requirement_id="attendance", definition="Attendance",
+                                           required_fields=("entity", "qualifier", "time")),),
+    })
+    submission = sample_submission()
+    duplicate = submission.claims[0].model_copy(update={"claim_id": "duplicate"})
+    submission = submission.model_copy(update={"claims": (*submission.claims, duplicate),
+                                               "operational_completion": "partial"})
+
+    def respond(request):
+        original = response(request)
+        if "judge-" in request.request_id:
+            original["claims"][0].update({"record_disposition": "rejected", "alignments": {"time": "mismatch"}})
+            original["claims"].append(dict(original["claims"][0], claim_id="duplicate"))
+        return original
+
+    context = ScientificReviewContext(context_id="reviewer", version="2.0", judgment_profile="orthogonal")
+    service = IndependentScientificEvaluator(MockReasoningBackend(respond), context, expected_context_digest=context.digest)
+    service.reconstruct(case, tmp_path)
+    judgment = service.judge(case, submission, tmp_path)
+    claim = judgment.claims[0]
+    assert claim.measurement_correctness == "correct"
+    assert claim.evidence_support == "supported"
+    assert claim.scientific_relevance == "relevant"
+    assert claim.entity_attribution == "match"
+    assert claim.method_applicability == "not_applicable"
+    assert claim.record_disposition == "partial_scientifically_useful"
+    assert claim.scientific_completeness == "incomplete"
+    assert claim.product_completeness == "incomplete"
+    assert judgment.task_attainment == "partial"
+    assert judgment.operational_completion == "partial"
+    assert judgment.release_readiness == "blocked"
+    assert judgment.requirements[0].complete_observations == 0
+    assert judgment.requirements[0].useful_partial_observations == 1
+
+
+@pytest.mark.parametrize(("actual_entity", "measurement", "expected_relevance"), [
+    ("other club", 40, "irrelevant"),
+    ("club", 900, "relevant"),
+])
+def test_orthogonal_review_excludes_contradicted_entity_and_value(
+    tmp_path, actual_entity, measurement, expected_relevance,
+):
+    case = sample_case()
+    submission = sample_submission(value=measurement)
+    claim = submission.claims[0].model_copy(update={"entity": actual_entity})
+    submission = submission.model_copy(update={"claims": (claim,)})
+    context = ScientificReviewContext(context_id="reviewer", version="2.0", judgment_profile="orthogonal")
+    service = IndependentScientificEvaluator(MockReasoningBackend(response), context, expected_context_digest=context.digest)
+    service.reconstruct(case, tmp_path)
+    judgment = service.judge(case, submission, tmp_path)
+    claim = judgment.claims[0]
+    assert claim.scientific_relevance == expected_relevance
+    assert claim.record_disposition == "rejected"
+    assert judgment.requirements[0].useful_partial_observations == 0
+
+
+def test_orthogonal_review_can_distinguish_scientific_and_product_fields(tmp_path):
+    case = sample_case().model_copy(update={
+        "requirements": (ReviewRequirement(requirement_id="attendance", definition="Attendance",
+                                           required_fields=("entity", "qualifier", "geography"),
+                                           scientific_fields=("entity", "qualifier")),),
+    })
+    context = ScientificReviewContext(context_id="reviewer", version="2.0", judgment_profile="orthogonal")
+    service = IndependentScientificEvaluator(MockReasoningBackend(response), context, expected_context_digest=context.digest)
+    service.reconstruct(case, tmp_path)
+    judgment = service.judge(case, sample_submission(), tmp_path)
+    claim = judgment.claims[0]
+    assert claim.scientific_completeness == "complete"
+    assert claim.product_completeness == "incomplete"
+    assert judgment.requirements[0].useful_partial_observations == 1

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from hikari.backends.base import ReasoningBackend
-from hikari.evidence.models import EvidenceFragment, Observation, SourceArtifact
+from hikari.evidence.models import Entity, EvidenceFragment, Observation, SourceArtifact
 from hikari.validation.deterministic import DeterministicObservationValidator
 from hikari.validation.evidence import evidence_shortfall
 from hikari.validation.models import (
@@ -35,6 +35,7 @@ class ScientificValidationService:
         *,
         source_artifacts: Mapping[str, SourceArtifact] | None = None,
         task_parameters: Mapping[str, object] | None = None,
+        entity: Entity | None = None,
     ) -> ObservationValidationResult:
         technical = self.deterministic.validate(
             observation, policy, fragments, task_parameters=task_parameters, source_artifacts=source_artifacts
@@ -106,7 +107,7 @@ class ScientificValidationService:
 
         output, backend_result = assess_semantic_support(
             self.semantic_backend, observation, policy, selected_fragments,
-            task_parameters=task_parameters,
+            task_parameters=task_parameters, entity=entity,
         )
         if output is None:
             scientific = ScientificValidationReport(

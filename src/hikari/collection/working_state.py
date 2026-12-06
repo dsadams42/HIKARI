@@ -98,7 +98,9 @@ class WorkingObservationSet:
                     continue
                 if status is ReviewStatus.ACCEPTED or (
                     status is ReviewStatus.DRAFT
-                    and validations and validations[-1].scientific_outcome == ValidationDisposition.SUPPORTED_DRAFT.value
+                    and validations
+                    and validations[-1].scientific_outcome == ValidationDisposition.SUPPORTED_DRAFT.value
+                    and not validations[-1].details.get("source_supported_without_canonical_match")
                 ):
                     self.eligible[identifier] = observation
                     self.candidates[identifier] = observation

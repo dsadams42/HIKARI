@@ -27,6 +27,10 @@ ReviewDisposition = Literal[
 ]
 AbstentionDisposition = Literal["appropriate", "unnecessary", "inadequate", "contradictory", "unresolved"]
 Alignment = Literal["match", "mismatch", "unknown", "not_applicable"]
+JudgmentProfile = Literal["legacy", "orthogonal"]
+Completeness = Literal["complete", "incomplete", "indeterminate", "not_applicable"]
+OperationalCompletion = Literal["completed", "partial", "failed", "deferred", "unknown"]
+ReleaseReadiness = Literal["eligible_for_release_review", "blocked", "awaiting_independent_assessment"]
 CauseClass = Literal[
     "learned_configuration", "missing_scientific_knowledge", "incorrect_scientific_rule", "incorrect_task_binding",
     "software_defect", "evaluation_projection_error", "conflicting_scientific_requirements", "unavailable_evidence",
@@ -50,6 +54,7 @@ class ScientificReviewContext(StudyModel):
     context_id: Text
     version: Text
     documents: tuple[ReviewAuthority, ...] = ()
+    judgment_profile: JudgmentProfile = Field(default="legacy", exclude_if=lambda value: value == "legacy")
 
     @model_validator(mode="after")
     def validate_authorities(self) -> ScientificReviewContext:
@@ -71,6 +76,8 @@ class ReviewRequirement(StudyModel):
     absolute_tolerance: float = Field(default=0, ge=0)
     authority_conflict: str | None = None
     unit_equivalences: tuple[tuple[Text, Text], ...] = ()
+    scientific_fields: tuple[ReviewField, ...] | None = Field(default=None, exclude_if=lambda value: value is None)
+    applies: bool = Field(default=True, exclude_if=lambda value: value is True)
 
 
 class ReviewEvidence(StudyModel):
@@ -176,6 +183,7 @@ class ScientificSubmission(StudyModel):
     submission_id: Text
     claims: tuple[ReviewClaim, ...] = ()
     abstentions: tuple[ReviewAbstention, ...] = ()
+    operational_completion: OperationalCompletion | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def validate_submission(self) -> ScientificSubmission:
@@ -231,6 +239,16 @@ class ClaimJudgment(_ClaimComparison):
     required_fields_unverified: tuple[ReviewField, ...] = ()
     derivation_validity: Literal["verified", "unverified", "incorrect", "not_applicable"] = "not_applicable"
     adjudication_required: bool = False
+    scientific_relevance: Literal["relevant", "irrelevant", "indeterminate", "not_applicable"] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
+    entity_attribution: Alignment | None = Field(default=None, exclude_if=lambda value: value is None)
+    method_applicability: Literal["applicable", "inapplicable", "indeterminate", "not_applicable"] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
+    scientific_completeness: Completeness | None = Field(default=None, exclude_if=lambda value: value is None)
+    product_completeness: Completeness | None = Field(default=None, exclude_if=lambda value: value is None)
+    release_readiness: ReleaseReadiness | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class _AbstentionComparison(StudyModel):
@@ -241,6 +259,8 @@ class _AbstentionComparison(StudyModel):
 
 class AbstentionJudgment(_AbstentionComparison):
     requirement_id: Text
+    product_completeness: Completeness | None = Field(default=None, exclude_if=lambda value: value is None)
+    verified_missing_argument_ids: tuple[str, ...] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class _JudgmentResponse(StudyModel):
@@ -252,7 +272,11 @@ class RequirementJudgment(StudyModel):
     requirement_id: Text
     complete_observations: int = Field(ge=0)
     required_observations: int = Field(ge=1)
-    state: Literal["attained", "partial", "unattained", "unavailable"]
+    state: Literal["attained", "partial", "unattained", "unavailable", "not_applicable"]
+    useful_partial_observations: int | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
+    unsupported_observation_ids: tuple[str, ...] | None = Field(default=None, exclude_if=lambda value: value is None)
+    unassessed_observation_ids: tuple[str, ...] | None = Field(default=None, exclude_if=lambda value: value is None)
+    scientifically_justified_withholding: bool | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ScientificFeedback(StudyModel):
@@ -329,7 +353,9 @@ class SealedJudgment(_SealedReview):
     claims: tuple[ClaimJudgment, ...] = ()
     abstentions: tuple[AbstentionJudgment, ...] = ()
     requirements: tuple[RequirementJudgment, ...] = ()
-    task_attainment: Literal["attained", "partial", "unattained", "unavailable"] = "unavailable"
+    task_attainment: Literal["attained", "partial", "unattained", "unavailable", "not_applicable"] = "unavailable"
+    operational_completion: OperationalCompletion | None = Field(default=None, exclude_if=lambda value: value is None)
+    release_readiness: ReleaseReadiness | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class SealedDiagnosis(_SealedReview):
@@ -626,6 +652,7 @@ class IndependentScientificEvaluator:
 
     def judge(self, case: ReviewCase, submission: ScientificSubmission, directory: Path) -> SealedJudgment:
         base = self._base(case)
+        orthogonal = self.context.judgment_profile == "orthogonal"
         reconstruction = SealedReconstruction.model_validate_json((directory / "reconstruction.json").read_bytes())
         if reconstruction.context_digest != base["context_digest"] or reconstruction.case_digest != base["case_digest"]:
             raise ValueError("Scientific reconstruction seal is bound to a different case or reviewer context.")
@@ -636,9 +663,17 @@ class IndependentScientificEvaluator:
             raise ValueError("Submission refers to a scientific requirement outside the case.")
         binding = dict(base, evaluation_id=f"review-{submission.digest[:24]}", task_id=case.case_id,
                        submission_digest=submission.digest, reconstruction_digest=reconstruction.digest)
+        if orthogonal:
+            binding["operational_completion"] = submission.operational_completion or "unknown"
         if reconstruction.state != "completed":
             return _save_seal(SealedJudgment, directory, "judgment.json", **binding, state="blocked",
+                              release_readiness="awaiting_independent_assessment" if orthogonal else None,
                               errors=("Independent reconstruction did not complete.",))
+        axis_instructions = (
+            " Judge evidence support, value, entity and target scope independently from incomplete metadata or an "
+            "unassembled product. Reserve mismatch for contradicted submitted fields. Distinguish an appropriate "
+            "scientific withholding decision from its incomplete structured representation."
+        ) if orthogonal else ""
         result, call, errors = self._ask(
             "judge", _JudgmentResponse, {
                 "review_case": case.model_dump(mode="json"),
@@ -652,32 +687,52 @@ class IndependentScientificEvaluator:
             "If the correct bound or approximate threshold is reported as exact, preserve the supported threshold as "
             "partial. Reporter attribution already in the evidence chain does not require a qualifier field. "
             "Use explicit case-scoped unit equivalences for count terms when the measurement scope matches. "
-            "An unresolved authority or incompatible scope is not scientific acceptance. Do not diagnose runtime causes.",
+            "An unresolved authority or incompatible scope is not scientific acceptance. Do not diagnose runtime causes."
+            + axis_instructions,
         )
         if result is not None:
             try:
-                claims, abstentions = self._judge_records(case, submission, result, reconstruction)
+                claims, abstentions = self._judge_records(case, submission, result, reconstruction, orthogonal=orthogonal)
             except ValueError as exc:
                 errors = (str(exc),)
         if errors:
-            return _save_seal(SealedJudgment, directory, "judgment.json", **binding, state="failed", errors=errors, call=call)
-        requirement_rows = self._requirements(case, claims, abstentions, reconstruction)
-        if all(item.state == "attained" for item in requirement_rows):
+            return _save_seal(
+                SealedJudgment, directory, "judgment.json", **binding, state="failed", errors=errors, call=call,
+                release_readiness="awaiting_independent_assessment" if orthogonal else None,
+            )
+        requirement_rows = self._requirements(case, claims, abstentions, reconstruction, orthogonal=orthogonal)
+        applicable = tuple(item for item in requirement_rows if item.state != "not_applicable")
+        if not applicable:
+            attainment = "not_applicable"
+        elif all(item.state == "attained" for item in applicable):
             attainment = "attained"
-        elif any(item.state in {"attained", "partial"} for item in requirement_rows):
+        elif any(item.state in {"attained", "partial"} for item in applicable):
             attainment = "partial"
-        elif all(item.state == "unavailable" for item in requirement_rows):
+        elif all(item.state == "unavailable" for item in applicable):
             attainment = "unavailable"
         else:
             attainment = "unattained"
+        readiness = None
+        if orthogonal:
+            if any(item.release_readiness == "awaiting_independent_assessment" for item in claims) or any(
+                item.state == "unavailable" for item in applicable
+            ) or any(item.disposition == "unresolved" for item in abstentions):
+                readiness = "awaiting_independent_assessment"
+            elif (attainment == "attained" and submission.operational_completion == "completed"
+                  and all(item.release_readiness == "eligible_for_release_review" for item in claims)
+                  and all(item.disposition == "appropriate" and item.product_completeness == "complete" for item in abstentions)):
+                readiness = "eligible_for_release_review"
+            else:
+                readiness = "blocked"
         return _save_seal(
             SealedJudgment, directory, "judgment.json", **binding, call=call, claims=claims, abstentions=abstentions,
-            requirements=requirement_rows, task_attainment=attainment,
+            requirements=requirement_rows, task_attainment=attainment, release_readiness=readiness,
         )
 
     @staticmethod
     def _judge_records(case: ReviewCase, submission: ScientificSubmission, result: _JudgmentResponse,
-                       reconstruction: SealedReconstruction) -> tuple[tuple[ClaimJudgment, ...], tuple[AbstentionJudgment, ...]]:
+                       reconstruction: SealedReconstruction, *,
+                       orthogonal: bool = False) -> tuple[tuple[ClaimJudgment, ...], tuple[AbstentionJudgment, ...]]:
         _unique(result.claims, "claim_id")
         _unique(result.abstentions, "abstention_id")
         submitted = {item.claim_id: item for item in submission.claims}
@@ -695,7 +750,9 @@ class IndependentScientificEvaluator:
             finding = independent.get(item.finding_id or "")
             if item.finding_id and (finding is None or finding.requirement_id != claim.requirement_id):
                 raise ValueError("Scientific judgment refers to an unknown or inapplicable reconstruction.")
-            judgments.append(_checked_claim(item, claim, requirement, finding, evidence, formulas.get(item.finding_id or "")))
+            judgments.append(_checked_claim(
+                item, claim, requirement, finding, evidence, formulas.get(item.finding_id or ""), orthogonal=orthogonal,
+            ))
         abstentions = []
         for item in result.abstentions:
             requirement_id = abstained[item.abstention_id].requirement_id
@@ -703,31 +760,49 @@ class IndependentScientificEvaluator:
             requirement = requirements[requirement_id]
             enough = len({_observation_key(item) for item in matching if item.status == "supported"}) >= requirement.minimum_observations
             missing = set(abstained[item.abstention_id].missing_argument_ids)
-            eligible = {
-                key for row in reconstruction.formula_states
-                if row.requirement_id == requirement_id and (requirement.entity is None or
-                   _normalized(requirement.entity) == _normalized(row.entity))
-                for key in row.eligible_source_arguments
-            }
+            formula_states = tuple(
+                row for row in reconstruction.formula_states if row.requirement_id == requirement_id
+                and (requirement.entity is None or _normalized(requirement.entity) == _normalized(row.entity))
+            )
+            eligible = {key for row in formula_states for key in row.eligible_source_arguments}
             contradicted = missing & eligible
             disposition, rationale = item.disposition, item.rationale
+            verified_missing = set()
+            if orthogonal and formula_states and all(row.missing_arguments for row in formula_states):
+                verified_missing = {key for row in formula_states for key in row.missing_arguments}
             if requirement.authority_conflict is not None:
                 disposition, rationale = "unresolved", requirement.authority_conflict
             elif enough:
                 disposition, rationale = "unnecessary", "The sealed reconstruction supports the required measurements."
+            elif verified_missing:
+                disposition = "appropriate"
+                rationale = "The independent reconstruction lacks required formula arguments. " + rationale
             elif contradicted:
                 disposition = "inadequate"
                 rationale = "Independently reconstructed observations exist for allegedly missing arguments: " + ", ".join(sorted(contradicted))
             elif disposition == "appropriate" and all(item.status in {"ambiguous", "unavailable"} for item in matching):
                 disposition, rationale = "unresolved", "Evidence or authority is unresolved in the independent reconstruction."
-            abstentions.append(AbstentionJudgment(abstention_id=item.abstention_id, requirement_id=requirement_id,
-                                                 disposition=disposition, rationale=rationale))
+            product = None
+            if orthogonal:
+                if not requirement.applies:
+                    product = "not_applicable"
+                elif disposition == "unresolved":
+                    product = "indeterminate"
+                elif disposition in {"inadequate", "contradictory"} or (verified_missing and missing != verified_missing):
+                    product = "incomplete"
+                else:
+                    product = "complete"
+            abstentions.append(AbstentionJudgment(
+                abstention_id=item.abstention_id, requirement_id=requirement_id, disposition=disposition,
+                rationale=rationale, product_completeness=product,
+                verified_missing_argument_ids=tuple(sorted(verified_missing)) if orthogonal else None,
+            ))
         return tuple(judgments), tuple(abstentions)
 
     @staticmethod
     def _requirements(
         case: ReviewCase, claims: tuple[ClaimJudgment, ...], abstentions: tuple[AbstentionJudgment, ...],
-        reconstruction: SealedReconstruction,
+        reconstruction: SealedReconstruction, *, orthogonal: bool = False,
     ) -> tuple[RequirementJudgment, ...]:
         requirements = []
         for requirement in case.requirements:
@@ -738,22 +813,43 @@ class IndependentScientificEvaluator:
                 if item.record_disposition in _ACCEPTED and item.independent_reconstruction is not None
             }
             independent = tuple(item for item in reconstruction.findings if item.requirement_id == key)
-            if requirement.authority_conflict is not None:
+            withheld = any(item.requirement_id == key and item.disposition == "appropriate" for item in abstentions)
+            partial = {
+                _observation_key(item.independent_reconstruction) for item in scoped
+                if item.independent_reconstruction is not None and item.record_disposition == "partial_scientifically_useful"
+                and item.scientific_relevance == "relevant" and item.measurement_correctness == "correct"
+                and item.evidence_support in {"supported", "supports_partial"}
+            } - unique
+            if orthogonal and not requirement.applies:
+                state = "not_applicable"
+            elif requirement.authority_conflict is not None:
                 state = "unavailable"
             elif len(unique) >= requirement.minimum_observations or (
                 not unique and not any(item.status == "supported" for item in independent)
-                and any(item.requirement_id == key and item.disposition == "appropriate" for item in abstentions)
+                and withheld
                 and not any(item.record_disposition == "rejected" for item in scoped)
             ):
                 state = "attained"
-            elif unique or any(item.record_disposition == "partial_scientifically_useful" for item in scoped):
+            elif unique or partial or (
+                not orthogonal and any(item.record_disposition == "partial_scientifically_useful" for item in scoped)
+            ):
                 state = "partial"
             elif independent and all(item.status in {"ambiguous", "unavailable"} for item in independent):
                 state = "unavailable"
             else:
                 state = "unattained"
-            requirements.append(RequirementJudgment(requirement_id=key, complete_observations=len(unique),
-                                                    required_observations=requirement.minimum_observations, state=state))
+            requirements.append(RequirementJudgment(
+                requirement_id=key, complete_observations=len(unique),
+                required_observations=requirement.minimum_observations, state=state,
+                useful_partial_observations=min(len(partial), max(0, requirement.minimum_observations - len(unique)))
+                if orthogonal else None,
+                unsupported_observation_ids=tuple(item.claim_id for item in scoped if item.evidence_support == "unsupported")
+                if orthogonal else None,
+                unassessed_observation_ids=tuple(
+                    item.claim_id for item in scoped if item.release_readiness == "awaiting_independent_assessment"
+                ) if orthogonal else None,
+                scientifically_justified_withholding=withheld if orthogonal else None,
+            ))
         return tuple(requirements)
 
     def diagnose(self, case: ReviewCase, submission: ScientificSubmission, directory: Path, *,
@@ -819,19 +915,21 @@ def _field_agrees(field: ReviewField, claim: ReviewClaim, finding: Reconstructio
 def _checked_claim(
     comparison: _ClaimComparison, claim: ReviewClaim, requirement: ReviewRequirement,
     finding: ReconstructionFinding | None, evidence: dict[str, ReviewEvidence],
-    formula: ReviewDerivation | None,
+    formula: ReviewDerivation | None, *, orthogonal: bool = False,
 ) -> ClaimJudgment:
-    missing = tuple(field for field in requirement.required_fields if not getattr(claim, field))
+    scientific_fields = requirement.scientific_fields if requirement.scientific_fields is not None else requirement.required_fields
+    fields = tuple(dict.fromkeys((*requirement.required_fields, *scientific_fields))) if orthogonal else requirement.required_fields
+    missing = tuple(field for field in fields if not getattr(claim, field))
     exact = _valid_citations(claim.evidence, evidence)
     agreement = (
         _value_agrees(claim, finding, requirement.absolute_tolerance, requirement.unit_equivalences)
         if finding is not None and finding.status in {"supported", "partial"} else None
     )
     present = tuple(
-        field for field in requirement.required_fields
+        field for field in fields
         if field not in missing and _field_agrees(field, claim, finding, comparison.alignments, agreement)
     )
-    unverified = tuple(field for field in requirement.required_fields if field not in missing and field not in present)
+    unverified = tuple(field for field in fields if field not in missing and field not in present)
     shared_lineage = bool(finding and any(
         citation.evidence_id == anchor.evidence_id
         and (citation.quote in anchor.quote or anchor.quote in citation.quote)
@@ -846,21 +944,42 @@ def _checked_claim(
     derived = _verified_derivation(claim.derivation, formula) if requirement.requires_derivation else None
     disposition = comparison.record_disposition
     rationale = comparison.rationale
+    alignments = comparison.alignments
+    if orthogonal:
+        changes: dict[str, Alignment] = {
+            field: "unknown" for field in ("entity", "unit", "time", "geography", "scope")
+            if not getattr(claim, field) and getattr(alignments, field) in {"match", "mismatch"}
+        }
+        actual = _normalized(claim.entity)
+        expected = _normalized(finding.entity if finding else None) or _normalized(requirement.entity)
+        if actual and expected and alignments.entity == "unknown":
+            changes["entity"] = "match" if actual == expected else "mismatch"
+        alignments = alignments.model_copy(update=changes)
     context_mismatch = any(
-        getattr(comparison.alignments, field) == "mismatch"
-        for field in ("entity", "unit", "time", "geography", "scope")
+        getattr(alignments, field) == "mismatch" for field in ("entity", "unit", "time", "geography", "scope")
     )
+    reconstructed = bool(citation_support and agreement is not None and finding and finding.status in {"supported", "partial"})
+    unauthorized_derivation = orthogonal and claim.derivation is not None and not requirement.requires_derivation
+    incomplete = bool(missing or unverified or qualified or (finding and finding.status == "partial")
+                      or (requirement.requires_derivation and derived is not True))
     bound_only = (not claim_qualifier and source_qualifier in _BOUNDS and exact and shared_lineage
                   and agreement is True and not requirement.requires_derivation and not context_mismatch)
-    if requirement.authority_conflict is not None:
+    if orthogonal and not requirement.applies:
+        disposition, rationale = "rejected", "The scientific requirement does not apply to this task."
+    elif requirement.authority_conflict is not None:
         disposition, rationale = "unresolved_human_review", requirement.authority_conflict
     elif bound_only:
         disposition = "partial_scientifically_useful"
         rationale = "The exact-value interpretation failed; the independently supported bound or threshold remains useful. " + rationale
-    elif (not exact and bool(claim.evidence)) or agreement is False or derived is False or context_mismatch or (
+    elif (not exact and bool(claim.evidence)) or agreement is False or derived is False or context_mismatch or unauthorized_derivation or (
         comparison.alignments.evidence == "mismatch"
     ):
         disposition, rationale = "rejected", "Scientific correspondence, arithmetic, or exact source linkage failed. " + rationale
+    elif orthogonal and reconstructed and incomplete:
+        disposition = "partial_scientifically_useful"
+        rationale = "The independently supported measurement is retained with explicit incompleteness. " + rationale
+    elif orthogonal and not reconstructed:
+        disposition, rationale = "unresolved_human_review", "The independent source correspondence is unverified. " + rationale
     elif disposition in _ACCEPTED:
         if not citation_support or agreement is None or finding is None or finding.status not in {"supported", "partial"}:
             disposition, rationale = "unresolved_human_review", "The independent source correspondence is unverified. " + rationale
@@ -869,6 +988,35 @@ def _checked_claim(
             disposition, rationale = "partial_scientifically_useful", "At least one required context, qualifier, or derivation is incomplete. " + rationale
         elif source_qualifier:
             disposition = "accepted_with_qualification"
+    support = (
+        "supports_partial" if bound_only and requirement.authority_conflict is None
+        else "unsupported" if orthogonal and (agreement is False or context_mismatch)
+        else "supported" if citation_support and finding and finding.status in {"supported", "partial"}
+        else "unsupported" if (claim.evidence and not exact) or comparison.alignments.evidence == "mismatch" else "unverifiable"
+    )
+    axes = {}
+    if orthogonal:
+        unresolved = disposition == "unresolved_human_review"
+        scientific_gaps = set(scientific_fields) & {*missing, *unverified}
+        product_gaps = set(requirement.required_fields) & {*missing, *unverified}
+        method_incomplete = requirement.requires_derivation and derived is not True
+        axes = {
+            "scientific_relevance": "not_applicable" if not requirement.applies
+            else "irrelevant" if context_mismatch else "relevant" if finding else "indeterminate",
+            "entity_attribution": alignments.entity,
+            "method_applicability": "inapplicable" if unauthorized_derivation or not requirement.applies
+            else "not_applicable" if not requirement.requires_derivation
+            else "applicable" if formula and requirement.authority_conflict is None else "indeterminate",
+            "scientific_completeness": "not_applicable" if not requirement.applies
+            else "indeterminate" if unresolved
+            else "incomplete" if (scientific_gaps or method_incomplete or qualified or bound_only or
+                                  context_mismatch or (finding and finding.status == "partial")) else "complete",
+            "product_completeness": "not_applicable" if not requirement.applies
+            else "incomplete" if product_gaps or method_incomplete or qualified or bound_only
+            else "complete",
+            "release_readiness": "awaiting_independent_assessment" if unresolved
+            else "eligible_for_release_review" if disposition in _ACCEPTED else "blocked",
+        }
     correspondence = {
         "accepted": "match", "accepted_with_qualification": "qualified_match", "partial_scientifically_useful": "partial",
         "rejected": "mismatch", "unresolved_human_review": "unknown",
@@ -876,16 +1024,15 @@ def _checked_claim(
     return ClaimJudgment(
         claim_id=claim.claim_id, requirement_id=claim.requirement_id, finding_id=comparison.finding_id,
         submitted_claim=claim, independent_reconstruction=finding,
-        alignments=comparison.alignments, rationale=rationale, authority_ids=comparison.authority_ids,
+        alignments=alignments, rationale=rationale, authority_ids=comparison.authority_ids,
         scientific_correspondence=correspondence,
         measurement_correctness="correct" if agreement is True else "incorrect" if agreement is False else "unknown",
         record_disposition=disposition,
-        evidence_support="supports_partial" if bound_only and requirement.authority_conflict is None
-        else "supported" if citation_support and finding and finding.status in {"supported", "partial"}
-        else "unsupported" if (claim.evidence and not exact) or comparison.alignments.evidence == "mismatch" else "unverifiable",
+        evidence_support=support,
         required_fields_satisfied=present, required_fields_missing=missing,
         required_fields_unverified=unverified,
         derivation_validity="not_applicable" if not requirement.requires_derivation
         else "verified" if derived is True else "incorrect" if derived is False else "unverified",
         adjudication_required=disposition == "unresolved_human_review",
+        **axes,
     )

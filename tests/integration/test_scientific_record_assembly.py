@@ -161,6 +161,12 @@ def test_optional_context_changes_product_completeness_without_relaxing_measurem
     assert sorted(row["measure"] for row in baseline) == sorted(row["measure"] for row in revised) == [15, 30]
     assert {row["observation_id"] for row in revised_report["unresolved_observations"]} == {"invalid-count"}
 
+    complete_only, complete_only_report = assemble(tmp_path, policy | {"include_partial": False, "fields": fields}, inputs)
+    assert complete_only == []
+    assert complete_only_report["emitted_record_count"] == 0
+    assert complete_only_report["records"] == baseline_report["records"]
+    assert {row["fields"]["measure"]["value"] for row in complete_only_report["records"]} == {15, 30}
+
 
 def test_empty_assembly_keeps_schema_and_reports_ineligible_observations(tmp_path):
     operator = ARTIFACT_OPERATORS[CAPABILITY]

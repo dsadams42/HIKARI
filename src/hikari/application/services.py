@@ -1326,7 +1326,8 @@ class ResearchApplication:
                   if confirmed_fields else ()),
                 *(("Working-state references help identify entities. Only current evidence fragments can support a new extraction.",)
                   if working_context is not None else ()),
-                "Record source-stated period or year in temporal_context_json. Record stated "
+                "Record the source-supported observation date, interval, or reporting year in temporal_context_json "
+                "at its stated precision. Keep a source publication date separate as publication_date. Record stated "
                 "quantity, population, denominator definition, method, or qualifiers in "
                 "scientific_context_json. Each is a JSON object. Omit unstated context.",
                 "For related counts, use scientific_context.population for the common reference population "
@@ -2154,10 +2155,15 @@ class ResearchApplication:
             service = fallback_service if formula_output or unvalidated_inputs or budget_deferred else semantic_service
             fragments, artifacts = self._supporting_evidence(resources, observation)
             active_policy = policy.model_copy(update={"semantic_validation_required": False}) if formula_output else policy
+            entity = None
+            if service is semantic_service and active_policy.semantic_validation_required:
+                source_entity_id = observation.extensions.get("original_entity_id", observation.entity_id)
+                entity = self.repository.get_entity(source_entity_id)
             result = service.validate(
                 observation, active_policy, fragments,
                 source_artifacts=artifacts,
                 task_parameters=context.workflow.task.parameters,
+                entity=entity,
             )
             scientific_outcome = result.scientific.disposition.value
             details = result.model_dump(mode="json")
@@ -2192,11 +2198,22 @@ class ResearchApplication:
             )
             if resolution_requires_review:
                 details["resolution_requires_human_review"] = True
+            source_supported_without_canonical_match = (
+                entity_decision.get("status") == ResolutionStatus.NO_MATCH.value
+                and not state["spatial_resolution"].get(identifier, {}).get("requires_human_review")
+                and observation.extensions.get("generated_by") == "bounded_reasoning_extraction"
+                and result.scientific.semantic_backend_used
+                and result.scientific.supported
+            )
+            if source_supported_without_canonical_match:
+                # An unmatched registry entry can still leave a directly cited source measurement intact.
+                details["source_supported_without_canonical_match"] = True
             if multilingual_requires_review:
                 details["multilingual_requires_human_review"] = True
             if (
                 scientific_outcome == ValidationDisposition.SUPPORTED_DRAFT.value
-                and (resolution_requires_review or multilingual_requires_review)
+                and ((resolution_requires_review and not source_supported_without_canonical_match)
+                     or multilingual_requires_review)
             ):
                 scientific_outcome = ValidationDisposition.REQUIRES_HUMAN_REVIEW.value
             if "scientific_requirement_state" not in details:
