@@ -305,3 +305,37 @@ def test_abstained_foreign_fragment_is_not_sent_to_extraction(tmp_path: Path) ->
     assert seen[0].context["evidence_fragments"] == []
     assert seen[0].context["multilingual_evidence"] == []
     assert application.observations() == ()
+
+
+def test_untranslated_evidence_is_supplied_once_to_extraction(tmp_path: Path) -> None:
+    seen: list[ReasoningRequest] = []
+
+    def capture(request: ReasoningRequest) -> dict[str, object]:
+        seen.append(request)
+        return {"observations": []}
+
+    template = _package()
+    capabilities = ("evidence_extraction",)
+    package = template.model_copy(update={
+        "required_capabilities": capabilities,
+        "language_policy": None,
+        "workflow": {"steps": ["evidence_extraction", "human_review"]},
+        "agents": (template.agents[0].model_copy(update={"capabilities": capabilities}),),
+    })
+    evidence_text = "The station reported a concentration of 19 mg/L."
+    application = ResearchApplication(
+        tmp_path, extraction_backend=MockReasoningBackend(capture), allow_unregistered_experimental=True,
+    )
+    application.execute_local(
+        package, ScientificTask(task_id="source-task", objective="Extract observed concentrations.", parameters={}),
+        (EvidenceInput(
+            source_uri="synthetic://concentration/report", media_type="text/plain",
+            content=evidence_text.encode(), fragment_id_overrides={0: "original-fragment"},
+        ),), run_id="source-run", approval=ExecutionApproval.EXPERIMENTAL,
+    )
+
+    request, = seen
+    original, = request.context["evidence_fragments"]
+    assert original["fragment_id"] == "original-fragment"
+    assert original["content"] == evidence_text
+    assert request.context["multilingual_evidence"] == []

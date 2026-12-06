@@ -1230,21 +1230,18 @@ class ResearchApplication:
                 continue
             translation_id = translations.get(fragment.fragment_id)
             interpretation_id = interpretations.get(fragment.fragment_id)
-            multilingual_context.append(
-                {
-                    "original_fragment": fragment.model_dump(mode="json"),
-                    "literal_translation": (
-                        self.repository.get_translation(translation_id).model_dump(
-                            mode="json"
-                        )
-                        if isinstance(translation_id, str)
-                        else None
-                    ),
-                    "translation_interpretation": self._safe_interpretation(
-                        interpretation_id
-                    ),
-                }
+            literal_translation = (
+                self.repository.get_translation(translation_id).model_dump(mode="json")
+                if isinstance(translation_id, str)
+                else None
             )
+            safe_interpretation = self._safe_interpretation(interpretation_id)
+            if literal_translation is not None or safe_interpretation is not None:
+                multilingual_context.append({
+                    "original_fragment": fragment.model_dump(mode="json"),
+                    "literal_translation": literal_translation,
+                    "translation_interpretation": safe_interpretation,
+                })
         learned_calculations = {
             item.rule_id for item in resources.package.induced_scientific_rules
             if item.consumer == "declarative_rule"
