@@ -1,0 +1,232 @@
+[
+  {
+    "restriction_id": "R-001",
+    "restriction": "Exact source-supported effective date inside caller reporting window",
+    "origin": [
+      "experimental design decision",
+      "evaluation-specific requirement"
+    ],
+    "introduced_commit": "0357b19bb9f31a511d5d6e702ee506a98d025dd3",
+    "origin_evidence": "Experiment 003 calibration and fixed scientific evaluator",
+    "enforcement_chain": [
+      "experimental task",
+      "formula date_window",
+      "argument binding",
+      "derivation",
+      "task attainment"
+    ],
+    "blocking_layer": "scientific argument binding",
+    "native_pdt_authority": false,
+    "assessment": "Conditionally valid, excessive if generalized",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-002",
+    "restriction": "Canonical entity match before formula preparation",
+    "origin": [
+      "developer-imposed generalized safeguard",
+      "compiler/runtime policy"
+    ],
+    "introduced_commit": "unknown from available bounded history",
+    "origin_evidence": "application/services.py resolution-to-formula chain",
+    "enforcement_chain": [
+      "entity resolution",
+      "resolution issue",
+      "formula preparation",
+      "derivation"
+    ],
+    "blocking_layer": "formula preparation",
+    "native_pdt_authority": false,
+    "assessment": "Reliable attribution is mandatory; canonical match is conditional",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-003",
+    "restriction": "Incomplete rows excluded unless include_partial is enabled",
+    "origin": [
+      "product assembly default"
+    ],
+    "introduced_commit": "a34d30659460daea48f53e0d6b7c34f3d62f147c",
+    "origin_evidence": "datasets/record_assembly.py",
+    "enforcement_chain": [
+      "record assembly policy",
+      "row state",
+      "output staging"
+    ],
+    "blocking_layer": "record assembly",
+    "native_pdt_authority": false,
+    "assessment": "Valid for complete product profile, not for evidence retention",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-004",
+    "restriction": "Complete derivation required for selected experiment tasks",
+    "origin": [
+      "experimental design decision"
+    ],
+    "introduced_commit": "0357b19bb9f31a511d5d6e702ee506a98d025dd3",
+    "origin_evidence": "evaluation/fixed_science.py",
+    "enforcement_chain": [
+      "review requirement",
+      "derivation requirement",
+      "task attainment"
+    ],
+    "blocking_layer": "scientific evaluator",
+    "native_pdt_authority": false,
+    "assessment": "Exceeds native OASIS responsibility",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-005",
+    "restriction": "Formula support must use catalog IDs and source-backed facility-matched arguments",
+    "origin": [
+      "original OASIS scientific requirement",
+      "response to prior validation risk"
+    ],
+    "introduced_commit": "3d19e7f80259047caa295f9c7ead7177ccd47b2f",
+    "origin_evidence": "OASIS formulas.py final gate",
+    "enforcement_chain": [
+      "QAQC formula claim",
+      "catalog validation",
+      "source/value/identity validation"
+    ],
+    "blocking_layer": "OASIS QAQC",
+    "native_pdt_authority": true,
+    "assessment": "Scientifically necessary for formula-support claims",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-006",
+    "restriction": "Partial bundle remains reviewable but not model-ready",
+    "origin": [
+      "OASIS implementation convention",
+      "scientific product distinction"
+    ],
+    "introduced_commit": "851b7683ded21f12b7a4e19ce0181049c1b5691f",
+    "origin_evidence": "OASIS address/sample workflow",
+    "enforcement_chain": [
+      "bundle readiness",
+      "addressability",
+      "review dataset",
+      "verified/all views"
+    ],
+    "blocking_layer": "model-ready count only",
+    "native_pdt_authority": true,
+    "assessment": "Beneficial separation of usefulness from readiness",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-007",
+    "restriction": "Structured time/scope required in projected evaluator claims",
+    "origin": [
+      "evaluation-specific requirement",
+      "accidental implementation coupling"
+    ],
+    "introduced_commit": "0357b19bb9f31a511d5d6e702ee506a98d025dd3",
+    "origin_evidence": "fixed_science.py projection and independent evaluation disagreement",
+    "enforcement_chain": [
+      "typed observation",
+      "flat projection",
+      "required fields",
+      "claim disposition"
+    ],
+    "blocking_layer": "output projection/evaluator",
+    "native_pdt_authority": false,
+    "assessment": "Context may be necessary; lossy projection is accidental",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-008",
+    "restriction": "Zero increase in unsupported, consequential, or unassessed assertions",
+    "origin": [
+      "experimental candidate admission safeguard"
+    ],
+    "introduced_commit": "0357b19bb9f31a511d5d6e702ee506a98d025dd3",
+    "origin_evidence": "adaptation/scientific_refinement.py",
+    "enforcement_chain": [
+      "evaluation",
+      "outcome vector",
+      "candidate admission",
+      "mutation retention"
+    ],
+    "blocking_layer": "configuration mutation selection",
+    "native_pdt_authority": false,
+    "assessment": "Unsupported-claim safety is justified; unassessed zero-tolerance may be excessive",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-009",
+    "restriction": "Useful partial observations omitted from scientific selection cost",
+    "origin": [
+      "empirical objective design"
+    ],
+    "introduced_commit": "current audited refinement implementation",
+    "origin_evidence": "scientific_refinement.py outcome fields versus scientific_cost",
+    "enforcement_chain": [
+      "evaluation",
+      "outcome vector",
+      "cost projection",
+      "Pareto comparison"
+    ],
+    "blocking_layer": "configuration mutation selection",
+    "native_pdt_authority": false,
+    "assessment": "Objective misalignment",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-010",
+    "restriction": "Feedback requires established configuration causality and trace references",
+    "origin": [
+      "experimental validity safeguard"
+    ],
+    "introduced_commit": "current audited refinement implementation",
+    "origin_evidence": "scientific_refinement.py feedback eligibility",
+    "enforcement_chain": [
+      "failure diagnosis",
+      "feedback eligibility",
+      "mutation proposal"
+    ],
+    "blocking_layer": "configuration mutation input",
+    "native_pdt_authority": false,
+    "assessment": "Scientifically prudent but operationally restrictive",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-011",
+    "restriction": "Formula authority remains outside learned configuration",
+    "origin": [
+      "investigator-confirmed HIKARI requirement",
+      "scientific safeguard"
+    ],
+    "introduced_commit": "e626fd58241bb9ecedf16a7b750a6eb664b0cef1",
+    "origin_evidence": "transformations/formula_models.py",
+    "enforcement_chain": [
+      "protocol authority",
+      "formula binding",
+      "deterministic execution"
+    ],
+    "blocking_layer": "formula registry/binding",
+    "native_pdt_authority": true,
+    "assessment": "Beneficial authority boundary",
+    "confidence": "high"
+  },
+  {
+    "restriction_id": "R-012",
+    "restriction": "Complete-row collection rounds and request budgets",
+    "origin": [
+      "operational policy",
+      "generalized runtime safeguard"
+    ],
+    "introduced_commit": "c9e6b2cd70e3360450e8fcda8b221e1f12cd5d32",
+    "origin_evidence": "projects/models.py CompleteRowCollectionPolicy",
+    "enforcement_chain": [
+      "project package",
+      "compiled execution",
+      "collection stopping"
+    ],
+    "blocking_layer": "collection runtime",
+    "native_pdt_authority": false,
+    "assessment": "Operationally necessary but not a scientific validity rule",
+    "confidence": "high"
+  }
+]

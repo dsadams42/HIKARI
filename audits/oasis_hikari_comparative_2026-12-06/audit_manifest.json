@@ -1,0 +1,82 @@
+{
+  "audit_title": "OASIS-HIKARI Comparative Scientific and Architectural Audit",
+  "schema_version": 1,
+  "generated_at": "2026-12-06T06:51:11.785484+00:00",
+  "publication_classification": "publication_safe",
+  "source_versions": {
+    "oasis_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+    "hikari_commit": "61fa92612082da46ed439cc3c9bd401f1e5f87fa",
+    "independent_evaluation_commit": "6a34ea20990a15d33261f026a2aa54a6b0a0d977"
+  },
+  "methods": [
+    "read-only implementation inspection",
+    "source-first scientific comparison",
+    "Git provenance review for consequential restrictions",
+    "publication-safe independent Experiment 003 calibration"
+  ],
+  "boundaries": {
+    "experiments_rerun": false,
+    "source_code_modified": false,
+    "held_out_answers_included": false,
+    "human_approval_fabricated": false
+  },
+  "requirement_count": 58,
+  "restriction_provenance_count": 12,
+  "artifacts": [
+    {
+      "path": "executive_summary.md",
+      "sha256": "211e7a6ff84ffb587ef17425e5b0924693a598bf483020c75c38de658b0c7bef",
+      "bytes": 7119
+    },
+    {
+      "path": "original_scientific_objective.md",
+      "sha256": "c4d5e028ee21513fa738b84208b91c57ecf6ceaa5559ca2a7d7ab16345f750b3",
+      "bytes": 3440
+    },
+    {
+      "path": "comparative_requirements.csv",
+      "sha256": "488f0f74d1b47785cb07a540c2befafda91a256f33bda15a7bb99e81471fd67d",
+      "bytes": 33688
+    },
+    {
+      "path": "comparative_requirements.json",
+      "sha256": "c19d85cba28a2789a44046493ba9d2adc11d72131a5a6a9d8e4165870609d969",
+      "bytes": 50659
+    },
+    {
+      "path": "restriction_provenance.json",
+      "sha256": "0a8c40a8ff0edc5aaf51e0bfe7503d472f436659ccbb7704b0f6f4e31d3fc896",
+      "bytes": 7900
+    },
+    {
+      "path": "workflow_comparisons.md",
+      "sha256": "8718b844f813bb1accedaaea5aa70c11250bcbf4d2db4c418985b6ddd00c7557",
+      "bytes": 4060
+    },
+    {
+      "path": "architectural_complexity_assessment.md",
+      "sha256": "60f91c32b6774040fe0562db39aae3b098acbbca88512cb57e4cb72364428fdb",
+      "bytes": 3427
+    },
+    {
+      "path": "scientific_evaluation_assessment.md",
+      "sha256": "f2abbddb258fa8c0a040fc890db9fdf0fc713f9ca432ac7ebcf39f62d80ec7b0",
+      "bytes": 3379
+    },
+    {
+      "path": "prioritized_findings.md",
+      "sha256": "bee4daf174bd708b87ad1ce81c601c1ba08620348d6dff1b8e9b93c7467ee192",
+      "bytes": 2533
+    },
+    {
+      "path": "unresolved_scientific_questions.md",
+      "sha256": "f20d9af6e7e4b9c4c8664b3cf9207297414b82dc6aa16fe13a5cea4784264bef",
+      "bytes": 1517
+    },
+    {
+      "path": "investigator_adjudication_packet.md",
+      "sha256": "6519ce9836e6e8f48a2f50af8d74f2d084f32e8e38a76505a66d60e8e5000ded",
+      "bytes": 2305
+    }
+  ]
+}
