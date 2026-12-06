@@ -20,7 +20,7 @@ from hikari.projects.lifecycle import PackageLifecycleRegistry
 from hikari.projects.loader import compare_packages, load_project_package, package_digest
 
 
-def prepare(archive: Path, first: Path) -> None:
+def prepare(archive: Path, first: Path, *, original_round: int | None = None) -> None:
     frozen = read(first / "protocol/frozen-manifest.json")
     ledger = read(first / "experiment-completion-ledger.json")
     if ledger["state"] != "execution_finished" or ledger["freeze_sha256"] != digest(first / "protocol/frozen-manifest.json"):
@@ -42,6 +42,8 @@ def prepare(archive: Path, first: Path) -> None:
         root = first / "restricted/search" / arm
         for path in sorted(root.glob("iteration-*.json")):
             step = read(path)
+            if original_round is not None and step["iteration"] != original_round:
+                continue
             attempts = step["mutation_attempts"]
             if len(attempts) != 2 or not all(item.get("proposal") for item in attempts):
                 continue
@@ -77,7 +79,11 @@ def prepare(archive: Path, first: Path) -> None:
         "first_archive": str(first), "first_freeze_sha256": ledger["freeze_sha256"],
         "first_terminal_ledger_sha256": digest(first / "experiment-completion-ledger.json"),
         "change": "Allow restoring the unique omitted feedback reference for the same originally proposed operation and target.",
-        "selection": "Earliest actual typed repair satisfying the corrected binding for each original parent. No candidate outcomes available at selection.",
+        "selection": (
+            "Earliest actual typed repair satisfying the corrected binding for each original parent."
+            if original_round is None else
+            f"Additional distinct archived repair from original round {original_round}, screened only on the corrected binding."
+        ),
         "model_proposals_authorized": 0, "candidate_evaluation_slots_authorized_per_origin": 4,
         "scientific_conditions": "Same parent, sources, reviewer, projection, compiler, holdouts excluded, scoring policy and budgets as the first pass.",
         "trials": candidates,
@@ -125,7 +131,8 @@ class Recovery(Pilot):
             applied = apply_scientific_mutation_with_receipt(parent, repair, available_capabilities=available)
             candidate = applied.package
             preserve_scientific_safeguards(parent, candidate)
-            stage = self.compile_candidate(root, candidate, 1, 2)
+            original_round = selection["iteration"]
+            stage = self.compile_candidate(root, candidate, original_round, 2)
             lifecycle = PackageLifecycleRegistry(Database(root / "recovery-lifecycle.sqlite3"))
             lifecycle.register(parent)
             descriptor = lifecycle.register(candidate, parent_digest=selected)
@@ -140,7 +147,7 @@ class Recovery(Pilot):
                 contract.validate_receipt(evaluation.scientific, package_digest=fingerprint, task_ids=evaluation.task_ids)
             state, reason = contract.assess(baseline.scientific.outcomes, revised.scientific.outcomes)
             history = (AdaptationIteration(
-                iteration=1, parent_digest=selected, proposer_parent_digest=selected,
+                iteration=original_round, parent_digest=selected, proposer_parent_digest=selected,
                 candidate_digest=descriptor.package_digest, proposed_package=candidate,
                 addressed_failure_ids=repair.addressed_feedback_ids, parent_evaluation=baseline, candidate_evaluation=revised,
                 decision=CandidateDecision(state), decision_rationale=reason,
@@ -192,6 +199,7 @@ def main():
     parser.add_argument("action", choices=("freeze", "run"))
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--first", type=Path)
+    parser.add_argument("--original-round", type=int, choices=(1, 2, 3))
     options = parser.parse_args()
     archive = options.archive.resolve(strict=True)
     with (archive / ".execution.lock").open("a") as guard:
@@ -199,7 +207,7 @@ def main():
         if options.action == "freeze":
             if options.first is None:
                 parser.error("Freeze requires the original completed pilot.")
-            prepare(archive, options.first.resolve(strict=True))
+            prepare(archive, options.first.resolve(strict=True), original_round=options.original_round)
         else:
             Recovery(archive).run()
 
