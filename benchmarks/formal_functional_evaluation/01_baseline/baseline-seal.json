@@ -1,0 +1,29 @@
+{
+  "state": "sealed",
+  "source_checkpoint": "872b5b89bfdf3f4cbe7e7698e95f4600bf8448f3",
+  "protocol_commit": "7c4ff0ad4ed62c6598657370acbf118116b7866a",
+  "scientific_authority": "provisional independent AI-assisted case review. Human scientific adjudication pending.",
+  "source_frozen": true,
+  "case_evaluation_receipts": 9,
+  "expected_oasis_cells": 18,
+  "expected_displacement_cases": 3,
+  "archive_receipt_sha256": {
+    "01_baseline/oasis/hikari-ledger.json": "fe2ea433e35b287208ed1089e742689d72d546bf6ad9e78645acef0bd7cb9d1e",
+    "01_baseline/study-a/T0/batch-progress.json": "623c268b573e26c82d55e6491c0cde302242452f69505c26c23788455a70193d",
+    "01_baseline/oasis-comparison.json": "0354fd1a1ce394e6e8328d38a7f42e24e7ff17378170b8760873c8a83f3134e2",
+    "01_baseline/evaluation/review-budget.json": "02430556abdddc5288d7aeaaffb0130157f4e4d097499c8a0e955935f3355a61",
+    "01_baseline/evaluation/displacement/canterbury-residential-red-zone/review-summary.json": "ed7f451054ceb95f84f082e0d502ebe6be2fd7f76f6df9696c635b8f80cac867",
+    "01_baseline/evaluation/displacement/maui-congregate-relocation/review-summary.json": "79b621e1f3b9998d5d6ad90687fa3c42e5ad857c5b7e58a6966844788740a2c5",
+    "01_baseline/evaluation/displacement/mozambique-idai-r2/review-summary.json": "e5920180dd8a337994486886cd7a18f1d7cea32a23ad2e1a2064c1f163988586",
+    "01_baseline/evaluation/oasis/study-a-hospital-lille/review-summary.json": "59fd01e233acd965a670762efc616d3d8c6ca399fe807c962d4dec4db7f7b7ce",
+    "01_baseline/evaluation/oasis/study-a-hotel-lille/review-summary.json": "8edea2ecc012c91ff5ed77596b63dff7bbf741a2de66303230438bce2f650fac",
+    "01_baseline/evaluation/oasis/study-a-light-manufacturing-lyon/review-summary.json": "71f586dc9a4f293e376a48b351a59f3bbaa233c83272b824f2250ad2c30ecd12",
+    "01_baseline/evaluation/oasis/study-a-restaurant-lille/review-summary.json": "354e1cf4db49a91121eda963857b6eab56fd7f5204b313ff1fb6fed5c5c02203",
+    "01_baseline/evaluation/oasis/study-a-school-lyon/review-summary.json": "cc524c3168b93bdbbc4eb887f4cd6dad7519b7e1ac612f5ca62256964bcdd250",
+    "01_baseline/evaluation/oasis/study-a-stadium-lyon/review-summary.json": "5d611fb600c5a1a205adf4dc5526b06b0e3f3f94e0049ac3aabdd0d717b55f36",
+    "01_baseline/displacement-recovery/canterbury-residential-red-zone/summary.json": "fb5c24141d771946c3e80a65c7d1bdfbd0e500235cac0c9e1786ec688b0ae76b",
+    "01_baseline/displacement-recovery/maui-congregate-relocation/summary.json": "73f9927c8e2f7929f94b12acb6711aa1f5e5de1621e0c1820c95f941b4285c8b",
+    "01_baseline/displacement-recovery/mozambique-idai-r2/summary.json": "681510ca85b2e1b3f9638238c4104dfaecc3135ade8230480e8674e05299eb83"
+  },
+  "scope": "All primary treatment and reviewer terminal states are preserved. A cases may now be used for development diagnostics. Partition C remains sealed."
+}

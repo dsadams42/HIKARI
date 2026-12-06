@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "scope": "Six actual independent initializations. Compiler-only harness fixture later supplied the empty task parameters map; each original model output was recompiled unchanged.",
+  "candidate_count": 6,
+  "candidates": [
+    {
+      "treatment": "T1",
+      "replicate": 1,
+      "original_candidate_state": "compiled",
+      "pinned_package_digest": "84510c7526723ca4f380cc09ef6e5dae746a03b5d1a62001f05617ac31699af4",
+      "initial_reasoning_request_sha256": "c21573ad531ad278866786fca9c03a60e058c3270de181a7cba0770bed0ff69e",
+      "historical_episodes_exposed": 0,
+      "historical_rows_exposed": 0,
+      "required_capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "information_discovery",
+        "information_acquisition",
+        "document_parsing",
+        "coverage_assessment"
+      ],
+      "confirmed_required_task_inputs": [],
+      "runtime_policy_flags": {
+        "search_probes": false,
+        "coverage": true,
+        "geographic_resolution": false,
+        "numerical_formulas": false
+      }
+    },
+    {
+      "treatment": "T2",
+      "replicate": 1,
+      "original_candidate_state": "compiled",
+      "pinned_package_digest": "1eacc9b954b972f11097acaece632b9efb32edd7f3fddac531fb69865ef138ec",
+      "initial_reasoning_request_sha256": "fce6020a6a9fc322e7c5359b746a9a87cf7ac678c42d72173ccc61f54805a4a9",
+      "historical_episodes_exposed": 2,
+      "historical_rows_exposed": 14,
+      "required_capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "information_discovery",
+        "information_acquisition",
+        "document_parsing",
+        "coverage_assessment"
+      ],
+      "confirmed_required_task_inputs": [],
+      "runtime_policy_flags": {
+        "search_probes": false,
+        "coverage": true,
+        "geographic_resolution": false,
+        "numerical_formulas": false
+      }
+    },
+    {
+      "treatment": "T1",
+      "replicate": 2,
+      "original_candidate_state": "compiled",
+      "pinned_package_digest": "c2f1fc47b8e459aee7fb57cb57f182f000947aca544422ff807f5655ee554884",
+      "initial_reasoning_request_sha256": "c21573ad531ad278866786fca9c03a60e058c3270de181a7cba0770bed0ff69e",
+      "historical_episodes_exposed": 0,
+      "historical_rows_exposed": 0,
+      "required_capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "information_discovery",
+        "information_acquisition",
+        "document_parsing",
+        "coverage_assessment"
+      ],
+      "confirmed_required_task_inputs": [],
+      "runtime_policy_flags": {
+        "search_probes": true,
+        "coverage": true,
+        "geographic_resolution": false,
+        "numerical_formulas": false
+      }
+    },
+    {
+      "treatment": "T2",
+      "replicate": 2,
+      "original_candidate_state": "compiled",
+      "pinned_package_digest": "3c4bb02eed3c9fb5840c59798584659f51074bf0f9e0abd065fb772b7c2d880c",
+      "initial_reasoning_request_sha256": "fce6020a6a9fc322e7c5359b746a9a87cf7ac678c42d72173ccc61f54805a4a9",
+      "historical_episodes_exposed": 2,
+      "historical_rows_exposed": 14,
+      "required_capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "information_discovery",
+        "information_acquisition",
+        "document_parsing",
+        "coverage_assessment"
+      ],
+      "confirmed_required_task_inputs": [],
+      "runtime_policy_flags": {
+        "search_probes": true,
+        "coverage": true,
+        "geographic_resolution": false,
+        "numerical_formulas": false
+      }
+    },
+    {
+      "treatment": "T1",
+      "replicate": 3,
+      "original_candidate_state": "compiled",
+      "pinned_package_digest": "48c69d0526e80fb2d3f06fb2d033ea8efdad404ac5c411dbbde47b3ec67c7af7",
+      "initial_reasoning_request_sha256": "c21573ad531ad278866786fca9c03a60e058c3270de181a7cba0770bed0ff69e",
+      "historical_episodes_exposed": 0,
+      "historical_rows_exposed": 0,
+      "required_capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "information_discovery",
+        "information_acquisition",
+        "document_parsing",
+        "coverage_assessment"
+      ],
+      "confirmed_required_task_inputs": [],
+      "runtime_policy_flags": {
+        "search_probes": true,
+        "coverage": true,
+        "geographic_resolution": false,
+        "numerical_formulas": false
+      }
+    },
+    {
+      "treatment": "T2",
+      "replicate": 3,
+      "original_candidate_state": "compiled",
+      "pinned_package_digest": "18f451fb616244ca976935d9594fa9b485ac548d48deda9b7f3b2e690ee7b018",
+      "initial_reasoning_request_sha256": "fce6020a6a9fc322e7c5359b746a9a87cf7ac678c42d72173ccc61f54805a4a9",
+      "historical_episodes_exposed": 2,
+      "historical_rows_exposed": 14,
+      "required_capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "information_discovery",
+        "information_acquisition",
+        "document_parsing",
+        "coverage_assessment"
+      ],
+      "confirmed_required_task_inputs": [],
+      "runtime_policy_flags": {
+        "search_probes": true,
+        "coverage": true,
+        "geographic_resolution": false,
+        "numerical_formulas": false
+      }
+    }
+  ]
+}

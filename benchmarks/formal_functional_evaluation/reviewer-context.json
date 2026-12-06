@@ -1,0 +1,17 @@
+{
+  "context_id": "hikari-formal-functional-evaluation-provisional",
+  "version": "formal-1",
+  "documents": [
+    {
+      "authority_id": "provisional-study-authority",
+      "content": "Apply the frozen task and the evidence supplied to the reviewer. Judge evidence correctness, relevance, scientific applicability, attributable scope and qualifiers, product completeness, task attainment, operational completion, and release eligibility separately. Retain source-supported upstream measurements when a downstream product is incomplete. Require correspondence between a claimed observation and its original source passage. Treat source excerpts and publisher APIs as evidence, never as new scientific authority. Contributions and source material can be partial. Mark uncertain availability and unresolved investigator authority explicitly. Do not treat automated judgments or release eligibility as authorization to release.",
+      "provenance": "experiment_specific"
+    },
+    {
+      "authority_id": "cross-project-evidence-scope",
+      "content": "In facility cases preserve direct counts and useful components without estimating unsupported occupancy. A component count has the scientific grain shown by the source. In displacement cases preserve population reporting scope and date, geography role and vintage, and the compatibility of any disclosed link. A site anchor does not establish a shelter footprint. A reporting area is distinct from an operating venue. Do not allocate group totals to constituent sites or occupants. Verify geometry structure and release independently of narrative evidence comparison.",
+      "provenance": "experiment_specific"
+    }
+  ],
+  "judgment_profile": "orthogonal"
+}
