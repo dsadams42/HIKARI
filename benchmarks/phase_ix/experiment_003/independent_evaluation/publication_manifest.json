@@ -1,0 +1,18 @@
+{
+  "files": [
+    {
+      "bytes": 4582,
+      "path": "evaluation_report.md",
+      "sha256": "3abba00c899229b87a54ffa9e0541c6836ee55b2c9d818a6e6296cd536a75e4c"
+    },
+    {
+      "bytes": 4922,
+      "path": "evaluation_summary.json",
+      "sha256": "ac52db2c2c128e0103bd3b53f97d1c898ba81a8c7796e45065377a862e30fc35"
+    }
+  ],
+  "generated_at": "2026-12-06T06:19:14.563699Z",
+  "human_approval": false,
+  "publication_scope": "aggregate publication-safe independent AI evaluation",
+  "source_experiment_commit": "d838c097c9e6d80721af2a52ae048aea1aca4319"
+}

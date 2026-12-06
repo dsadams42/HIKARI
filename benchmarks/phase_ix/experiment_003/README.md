@@ -23,7 +23,7 @@ All 120 slots reached a terminal disposition. The run attempted all six initiali
 
 In the preliminary source-first review, historical-product initialization attained six of 18 held-out tasks and objective-only initialization attained four of 18. The difference came from repeated collection. The preliminary reviewer recorded 21 and 14 source-supported unique matches respectively. A successful revision effect remains unmeasured. The separate blinded handoff preserves original evidence, partials, and failures for independent review.
 
-[Outcome assessment](results/assessment.md) · [Machine-readable results](results/experiment-003-outcome.json) · [Operational metrics](results/operational-metrics.json) · [Interpretation limits](results/measurement_limitations.md)
+[Outcome assessment](results/assessment.md) · [Machine-readable results](results/experiment-003-outcome.json) · [Operational metrics](results/operational-metrics.json) · [Interpretation limits](results/measurement_limitations.md) · [Independent scientific evaluation](independent_evaluation/evaluation_report.md)
 
 ## Reproducing the workflow
 

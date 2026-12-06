@@ -1,0 +1,164 @@
+{
+  "appropriate_abstentions": 5,
+  "claim_count": 50,
+  "claim_dispositions": {
+    "accepted": 35,
+    "accepted_qualified": 5,
+    "partial": 10
+  },
+  "complete_submitted_derivations": 0,
+  "configuration_metrics": [
+    {
+      "appropriate_abstentions": 2,
+      "claim_dispositions": {
+        "accepted": 14,
+        "accepted_qualified": 2,
+        "partial": 4
+      },
+      "distinct_observed_receipts": 18,
+      "new_independent_receipts": 18,
+      "receipt_states": {
+        "execution_failed": 6,
+        "output_archived": 12
+      },
+      "scheduled_assignment_slots": 18,
+      "scientifically_useful_claims": 20,
+      "scientifically_useful_observations": 20,
+      "shared_receipt_slots": 0,
+      "stage": "initialization",
+      "supervision": "objective_only",
+      "task_attainment": {
+        "attained": 10,
+        "partial": 2,
+        "unavailable": 6
+      },
+      "task_attainment_rate_completed": 0.833333,
+      "task_attainment_rate_scheduled": 0.555556,
+      "treatment_id": "T1",
+      "useful_observations_per_completed_receipt": 1.666667
+    },
+    {
+      "appropriate_abstentions": 3,
+      "claim_dispositions": {
+        "accepted": 21,
+        "accepted_qualified": 3,
+        "partial": 6
+      },
+      "distinct_observed_receipts": 18,
+      "new_independent_receipts": 18,
+      "receipt_states": {
+        "output_archived": 18
+      },
+      "scheduled_assignment_slots": 18,
+      "scientifically_useful_claims": 30,
+      "scientifically_useful_observations": 30,
+      "shared_receipt_slots": 0,
+      "stage": "initialization",
+      "supervision": "historical_products",
+      "task_attainment": {
+        "attained": 15,
+        "partial": 3
+      },
+      "task_attainment_rate_completed": 0.833333,
+      "task_attainment_rate_scheduled": 0.833333,
+      "treatment_id": "T2",
+      "useful_observations_per_completed_receipt": 1.666667
+    },
+    {
+      "appropriate_abstentions": 2,
+      "claim_dispositions": {
+        "accepted": 14,
+        "accepted_qualified": 2,
+        "partial": 4
+      },
+      "distinct_observed_receipts": 18,
+      "new_independent_receipts": 0,
+      "receipt_states": {
+        "execution_failed": 6,
+        "output_archived": 12
+      },
+      "scheduled_assignment_slots": 18,
+      "scientifically_useful_claims": 20,
+      "scientifically_useful_observations": 20,
+      "shared_receipt_slots": 18,
+      "stage": "evaluation_driven",
+      "supervision": "objective_only",
+      "task_attainment": {
+        "attained": 10,
+        "partial": 2,
+        "unavailable": 6
+      },
+      "task_attainment_rate_completed": 0.833333,
+      "task_attainment_rate_scheduled": 0.555556,
+      "treatment_id": "T3",
+      "useful_observations_per_completed_receipt": 1.666667
+    },
+    {
+      "appropriate_abstentions": 3,
+      "claim_dispositions": {
+        "accepted": 21,
+        "accepted_qualified": 3,
+        "partial": 6
+      },
+      "distinct_observed_receipts": 18,
+      "new_independent_receipts": 0,
+      "receipt_states": {
+        "output_archived": 18
+      },
+      "scheduled_assignment_slots": 18,
+      "scientifically_useful_claims": 30,
+      "scientifically_useful_observations": 30,
+      "shared_receipt_slots": 18,
+      "stage": "evaluation_driven",
+      "supervision": "historical_products",
+      "task_attainment": {
+        "attained": 15,
+        "partial": 3
+      },
+      "task_attainment_rate_completed": 0.833333,
+      "task_attainment_rate_scheduled": 0.833333,
+      "treatment_id": "T4",
+      "useful_observations_per_completed_receipt": 1.666667
+    }
+  ],
+  "distinct_submission_count": 36,
+  "evaluation_status": "independent_ai_review_complete_human_adjudication_pending",
+  "experiment": "HIKARI Experiment 003",
+  "human_approval": false,
+  "independently_supported_but_omitted_derivations": 1,
+  "preliminary_evaluator_comparison": {
+    "abstention_count": 5,
+    "abstention_disposition_exact_agreement": 0,
+    "assertion_correctness_agreement": 50,
+    "citation_agreement": 50,
+    "claim_count": 50,
+    "disposition_exact_agreement": 25,
+    "entity_agreement": 50,
+    "geography_semantic_agreement": 50,
+    "independent_task_attainment": {
+      "attained": 25,
+      "partial": 5,
+      "unavailable": 6
+    },
+    "preliminary_rejected_supported_claims": 6,
+    "preliminary_task_attainment": {
+      "attained": 10,
+      "partial": 14,
+      "unattained": 12
+    },
+    "scientific_abstention_rationale_agreement": 5,
+    "scope_agreement": 49,
+    "submission_count": 36,
+    "task_attainment_exact_agreement": 10,
+    "time_semantic_agreement": 48
+  },
+  "refinement_effectiveness": "unmeasured_shared_receipts_and_unchanged_configurations",
+  "scheduled_assignment_slot_count": 72,
+  "supported_numeric_claim_count": 50,
+  "task_attainment": {
+    "attained": 25,
+    "partial": 5,
+    "unavailable": 6
+  },
+  "unsupported_numeric_claim_count": 0
+}
