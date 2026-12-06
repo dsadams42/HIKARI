@@ -47,7 +47,8 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     archive = args.archive
-    ledger = read(archive / "execution-ledger.json")
+    review_ledger = archive / "execution-ledger-review.json"
+    ledger = read(review_ledger if review_ledger.is_file() else archive / "execution-ledger.json")
     roster = read(archive / "roster.json")
     observed = {}
     for key, status in ledger.items():
@@ -77,6 +78,11 @@ def main():
         "usage": {"result_receipts": len(paths), "reported_token_receipts": tokens_reported, **usage},
         "human_adjudication": "pending",
     }
+    if review_ledger.is_file():
+        summary["review_resume"] = read(archive / "review-resume-protocol.json")
+        summary["first_pass_status_counts"] = dict(Counter(
+            value.split(":")[0] for value in read(archive / "execution-ledger.json").values()
+        ))
     args.output.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
 
 

@@ -24,6 +24,7 @@ Cause = Literal[
 ]
 RevisionStrategy = Literal["feedback", "resampling"]
 EmpiricalDecision = Literal["accepted", "rejected", "alternative"]
+AssessmentState = Literal["assessed", "evaluator_failed", "operational_failed", "deferred"]
 
 _CONFIGURATION_CAUSES = frozenset({
     "learned_configuration", "missing_scientific_knowledge",
@@ -38,6 +39,30 @@ _PROTECTED_KNOWLEDGE = frozenset({
 
 class _ScientificModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+
+class ScientificAssessmentCoverage(_ScientificModel):
+    task_states: dict[str, AssessmentState]
+    assessed_requirements: dict[str, tuple[str, ...]]
+
+    @model_validator(mode="after")
+    def requirement_scope(self) -> ScientificAssessmentCoverage:
+        if self.assessed_requirements.keys() != self.assessed_tasks:
+            raise ValueError("assessed requirement lists must match the tasks with completed scientific review")
+        if any(not task.strip() for task in self.task_states) or any(
+            not requirements or any(not item.strip() for item in requirements) or len(requirements) != len(set(requirements))
+            for requirements in self.assessed_requirements.values()
+        ):
+            raise ValueError("scientific assessment coverage needs distinct, nonempty task and requirement identifiers")
+        return self
+
+    @property
+    def assessed_tasks(self) -> set[str]:
+        return {task for task, status in self.task_states.items() if status == "assessed"}
+
+    @property
+    def is_complete(self) -> bool:
+        return bool(self.task_states) and self.assessed_tasks == self.task_states.keys()
 
 
 class ScientificOutcomeVector(_ScientificModel):
@@ -59,6 +84,8 @@ class ScientificOutcomeVector(_ScientificModel):
     scientifically_complete_records: Count | None = None
     verified_derivations: Count | None = None
     useful_partial_observations: Count | None = None
+    assessment_coverage: ScientificAssessmentCoverage | None = Field(default=None, exclude_if=lambda value: value is None)
+    release_blocked_tasks: Count | None = Field(default=None, exclude_if=lambda value: value is None)
     provider_requests: Count | None = None
     total_reported_tokens: Count | None = None
     wall_seconds: float | None = Field(default=None, ge=0)
@@ -72,17 +99,35 @@ class ScientificOutcomeVector(_ScientificModel):
             raise ValueError("accepted unique target observations cannot exceed scheduled target slots")
         if self.technical_failures > self.scheduled_tasks:
             raise ValueError("technical failures cannot exceed scheduled tasks")
+        if self.release_blocked_tasks is not None and self.release_blocked_tasks > self.scheduled_tasks:
+            raise ValueError("release-blocked tasks cannot exceed scheduled tasks")
+        if self.assessment_coverage is not None:
+            if (
+                len(self.assessment_coverage.task_states) != self.scheduled_tasks
+                or len(self.assessment_coverage.assessed_tasks) != self.evaluated_tasks
+            ):
+                raise ValueError("task assessment coverage does not match scheduled and evaluated denominators")
+            if self.useful_partial_observations is None or (
+                self.accepted_unique_observations + self.useful_partial_observations > self.target_slots
+            ):
+                raise ValueError("complete and useful partial observations require disjoint credit within frozen target slots")
         return self
 
-    def scientific_cost(self) -> tuple[int | None, ...]:
+    def scientific_cost(self, *, include_partial: bool = False) -> tuple[int | None, ...]:
         """Use lower-is-better coordinates without summing unlike units."""
-        return (
+        baseline = (
             -self.scientifically_attained_tasks, -self.accepted_unique_observations,
             -self.correct_assertions, -self.appropriate_abstentions,
             self.unnecessary_abstentions, self.technical_failures,
             -self.scientifically_complete_records if self.scientifically_complete_records is not None else None,
             -self.verified_derivations if self.verified_derivations is not None else None,
         )
+        if include_partial:
+            # Completing an existing partial leaves total progress unchanged and increases
+            # the separate accepted-observation coordinate.
+            partial = self.useful_partial_observations
+            return (*baseline, -(self.accepted_unique_observations + partial) if partial is not None else None)
+        return baseline
 
     def operational_cost(self) -> tuple[float | int | None, ...]:
         return (self.model_calls, self.provider_requests, self.total_reported_tokens, self.wall_seconds,
@@ -168,11 +213,22 @@ class ScientificRefinementContract(_ScientificModel):
     maximum_unsupported_assertions: Count = 0
     maximum_consequential_errors: Count = 0
     maximum_unassessed_assertions: Count = 0
+    comparison_policy: Literal["legacy", "coverage_matched"] = Field(
+        default="legacy", exclude_if=lambda value: value == "legacy",
+    )
+    assessment_roster: dict[str, tuple[str, ...]] | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def unique_case_ids(self) -> ScientificRefinementContract:
         if any(not item.strip() for item in self.task_ids) or len(set(self.task_ids)) != len(self.task_ids):
             raise ValueError("frozen development task IDs must be distinct and nonempty")
+        if self.assessment_roster is not None and (
+            self.assessment_roster.keys() != set(self.task_ids) or any(
+                not items or len(items) != len(set(items)) or any(not item.strip() for item in items)
+                for items in self.assessment_roster.values()
+            )
+        ):
+            raise ValueError("frozen assessment roster needs distinct and nonempty requirements for each task")
         return self
 
     def validate_receipt(
@@ -196,6 +252,16 @@ class ScientificRefinementContract(_ScientificModel):
         if (not receipt.judgment_digests.keys() <= allowed
                 or len(receipt.judgment_digests) != receipt.outcomes.evaluated_tasks):
             raise ValueError("sealed judgments do not account for the evaluated frozen development tasks")
+        if self.comparison_policy == "coverage_matched":
+            coverage = receipt.outcomes.assessment_coverage
+            if (coverage is None or coverage.task_states.keys() != allowed
+                    or coverage.assessed_tasks != receipt.judgment_digests.keys()):
+                raise ValueError("coverage-matched refinement requires explicit coverage bound to the sealed development tasks")
+            if self.assessment_roster is not None and any(
+                not set(requirements) <= set(self.assessment_roster[task])
+                for task, requirements in coverage.assessed_requirements.items()
+            ):
+                raise ValueError("scientific review coverage includes requirements outside the frozen assessment roster")
         feedback_ids = {item.feedback_id for item in receipt.feedback}
         if len(feedback_ids) != len(receipt.feedback) or any(
             receipt.judgment_digests.get(item.task_id) != item.judgment_digest for item in receipt.feedback
@@ -206,22 +272,26 @@ class ScientificRefinementContract(_ScientificModel):
     def assess(
         self, incumbent: ScientificOutcomeVector, proposal: ScientificOutcomeVector,
     ) -> tuple[EmpiricalDecision, str]:
-        if incumbent.target_slots != proposal.target_slots:
+        if (incumbent.target_slots, incumbent.scheduled_tasks) != (proposal.target_slots, proposal.scheduled_tasks):
             return "rejected", "The candidate changed the frozen target-slot denominator."
-        if proposal.evaluated_tasks + proposal.technical_failures < proposal.scheduled_tasks:
+        coverage_matched = self.comparison_policy == "coverage_matched"
+        if not coverage_matched and proposal.evaluated_tasks + proposal.technical_failures < proposal.scheduled_tasks:
             return "rejected", "Some scheduled development tasks have neither a judgment nor a technical failure."
         if not self.admissible(proposal):
             return "rejected", "The candidate exceeded a frozen scientific integrity limit."
         if (
             proposal.unsupported_assertions > incumbent.unsupported_assertions
             or proposal.consequential_errors > incumbent.consequential_errors
-            or proposal.unassessed_assertions > incumbent.unassessed_assertions
+            or (not coverage_matched and proposal.unassessed_assertions > incumbent.unassessed_assertions)
         ):
             return "rejected", "The candidate increased unsupported, consequentially incorrect, or unassessed output."
+        if coverage_matched and not self._comparable(incumbent, proposal):
+            return "alternative", "Independent assessment coverage is incomplete or incomparable; empirical superiority is unresolved."
         if not self.admissible(incumbent):
             return "accepted", "The candidate restored scientific admissibility within the frozen limits."
 
-        prior, revised = incumbent.scientific_cost(), proposal.scientific_cost()
+        prior = incumbent.scientific_cost(include_partial=coverage_matched)
+        revised = proposal.scientific_cost(include_partial=coverage_matched)
         if pareto_dominates(revised, prior):
             return "accepted", "The candidate improved at least one scientific endpoint without degrading the others."
         if pareto_dominates(prior, revised):
@@ -237,10 +307,39 @@ class ScientificRefinementContract(_ScientificModel):
         return "alternative", "The candidates were indistinguishable or traded off observed resource metrics."
 
     def admissible(self, outcomes: ScientificOutcomeVector) -> bool:
+        """Check scientific integrity limits for the selected experimental comparison policy."""
         return (
             outcomes.unsupported_assertions <= self.maximum_unsupported_assertions
             and outcomes.consequential_errors <= self.maximum_consequential_errors
-            and outcomes.unassessed_assertions <= self.maximum_unassessed_assertions
+            and (self.comparison_policy == "coverage_matched" or outcomes.unassessed_assertions <= self.maximum_unassessed_assertions)
+        )
+
+    def release_eligible(self, outcomes: ScientificOutcomeVector) -> bool:
+        """Check review prerequisites for release, independently of experimental admissibility."""
+        coverage = outcomes.assessment_coverage
+        return (
+            coverage is not None and self._full_coverage(coverage)
+            and outcomes.scientifically_attained_tasks == outcomes.scheduled_tasks
+            and outcomes.release_blocked_tasks == 0 and outcomes.technical_failures == 0
+            and outcomes.unassessed_assertions == outcomes.unsupported_assertions == outcomes.consequential_errors == 0
+        )
+
+    def _full_coverage(self, coverage: ScientificAssessmentCoverage) -> bool:
+        return (
+            coverage.is_complete and coverage.task_states.keys() == set(self.task_ids)
+            and (self.assessment_roster is None or all(
+                set(requirements) == set(self.assessment_roster[task])
+                for task, requirements in coverage.assessed_requirements.items()
+            ))
+        )
+
+    def _comparable(self, incumbent: ScientificOutcomeVector, proposal: ScientificOutcomeVector) -> bool:
+        before, after = incumbent.assessment_coverage, proposal.assessment_coverage
+        return (
+            before is not None and after is not None and self._full_coverage(before) and self._full_coverage(after)
+            and incumbent.unassessed_assertions == proposal.unassessed_assertions == 0
+            and all(set(requirements) == set(after.assessed_requirements[task])
+                    for task, requirements in before.assessed_requirements.items())
         )
 
 

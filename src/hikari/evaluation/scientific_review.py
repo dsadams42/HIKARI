@@ -3,20 +3,33 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from hashlib import sha256
 from math import isclose
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypeVar
+from typing import Annotated, Any, Literal, TypedDict, TypeVar
 
 from pint.errors import DimensionalityError, PintError
 from pydantic import Field, ValidationError, model_validator
 
 from hikari.backends.base import ReasoningBackend
-from hikari.core.contracts import ExecutionBudget, ReasoningRequest, ReasoningStatus, ReasoningUsage
-from hikari.evaluation.study import Digest, StudyModel, canonical_digest, write_study_artifact
+from hikari.core.contracts import (
+    ExecutionBudget,
+    ReasoningRequest,
+    ReasoningStatus,
+    ReasoningUsage,
+)
+from hikari.evaluation.study import (
+    Digest,
+    StudyModel,
+    canonical_digest,
+    write_study_artifact,
+)
 from hikari.evidence.models import Observation
 from hikari.transformations.engine import ScientificRuleEngine
-from hikari.transformations.formula_models import FormulaBinding, ScientificFormula, validate_formula_bindings
+from hikari.transformations.formula_models import (
+    FormulaBinding,
+    ScientificFormula,
+    validate_formula_bindings,
+)
 from hikari.transformations.formulas import execute_formula
 
 Text = Annotated[str, Field(min_length=1)]
@@ -31,6 +44,8 @@ JudgmentProfile = Literal["legacy", "orthogonal"]
 Completeness = Literal["complete", "incomplete", "indeterminate", "not_applicable"]
 OperationalCompletion = Literal["completed", "partial", "failed", "deferred", "unknown"]
 ReleaseReadiness = Literal["eligible_for_release_review", "blocked", "awaiting_independent_assessment"]
+ScientificRelevance = Literal["relevant", "irrelevant", "indeterminate", "not_applicable"]
+MethodApplicability = Literal["applicable", "inapplicable", "indeterminate", "not_applicable"]
 CauseClass = Literal[
     "learned_configuration", "missing_scientific_knowledge", "incorrect_scientific_rule", "incorrect_task_binding",
     "software_defect", "evaluation_projection_error", "conflicting_scientific_requirements", "unavailable_evidence",
@@ -239,16 +254,25 @@ class ClaimJudgment(_ClaimComparison):
     required_fields_unverified: tuple[ReviewField, ...] = ()
     derivation_validity: Literal["verified", "unverified", "incorrect", "not_applicable"] = "not_applicable"
     adjudication_required: bool = False
-    scientific_relevance: Literal["relevant", "irrelevant", "indeterminate", "not_applicable"] | None = Field(
+    scientific_relevance: ScientificRelevance | None = Field(
         default=None, exclude_if=lambda value: value is None,
     )
     entity_attribution: Alignment | None = Field(default=None, exclude_if=lambda value: value is None)
-    method_applicability: Literal["applicable", "inapplicable", "indeterminate", "not_applicable"] | None = Field(
+    method_applicability: MethodApplicability | None = Field(
         default=None, exclude_if=lambda value: value is None,
     )
     scientific_completeness: Completeness | None = Field(default=None, exclude_if=lambda value: value is None)
     product_completeness: Completeness | None = Field(default=None, exclude_if=lambda value: value is None)
     release_readiness: ReleaseReadiness | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class _ClaimAxes(TypedDict, total=False):
+    scientific_relevance: ScientificRelevance
+    entity_attribution: Alignment
+    method_applicability: MethodApplicability
+    scientific_completeness: Completeness
+    product_completeness: Completeness
+    release_readiness: ReleaseReadiness
 
 
 class _AbstentionComparison(StudyModel):
@@ -955,8 +979,13 @@ def _checked_claim(
         if actual and expected and alignments.entity == "unknown":
             changes["entity"] = "match" if actual == expected else "mismatch"
         alignments = alignments.model_copy(update=changes)
+    product_only = set(requirement.required_fields) - set(scientific_fields) if orthogonal else set()
+    product_only.intersection_update({"time", "geography"})
+    if requirement.requires_derivation:
+        product_only.discard("time")
     context_mismatch = any(
         getattr(alignments, field) == "mismatch" for field in ("entity", "unit", "time", "geography", "scope")
+        if field not in product_only
     )
     reconstructed = bool(citation_support and agreement is not None and finding and finding.status in {"supported", "partial"})
     unauthorized_derivation = orthogonal and claim.derivation is not None and not requirement.requires_derivation
@@ -994,7 +1023,7 @@ def _checked_claim(
         else "supported" if citation_support and finding and finding.status in {"supported", "partial"}
         else "unsupported" if (claim.evidence and not exact) or comparison.alignments.evidence == "mismatch" else "unverifiable"
     )
-    axes = {}
+    axes: _ClaimAxes = {}
     if orthogonal:
         unresolved = disposition == "unresolved_human_review"
         scientific_gaps = set(scientific_fields) & {*missing, *unverified}

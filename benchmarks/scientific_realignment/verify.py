@@ -11,7 +11,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "phase_ix" / "exper
 from fixed_science import evidence_bundle, fixed_run, read, requirement_case, scientific_submission, write
 
 from hikari.backends.base import ReasoningBackend
-from hikari.core.contracts import ExecutionBudget
 from hikari.evaluation.scientific_review import (
     IndependentScientificEvaluator,
     ReviewCase,
@@ -118,7 +117,7 @@ class ArchivedBackend(ReasoningBackend):
 def review(case, submission, directory, context):
     evaluator = IndependentScientificEvaluator(
         ArchivedBackend(directory), context, expected_context_digest=context.digest,
-        budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0, max_retries=0, timeout_seconds=120),
+        timeout_seconds=120,
     )
     evaluator.reconstruct(case, directory)
     judgment = evaluator.judge(case, submission, directory)
@@ -134,17 +133,23 @@ def produce(item, args, context):
     key, spec = item
     out = args.output / key
     row, profile = spec["case"], spec["profile"]
-    write(out / "case.json", row)
+    case_path = out / "case.json"
+    if args.review_existing_production:
+        if read(case_path) != row:
+            raise ValueError("Archived production used a different frozen task")
+    else:
+        write(case_path, row)
     formula = ScientificFormula.model_validate(read(args.output / "formula-authority.json")[0])
     common = args.output / f"authority-{profile}.json"
     authority = read(common)["scientific_task_brief"]["scientific_requirements"]
-    fixed_run(SimpleNamespace(
-        canary=None, case=out / "case.json", common=common, candidate=args.output / f"package-{profile}.json",
-        output=out / "production", arm="realignment-check", experiment_id="bounded-realignment-verification",
-        framework_version=args.framework_commit[:12], framework_digest=args.framework_digest,
-        codex_version=args.codex_version, model=MODEL, calls=24 if key == "multiple-facilities" else 12,
-        seconds=300, replicate=1,
-    ))
+    if not args.review_existing_production:
+        fixed_run(SimpleNamespace(
+            canary=None, case=case_path, common=common, candidate=args.output / f"package-{profile}.json",
+            output=out / "production", arm="realignment-check", experiment_id="bounded-realignment-verification",
+            framework_version=args.framework_commit[:12], framework_digest=args.framework_digest,
+            codex_version=args.codex_version, model=MODEL, calls=24 if key == "multiple-facilities" else 12,
+            seconds=300, replicate=1,
+        ))
     capture, = (out / "production").glob("study-*/capture.json")
     production = read(capture)
     case = requirement_case(row, authority, formula)
@@ -214,13 +219,19 @@ def main():
     parser.add_argument("--framework-commit")
     parser.add_argument("--framework-digest")
     parser.add_argument("--codex-version")
+    parser.add_argument("--review-existing-production", action="store_true")
     args = parser.parse_args()
     if args.action == "prepare":
         prepare(args)
         return
     context = ScientificReviewContext.model_validate_json(args.reviewer.read_bytes())
     context = ScientificReviewContext.model_validate({**context.model_dump(), "judgment_profile": "orthogonal"})
-    write(args.output / "reviewer-context.json", context.model_dump(mode="json"))
+    context_path = args.output / "reviewer-context.json"
+    if args.review_existing_production:
+        if read(context_path) != context.model_dump(mode="json"):
+            raise ValueError("The review-only resume must use the pinned original context")
+    else:
+        write(context_path, context.model_dump(mode="json"))
     roster = read(args.output / "roster.json")
     with ThreadPoolExecutor(max_workers=2) as executor:
         jobs = {key: executor.submit(produce, (key, spec), args, context) for key, spec in roster.items()}
@@ -233,7 +244,8 @@ def main():
             except Exception as exc:  # preserve independent operational failures.
                 outcomes[key] = f"{type(exc).__name__}: {exc}"
                 print(key, outcomes[key], flush=True)
-    write(args.output / "execution-ledger.json", outcomes)
+    suffix = "-review" if args.review_existing_production else ""
+    write(args.output / f"execution-ledger{suffix}.json", outcomes)
 
 
 if __name__ == "__main__":

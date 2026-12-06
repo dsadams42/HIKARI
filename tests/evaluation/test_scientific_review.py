@@ -261,7 +261,7 @@ def test_reporter_attribution_is_not_a_consequential_qualifier(tmp_path):
 def test_orthogonal_review_keeps_supported_missing_time_as_unique_progress(tmp_path):
     case = sample_case().model_copy(update={
         "requirements": (ReviewRequirement(requirement_id="attendance", definition="Attendance",
-                                           required_fields=("entity", "qualifier", "time")),),
+                                           required_fields=("entity", "qualifier", "time"), minimum_observations=2),),
     })
     submission = sample_submission()
     duplicate = submission.claims[0].model_copy(update={"claim_id": "duplicate"})
@@ -293,6 +293,34 @@ def test_orthogonal_review_keeps_supported_missing_time_as_unique_progress(tmp_p
     assert judgment.release_readiness == "blocked"
     assert judgment.requirements[0].complete_observations == 0
     assert judgment.requirements[0].useful_partial_observations == 1
+
+
+def test_orthogonal_review_does_not_credit_the_same_measurement_as_complete_and_partial(tmp_path):
+    case = sample_case().model_copy(update={
+        "requirements": (ReviewRequirement(
+            requirement_id="attendance", definition="Attendance", minimum_observations=2,
+            required_fields=("entity", "qualifier", "time"),
+        ),),
+    })
+    submission = sample_submission()
+    complete = submission.claims[0].model_copy(update={"claim_id": "complete", "time": "2024"})
+    submission = submission.model_copy(update={"claims": (*submission.claims, complete)})
+
+    def respond(request):
+        original = response(request)
+        if request.request_id.startswith("reconstruct-"):
+            original["findings"][0]["time"] = "2024"
+        if request.request_id.startswith("judge-"):
+            original["claims"].append(dict(original["claims"][0], claim_id="complete"))
+        return original
+
+    context = ScientificReviewContext(context_id="reviewer", version="2.0", judgment_profile="orthogonal")
+    service = IndependentScientificEvaluator(MockReasoningBackend(respond), context, expected_context_digest=context.digest)
+    service.reconstruct(case, tmp_path)
+    judgment = service.judge(case, submission, tmp_path)
+    requirement = judgment.requirements[0]
+    assert requirement.complete_observations == 1
+    assert requirement.useful_partial_observations == 0
 
 
 @pytest.mark.parametrize(("actual_entity", "measurement", "expected_relevance"), [
@@ -330,3 +358,50 @@ def test_orthogonal_review_can_distinguish_scientific_and_product_fields(tmp_pat
     assert claim.scientific_completeness == "complete"
     assert claim.product_completeness == "incomplete"
     assert judgment.requirements[0].useful_partial_observations == 1
+
+
+@pytest.mark.parametrize(("field", "scientific_fields", "requires_derivation", "expected"), [
+    ("time", ("entity", "qualifier"), False, "partial_scientifically_useful"),
+    ("geography", ("entity", "qualifier"), False, "partial_scientifically_useful"),
+    ("time", ("entity", "qualifier", "time"), False, "rejected"),
+    ("time", ("entity", "qualifier"), True, "rejected"),
+    ("scope", ("entity", "qualifier"), False, "rejected"),
+])
+def test_orthogonal_review_keeps_source_support_for_product_only_mismatches(
+    tmp_path, field, scientific_fields, requires_derivation, expected,
+):
+    case = sample_case().model_copy(update={
+        "requirements": (ReviewRequirement(
+            requirement_id="attendance", definition="Attendance",
+            required_fields=("entity", "qualifier", field), scientific_fields=scientific_fields,
+            requires_derivation=requires_derivation,
+        ),),
+    })
+    submission = sample_submission()
+    submission = submission.model_copy(update={"claims": (
+        submission.claims[0].model_copy(update={field: "incompatible context"}),
+    )})
+
+    def respond(request):
+        original = response(request)
+        if request.request_id.startswith("judge-"):
+            original["claims"][0].update({
+                "record_disposition": "rejected", "alignments": {field: "mismatch"},
+            })
+        return original
+
+    context = ScientificReviewContext(context_id="reviewer", version="2.0", judgment_profile="orthogonal")
+    service = IndependentScientificEvaluator(MockReasoningBackend(respond), context, expected_context_digest=context.digest)
+    service.reconstruct(case, tmp_path)
+    judgment = service.judge(case, submission, tmp_path)
+    claim = judgment.claims[0]
+    assert claim.record_disposition == expected
+    assert claim.required_fields_unverified == (field,)
+    assert claim.product_completeness == "incomplete"
+    assert claim.release_readiness == "blocked"
+    if expected == "partial_scientifically_useful":
+        assert claim.evidence_support == "supported"
+        assert claim.scientific_completeness == "complete"
+        assert judgment.requirements[0].useful_partial_observations == 1
+    else:
+        assert judgment.requirements[0].useful_partial_observations == 0
