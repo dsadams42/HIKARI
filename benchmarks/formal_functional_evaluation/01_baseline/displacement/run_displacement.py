@@ -228,6 +228,7 @@ def execute(args, roster: dict, case: dict, evidence, references):
         "geographic_input": "operator_staged_publisher_reference" if references else "source_text_only",
         "model": args.model, "scientific_review": "pending", "release": "draft_only",
         "authority": "provisional_evaluation_authority", "formal_evaluation": True, "execution_kind": "none",
+        "treatment": "scoped_observations_and_partial_composition" if args.revised else "strict_baseline",
     }
     write(args.output / "summary.json", summary)
     reasoning = None
@@ -244,6 +245,7 @@ def execute(args, roster: dict, case: dict, evidence, references):
             "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip(),
             "scientific_authority": AUTHORITY, "proposed_deliverables": PRODUCTS,
             "input_exposure": "No source text, publisher URI, or assessment labels during formulation or composition.",
+            "treatment": summary["treatment"],
         })
         reasoning = AccountedBackend(args.output / "model", args.max_calls, args.token_stop, args.model)
         registry = default_capability_registry()
@@ -261,6 +263,7 @@ def execute(args, roster: dict, case: dict, evidence, references):
                 },
                 "feasibility": {"proposal": {"evidence_mode": "local"}},
             },
+            **({"observation_stage_only": True} if args.revised else {}),
         )
         observation_package = formulation.package
         write(args.output / "observation-package.json", observation_package.model_dump(mode="json"))
@@ -276,9 +279,12 @@ def execute(args, roster: dict, case: dict, evidence, references):
         proposal = propose_composed_workflow(
             observation_package, composition_request, backend=reasoning, registry=registry,
             external_transfer_authorized=True,
+            **({"allow_partial_deliverables": True} if args.revised else {}),
         )
         write(args.output / "composition.json", proposal.model_dump(mode="json"))
         summary["composition_unresolved"] = proposal.unresolved
+        if args.revised:
+            summary["composition_omitted_deliverables"] = proposal.omitted_deliverables
         runtime_budget = ExecutionBudget(
             max_reasoning_calls=args.max_calls - 2, max_tool_calls=0, max_retries=0, timeout_seconds=900,
         )
@@ -292,7 +298,9 @@ def execute(args, roster: dict, case: dict, evidence, references):
                 compiler, candidate, task, runtime_budget, args.output / "compilation.json",
             )
             if compilation.workflow is not None:
-                package, active_references = candidate, references
+                allowed = proposal.observation_handoff.reference_inputs
+                package = candidate
+                active_references = {name: references[name] for name in allowed}
                 summary["execution_kind"] = "model_composed"
             else:
                 summary["composition_unresolved"] = compilation.report.errors
@@ -341,6 +349,8 @@ def main():
     parser.add_argument("--max-calls", type=int, default=9)
     parser.add_argument("--token-stop", type=int, default=200_000)
     parser.add_argument("--preflight-only", action="store_true")
+    parser.add_argument("--revised", action="store_true",
+                        help="Use staged observation formulation and permit disclosed partial draft deliverables.")
     parser.add_argument("--authorize-public-transfer", action="store_true")
     args = parser.parse_args()
     if args.max_calls < 3 or args.token_stop < 1:

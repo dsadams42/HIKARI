@@ -206,6 +206,7 @@ class ProjectFormulationService:
         induction_sources: InductionSources | None = None,
         scientific_formulas: tuple[ScientificFormula, ...] = (),
         technical_repair: FormulationRepairContext | None = None,
+        observation_stage_only: bool = False,
     ) -> FormulationOutcome:
         if request.objective is None:
             raise FormulationError("project formulation requires a scientific objective")
@@ -252,6 +253,7 @@ class ProjectFormulationService:
                 "rule_citations": induction_sources.reasoning_context(),
                 "deterministic_science": deterministic_science_context(),
                 "retain_rejected_proposal": True,
+                **({"formulation_scope": "observation_stage"} if observation_stage_only else {}),
                 **({"technical_repair": _redact_value(technical_repair.model_dump(mode="json"))}
                    if technical_repair else {}),
                 **({"scientific_formulas": [formula.model_dump(mode="json") for formula in scientific_formulas]}
@@ -276,6 +278,14 @@ class ProjectFormulationService:
                 "Use downstream materials to infer fitness-for-use requirements. "
                 "Surface conflicting instructions or output conventions as clarification questions.",
                 "Use the scientific task brief to preserve confirmed meanings, scope, and intended deliverables.",
+                *((
+                    "Formulate the observation stage of a composed workflow. Propose how to collect and validate "
+                    "source-backed observations and preserve the identity, time, grain, units and provenance "
+                    "needed by the scientific objective. Treat typed product assembly, export and structural readback "
+                    "as downstream artifact capabilities. Report a capability gap only when it prevents this "
+                    "observation stage from executing. Preserve genuine observation-stage gaps and scientific "
+                    "questions. Unknown source facts can be withheld while other supported observations proceed.",
+                ) if observation_stage_only else ()),
                 ("Only confirmed_task_variables declare mandatory caller inputs. Treat proposed task fields as "
                  "optional context and leave discoverable source facts and derived values to the workflow. "
                  "The runtime assigns caller-variable identifiers and descriptive conditional requirement identifiers. "

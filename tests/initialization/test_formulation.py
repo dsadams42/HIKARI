@@ -576,3 +576,26 @@ def test_local_evidence_brief_does_not_schedule_model_proposed_search():
     )
     assert compilation.report.executable
     assert outcome.package.required_capabilities == ("evidence_extraction", "scientific_validation")
+
+
+def test_observation_stage_scopes_the_model_request_and_retains_true_upstream_gaps():
+    proposal = _proposal()
+    proposal["additional_capability_requirements"] = [{
+        "capability_id": "spectral-source-reading",
+        "requirement": "Interpret source spectra before recording measurements.",
+        "reason": "The required spectral decoder is unavailable.",
+    }]
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return proposal
+
+    service = ProjectFormulationService(MockReasoningBackend(respond), default_capability_registry())
+    ordinary = service.formulate(_request()).package
+    observation_stage = service.formulate(_request(), observation_stage_only=True).package
+    assert "formulation_scope" not in requests[0].context
+    assert requests[1].context["formulation_scope"] == "observation_stage"
+    assert any("downstream artifact capabilities" in item for item in requests[1].constraints)
+    assert observation_stage.capability_gaps == ordinary.capability_gaps
+    assert any(gap.capability_id == "spectral-source-reading" for gap in observation_stage.capability_gaps)

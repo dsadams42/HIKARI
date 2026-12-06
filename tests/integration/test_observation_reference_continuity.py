@@ -122,6 +122,7 @@ def test_composed_formulation_preserves_authorized_reference_interface():
     candidate = build_composed_candidate(source, proposal, package_version="1.1.0")
     assert candidate.extensions["artifact_workflow"]["inputs"] == expected["inputs"]
     assert candidate.extensions["observation_handoff"]["reference_inputs"] == {"boundaries": "geographic_dataset"}
+    assert "omitted_deliverables" not in proposal.model_dump(mode="json")
 
 
 def test_composed_run_resumes_with_persisted_reference_and_releases_reviewed_source_lineage(tmp_path):
@@ -283,3 +284,52 @@ def test_materialization_rejects_a_foreign_run_reference(tmp_path):
                                remaining_reasoning_calls=0, remaining_tool_calls=0)
     with pytest.raises(ValueError, match="reference resource.*scope"):
         application.artifact_workflows._materialize(context, upstream)
+
+
+@pytest.mark.parametrize(("omitted_names", "publish_measurements", "expected"), [
+    (["links"], True, True),
+    ([], True, False),
+    (["measurements"], True, False),
+    (["links", "links"], True, False),
+    (["links", "measurements"], False, False),
+])
+def test_partial_composition_requires_outputs_and_a_reason_for_every_omission(
+    omitted_names, publish_measurements, expected,
+):
+    package = _package(composed=False)
+    artifact_request = ArtifactFormulationRequest(
+        objective=TASK.objective, inputs={"boundaries": "geographic_dataset"},
+        deliverables={"measurements": "parquet_table", "links": "scientific_dataset"},
+    )
+
+    def respond(request):
+        assert request.context["allow_partial_deliverables"] is True
+        return {
+            "observation_views": [{"name": "source_measurements", "attributes": ["temperature"], "fields": []}],
+            "workflow": {"version": "1.0", "steps": [{
+                "operation_id": "write-measurements", "capability_id": "parquet_export",
+                "configuration_json": "{}", "depends_on": [],
+                "bindings": [{"name": "dataset", "source": "input", "port": "source_measurements"}],
+            }], "deliverables": [
+                {"name": "measurements", "source": "write-measurements", "port": "dataset"},
+            ] if publish_measurements else []},
+            "omitted_deliverables": [
+                {"name": name, "reason": "The source lacks scientific correspondence."} for name in omitted_names
+            ],
+            "unresolved": [],
+        }
+
+    result = propose_composed_workflow(
+        package, artifact_request, backend=MockReasoningBackend(respond),
+        external_transfer_authorized=True, allow_partial_deliverables=True,
+    )
+    if not expected:
+        assert result.workflow is None
+        assert result.unresolved
+        return
+    assert result.unresolved == ()
+    assert result.omitted_deliverables == {"links": "The source lacks scientific correspondence."}
+    candidate = build_composed_candidate(package, result, package_version="1.1.0")
+    assert candidate.extensions["artifact_workflow"]["inputs"] == {"source_measurements": "scientific_dataset"}
+    assert candidate.extensions["artifact_formulation_omissions"] == result.omitted_deliverables
+    assert not result.observation_handoff.reference_inputs

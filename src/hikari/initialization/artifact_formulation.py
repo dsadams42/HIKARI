@@ -103,6 +103,9 @@ class ArtifactFormulationResult(_FormulationModel):
 class ComposedFormulationResult(ArtifactFormulationResult):
     observation_handoff: ObservationHandoff | None = None
     observation_package_sha256: str | None = None
+    omitted_deliverables: dict[Name, _Question] = Field(
+        default_factory=dict, max_length=24, exclude_if=lambda reasons: not reasons,
+    )
 
 
 class _NamedBinding(_FormulationModel):
@@ -143,6 +146,15 @@ class _ObservationView(_FormulationModel):
 
 class _ComposedProposal(_Proposal):
     observation_views: list[_ObservationView] = Field(max_length=12)
+
+
+class _OmittedDeliverable(_FormulationModel):
+    name: Name
+    reason: _Question
+
+
+class _PartialComposedProposal(_ComposedProposal):
+    omitted_deliverables: list[_OmittedDeliverable] = Field(max_length=24)
 
 
 def _handoff(
@@ -299,6 +311,7 @@ def propose_composed_workflow(
     package: ProjectPackage, request: ArtifactFormulationRequest, *, backend: ReasoningBackend,
     external_transfer_authorized: bool = False, registry: CapabilityRegistry | None = None,
     training_view: PreparedLearningView | None = None,
+    allow_partial_deliverables: bool = False,
 ) -> ComposedFormulationResult:
     """Propose named views and a deterministic artifact tail for an existing observation draft."""
     if ARTIFACT_EXTENSION in package.extensions:
@@ -319,6 +332,7 @@ def propose_composed_workflow(
     result = _propose(
         request, backend=backend, external_transfer_authorized=external_transfer_authorized, registry=registry,
         reviewed_metadata=metadata, observation_package=package, training_exposure_sha256=exposure_digest,
+        allow_partial_deliverables=allow_partial_deliverables,
     )
     return ComposedFormulationResult.model_validate(result.model_dump())
 
@@ -336,6 +350,7 @@ def build_composed_candidate(
         "extensions": {
             **package.extensions, ARTIFACT_EXTENSION: workflow.model_dump(mode="json"),
             OBSERVATION_HANDOFF: result.observation_handoff.configuration(),
+            **({"artifact_formulation_omissions": result.omitted_deliverables} if result.omitted_deliverables else {}),
         },
     })
 
@@ -423,6 +438,7 @@ def _propose(
     reviewed_metadata: dict[str, Any] | None = None,
     observation_package: ProjectPackage | None = None,
     training_exposure_sha256: str | None = None,
+    allow_partial_deliverables: bool = False,
 ) -> ArtifactFormulationResult:
     if external_transfer_authorized is not True:
         return ArtifactFormulationResult(unresolved=("Authorize transfer of the reviewed artifact workflow brief before formulation.",))
@@ -436,11 +452,17 @@ def _propose(
     )
     available_types = {item for definition in catalog for item in definition.artifact_outputs.values()}
     missing_types = sorted(set(request.deliverables.values()) - available_types)
-    if missing_types:
+    if missing_types and not allow_partial_deliverables:
         return ArtifactFormulationResult(unresolved=("No supported operation produces " + ", ".join(missing_types) + ".",))
 
     reviewed_request = request.model_dump(mode="json")
     binding = {"request": reviewed_request, "reviewed_scientific_metadata": reviewed_metadata}
+    response_model = _Proposal
+    if observation_package is not None:
+        response_model = _ComposedProposal
+    if allow_partial_deliverables:
+        binding["allow_partial_deliverables"] = True
+        response_model = _PartialComposedProposal
     if observation_package is not None:
         binding["observation_package_sha256"] = package_digest(observation_package)
     if training_exposure_sha256 is not None:
@@ -450,6 +472,7 @@ def _propose(
         "scientific_objective": reviewed_request["objective"],
         "available_inputs": reviewed_request["inputs"],
         "requested_deliverables": reviewed_request["deliverables"],
+        **({"allow_partial_deliverables": True} if allow_partial_deliverables else {}),
         "binding_example": {
             "available_inputs": {"sample_table": "tabular_artifact"},
             "capability": {
@@ -503,6 +526,14 @@ def _propose(
             "When the graph can be proposed, return the graph with an empty unresolved list. Return a null workflow "
             "and focused questions only when a missing scientific decision or unavailable operation blocks the draft. "
             "Human approval and provider authorization are separate launch checks. Omit launch authorization questions from the draft."
+            + (" Stage a typed partial draft when one or more requested deliverables can be produced safely. "
+               "For every omitted deliverable, give its exact requested name and a focused reason for omission. "
+               "Return omitted_deliverables as an empty list when all are included. When a partial graph can be "
+               "specified, put output-specific limitations in omitted_deliverables and keep unresolved empty. "
+               "Only declare observation views that the graph consumes. Reference inputs are available for evidence-supported "
+               "operations; use them only where needed. Leave uncertainty, unknown eligibility and missing scientific "
+               "correspondence explicit. A missing type or reference for one output does not block other valid outputs."
+               if allow_partial_deliverables else "")
             + (" First propose observation_views from the declared attributes. Each view is a named scientific_dataset "
                "available at source input with that view's name as the port. The existing available_inputs are typed reference "
                "resources to be supplied at execution. Use distinct names for generated views and those reference resources. "
@@ -518,7 +549,7 @@ def _propose(
                "inferred match, coordinate system, or precision."
                if observation_package is not None else "")
         ),
-        output_schema=(_ComposedProposal if observation_package is not None else _Proposal).model_json_schema(),
+        output_schema=response_model.model_json_schema(),
         context=context,
         available_tools=(),
         budget=ExecutionBudget(max_reasoning_calls=1, max_tool_calls=0, max_retries=0),
@@ -542,7 +573,7 @@ def _propose(
     if result.status is not ReasoningStatus.SUCCEEDED or result.structured_output is None:
         return ArtifactFormulationResult(unresolved=("The backend did not return a valid artifact workflow proposal.",), **receipt)
     try:
-        proposal = (_ComposedProposal if observation_package is not None else _Proposal).model_validate(result.structured_output)
+        proposal = response_model.model_validate(result.structured_output)
     except ValueError:
         return ArtifactFormulationResult(unresolved=("The artifact workflow proposal does not match the response contract.",), **receipt)
     if proposal.unresolved or proposal.workflow is None:
@@ -556,11 +587,30 @@ def _propose(
         )
     try:
         handoff = None
+        omitted = {}
         if isinstance(proposal, _ComposedProposal):
             assert observation_package is not None
-            handoff = _handoff(proposal, observation_package, request.inputs)
+            reference_inputs = request.inputs
+            requested = request.deliverables
+            if isinstance(proposal, _PartialComposedProposal):
+                omitted = {item.name: item.reason for item in proposal.omitted_deliverables}
+                delivered = {item.name for item in proposal.workflow.deliverables}
+                if (len(omitted) != len(proposal.omitted_deliverables)
+                        or omitted.keys() & delivered or omitted.keys() | delivered != requested.keys()):
+                    raise ValueError("Disclose each omitted requested deliverable once, alongside the delivered names.")
+                omitted = {
+                    name: "Review the omitted deliverable's source requirement locally." if _contains_source_details(reason) else reason
+                    for name, reason in omitted.items()
+                }
+                requested = {name: artifact_type for name, artifact_type in requested.items() if name not in omitted}
+                used_inputs = {
+                    binding.port for step in proposal.workflow.steps for binding in step.bindings
+                    if binding.source == "input"
+                }
+                reference_inputs = {name: reference_inputs[name] for name in reference_inputs if name in used_inputs}
+            handoff = _handoff(proposal, observation_package, reference_inputs)
             request = ArtifactFormulationRequest.model_validate({
-                **request.model_dump(), "inputs": handoff.input_types(),
+                **request.model_dump(), "inputs": handoff.input_types(), "deliverables": requested,
             })
         workflow = _validated_workflow(proposal.workflow, request, registry)
         if handoff is not None and any(
@@ -578,6 +628,7 @@ def _propose(
         assert observation_package is not None
         return ComposedFormulationResult(
             workflow=workflow, observation_handoff=handoff, observation_package_sha256=package_digest(observation_package),
+            omitted_deliverables=omitted,
             **receipt,
         )
     return ArtifactFormulationResult(workflow=workflow, **receipt)

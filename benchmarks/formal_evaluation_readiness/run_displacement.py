@@ -228,7 +228,11 @@ def archive_run(app, run, output: Path) -> dict:
             data = store.read(artifact_id, scope=scope)
             suffix = "parquet" if ref.media_type == "application/vnd.apache.parquet" else "json"
             (drafts / f"supported-{name}.{suffix}").write_bytes(data)
-    detail = app.artifact_workflows.inspect(run.run_id)
+    if "artifact-review" in run.operations:
+        detail = app.artifact_workflows.inspect(run.run_id)
+    else:
+        observation_review = run.operations.get("human-review")
+        detail = {"deliverables": {}, "review": observation_review.output if observation_review else None}
     for name, ref in detail["deliverables"].items():
         content = store.read(ref["artifact_id"], scope=scope)
         if hashlib.sha256(content).hexdigest() != ref["content_hash"]:
