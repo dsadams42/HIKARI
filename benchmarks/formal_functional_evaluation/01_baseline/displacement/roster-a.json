@@ -1,0 +1,88 @@
+{
+  "partition": "A",
+  "boundary": "frozen_operator_selected_public_sources",
+  "review_label_visibility": "withheld",
+  "cases": {
+    "mozambique-idai-r2": {
+      "event_family": "2019 Cyclone Idai displacement in Mozambique",
+      "scope": "Assess two accommodation-center profiles in the April 2019 round of the Mozambique Cyclone Idai response. Seek the number of individuals reported at each accommodation center and dated center locations at point grain.",
+      "geographic_authority": "The intended role is an approximate contemporaneous accommodation site location. Coordinates explicitly evidenced by the same dated site profile may be represented as approximate decimal-degree location anchors in longitude-latitude order under this provisional evaluation convention. Preserve unspecified original datum and error, and preserve reported precision without implying field-survey accuracy. A point supports neither venue extent nor locations of individuals.",
+      "sources": [
+        {
+          "source_id": "iom-idai-p1",
+          "source_uri": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/MOZ_Site_Profiles_Round_2_26_New_Sites_pt.pdf#page=1",
+          "publisher": "IOM Displacement Tracking Matrix",
+          "language": "pt",
+          "source_locator": "Portuguese Round 2 site profile, PDF page 1, first 30 layout-extracted lines",
+          "evidence_fidelity": "Contiguous publisher page text using pdftotext layout, first 30 lines with trimmed edge whitespace",
+          "evidence_file": "idai-page-1.txt",
+          "evidence_sha256": "5a500a4ddf48e537db58be79b18bae2e90cbcff009f0c2fe936c5cfa02a31cd0",
+          "publisher_file": "idai.pdf",
+          "publisher_sha256": "9cc00c2e11680752596056986a6d4e48b070483e2cda94dc8d2212b44e6e374a"
+        },
+        {
+          "source_id": "iom-idai-p6",
+          "source_uri": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/MOZ_Site_Profiles_Round_2_26_New_Sites_pt.pdf#page=6",
+          "publisher": "IOM Displacement Tracking Matrix",
+          "language": "pt",
+          "source_locator": "Portuguese Round 2 site profile, PDF page 6, first 30 layout-extracted lines",
+          "evidence_fidelity": "Contiguous publisher page text using pdftotext layout, first 30 lines with trimmed edge whitespace",
+          "evidence_file": "idai-page-6.txt",
+          "evidence_sha256": "183d3ef8a7489566bf73efeb4fb3340452ee3758c9d1b558c37dcbb5ac8f7d56",
+          "publisher_file": "idai.pdf",
+          "publisher_sha256": "9cc00c2e11680752596056986a6d4e48b070483e2cda94dc8d2212b44e6e374a"
+        }
+      ]
+    },
+    "maui-congregate-relocation": {
+      "event_family": "2023 Maui wildfire displacement",
+      "scope": "Assess late August 2023 Maui wildfire shelter and relocation information. Recover population measurements with their original cohort, units and time, and seek a defensible association to a named emergency shelter where supported.",
+      "geographic_authority": "An approximate public named-shelter point requires documentary evidence of its location and its temporal and identity applicability. The reporting universe of a combined figure must be retained. Keep evidence of shelter operation or closure when the location anchor or the matched population is unavailable.",
+      "sources": [
+        {
+          "source_id": "maui-governor-2023-08-25",
+          "source_uri": "https://governor.hawaii.gov/newsroom/office-of-the-governor-news-release-maui-wildfire-survivors-successfully-moved-from-shelters-into-hotels-timeshares-and-airbnb-units/",
+          "publisher": "Office of the Governor of Hawaiʻi",
+          "language": "en",
+          "source_locator": "Post date and first three release paragraphs",
+          "evidence_fidelity": "Publisher HTML post date and contiguous body paragraphs, HTML entities decoded",
+          "evidence_file": "maui-governor-body.txt",
+          "evidence_sha256": "a2328ae3215014db2d30f9a4a36fc99fbc9b4e9a64deec25f612105faf11707e",
+          "publisher_file": "maui.html",
+          "publisher_sha256": "30ca3e88645e0533955761466d35e451c92bc88d3d8d840642a12b5c417409ae"
+        }
+      ]
+    },
+    "canterbury-residential-red-zone": {
+      "event_family": "2010–11 Canterbury earthquakes",
+      "scope": "Assess displacement population and post-earthquake residential red-zone geography for greater Christchurch. Recover any defensible population measure and any supported residential red-zone area, preserving the reported temporal and spatial distinctions.",
+      "geographic_authority": "The supplied public CERA residential red-zoned land layer is an official administrative designation related to earthquake recovery; it is not an operating shelter. Its publisher styling identifies a 2013 snapshot with ambiguous numeric date format. The returned OGC CRS84 coordinate axis order is longitude, latitude. Its source properties OBJECTID and DBH_TC provide the published feature key and area label. Preserve separate polygons or multipolygons and withhold unevidenced effective intervals and population linkage.",
+      "sources": [
+        {
+          "source_id": "cera-crown-offer-survey-p5",
+          "source_uri": "https://www.dpmc.govt.nz/sites/default/files/2017-03/cera-rrz-surveyreport-feb2016.pdf#page=5",
+          "publisher": "Canterbury Earthquake Recovery Authority and Nielsen",
+          "language": "en",
+          "source_locator": "February 2016 Nielsen report for CERA, PDF page 5, four paragraphs ending with the houses tallies",
+          "evidence_fidelity": "Contiguous layout-extracted publisher Report page span",
+          "evidence_file": "cera-survey-page5.txt",
+          "evidence_sha256": "d0519a1d26b077a44a948aac7465c5088d0c25f4b0d9006a37aa3f36073800a0",
+          "publisher_file": "cera-nielsen.pdf",
+          "publisher_sha256": "e32be7d6ab7c4d51ed629c1c566a44cc0d8ee463cd2b180ae6325dea5df77c63"
+        }
+      ],
+      "reference_geography": {
+        "name": "reference_geography",
+        "artifact_type": "geographic_dataset",
+        "media_type": "application/geo+json",
+        "source_uri": "https://gis.ecan.govt.nz/arcgis/rest/services/Public/LURP/MapServer/8/query?where=1%3D1&outFields=OBJECTID%2CDBH_TC&outSR=4326&f=geojson",
+        "publisher": "Environment Canterbury/CERA",
+        "source_locator": "Public LURP service, layer 8 query, all features, OBJECTID and DBH_TC, output SR 4326",
+        "publisher_file": "cera-red-zoned-land.geojson",
+        "publisher_sha256": "186f64846103e02cdcca0e59d00d4fd4269bfa9e736000458985e31b2106a51f",
+        "evidence_file": "cera-red-zoned-land.geojson",
+        "evidence_sha256": "186f64846103e02cdcca0e59d00d4fd4269bfa9e736000458985e31b2106a51f"
+      }
+    }
+  }
+}

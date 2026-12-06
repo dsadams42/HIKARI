@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "experimental_scope": "Initial formal functional evaluation",
+  "source_checkpoint": "872b5b89bfdf3f4cbe7e7698e95f4600bf8448f3",
+  "source_git_tree": "9d6a9ad23b74caf3b4d13dbbdad8b5afb134cca2",
+  "native_checkpoint": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "model": "gpt-6.2-sol",
+  "codex_cli": "codex-cli 0.173.0",
+  "partition_a_oasis_roster_sha256": "79c7822c6cfd15eb46a257d60736a39c5edeb10a4a8f6777a12d1fd41ffe3a55",
+  "partition_a_oasis_tasks": 6,
+  "partition_a_displacement_roster_sha256": "707ce542837f1632936be0ce1041a012e007085bb5ea151ce613d82c0ce54af1",
+  "partition_a_displacement_cases": 3,
+  "partition_b": "Published readiness and previous development cases, including Hamburg and previously studied displacement families. Release of A cases only after its seal.",
+  "partition_c": {
+    "status": "sealed before initial execution",
+    "oasis_case_count": 2,
+    "displacement_case_count": 2,
+    "learner_tasks_plaintext_sha256": "936d2287ea43aa428b54695f46c67b5f5d94588d40ba96102d9c897b57673130",
+    "learner_tasks_ciphertext_sha256": "de673ad0c4564fa0e9eaa860cdd9694a1ffbe924a28b69402437c8f9032c543b",
+    "references_plaintext_sha256": "5d139db51008cb1228c87d8a8b039b2a50e9951bcaf24137b10f9b3444e59712",
+    "references_ciphertext_sha256": "5961cdcb850b24d27b1c1606be64098fd245f00b5276c900396898430fbb5a17",
+    "custody": "Separated roles and separately encrypted bundles under one research account. Identities and investigator-independent custody unavailable to the development role."
+  },
+  "scientific_authority_sha256": "9984b359621c48f194bb03203e04987ccc2ccd044f939f84b83bfd49c7b4b03c",
+  "oasis_authority": {
+    "objective": "Discover and collect source-backed facility population observations or useful measured components for PDT evidence review. Track distinct facilities and use bounded follow-up for incomplete evidence or collection. Report the measured quantity, unit, counted population or inventory, facility, time precision, citation and scope.",
+    "intended_use": "Compare attributable scientific evidence and useful partials in the OASIS collection role.",
+    "requirements": [
+      "A count of attendees at a named event, a facility's operating inventory and a site-level component describe distinct scientific measures.",
+      "Associate every measurement with the narrowest source-supported entity and scope. Keep effective or event time at the precision supported. A publication date does not establish observation time.",
+      "Identify partial evidence, relevant uncertainties, and insufficient or conflicting source material. Evaluate acquisition effort separately from source support.",
+      "For each task, aim for two distinct attributable facilities unless the frozen task explicitly provides a different target.",
+      "Use only the frozen public acquisition scope. Never treat plans, forecasts, maximum capacities, aggregations across several events or portfolio totals as realized individual facility observations.",
+      "Preserve whole observation evidence, qualifiers and missing components. Final numerical PDT derivation is outside this evidence-collection objective. Human acceptance and release are downstream decisions."
+    ],
+    "output_design": {
+      "fields": [
+        {
+          "name": "measure_value",
+          "data_type": "number",
+          "description": "One evidence-backed direct count or component value with the actual unit and scientific context. Preserve reported entity, time, scope, interpretation and citation.",
+          "required": true
+        }
+      ],
+      "scope_note": "Coverage means distinct attributable facilities, not rows or repeated citations. A named source attribution can suffice without canonical registry IDs or coordinates."
+    }
+  },
+  "historical_supervision_sha256": "90fca51fcbd1f6a3a7c3d37198e47c46a0c33048b24d14d4137cc35a91005ed5",
+  "evaluator_profile_sha256": "d52e8a4df2139c82436bf1cfa79bd2baabb93af6992742231f40ec64f258d567",
+  "resource_limits": {
+    "reported_input_and_output_token_ceiling": 10000000,
+    "maximum_substantive_development_cycles": 2,
+    "allocation": {
+      "preflight": 500000,
+      "baseline_formulation_and_execution": 4600000,
+      "baseline_independent_scientific_review": 1300000,
+      "development_and_matched_reevaluation": 1250000,
+      "prospective_execution_and_review_reserved": 2200000,
+      "unallocated_shared_margin": 150000
+    },
+    "model": "gpt-6.2-sol",
+    "common_repaired_initialization_ceiling": 1,
+    "hikari_cell_budget": {
+      "reasoning_calls": 5,
+      "rounds": 2,
+      "provider_requests": 6,
+      "results": 14,
+      "bytes": 2000000
+    },
+    "native_cell_budget": {
+      "native_reasoning_calls": 2,
+      "wall_seconds": 170,
+      "provider_search": "Codex native web",
+      "original_publisher_retrieval_in_calibrated_review": true
+    },
+    "oasis_initial_primary_tasks": 6,
+    "oasis_independent_initializations_per_learned_arm": 3,
+    "oasis_target_distinct_facilities": 2,
+    "oasis_design_note": "One matched task per original profile. Twelve tasks would substantially reduce the development and prospective reserve under the rehearsal envelope.",
+    "token_meter_notes": "Use externally reported model and web usage. Preserve missing usage explicitly, never insert zero as measured usage for an unknown provider response. Reserve the next case allowance before dispatch and checkpoint observed calls after each cohort."
+  },
+  "hikari_cell_budget": {
+    "reasoning_calls": 5,
+    "rounds": 2,
+    "provider_requests": 6,
+    "results": 14,
+    "bytes": 2000000
+  },
+  "terms": {
+    "stadiums": [
+      "sport event",
+      "stade",
+      "affluence"
+    ],
+    "restaurant": [
+      "restaurant",
+      "participants",
+      "convives"
+    ],
+    "light_manufacturing": [
+      "manufacturing site",
+      "usine",
+      "effectif",
+      "salariés"
+    ],
+    "hotel_motel": [
+      "hotel",
+      "chambres",
+      "rooms"
+    ],
+    "school_d_12": [
+      "école",
+      "effectif",
+      "élèves",
+      "enrollment"
+    ],
+    "hospital_clinic_with_beds": [
+      "hôpital",
+      "lits",
+      "beds"
+    ]
+  },
+  "assignments": [
+    {
+      "case_id": "study-a-stadium-lyon",
+      "T0": "pinned-native",
+      "T1": 1,
+      "T2": 1
+    },
+    {
+      "case_id": "study-a-restaurant-lille",
+      "T0": "pinned-native",
+      "T1": 2,
+      "T2": 2
+    },
+    {
+      "case_id": "study-a-light-manufacturing-lyon",
+      "T0": "pinned-native",
+      "T1": 3,
+      "T2": 3
+    },
+    {
+      "case_id": "study-a-hotel-lille",
+      "T0": "pinned-native",
+      "T1": 1,
+      "T2": 1
+    },
+    {
+      "case_id": "study-a-school-lyon",
+      "T0": "pinned-native",
+      "T1": 2,
+      "T2": 2
+    },
+    {
+      "case_id": "study-a-hospital-lille",
+      "T0": "pinned-native",
+      "T1": 3,
+      "T2": 3
+    }
+  ],
+  "preflight": {
+    "source_free": true,
+    "task": "Hamburg lodging development case",
+    "native_status": "completed",
+    "native_reasoning_calls": 2,
+    "native_usage": {
+      "schema_version": 1,
+      "source": "codex_json",
+      "is_estimate": false,
+      "input_tokens": 82694,
+      "cached_input_tokens": 50304,
+      "uncached_input_tokens": 32390,
+      "output_tokens": 3214,
+      "reasoning_output_tokens": 60,
+      "total_tokens": 85908
+    },
+    "hikari_status": "failed",
+    "hikari_acquisition_requests": 5,
+    "hikari_failure": "Publisher robots endpoint returned HTTP 504. One separate publisher artifact was retrieved.",
+    "hikari_reasoning_and_web_reported_tokens": 229316,
+    "evaluator_development": "Withholding control completed with zero seed disagreements",
+    "evaluator_preflight_usage": {
+      "actual_calls": 2,
+      "reported_input_tokens": 30143,
+      "reported_output_tokens": 357
+    },
+    "approval": "Provisional, technical comparison only."
+  },
+  "scope_conditions": [
+    "Same model and scientific objectives. Native orchestration sends Codex live search directly; HIKARI combines Codex discovery and direct publisher-byte retrieval.",
+    "Assessed quotas depend on distinct supported facilities. Acquisition limits are operational comparisons rather than identical provider instrumentation.",
+    "Configuration results are pinned before production dispatch. A failed initialization retains all scheduled tasks in denominators."
+  ]
+}

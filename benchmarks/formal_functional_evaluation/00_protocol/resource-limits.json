@@ -1,0 +1,21 @@
+{
+  "reported_input_and_output_token_ceiling": 10000000,
+  "maximum_substantive_development_cycles": 2,
+  "allocation": {
+    "preflight": 500000,
+    "baseline_formulation_and_execution": 4600000,
+    "baseline_independent_scientific_review": 1300000,
+    "development_and_matched_reevaluation": 1250000,
+    "prospective_execution_and_review_reserved": 2200000,
+    "unallocated_shared_margin": 150000
+  },
+  "model": "gpt-6.2-sol",
+  "common_repaired_initialization_ceiling": 1,
+  "hikari_cell_budget": {"reasoning_calls": 5, "rounds": 2, "provider_requests": 6, "results": 14, "bytes": 2000000},
+  "native_cell_budget": {"native_reasoning_calls": 2, "wall_seconds": 170, "provider_search": "Codex native web", "original_publisher_retrieval_in_calibrated_review": true},
+  "oasis_initial_primary_tasks": 6,
+  "oasis_independent_initializations_per_learned_arm": 3,
+  "oasis_target_distinct_facilities": 2,
+  "oasis_design_note": "One matched task per original profile. Twelve tasks would substantially reduce the development and prospective reserve under the rehearsal envelope.",
+  "token_meter_notes": "Use externally reported model and web usage. Preserve missing usage explicitly, never insert zero as measured usage for an unknown provider response. Reserve the next case allowance before dispatch and checkpoint observed calls after each cohort."
+}

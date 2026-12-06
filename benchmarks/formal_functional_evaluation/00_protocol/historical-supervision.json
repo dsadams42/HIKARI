@@ -1,0 +1,17 @@
+{
+  "native_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "original_governed_fingerprints_verified": 95,
+  "native_clean": true,
+  "historical_supervision": {
+    "original_episodes": 6,
+    "original_draft_rows": 50,
+    "authorized_masked_episodes": 2,
+    "authorized_masked_rows": 14,
+    "mask_fingerprints_verified": 2,
+    "represented_profiles": [
+      "restaurant",
+      "hotel/motel"
+    ],
+    "role": "authentic provisional historical draft products"
+  }
+}

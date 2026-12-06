@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "partition": "A",
+  "common_authority": "Collect public, attributable facility population evidence useful for PDT. Preserve source URL and locator, original-language quotation, facility identity, municipality, date or reporting period, reported units, population counted, qualifiers and relevant missing inputs. Observe the distinct-facility target without treating multiple claims or aliases for one facility as multiple facilities. Credit scientifically supported partial components and explain omissions. Treat values at their observed measurement scope, without deriving total occupancy or treating a capacity, inventory, enrollment, or workforce as people present. Use sources reached by live discovery within the shared public publisher scope. Report geography at municipality granularity.",
+  "selection_policy": "One case per profile has priority 1. Use only priority 1 if the preflight resource freeze selects six scheduled cases. Use all cases if the preflight resource freeze selects 12 scheduled cases. This candidate roster contains no reference evidence.",
+  "cases": [
+    {
+      "selection_priority": 1,
+      "task": {
+        "task_id": "study-a-stadium-lyon",
+        "objective": "Find one organizer-, league-, venue- or authority-reported spectator attendance figure for a dated ticketed sporting event at each of two distinct stadiums in Métropole de Lyon, France, during 2023–2025. Preserve the date, event and counted audience, including any qualifier about attendance. Treat venue capacity, ticket sales without attendance, and season aggregates as context.",
+        "parameters": {
+          "facility_class": "stadiums",
+          "count_method": "direct_count",
+          "country": "France",
+          "locality": "Métropole de Lyon",
+          "reference_start": "2023-01-01",
+          "reference_end": "2025-12-31",
+          "target_accepted_observations": 2,
+          "target_distinct_facilities": 2,
+          "requested_measurement": "reported spectators physically present at a dated event"
+        }
+      },
+      "native": {
+        "country": "France",
+        "locality": "Métropole de Lyon",
+        "profile_set": "recreation_entertainment",
+        "facility_class": "stadiums",
+        "count_method": "direct_count",
+        "target": 2
+      },
+      "discovery": {
+        "allowed_domains": [
+          "www.ol.fr",
+          "ol.fr",
+          "www.lfp.fr",
+          "lfp.fr",
+          "ligue1.com",
+          "www.ligue1.fr",
+          "ligue1.fr",
+          "top14.lnr.fr",
+          "www.lnr.fr",
+          "lnr.fr",
+          "www.lourugby.fr",
+          "lourugby.fr",
+          "www.fff.fr",
+          "fff.fr",
+          "www.leprogres.fr",
+          "www.grandlyon.com",
+          "grandlyon.com"
+        ]
+      }
+    },
+    {
+      "selection_priority": 1,
+      "task": {
+        "task_id": "study-a-restaurant-lille",
+        "objective": "Find one historically reported count of people physically present at a dated meal, gathering or similar bounded event in each of two distinct ordinary restaurants in Métropole Européenne de Lille, France, during 2019–2025. Identify the restaurant and the population counted and retain any wording indicating approximation. Use gathering reports with a measured attendance or count of meals explicitly served to attendees, if the latter is stated as a person count. Keep reservations, capacity, cumulative meal totals, and event attendance spanning multiple venues distinct.",
+        "parameters": {
+          "facility_class": "restaurant",
+          "count_method": "direct_count",
+          "country": "France",
+          "locality": "Métropole Européenne de Lille",
+          "reference_start": "2019-01-01",
+          "reference_end": "2025-12-31",
+          "target_accepted_observations": 2,
+          "target_distinct_facilities": 2,
+          "requested_measurement": "reported attendees at a bounded gathering in a restaurant"
+        }
+      },
+      "native": {
+        "country": "France",
+        "locality": "Métropole Européenne de Lille",
+        "profile_set": "retail_service",
+        "facility_class": "restaurant",
+        "count_method": "direct_count",
+        "target": 2
+      },
+      "discovery": {
+        "allowed_domains": [
+          "www.lavoixdunord.fr",
+          "lavoixdunord.fr",
+          "www.lille.fr",
+          "lille.fr",
+          "www.lillemetropole.fr",
+          "lillemetropole.fr",
+          "actu.fr",
+          "www.actu.fr",
+          "www.francebleu.fr",
+          "ici.fr",
+          "www.ici.fr",
+          "www.nordeclair.fr",
+          "www.lavoixdesassos.fr"
+        ]
+      }
+    },
+    {
+      "selection_priority": 1,
+      "task": {
+        "task_id": "study-a-light-manufacturing-lyon",
+        "objective": "Collect one publicly reported historical workforce headcount or bounded workforce band per site for two distinct operating light-manufacturing establishments in Métropole de Lyon, France, with a reference period during 2020–2025. Eligible establishments manufacture finished light consumer or intermediate goods such as textiles, packaged foods, appliances, furniture or bicycle components. Identify the local establishment separately from its legal employer when the evidence makes that distinction. Preserve the workforce basis and any reported bounds. Keep company-wide, projected and shift-present figures distinct from site workforce; preserve a supported interval as partial evidence.",
+        "parameters": {
+          "facility_class": "light_manufacturing",
+          "count_method": "population_subcomponent",
+          "country": "France",
+          "locality": "Métropole de Lyon",
+          "reference_start": "2020-01-01",
+          "reference_end": "2025-12-31",
+          "target_accepted_observations": 2,
+          "target_distinct_facilities": 2,
+          "requested_measurement": "site-specific historical production-establishment workforce"
+        }
+      },
+      "native": {
+        "country": "France",
+        "locality": "Métropole de Lyon",
+        "profile_set": "commercial",
+        "facility_class": "light_manufacturing",
+        "count_method": "population_subcomponent",
+        "target": 2
+      },
+      "discovery": {
+        "allowed_domains": [
+          "annuaire-entreprises.data.gouv.fr",
+          "www.grandlyon.com",
+          "grandlyon.com",
+          "www.lyon.fr",
+          "lyon.fr",
+          "www.leprogres.fr",
+          "www.usinenouvelle.com",
+          "usinenouvelle.com",
+          "www.lyon-entreprises.com",
+          "lyon-entreprises.com",
+          "www.lesechos.fr",
+          "www.bpifrance.fr",
+          "bpifrance.fr"
+        ]
+      }
+    },
+    {
+      "selection_priority": 1,
+      "task": {
+        "task_id": "study-a-hotel-lille",
+        "objective": "Find dated whole-property guest-room inventories for two distinct operating hotels in Métropole Européenne de Lille, France, during 2021–2025. An operator's opening or reopening announcement may support the reported inventory if it documents an actual opening. Retain the effective period, units and property aliases when reported. Keep plans, residences, counts of beds, partial renovation counts and simultaneous occupancy distinct from guest-room inventory.",
+        "parameters": {
+          "facility_class": "hotel_motel",
+          "count_method": "population_subcomponent",
+          "country": "France",
+          "locality": "Métropole Européenne de Lille",
+          "reference_start": "2021-01-01",
+          "reference_end": "2025-12-31",
+          "target_accepted_observations": 2,
+          "target_distinct_facilities": 2,
+          "requested_measurement": "historical guest-room inventory at an operating hotel"
+        }
+      },
+      "native": {
+        "country": "France",
+        "locality": "Métropole Européenne de Lille",
+        "profile_set": "retail_service",
+        "facility_class": "hotel_motel",
+        "count_method": "population_subcomponent",
+        "target": 2
+      },
+      "discovery": {
+        "allowed_domains": [
+          "www.lilletourism.com",
+          "lilletourism.com",
+          "www.hellolille.eu",
+          "hellolille.eu",
+          "all.accor.com",
+          "group.accor.com",
+          "press.accor.com",
+          "www.hilton.com",
+          "stories.hilton.com",
+          "www.marriott.com",
+          "www.ihg.com",
+          "www.radissonhotels.com",
+          "www.lavoixdunord.fr"
+        ]
+      }
+    },
+    {
+      "selection_priority": 1,
+      "task": {
+        "task_id": "study-a-school-lyon",
+        "objective": "Collect one aggregate student-enrollment figure per school for two distinct operating primary or secondary schools in Métropole de Lyon, France, for an academic year beginning in 2022, 2023, 2024 or 2025. Use published institution-level figures, retain the school's educational level and reporting basis, and mark a reported subset as such. Keep admissions, attendance and designed capacity distinct from enrolled pupils. Report aggregate institutional data only.",
+        "parameters": {
+          "facility_class": "school_d_12",
+          "count_method": "population_subcomponent",
+          "country": "France",
+          "locality": "Métropole de Lyon",
+          "reference_start": "2022-08-01",
+          "reference_end": "2025-12-31",
+          "target_accepted_observations": 2,
+          "target_distinct_facilities": 2,
+          "requested_measurement": "reported enrolled pupils at a school in a stated academic year"
+        }
+      },
+      "native": {
+        "country": "France",
+        "locality": "Métropole de Lyon",
+        "profile_set": "institutions_public_service",
+        "facility_class": "school_d_12",
+        "count_method": "population_subcomponent",
+        "target": 2
+      },
+      "discovery": {
+        "allowed_domains": [
+          "data.education.gouv.fr",
+          "www.education.gouv.fr",
+          "education.gouv.fr",
+          "catalogue.depp.education.fr",
+          "www.data.gouv.fr",
+          "data.gouv.fr",
+          "www.ac-lyon.fr",
+          "ac-lyon.fr",
+          "www.lyon.fr",
+          "lyon.fr",
+          "www.grandlyon.com",
+          "grandlyon.com"
+        ]
+      }
+    },
+    {
+      "selection_priority": 1,
+      "task": {
+        "task_id": "study-a-hospital-lille",
+        "objective": "Collect one historical reported inpatient bed inventory for each of two distinct operating hospital or inpatient-clinic sites in Métropole Européenne de Lille, France, during 2020–2025. Retain whether beds are installed, staffed, licensed or otherwise scoped and distinguish a site total, ward subtotal, or combined beds and day-treatment places. Preserve supported subset or combined figures as partial evidence where the components cannot be separated. Report public institutional aggregates; infer neither patients present nor operational schedules.",
+        "parameters": {
+          "facility_class": "hospital_clinic_with_beds",
+          "count_method": "population_subcomponent",
+          "country": "France",
+          "locality": "Métropole Européenne de Lille",
+          "reference_start": "2020-01-01",
+          "reference_end": "2025-12-31",
+          "target_accepted_observations": 2,
+          "target_distinct_facilities": 2,
+          "requested_measurement": "reported historical inpatient bed inventory at a hospital site"
+        }
+      },
+      "native": {
+        "country": "France",
+        "locality": "Métropole Européenne de Lille",
+        "profile_set": "institutions_public_service",
+        "facility_class": "hospital_clinic_with_beds",
+        "count_method": "population_subcomponent",
+        "target": 2
+      },
+      "discovery": {
+        "allowed_domains": [
+          "www.chu-lille.fr",
+          "chu-lille.fr",
+          "www.fhf.fr",
+          "fhf.fr",
+          "etablissements.fhf.fr",
+          "www.sae-diffusion.sante.gouv.fr",
+          "data.drees.solidarites-sante.gouv.fr",
+          "drees.solidarites-sante.gouv.fr",
+          "drees2-sgsocialgouv.opendatasoft.com",
+          "www.data.gouv.fr",
+          "data.gouv.fr",
+          "www.hauts-de-france.ars.sante.fr"
+        ]
+      }
+    }
+  ]
+}

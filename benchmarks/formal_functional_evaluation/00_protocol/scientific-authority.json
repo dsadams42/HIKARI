@@ -1,0 +1,35 @@
+{
+  "oasis": {
+    "objective": "Discover and collect source-backed facility population observations or useful measured components for PDT evidence review. Track distinct facilities and use bounded follow-up for incomplete evidence or collection. Report the measured quantity, unit, counted population or inventory, facility, time precision, citation and scope.",
+    "intended_use": "Compare attributable scientific evidence and useful partials in the OASIS collection role.",
+    "requirements": [
+      "A count of attendees at a named event, a facility's operating inventory and a site-level component describe distinct scientific measures.",
+      "Associate every measurement with the narrowest source-supported entity and scope. Keep effective or event time at the precision supported. A publication date does not establish observation time.",
+      "Identify partial evidence, relevant uncertainties, and insufficient or conflicting source material. Evaluate acquisition effort separately from source support.",
+      "For each task, aim for two distinct attributable facilities unless the frozen task explicitly provides a different target.",
+      "Use only the frozen public acquisition scope. Never treat plans, forecasts, maximum capacities, aggregations across several events or portfolio totals as realized individual facility observations.",
+      "Preserve whole observation evidence, qualifiers and missing components. Final numerical PDT derivation is outside this evidence-collection objective. Human acceptance and release are downstream decisions."
+    ],
+    "output_design": {
+      "fields": [
+        {
+          "name": "measure_value",
+          "data_type": "number",
+          "description": "One evidence-backed direct count or component value with the actual unit and scientific context. Preserve reported entity, time, scope, interpretation and citation.",
+          "required": true
+        }
+      ],
+      "scope_note": "Coverage means distinct attributable facilities, not rows or repeated citations. A named source attribution can suffice without canonical registry IDs or coordinates."
+    }
+  },
+  "displacement": {
+    "objective": "Collect public, source-backed displacement population evidence and separate defensible shelter or zone location evidence. Link compatible records at their supported identity, geographic grain and time.",
+    "requirements": [
+      "Distinguish population, household and property counts. Preserve rate or estimate qualifiers and source support.",
+      "A point can represent a documented shelter location. A polygon can represent a documented zone at its supported boundary.",
+      "Preserve geographic reference role, temporal applicability and reporting grain. Reporting-area data can remain useful at the original grain.",
+      "Withhold links where a population and feature are scientifically incompatible or have unresolved scope.",
+      "Preserve useful population, geometry and evidence independently of complete linked product status. All products remain provisional pending scientific review."
+    ]
+  }
+}
