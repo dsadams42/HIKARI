@@ -544,6 +544,46 @@ def test_typed_scientific_mutation_repairs_invalid_target_and_preserves_incumben
     assert [step.status for step in result.iterations[0].mutation_attempts] == ["invalid", "compiled"]
 
 
+def test_typed_repair_can_restore_an_omitted_grounded_feedback_id(tmp_path: Path):
+    registry, initial = _registry_with_initial(tmp_path)
+    original = registry.load(initial)
+    target = original.agents[0].agent_id
+    feedback = _scientific_feedback("learned_configuration")
+    responses = []
+
+    class MutationBackend(ReasoningBackend):
+        def reason(self, request: ReasoningRequest) -> ReasoningResult:
+            repair = "technical_repair" in request.context
+            responses.append(request)
+            return ReasoningResult(
+                status=ReasoningStatus.SUCCEEDED, backend_name="mutation-fixture",
+                validation=ValidationReport(valid=True),
+                structured_output={
+                    "parent_digest": initial,
+                    "addressed_feedback_ids": [feedback.feedback_id] if repair else [],
+                    "scientific_hypothesis": "Preserve effective observation date.",
+                    "operation": {"kind": "add_extraction_guidance", "agent_id": target,
+                                  "guidance": "Preserve an effective date that the source explicitly links to the count."},
+                    "expected_scientific_behavior": "Preserve source effective time.",
+                    "constraints_to_preserve": ["Source attribution"], "limitations": [],
+                },
+            )
+
+    result = IterativePackageAdapter(MutationBackend(), registry).refine(
+        initial_digest=initial,
+        evaluate_development=lambda p: _scientific_evaluation(p, attained=int(p != original), feedback=(feedback,)),
+        available_capabilities={"evidence_extraction"}, criteria=SelectionCriteria(),
+        limits=IterativeAdaptationLimits(max_iterations=1, max_candidates=1, max_reasoning_calls=2, max_runtime_seconds=10),
+        repair_requirements=_repair_for_scientific(), scientific_contract=_scientific_contract(),
+        mutation_hypotheses=lambda _package, _receipt: {
+            feedback.feedback_id: {"operations": {"add_extraction_guidance": [target]}}
+        },
+    )
+    assert len(responses) == 2
+    assert result.iterations[0].decision is CandidateDecision.ACCEPTED
+    assert "sampling control" not in responses[0].task_instructions
+
+
 def test_scientific_refinement_uses_verified_feedback_and_retains_improved_draft(tmp_path: Path):
     registry, initial = _registry_with_initial(tmp_path)
     package = _package()

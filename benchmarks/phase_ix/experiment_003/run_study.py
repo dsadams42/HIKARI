@@ -647,7 +647,7 @@ class Experiment:
                 outcome=adapter.refine(initial_digest=current_digest,evaluate_development=evaluate,
                     available_capabilities=available,limits=IterativeAdaptationLimits(max_iterations=1,max_candidates=1,
                     max_reasoning_calls=1,max_runtime_seconds=2400),criteria=SelectionCriteria(),
-                    repair_requirements=requirements,scientific_contract=contract)
+                    repair_requirements=requirements,scientific_contract=contract,historical_full_package=True)
                 chosen=lifecycle.load(outcome.selected_digest)
                 target=root/"selected-package.json"
                 write(target,chosen.model_dump(mode="json"))

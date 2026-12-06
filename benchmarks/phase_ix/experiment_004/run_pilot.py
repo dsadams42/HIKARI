@@ -64,7 +64,7 @@ RESOURCES = {
 }
 
 
-def freeze(archive: Path, original: Path) -> None:
+def freeze(archive: Path, original: Path, *, admission_recovery=False) -> None:
     protocol = archive / "protocol"
     private = archive / "restricted"
     commit = subprocess.check_output(("git", "-C", str(REPO), "rev-parse", "HEAD"), text=True).strip()
@@ -121,6 +121,8 @@ def freeze(archive: Path, original: Path) -> None:
         shutil.copyfile(source, target)
         required.append(relative)
         parents[arm] = {"source_replicate": key, "path": relative, "package_digest": fingerprint}
+    if admission_recovery:
+        required.append("protocol/admission-recovery.json")
     required.append("restricted/evaluator-only/os-isolation-canary")
     canary = archive / required[-1]
     canary.parent.mkdir(parents=True, exist_ok=True)
