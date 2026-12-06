@@ -35,6 +35,7 @@ from hikari.application.artifact_runs import (
     ArtifactReview,
 )
 from hikari.collection.models import ReviewedPilotPlan
+from hikari.collection.pilot import reviewed_pilot_coverage
 from hikari.compiler.models import ScientificTask
 from hikari.core.contracts import IDENTIFIER_PATTERN
 from hikari.coverage.pilot import PilotCountingUnit
@@ -1232,8 +1233,10 @@ def create_app(
         if (metadata.pilot_counting_unit is None) != (pilot_requests is None):
             raise ValueError("Approve both the scientific counting unit and the acquisition request limit.")
         if metadata.pilot_counting_unit is not None:
-            if metadata.pilot_target_rows is None or package.coverage_objective is None:
-                raise ValueError("A repeated pilot requires a reviewed coverage objective and result target.")
+            if metadata.pilot_target_rows is None or reviewed_pilot_coverage(
+                package, task.parameters, metadata.pilot_counting_unit,
+            ) is None:
+                raise ValueError("A repeated pilot requires reviewed measurement fields and a result target.")
             assert review_digest is not None
             assert metadata.mode in {"codex-web", "replay"}
             pilot_plan = ReviewedPilotPlan(workflow_review_digest=review_digest, evidence_route=metadata.mode,

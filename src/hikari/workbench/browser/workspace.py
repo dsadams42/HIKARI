@@ -22,7 +22,7 @@ from hikari.application.artifact_runs import ARTIFACT_MEDIA_SUFFIX, ArtifactReso
 from hikari.application.services import EvidenceInput, FrozenEvidenceCorpus, ResearchApplication
 from hikari.backends.base import ReasoningBackend
 from hikari.collection.models import TERMINAL_COLLECTION_STATES, CollectionBudget, ReviewedPilotPlan
-from hikari.collection.pilot import assess_pilot_runs
+from hikari.collection.pilot import assess_pilot_runs, reviewed_pilot_coverage
 from hikari.collection.service import CollectionCoordinator
 from hikari.collection.store import CollectionStore
 from hikari.compiler.compiler import PRE_WORKFLOW_CAPABILITY_ORDER, ProjectExecutionCompiler
@@ -992,10 +992,11 @@ class Workspace:
             )
         objective = DiscoveryObjective(
             scientific_need=task.objective, terminology=terminology,
-            required_attributes=package.coverage_objective.required_attributes if package.coverage_objective else (),
+            required_attributes=(package.coverage_objective.required_attributes if package.coverage_objective
+                                 else tuple(package.output_schema.get("required", ()))),
             scout_local_terminology=mode == "codex-web",
         )
-        if package.coverage_objective is None or (live_pilot and pilot_plan is None):
+        if pilot_plan is None and (package.coverage_objective is None or live_pilot):
             result = app.execute_discovery(
                 package, task, provider=provider, objective=objective, run_id=run_id,
                 approval=approval,
@@ -1078,7 +1079,7 @@ class Workspace:
             candidates = [item for item in observations
                           if statuses[item.observation_id] not in {ReviewStatus.REJECTED, ReviewStatus.CORRECTED}]
             require_compatible_scope = bool(package.collection_policy and package.collection_policy.completion_rules)
-            coverage = package.coverage_for_task(runs[0].workflow.task.parameters)
+            coverage = reviewed_pilot_coverage(package, runs[0].workflow.task.parameters, counting_unit)
             verified = assess_pilot_runs(
                 app, coverage, run_ids, counting_unit=counting_unit, target=target,
                 accepted_only=True, require_compatible_scope=require_compatible_scope,

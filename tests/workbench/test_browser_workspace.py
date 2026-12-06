@@ -724,10 +724,10 @@ def test_guided_browser_intake_builds_and_reuses_an_independent_workflow(browser
     assert package["extensions"]["scientific_intent"]["feasibility_basis_sha256"] == state["intake"]["feasibility"]["basis_sha256"]
     workflow_review = state["candidate_workflow_review"]
     assert [item["capability_id"] for item in workflow_review["operations"]] == [
-        "task_binding", "evidence_extraction", "scientific_validation", "coverage_assessment", "human_review",
+        "task_binding", "evidence_extraction", "scientific_validation", "human_review",
     ]
-    assert workflow_review["operations"][-1]["depends_on"] == ["coverage-assessment"]
-    assert workflow_review["added_capabilities"] == ["scientific_validation", "coverage_assessment"]
+    assert workflow_review["operations"][-1]["depends_on"] == ["scientific-validation"]
+    assert workflow_review["added_capabilities"] == ["scientific_validation"]
     assert workflow_review["requires_acknowledgement"]
     proposal = next(item for item in state["candidate"]["ledger"]["assertions"]
                     if item["description"] == "Extract a reported value.")
@@ -1715,7 +1715,8 @@ def test_reviewed_proposal_approves_and_starts_one_run(browser_api, route, tmp_p
     assert draft["active"] is None
     assert draft["intake"]["intent"]["output_design"]["entity_id_column"] == "station_id"
     package = draft["candidate"]["package"]
-    assert package["coverage_objective"]["required_attributes"] == ["temperature"]
+    assert package["coverage_objective"] is None
+    assert package["output_schema"]["required"] == ["temperature"]
     assert "instrument" in package["output_schema"]["properties"]
     assert package["extensions"]["output_design"]["fields"][1]["required"] is False
     assert draft["candidate_workflow_review"]["status"] == "ready_for_review"

@@ -30,7 +30,7 @@ from hikari.collection.models import (
     ReviewedPilotPlan,
     RowQuotaProgress,
 )
-from hikari.collection.pilot import assess_pilot_runs
+from hikari.collection.pilot import assess_pilot_runs, reviewed_pilot_coverage
 from hikari.collection.planning import PlanningObservation, plan_follow_up
 from hikari.collection.search_table import SearchTable, build_search_table, public_search_text, target_table_gap
 from hikari.collection.store import CollectionStore
@@ -101,7 +101,8 @@ class CollectionCoordinator:
             raise ValueError(" ".join(errors))
         if package.regional_discovery_policy is not None:
             objective = package.regional_discovery_policy.apply(task.parameters, objective)
-        coverage = package.coverage_for_task(task.parameters)
+        coverage = (reviewed_pilot_coverage(package, task.parameters, reviewed_pilot.counting_unit)
+                    if reviewed_pilot is not None else package.coverage_for_task(task.parameters))
         if coverage is None:
             raise ValueError("repeated collection requires a project coverage objective")
         if objective.reviewed_entity_labels and objective.reviewed_entity_labels.keys() != set(coverage.required_entities):
@@ -324,7 +325,8 @@ class CollectionCoordinator:
         current = run.model_copy(
             update={"state": CollectionRunState.RUNNING, "updated_at": _now()}
         )
-        coverage = package.coverage_for_task(run.task.parameters)
+        coverage = (reviewed_pilot_coverage(package, run.task.parameters, run.reviewed_pilot.counting_unit)
+                    if run.reviewed_pilot is not None else package.coverage_for_task(run.task.parameters))
         if coverage is None:
             raise ValueError("collection package has no coverage objective")
         self.store.save(current)
@@ -969,7 +971,8 @@ class CollectionCoordinator:
         self, run: CollectionRun, package: ProjectPackage, round_ids: tuple[str, ...],
         working: WorkingObservationSet, eligible_ids: set[str],
     ) -> tuple[CoverageReport, RowQuotaProgress | None]:
-        coverage = package.coverage_for_task(run.task.parameters)
+        coverage = (reviewed_pilot_coverage(package, run.task.parameters, run.reviewed_pilot.counting_unit)
+                    if run.reviewed_pilot is not None else package.coverage_for_task(run.task.parameters))
         if coverage is None:
             raise ValueError("The collection has no recorded coverage objective.")
         report, _, table = self._coverage_for_run_ids(

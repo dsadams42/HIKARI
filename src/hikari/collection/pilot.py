@@ -3,17 +3,30 @@
 from __future__ import annotations
 
 from collections.abc import Collection
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from hikari.coverage.models import CoverageObjective
 from hikari.coverage.pilot import PilotCountingUnit, PilotCoverage, assess_pilot_coverage
 from hikari.evidence.models import EvidenceFragment, SourceArtifact
+from hikari.projects.models import ProjectPackage
 from hikari.resolution.models import SpatialStatus
 from hikari.review.models import ReviewStatus
 from hikari.validation.models import ValidationDisposition
 
 if TYPE_CHECKING:
     from hikari.application.services import ResearchApplication
+
+
+def reviewed_pilot_coverage(
+    package: ProjectPackage, parameters: dict[str, Any], counting_unit: PilotCountingUnit,
+) -> CoverageObjective | None:
+    """Use the reviewed output contract for pilot counting without a coverage operation."""
+    if (coverage := package.coverage_for_task(parameters)) is not None:
+        return coverage
+    required = tuple(package.output_schema.get("required", ()))
+    if not required and counting_unit is PilotCountingUnit.ENTITY:
+        return None
+    return CoverageObjective(required_attributes=required, minimum_supported_observations=max(1, len(required)))
 
 
 def assess_pilot_runs(

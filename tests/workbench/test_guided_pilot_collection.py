@@ -69,6 +69,8 @@ def test_reviewed_pilot_counts_evidence_across_bounded_replay_rounds(
     intake_action("prepare", authorized=True, use_suggested_fields=True)
     candidate = project_state()
     review = candidate["candidate_workflow_review"]
+    assert candidate["candidate"]["package"]["coverage_objective"] is None
+    assert "coverage_assessment" not in {item["capability_id"] for item in review["operations"]}
     assert review["status"] == "ready_for_review" and review["evidence_mode"] == "replay"
     north, south = "https://stations.example/a", "https://stations.example/b"
     fixture = json.dumps({
