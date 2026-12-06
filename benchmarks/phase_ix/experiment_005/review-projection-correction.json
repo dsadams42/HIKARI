@@ -1,0 +1,31 @@
+{
+  "correction_commit": "6934773dc721fad8cb9549ecec3227930c2ec2d2",
+  "production_reexecutions": 0,
+  "reconstruction_reexecutions": 0,
+  "frozen_scientific_evaluation_contract_changed": false,
+  "status_counts": {
+    "completed": 2
+  },
+  "affected_cells": [
+    {
+      "cluster": "dev-a",
+      "arm": "t2-r01",
+      "original_disposition": "skipped_after_projection_failure",
+      "input_receipt_sha256": "4024e254ce74be463620eabddf23a2ac868451512d9772bc6243986a825638c7",
+      "original_reconstruction_sha256": "8a1e5f026692c56f5d939d93c25d29de120a12a3676ac1b252114e3218a56b6b",
+      "status": "completed",
+      "normalized_claims": 1,
+      "judgment_digest": "cf86ec4b468e21cfcb07ab2b8a36e48a6e50e881226e0447ec0a401953ef163b"
+    },
+    {
+      "cluster": "dev-a",
+      "arm": "t0-r01",
+      "original_disposition": "skipped_after_projection_failure",
+      "input_receipt_sha256": "583434f4b952015e2605a19ea9d44a622a3ad7055a85610acf86721000f033e5",
+      "original_reconstruction_sha256": "8a1e5f026692c56f5d939d93c25d29de120a12a3676ac1b252114e3218a56b6b",
+      "status": "completed",
+      "normalized_claims": 3,
+      "judgment_digest": "4c096d3f67822d7310c6f90a61dc2c063a23d57f45c6332012382c6056cd70c3"
+    }
+  ]
+}

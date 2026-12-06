@@ -1,0 +1,350 @@
+{
+  "framework_commit": "833ab722be9cd0e417b1b27e47c41e228cf766db",
+  "runtime_source_git_tree": "77bb941670f1842db3f735cbd6a0e245b899fa4e",
+  "instance_checkout_commit": "7521c27df6f788cc091a226a548de1b7c70efd5a",
+  "pinned_files": {
+    "protocol.md": "f5b79266a3336daf1e223ff731d905909fc44c1d0a1ca5091dfe74d97fc24d36",
+    "scientific-authority.json": "8d1a22e425cf600854d08db203fd0cc47160948da9be45dea8e6181fa9e35584",
+    "run_study.py": "b2c699deec625fef00ef5971ab1ee59e0c0b4b8eb6f820a211242f08d7f20f61",
+    "test_projection.py": "55b76e8ca1d00e07d9b9a6a3025b04f5467115d93c5f853dfb0518db9960b664"
+  },
+  "roster_sha256": "f2317aca86bf54df0c4a32a1048d769efe594a57049ec9d2521eba34422688a9",
+  "reference_digest": "b800d0fb6f45c4b794dfbbf5d026ba7b4513ebc85d46f3305cdf2ed87348a566",
+  "supervision": [
+    {
+      "episode": "demo-63e945d18058257f4a24",
+      "rows": 10,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_01_stadiums/input.json",
+      "task_sha256": "e7ca9fbaaa5227ae32f33dcf9c0d93b5fb2375f44262db2959a63f233147e3ee",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_01_stadiums/output.csv",
+      "product_sha256": "d3241fe68022cea8edf2993f4356ce8e3e9ea99375323df282dee2f6bfd2fe44"
+    },
+    {
+      "episode": "demo-32df6d4da7fc7914a1aa",
+      "rows": 8,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_02_restaurants/input.json",
+      "task_sha256": "b6d3b292c33e2c34a4147f3338db4641993af70d11277a60c061a770716f25a1",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_02_restaurants/output.csv",
+      "product_sha256": "c251d0f8454ab4ed82719aea8ab911d700a783fec7729cb1f312583031ab57fb"
+    },
+    {
+      "episode": "demo-e9c1e16ecb6994fdcf3c",
+      "rows": 8,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_03_light-manufacturing/input.json",
+      "task_sha256": "ae4e360c565b7e942f87be34265fd01500a164c551abb7559fa32d4bbd3e33ae",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_03_light-manufacturing/output.csv",
+      "product_sha256": "e8b73b92648cf63be75fdeadf838301f9836dcecb1521b78d3dc8ab031188e76"
+    },
+    {
+      "episode": "demo-8d5e255512047ca6be22",
+      "rows": 10,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_04_hotels-and-motels/input.json",
+      "task_sha256": "d38b7a14a3cf40cad78a2a2c24695666bca14200ed5e34cdb528118e73179bdd",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_04_hotels-and-motels/output.csv",
+      "product_sha256": "4f37244bc10bbfbc6a7a841ddefc3ce38ee507f27846c193ce738ac863fd80ca"
+    },
+    {
+      "episode": "demo-b2c54b48e846ae1051fd",
+      "rows": 6,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_05_schools/input.json",
+      "task_sha256": "753fa7cbb1379b30063c9584635388ea719ca063c203ca6ed7478e5612258a91",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_05_schools/output.csv",
+      "product_sha256": "8992263c5979f8e358c2cbf0d8a96e3653b0be669ca117b410c3e44bf10d1548"
+    },
+    {
+      "episode": "demo-ba2febdae833420064e9",
+      "rows": 8,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_06_hospitals/input.json",
+      "task_sha256": "d286dab5eb87c66670ccc3cf8d37f6690f0c8e5d2fa7346db10b4bcbd6005843",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_06_hospitals/output.csv",
+      "product_sha256": "768c86fb414bf57d2ccc511208db98c777cf663f7efc28ea74271c7d64f763cc"
+    }
+  ],
+  "reviewer_context": {
+    "path": "benchmarks/phase_ix/experiment_003/evaluator_context/reviewer_context.json",
+    "digest": "a00338ab1840623c39f83db6688e9a2a2198a97f4ccbbdbdb25a496f43f695f4",
+    "judgment_profile": "orthogonal",
+    "independent_human": "pending"
+  },
+  "model": "gpt-5.6-luna",
+  "codex_cli": "codex-cli 0.147.0",
+  "python": "3.14.6",
+  "javascript": "v22.23.1",
+  "host": "Windows",
+  "partitions": [
+    {
+      "cluster": "dev-a",
+      "partition": "development",
+      "positive_targets": 1,
+      "negative_targets": 0,
+      "task_sha256": "1a0c4f66236bfa14f87232573467126f5b6e9b15ea0942c6c4bdb6bac6894305",
+      "matched_corpus_sha256": "d0840d11cc8404189f85b22899f94448b7638a03f8eaef3f437342d9dfba6a52",
+      "review_case_sha256": "7f8a1c52c973c5dbf144570d5234b6d18dc04c2bd4f3de31632bc9db7cb12eba"
+    },
+    {
+      "cluster": "dev-b",
+      "partition": "development",
+      "positive_targets": 2,
+      "negative_targets": 0,
+      "task_sha256": "094ab33abd67feb1051c09a4636ffb28901706a1fdecaa28018f57a8a68db748",
+      "matched_corpus_sha256": "68cb037ebabed2c895f531adcc2f99002c229a24b65fcb1287f8c5faca92a629",
+      "review_case_sha256": "2fafbbb001a07d3785db17eff03a65538b30d58e8e5fa3e395bdf9f351c1ee28"
+    },
+    {
+      "cluster": "pros-a",
+      "partition": "prospective",
+      "positive_targets": 1,
+      "negative_targets": 0,
+      "task_sha256": "057016b4d94b41577a3a63b92457f844dfd876fdd1b80c53a848d6c3aefd1ea7",
+      "matched_corpus_sha256": "57c77c89fac2cee18484afc5a1ac71b05c5682170dde4210e11a8412fabae5d9",
+      "review_case_sha256": "a080ab960268edb0ed81e81c2de9572f9bbe7ef774f8575e4a359ad94acb04e9"
+    },
+    {
+      "cluster": "pros-b",
+      "partition": "prospective",
+      "positive_targets": 2,
+      "negative_targets": 0,
+      "task_sha256": "c8441ec166a435c748601ccfb3f63dc0cb60a8269e5606b4145f6a5be1e3db48",
+      "matched_corpus_sha256": "f4cfea23e32addd671a2139e214d162664ae312a8cfa92262045e4e4e39abd17",
+      "review_case_sha256": "f3cfa93a04c514f1a7d3dc5df48b96e9a0933b8f3ee83e72b342ff4f828fef71"
+    },
+    {
+      "cluster": "pros-c",
+      "partition": "prospective",
+      "positive_targets": 1,
+      "negative_targets": 1,
+      "task_sha256": "ad5a6f734ac680e6014e3882486cce99715b877119efa8ee1cfc3622232d34ea",
+      "matched_corpus_sha256": "793112487b23bd2401de95fae6a240d7f61a90fc0d5efbe348dc21db67438934",
+      "review_case_sha256": "3dcbd3d916f8c0ac822786c4f387a8e997a0911145a42ab4983be82f2b719582"
+    }
+  ],
+  "planned_slots": [
+    {
+      "arm": "t0-r01",
+      "cluster": "dev-a",
+      "partition": "development"
+    },
+    {
+      "arm": "t1-r01",
+      "cluster": "dev-a",
+      "partition": "development"
+    },
+    {
+      "arm": "t1-r02",
+      "cluster": "dev-a",
+      "partition": "development"
+    },
+    {
+      "arm": "t1-r03",
+      "cluster": "dev-a",
+      "partition": "development"
+    },
+    {
+      "arm": "t2-r01",
+      "cluster": "dev-a",
+      "partition": "development"
+    },
+    {
+      "arm": "t2-r02",
+      "cluster": "dev-a",
+      "partition": "development"
+    },
+    {
+      "arm": "t2-r03",
+      "cluster": "dev-a",
+      "partition": "development"
+    },
+    {
+      "arm": "t0-r01",
+      "cluster": "dev-b",
+      "partition": "development"
+    },
+    {
+      "arm": "t1-r01",
+      "cluster": "dev-b",
+      "partition": "development"
+    },
+    {
+      "arm": "t1-r02",
+      "cluster": "dev-b",
+      "partition": "development"
+    },
+    {
+      "arm": "t1-r03",
+      "cluster": "dev-b",
+      "partition": "development"
+    },
+    {
+      "arm": "t2-r01",
+      "cluster": "dev-b",
+      "partition": "development"
+    },
+    {
+      "arm": "t2-r02",
+      "cluster": "dev-b",
+      "partition": "development"
+    },
+    {
+      "arm": "t2-r03",
+      "cluster": "dev-b",
+      "partition": "development"
+    },
+    {
+      "arm": "t0-r01",
+      "cluster": "pros-a",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t1-r01",
+      "cluster": "pros-a",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t1-r02",
+      "cluster": "pros-a",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t1-r03",
+      "cluster": "pros-a",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t2-r01",
+      "cluster": "pros-a",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t2-r02",
+      "cluster": "pros-a",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t2-r03",
+      "cluster": "pros-a",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t0-r01",
+      "cluster": "pros-b",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t1-r01",
+      "cluster": "pros-b",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t1-r02",
+      "cluster": "pros-b",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t1-r03",
+      "cluster": "pros-b",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t2-r01",
+      "cluster": "pros-b",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t2-r02",
+      "cluster": "pros-b",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t2-r03",
+      "cluster": "pros-b",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t0-r01",
+      "cluster": "pros-c",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t1-r01",
+      "cluster": "pros-c",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t1-r02",
+      "cluster": "pros-c",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t1-r03",
+      "cluster": "pros-c",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t2-r01",
+      "cluster": "pros-c",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t2-r02",
+      "cluster": "pros-c",
+      "partition": "prospective"
+    },
+    {
+      "arm": "t2-r03",
+      "cluster": "pros-c",
+      "partition": "prospective"
+    }
+  ],
+  "unavailable_t3": {
+    "initializations": 3,
+    "cells": 15,
+    "reason": "No authorized distinct methodological supervision"
+  },
+  "limits": {
+    "ordinary_calls": 4,
+    "repeated_calls": 6,
+    "production_calls": 168,
+    "review_calls": 40,
+    "initialization_calls": 12,
+    "concurrency": 2,
+    "tokens": 10000000,
+    "seconds": 25200,
+    "acquisition_requests": 0,
+    "mutations": 0
+  },
+  "withheld_answer_custody": "No investigator key available. Prospective proof is study-level scheduling, sealed source-first review, and no reference requests at induction or production. No independently custodied holdout is claimed.",
+  "freeze_sha256": "c393de1b6e762c4c2a28e9e1cc628335f7c321ef926989050ad52921a9569caf",
+  "configuration_lock": {
+    "t0-r01": {
+      "status": "compiled",
+      "file_sha256": "816d4f9876b9a5976af47f727fc080a7fd1c69fb392aea7f76cff8d60aa04774",
+      "package_digest": "b800d0fb6f45c4b794dfbbf5d026ba7b4513ebc85d46f3305cdf2ed87348a566"
+    },
+    "t1-r01": {
+      "status": "failed"
+    },
+    "t1-r02": {
+      "status": "compiled",
+      "file_sha256": "74e6afd17275bc1a2e334b04bb1148c442d025011a407c37f09b797f5645ce54",
+      "package_digest": "7a796fc92881a5d343a4d1c6395699e890cdc3b71ac72da1e12b82996ccf9efc"
+    },
+    "t1-r03": {
+      "status": "compiled",
+      "file_sha256": "0fee44f475b5df810734bbaba04c47ee8d4a63169bb2be5ad1de649374ecaa86",
+      "package_digest": "619c6bc0e25483aa2d852a517c3216748391d06efb531e3706e5e606573965eb"
+    },
+    "t2-r01": {
+      "status": "compiled",
+      "file_sha256": "bdf49dba276dece913515166657bf0ba492f04875f4c63373e2a9279dbfbbc0d",
+      "package_digest": "c44448959c1d05340d08ddd43424ea3b41374735efb647cbb57346ed8f21f67d"
+    },
+    "t2-r02": {
+      "status": "failed"
+    },
+    "t2-r03": {
+      "status": "compiled",
+      "file_sha256": "f9e9768364d699a487dc7b9b4df854ea3f0ec8b06d9d147dde079fc707f363f7",
+      "package_digest": "efa96c035280c4a9cf49dccf8952b5281600ed29fede26e72ec044bb2caeb93f"
+    }
+  }
+}

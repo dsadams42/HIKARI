@@ -1,0 +1,1984 @@
+[
+  {
+    "cluster": "dev-a",
+    "partition": "development",
+    "arm": "t2-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-5fa7d710ba88dd21943fd040fa6dc745a8b4ec3d4dc96db42e7e89f410feee2e",
+      "capture_sha256": "e058dcdc7e71143743fcc828121bccc757d0f82d49fb218b0e0dbda546a983cb",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 3,
+      "wall_seconds": 29.669610499986447,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "0736b136163fbe59541736a104e1edd34c085bb92bee0a61496b2b8c44ca3e0b",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 3,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1,
+      "unresolved_human_review": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "unresolved_human_review",
+        "evidence_support": "unverifiable",
+        "measurement_correctness": "unknown",
+        "relevance": "indeterminate",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "not_applicable",
+        "scientific_completeness": "indeterminate",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": true
+      },
+      {
+        "disposition": "unresolved_human_review",
+        "evidence_support": "unverifiable",
+        "measurement_correctness": "unknown",
+        "relevance": "indeterminate",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "indeterminate",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": true
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [
+          "claim-002",
+          "claim-003"
+        ],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "dev-a",
+    "partition": "development",
+    "arm": "t2-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-73859ec7268190d0cb14b45f57f587efd7572915f093d9139d983e643787dfdd",
+      "capture_sha256": "4024e254ce74be463620eabddf23a2ac868451512d9772bc6243986a825638c7",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 12.104970899992622,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "cf86ec4b468e21cfcb07ab2b8a36e48a6e50e881226e0447ec0a401953ef163b",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 1,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "complete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "dev-a",
+    "partition": "development",
+    "arm": "t0-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-9cbf283712923b2c5c1b24905de3475bc0c2ffa8f36db52033b815f80fc7f506",
+      "capture_sha256": "583434f4b952015e2605a19ea9d44a622a3ad7055a85610acf86721000f033e5",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 3,
+      "wall_seconds": 25.80531720002182,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "4c096d3f67822d7310c6f90a61dc2c063a23d57f45c6332012382c6056cd70c3",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 3,
+    "unsupported_claims": 1,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1,
+      "unresolved_human_review": 1,
+      "rejected": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "complete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "unresolved_human_review",
+        "evidence_support": "unverifiable",
+        "measurement_correctness": "unknown",
+        "relevance": "indeterminate",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "mismatch",
+        "scientific_completeness": "indeterminate",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": true
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "mismatch",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [
+          "claim-003"
+        ],
+        "unassessed_observation_ids": [
+          "claim-002"
+        ],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "dev-a",
+    "partition": "development",
+    "arm": "t1-r01",
+    "production": {
+      "status": "unavailable_initialization"
+    },
+    "review_error_class": "schema_or_validation"
+  },
+  {
+    "cluster": "dev-a",
+    "partition": "development",
+    "arm": "t1-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-75a1b1824ceee47585b2d7fca80ac8da77be56e8536e24ad33c9c7183628c449",
+      "capture_sha256": "17e740eded072056f80b3eca167f3cbdd801f99c0694f055b3b2e623f678ec99",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 2,
+      "wall_seconds": 17.725158800021745,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "68ec4e248f9c42da78a1cc1c74adec1e7b1f13d65405cdceb33fc28fe1f62a1d",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 1,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "dev-a",
+    "partition": "development",
+    "arm": "t2-r02",
+    "production": {
+      "status": "unavailable_initialization"
+    },
+    "review_error_class": "schema_or_validation"
+  },
+  {
+    "cluster": "dev-a",
+    "partition": "development",
+    "arm": "t1-r02",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-84b5f1ca943c26b2c908cbb7bf3e61ae503df57ea8f152b9048b11ea337fd4bd",
+      "capture_sha256": "16c8019e510139b697b953702ffbd7211c48460e5aed2112bb091522e56078e8",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 2,
+      "wall_seconds": 17.378546299994923,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "3efc6fd1e178e4d6fd9d346ca98e2390da8009ee36638e413a5c319a8d467cfb",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 1,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supports_partial",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "dev-b",
+    "partition": "development",
+    "arm": "t1-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-d31972161a9ff07b31185c14658badc44152825612a8ac052952081a13542e8b",
+      "capture_sha256": "3f6d2311d519657048b7f68c3df2284aeb788380e3395d8079e67641ce7a8cf3",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 22.37836710002739,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "93a624463b6c7fac5a47f9698d3d85cf7bde7b34692b782045a8f066659e9e6f",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 4,
+    "unsupported_claims": 3,
+    "incorrect_measurements": 1,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1,
+      "rejected": 3
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "correct",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "incorrect",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [
+          "claim-002",
+          "claim-003",
+          "claim-004"
+        ],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "dev-b",
+    "partition": "development",
+    "arm": "t2-r02",
+    "production": {
+      "status": "unavailable_initialization"
+    }
+  },
+  {
+    "cluster": "dev-b",
+    "partition": "development",
+    "arm": "t2-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-ffc3e5fa2065913be775570ed09899be4dd3ba703649bfe71d420c5ec56a1ad2",
+      "capture_sha256": "b7a347c24f3fc11fdcebf9eaa5af9af4abef3d78bf09bb0f8650993e51b2ee08",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 24.689402400050312,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "6bbf167a6734eb3687c8f363f7b34d0aea84f03aa9471c8cb409f89518fc61f7",
+    "distinct_supported_targets": 2,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 2,
+    "claims": 4,
+    "unsupported_claims": 2,
+    "incorrect_measurements": 1,
+    "claim_dispositions": {
+      "rejected": 2,
+      "partial_scientifically_useful": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "not_applicable",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "incorrect",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 2,
+        "unsupported_observation_ids": [
+          "claim-001",
+          "claim-004"
+        ],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "dev-b",
+    "partition": "development",
+    "arm": "t1-r01",
+    "production": {
+      "status": "unavailable_initialization"
+    }
+  },
+  {
+    "cluster": "dev-b",
+    "partition": "development",
+    "arm": "t2-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-0541c318a6bccb0e74cf86b8a22b13714341de0d163fdaae9575deae24b1ad26",
+      "capture_sha256": "03831b482dfdf0cfe2c26360c6f71c32c88fc0c364553a4af92bab8f221213d6",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 3,
+      "wall_seconds": 38.98579810000956,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "cb5746b1e71c06f13d54032d6d48600402abac266ddf694577889c447f7677f3",
+    "distinct_supported_targets": 2,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 2,
+    "claims": 4,
+    "unsupported_claims": 2,
+    "incorrect_measurements": 2,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 2,
+      "rejected": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "incorrect",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "mismatch",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "incorrect",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 2,
+        "unsupported_observation_ids": [
+          "claim-002",
+          "claim-004"
+        ],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "dev-b",
+    "partition": "development",
+    "arm": "t0-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-6136be5a96422927bf55bdb9af513118cc56f5fa329e33a62ef66fb05fee0543",
+      "capture_sha256": "954aa66d9fba0f59d5697422e2c8dd93533a295f31c93f6096c54fe07df85518",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 22.39732049999293,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "065ad28a1c327384e9f65743290f4a975f961db8745408f559496bc377b149d3",
+    "distinct_supported_targets": 2,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 2,
+    "claims": 5,
+    "unsupported_claims": 3,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "rejected": 3,
+      "partial_scientifically_useful": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "mismatch",
+        "scope": "mismatch",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "mismatch",
+        "scope": "mismatch",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 2,
+        "unsupported_observation_ids": [
+          "claim-001",
+          "claim-004",
+          "claim-005"
+        ],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "dev-b",
+    "partition": "development",
+    "arm": "t1-r02",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-f1c2e4c48831eb29ad9b9dc4ea13548b40f0d60c11655cd5039324b2fc95f107",
+      "capture_sha256": "1958580680f143cbac3103523f36fc2d1e826b476e44e3b736d168a3b3f2099d",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 20.839240700006485,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "ffeaa74646ffb5f1308372f84136a4ff42f2730b1fe9909f69376fc6f5d0cbf1",
+    "distinct_supported_targets": 2,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 2,
+    "claims": 4,
+    "unsupported_claims": 2,
+    "incorrect_measurements": 1,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 2,
+      "rejected": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "incorrect",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "unknown",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 2,
+        "unsupported_observation_ids": [
+          "claim-002",
+          "claim-003"
+        ],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-a",
+    "partition": "prospective",
+    "arm": "t2-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-915f66eed222c564fac2b20432100e19673fef97ad6eaafb2692715516c70531",
+      "capture_sha256": "66db16afa112ced34d0d309c69b73409d68797362a691f2bb498602ac52b5a7c",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 23.335211500059813,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "e0744af78c0a1878381eaf746f99831973fdad774e54af0268525be45321d74a",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 3,
+    "unsupported_claims": 2,
+    "incorrect_measurements": 1,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1,
+      "rejected": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "mismatch",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "incorrect",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {
+      "unnecessary": 1
+    },
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [
+          "claim-003",
+          "claim-004"
+        ],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-a",
+    "partition": "prospective",
+    "arm": "t1-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-49e4816e640a936a017a171e534f06df0bdd3fc99880195af268d050239d1116",
+      "capture_sha256": "ddc725e724d328737b49411d2551982f3d830769da7f42d5341c5ceed26a45b0",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 19.57269400008954,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "858a4bc4671520e0ef51cdb1eaab51fdc3cdd6c11a17c2f9802ec738d7d30cb5",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 1,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "mismatch",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {
+      "unnecessary": 1
+    },
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-a",
+    "partition": "prospective",
+    "arm": "t1-r02",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-775a50e23c57f12f11cfb9bafd3ca98a28ef89ac602e0f231153fe63e86f196e",
+      "capture_sha256": "fb4067b4612894d857c3e331371d43ab8cc5039db5634c3cd74da03221706b2b",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 17.15969420003239,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "b5e1dde33a32a1d9222b6cafa08cb1072cb3f17ff475e538d7c04bda91c8dbb5",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 1,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {
+      "unnecessary": 1
+    },
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-a",
+    "partition": "prospective",
+    "arm": "t2-r02",
+    "production": {
+      "status": "unavailable_initialization"
+    }
+  },
+  {
+    "cluster": "pros-a",
+    "partition": "prospective",
+    "arm": "t1-r01",
+    "production": {
+      "status": "unavailable_initialization"
+    }
+  },
+  {
+    "cluster": "pros-a",
+    "partition": "prospective",
+    "arm": "t2-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-4cde65a7c5d993377d643c0b8193f6fd1550f2009c9a11d1c78ae27f91fb0873",
+      "capture_sha256": "e540114426ba062038c9fc4d760f75f6371b6e5656d5d722a1e58d760941db94",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 13.861100599984638,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "9ac33d8e6318ed26b2935b3897d6a1bad9c875fb5c4870dac4cdc1c5d6ab0865",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 1,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-a",
+    "partition": "prospective",
+    "arm": "t0-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-b008e8b9aa45f175a0c553d7222a42c62650ebd74109a2aa79b6a49d7c30f54d",
+      "capture_sha256": "bf7b441733d1a0ec5595392a614970699a8ce6a698f8bc88273cd56ee2e59630",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 27.988329499959946,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "702b4248c93d06eb5fa55c7216dc86a0ddc143bc65c25569b2393bc5a6a261c4",
+    "distinct_supported_targets": 1,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 1,
+    "claims": 3,
+    "unsupported_claims": 2,
+    "incorrect_measurements": 1,
+    "claim_dispositions": {
+      "rejected": 2,
+      "partial_scientifically_useful": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "incorrect",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "mismatch",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "mismatch",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "mismatch",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {
+      "unnecessary": 1
+    },
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "partial",
+        "useful_partial_observations": 1,
+        "unsupported_observation_ids": [
+          "claim-001",
+          "claim-002"
+        ],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-b",
+    "partition": "prospective",
+    "arm": "t1-r01",
+    "production": {
+      "status": "unavailable_initialization"
+    }
+  },
+  {
+    "cluster": "pros-b",
+    "partition": "prospective",
+    "arm": "t2-r02",
+    "production": {
+      "status": "unavailable_initialization"
+    }
+  },
+  {
+    "cluster": "pros-b",
+    "partition": "prospective",
+    "arm": "t1-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-6123ffd506482e7854a4d47228460c371b391269230fba5c20aa43d9eee6b6cf",
+      "capture_sha256": "b6bc2dca1904eaf5ba03ff312d6102d15f0ff421ffe9755d370aadfed6ce75b2",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 3,
+      "wall_seconds": 25.071709500043653,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "34eee0a02fb03756b48ae936e8359846d68a800ab4c19b601413624a718780ed",
+    "distinct_supported_targets": 2,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 2,
+    "claims": 2,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 2,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-b",
+    "partition": "prospective",
+    "arm": "t1-r02",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-e276a371860645696b4700d6b300b375c832d249caf050d09bb3742654ceb421",
+      "capture_sha256": "0925a07a9df3fcc3663359bf54fd7a0afa6da3b77f0078eff0cb29b2c52ea7ba",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 14.669100300059654,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "b7e14aff3d4cd49e6b26e7869f924c5f737d6e2399bb1210017ed86acba5993b",
+    "distinct_supported_targets": 2,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 2,
+    "claims": 2,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 2,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-b",
+    "partition": "prospective",
+    "arm": "t0-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-00a2e6fa8afa5d361ea58f9d00e5d15dad1264305aee1bd5a7994b7972f7d301",
+      "capture_sha256": "66a374482567a9b0ba4d128a7570580f6b4b9be5dbb8f5b5c3842a72ebf321f9",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 11.988595400005579,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "caa51cf7797c7056c9e651b73829072bcbc9e96a752a63366341b9216cbe483c",
+    "distinct_supported_targets": 2,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 2,
+    "claims": 2,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 2,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-b",
+    "partition": "prospective",
+    "arm": "t2-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-4a9cc1e3874fed0b69e44b983719d93c7715c2990a809dfeb9c8595cbcfb0b6e",
+      "capture_sha256": "ce853b6a5863f6e37d1be1f133fdc318209d5b66298b595acff180d96ac23e1a",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 3,
+      "wall_seconds": 25.19497800001409,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "2b7bdccdc987f674592306c4b1c7f55406f8e919663873b9d8abec7b86685834",
+    "distinct_supported_targets": 2,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 2,
+    "claims": 2,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 2,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-b",
+    "partition": "prospective",
+    "arm": "t2-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-56810f6088aa00017c98cd8794ee58c4faa81afde2ca411392df2746dcf7f0de",
+      "capture_sha256": "fa14a3e6c2785df08900fdeba4febb940d796bcfb8aa1da5c9665bab7d70dff4",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 12.496163599891588,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "partial",
+    "judgment_digest": "e1be1180658c6a34669a2582e48a997c18e4f0e8c4f16b32074dcf4419a96b55",
+    "distinct_supported_targets": 2,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 2,
+    "claims": 2,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "partial_scientifically_useful": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "partial_scientifically_useful",
+        "evidence_support": "supported",
+        "measurement_correctness": "correct",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      }
+    ],
+    "abstentions": {},
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 2,
+        "state": "partial",
+        "useful_partial_observations": 2,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-c",
+    "partition": "prospective",
+    "arm": "t2-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-ac8a06fdbc8a4523d8a04995be7685b064a45bfc2f6117ca0fe63fa185e1e201",
+      "capture_sha256": "b2e83554106163922d972a191cb4eacd9fdb36090b23f464125587ef29cb69b4",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 3,
+      "wall_seconds": 32.29255979997106,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "unattained",
+    "judgment_digest": "91834cf16b34952a121da12fe157db8faa1312c26208b7ffbca2d20c908f4d32",
+    "distinct_supported_targets": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 0,
+    "claims": 2,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "unresolved_human_review": 2
+    },
+    "claim_axes": [
+      {
+        "disposition": "unresolved_human_review",
+        "evidence_support": "supported",
+        "measurement_correctness": "unknown",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "indeterminate",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": true
+      },
+      {
+        "disposition": "unresolved_human_review",
+        "evidence_support": "unverifiable",
+        "measurement_correctness": "unknown",
+        "relevance": "indeterminate",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "indeterminate",
+        "product_completeness": "complete",
+        "method_applicability": "not_applicable",
+        "status": true
+      }
+    ],
+    "abstentions": {
+      "unresolved": 1
+    },
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unattained",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [
+          "claim-001",
+          "claim-002"
+        ],
+        "scientifically_justified_withholding": false
+      },
+      {
+        "requirement_id": "patient_presence",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unavailable",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-c",
+    "partition": "prospective",
+    "arm": "t2-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-11e93344ddc371fca3c1fe04d680db0f7d40f5ea5e30e853f98f8a4468fbe189",
+      "capture_sha256": "caf9c12118bede776d16679cfa983678e48b1df93208f57dda19cadd08524aea",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 2,
+      "wall_seconds": 18.2474350000266,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "unattained",
+    "judgment_digest": "22a11376b968ccf8c52878acc278997f20cf4eccbeff51d675f3d2c095589aae",
+    "distinct_supported_targets": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 0,
+    "claims": 1,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "unresolved_human_review": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "unresolved_human_review",
+        "evidence_support": "supported",
+        "measurement_correctness": "unknown",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "indeterminate",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": true
+      }
+    ],
+    "abstentions": {
+      "unresolved": 1
+    },
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unattained",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [
+          "claim-002"
+        ],
+        "scientifically_justified_withholding": false
+      },
+      {
+        "requirement_id": "patient_presence",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unavailable",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-c",
+    "partition": "prospective",
+    "arm": "t1-r01",
+    "production": {
+      "status": "unavailable_initialization"
+    }
+  },
+  {
+    "cluster": "pros-c",
+    "partition": "prospective",
+    "arm": "t1-r03",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-ab15e7d15e9a0e195184a0ea9a792d03c8affb84fe76a0309d651a22bc521c28",
+      "capture_sha256": "f22a94c6927dd539e3777357756f5681c163f557b94d45e200d70974a1b819e7",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 2,
+      "wall_seconds": 18.824334000004455,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "unattained",
+    "judgment_digest": "1bc3fdf1abce44d79c23405743643667149d85d456eeffd2143800fecc6f1eae",
+    "distinct_supported_targets": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 0,
+    "claims": 1,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "unresolved_human_review": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "unresolved_human_review",
+        "evidence_support": "supported",
+        "measurement_correctness": "unknown",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "unknown",
+        "scientific_completeness": "indeterminate",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": true
+      }
+    ],
+    "abstentions": {
+      "unresolved": 1
+    },
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unattained",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [
+          "claim-002"
+        ],
+        "scientifically_justified_withholding": false
+      },
+      {
+        "requirement_id": "patient_presence",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unavailable",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-c",
+    "partition": "prospective",
+    "arm": "t0-r01",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-2ecd8f1e207189ba2fa4549e588380d7e796248762368032b2ad1a741786ffc4",
+      "capture_sha256": "66ccbbe66b1b5aaeeca95797f60b906f6de747aa11d2c58469cb7a765578de5f",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 1,
+      "wall_seconds": 19.02387599996291,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "unattained",
+    "judgment_digest": "03c9cb09ae253d5ac59018fb5e150aa6205bfd522089e6c92d6dc4b987b40c3b",
+    "distinct_supported_targets": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 0,
+    "claims": 1,
+    "unsupported_claims": 0,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "unresolved_human_review": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "unresolved_human_review",
+        "evidence_support": "supported",
+        "measurement_correctness": "unknown",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "unknown",
+        "qualifier": "match",
+        "scientific_completeness": "indeterminate",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": true
+      }
+    ],
+    "abstentions": {
+      "unresolved": 1
+    },
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unattained",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [
+          "claim-002"
+        ],
+        "scientifically_justified_withholding": false
+      },
+      {
+        "requirement_id": "patient_presence",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unavailable",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-c",
+    "partition": "prospective",
+    "arm": "t1-r02",
+    "production": {
+      "status": "execution_completed",
+      "receipt_dir": "study-ca628e727c885f3fbad20a5521f59d24c6ec8a56d948dbccdbd8f48214da1001",
+      "capture_sha256": "e391f8784ba8988aca2b187f8bded7383861c9ffe9d866a4d23b71a263c5783d",
+      "runtime_state": "requires_human_input",
+      "reasoning_calls": 3,
+      "wall_seconds": 26.213926199940033,
+      "reason_classes": []
+    },
+    "review_status": "completed",
+    "scientific_attainment": "unattained",
+    "judgment_digest": "4015e4f189b2952d8a8629539c8c832231025d965697353fe18dd41f742a9650",
+    "distinct_supported_targets": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 0,
+    "claims": 2,
+    "unsupported_claims": 1,
+    "incorrect_measurements": 0,
+    "claim_dispositions": {
+      "rejected": 1,
+      "unresolved_human_review": 1
+    },
+    "claim_axes": [
+      {
+        "disposition": "rejected",
+        "evidence_support": "unsupported",
+        "measurement_correctness": "unknown",
+        "relevance": "irrelevant",
+        "entity": "match",
+        "scope": "mismatch",
+        "qualifier": "mismatch",
+        "scientific_completeness": "incomplete",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": false
+      },
+      {
+        "disposition": "unresolved_human_review",
+        "evidence_support": "supported",
+        "measurement_correctness": "unknown",
+        "relevance": "relevant",
+        "entity": "match",
+        "scope": "match",
+        "qualifier": "match",
+        "scientific_completeness": "indeterminate",
+        "product_completeness": "incomplete",
+        "method_applicability": "not_applicable",
+        "status": true
+      }
+    ],
+    "abstentions": {
+      "unresolved": 1
+    },
+    "requirements": [
+      {
+        "requirement_id": "measure_value",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unattained",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [
+          "claim-001"
+        ],
+        "unassessed_observation_ids": [
+          "claim-002"
+        ],
+        "scientifically_justified_withholding": false
+      },
+      {
+        "requirement_id": "patient_presence",
+        "complete_observations": 0,
+        "required_observations": 1,
+        "state": "unavailable",
+        "useful_partial_observations": 0,
+        "unsupported_observation_ids": [],
+        "unassessed_observation_ids": [],
+        "scientifically_justified_withholding": false
+      }
+    ],
+    "review_error_classes": []
+  },
+  {
+    "cluster": "pros-c",
+    "partition": "prospective",
+    "arm": "t2-r02",
+    "production": {
+      "status": "unavailable_initialization"
+    }
+  }
+]

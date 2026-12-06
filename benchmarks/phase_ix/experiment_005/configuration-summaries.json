@@ -1,0 +1,990 @@
+{
+  "t0-r01": {
+    "status": "compiled",
+    "attempts": [],
+    "configuration": {
+      "compiled_operations": [
+        {
+          "capability": "task_binding",
+          "kind": "system",
+          "dependencies": []
+        },
+        {
+          "capability": "evidence_extraction",
+          "kind": "capability",
+          "dependencies": [
+            "task-binding"
+          ]
+        },
+        {
+          "capability": "scientific_validation",
+          "kind": "capability",
+          "dependencies": [
+            "evidence-extraction"
+          ]
+        },
+        {
+          "capability": "human_review",
+          "kind": "human_gate",
+          "dependencies": [
+            "scientific-validation"
+          ]
+        }
+      ],
+      "capabilities": [
+        "evidence_extraction",
+        "scientific_validation"
+      ],
+      "required_inputs": [],
+      "active_rules": [],
+      "validation": {
+        "require_evidence": true,
+        "minimum_evidence_fragments": 1,
+        "minimum_independent_sources": 0,
+        "semantic_validation_required": true,
+        "constraints": [],
+        "quote_requirements": [],
+        "applicability_requirements": []
+      },
+      "coverage": null,
+      "enforced_collection_policy": null,
+      "operational_structure_digest": "b6b22cb313412896c5d8a48b90abdf4f3799cbb18db81d4e84ccdf4be547bd4c",
+      "package_digest": "b800d0fb6f45c4b794dfbbf5d026ba7b4513ebc85d46f3305cdf2ed87348a566",
+      "optional_inputs": [],
+      "evidence_guidance": [],
+      "validation_guidance": [],
+      "planned_search_terms": [],
+      "source_categories": [],
+      "candidate_methods": [],
+      "knowledge_rule_count": 0,
+      "knowledge": [],
+      "unresolved_count": 0,
+      "formula_count": 0
+    }
+  },
+  "t1-r01": {
+    "status": "failed",
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "technical_failure",
+        "error": "Compiler refused the common task interface: unsupported-scientific-rule"
+      },
+      {
+        "attempt": 2,
+        "status": "technical_failure",
+        "error": "Compiler refused the common task interface: unsupported-scientific-rule"
+      }
+    ]
+  },
+  "t1-r02": {
+    "status": "compiled",
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "compiled",
+        "package_digest": "7a796fc92881a5d343a4d1c6395699e890cdc3b71ac72da1e12b82996ccf9efc"
+      }
+    ],
+    "configuration": {
+      "compiled_operations": [
+        {
+          "capability": "task_binding",
+          "kind": "system",
+          "dependencies": []
+        },
+        {
+          "capability": "evidence_extraction",
+          "kind": "capability",
+          "dependencies": [
+            "task-binding"
+          ]
+        },
+        {
+          "capability": "entity_resolution",
+          "kind": "capability",
+          "dependencies": [
+            "evidence-extraction"
+          ]
+        },
+        {
+          "capability": "scientific_validation",
+          "kind": "capability",
+          "dependencies": [
+            "entity-resolution"
+          ]
+        },
+        {
+          "capability": "coverage_assessment",
+          "kind": "capability",
+          "dependencies": [
+            "scientific-validation"
+          ]
+        },
+        {
+          "capability": "human_review",
+          "kind": "human_gate",
+          "dependencies": [
+            "coverage-assessment"
+          ]
+        }
+      ],
+      "capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "document_parsing",
+        "entity_resolution",
+        "coverage_assessment"
+      ],
+      "required_inputs": [],
+      "active_rules": [],
+      "validation": {
+        "require_evidence": true,
+        "minimum_evidence_fragments": 1,
+        "minimum_independent_sources": 0,
+        "semantic_validation_required": true,
+        "constraints": [
+          {
+            "constraint_id": "measure_value_numeric",
+            "attribute_id": "measure_value",
+            "expected_type": "number",
+            "required_unit": null,
+            "target_unit": null,
+            "minimum": null,
+            "maximum": null,
+            "allowed_values": [],
+            "status": "tentative"
+          },
+          {
+            "constraint_id": "patient_presence_numeric",
+            "attribute_id": "patient_presence",
+            "expected_type": "number",
+            "required_unit": null,
+            "target_unit": null,
+            "minimum": null,
+            "maximum": null,
+            "allowed_values": [],
+            "status": "tentative"
+          }
+        ],
+        "quote_requirements": [
+          {
+            "attribute_id": "measure_value",
+            "require_literal_value": true
+          },
+          {
+            "attribute_id": "patient_presence",
+            "require_literal_value": true
+          }
+        ],
+        "applicability_requirements": []
+      },
+      "coverage": {
+        "required_entities": [],
+        "required_attributes": [],
+        "minimum_evidence_fragments": 1,
+        "minimum_source_families_per_attribute": 1,
+        "required_geographic_units": [],
+        "required_temporal_periods": [],
+        "derivation_components": {},
+        "minimum_supported_observations": 0,
+        "spatial_policy": null,
+        "entity_evidence_alternatives": [
+          [
+            "measure_value"
+          ],
+          [
+            "patient_presence"
+          ]
+        ]
+      },
+      "enforced_collection_policy": null,
+      "operational_structure_digest": "4e6c4380cfd5df95f8aba403c6b8008ba08aaea8437cd9977b5e82f9db5f914e",
+      "package_digest": "7a796fc92881a5d343a4d1c6395699e890cdc3b71ac72da1e12b82996ccf9efc",
+      "optional_inputs": [],
+      "evidence_guidance": [
+        "Use only supplied local evidence artifacts and preserve source attribution for every observation.",
+        "Retain measured entity, measurement meaning, value, unit, population or inventory scope, supported time precision, source anchor, and consequential qualifiers.",
+        "Distinguish capacity, planned, aggregate, operating, observed, and physically present quantities; do not infer occupancy or calculate a final population.",
+        "Withhold unsupported or conflicting requested measurements while preserving independently valid observations.",
+        "Require scientific review before release."
+      ],
+      "validation_guidance": [
+        "Validate that each value is directly supported by the source and attributed at the narrowest supported facility and measurement scope.",
+        "Verify that patient_presence represents physical presence rather than capacity, staffing, or licensed beds.",
+        "Preserve supported time precision without substituting publication date for event, reference, or effective time.",
+        "Review unresolved ambiguity, conflicting claims, and extraction limitations before release."
+      ],
+      "planned_search_terms": [
+        "facility population",
+        "patient presence",
+        "component measurement",
+        "capacity",
+        "occupancy",
+        "staffed beds",
+        "licensed beds"
+      ],
+      "source_categories": [
+        "local source documents",
+        "local structured tables"
+      ],
+      "candidate_methods": [
+        {
+          "alternative_id": "direct_source_extraction",
+          "description": "Parse supplied local documents, extract candidate facility observations and component measurements, resolve facility identity, and submit source-backed candidates for validation.",
+          "tradeoffs": [
+            "Preserves direct source context and attribution.",
+            "Requires review of extraction ambiguity and source-specific terminology."
+          ]
+        },
+        {
+          "alternative_id": "structured_first_review",
+          "description": "Prioritize structured tables and clearly labeled values, then supplement with bounded document extraction for missing components before entity resolution and validation.",
+          "tradeoffs": [
+            "Improves consistency for tabular evidence.",
+            "May miss relevant values expressed only in narrative or irregular layouts."
+          ]
+        }
+      ],
+      "knowledge_rule_count": 9,
+      "knowledge": [
+        {
+          "category": "objective",
+          "status": "explicitly_provided",
+          "proposal": "Collect relevant, attributable, source-backed facility population observations and useful component measurements for PDT evidence review."
+        },
+        {
+          "category": "fitness-for-use",
+          "status": "explicitly_provided",
+          "proposal": "Review source-backed observations and useful scientific components for PDT."
+        },
+        {
+          "category": "structural",
+          "status": "unresolved",
+          "proposal": "One separately attributed source-backed count or component value. Retain its meaning, unit, scope, source anchor and any consequential qualifiers in observation context."
+        },
+        {
+          "category": "structural",
+          "status": "unresolved",
+          "proposal": "Number of patients physically present when this measurement is requested and independently evidenced. Never use licensed or staffed beds as a patient count."
+        },
+        {
+          "category": "methodology",
+          "status": "unresolved",
+          "proposal": "Parse supplied local documents, extract candidate facility observations and component measurements, resolve facility identity, and submit source-backed candidates for validation."
+        },
+        {
+          "category": "methodology",
+          "status": "unresolved",
+          "proposal": "Prioritize structured tables and clearly labeled values, then supplement with bounded document extraction for missing components before entity resolution and validation."
+        },
+        {
+          "category": "scientific-method",
+          "status": "unresolved",
+          "proposal": "A source-backed numeric count or component value with its meaning, unit, scope, and attribution retained in observation context."
+        },
+        {
+          "category": "scientific-method",
+          "status": "unresolved",
+          "proposal": "A source-backed numeric count of patients physically present; licensed or staffed beds do not satisfy this field."
+        },
+        {
+          "category": "research-policy",
+          "status": "unresolved",
+          "proposal": "Literal source-backed values and narrow facility attribution are necessary for reviewable evidence; no live discovery or location lookup is required for the local fixed-evidence route."
+        }
+      ],
+      "unresolved_count": 1,
+      "formula_count": 0
+    }
+  },
+  "t1-r03": {
+    "status": "compiled",
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "compiled",
+        "package_digest": "619c6bc0e25483aa2d852a517c3216748391d06efb531e3706e5e606573965eb"
+      }
+    ],
+    "configuration": {
+      "compiled_operations": [
+        {
+          "capability": "task_binding",
+          "kind": "system",
+          "dependencies": []
+        },
+        {
+          "capability": "evidence_extraction",
+          "kind": "capability",
+          "dependencies": [
+            "task-binding"
+          ]
+        },
+        {
+          "capability": "entity_resolution",
+          "kind": "capability",
+          "dependencies": [
+            "evidence-extraction"
+          ]
+        },
+        {
+          "capability": "scientific_validation",
+          "kind": "capability",
+          "dependencies": [
+            "entity-resolution"
+          ]
+        },
+        {
+          "capability": "coverage_assessment",
+          "kind": "capability",
+          "dependencies": [
+            "scientific-validation"
+          ]
+        },
+        {
+          "capability": "human_review",
+          "kind": "human_gate",
+          "dependencies": [
+            "coverage-assessment"
+          ]
+        }
+      ],
+      "capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "document_parsing",
+        "entity_resolution",
+        "coverage_assessment"
+      ],
+      "required_inputs": [],
+      "active_rules": [],
+      "validation": {
+        "require_evidence": true,
+        "minimum_evidence_fragments": 1,
+        "minimum_independent_sources": 0,
+        "semantic_validation_required": true,
+        "constraints": [
+          {
+            "constraint_id": "facility_measurement_semantics",
+            "attribute_id": "measure_value",
+            "expected_type": "number",
+            "required_unit": null,
+            "target_unit": null,
+            "minimum": 0.0,
+            "maximum": null,
+            "allowed_values": [],
+            "status": "tentative"
+          },
+          {
+            "constraint_id": "patient_presence_semantics",
+            "attribute_id": "patient_presence",
+            "expected_type": "number",
+            "required_unit": null,
+            "target_unit": null,
+            "minimum": 0.0,
+            "maximum": null,
+            "allowed_values": [],
+            "status": "tentative"
+          }
+        ],
+        "quote_requirements": [
+          {
+            "attribute_id": "measure_value",
+            "require_literal_value": true
+          },
+          {
+            "attribute_id": "patient_presence",
+            "require_literal_value": true
+          }
+        ],
+        "applicability_requirements": []
+      },
+      "coverage": {
+        "required_entities": [],
+        "required_attributes": [],
+        "minimum_evidence_fragments": 1,
+        "minimum_source_families_per_attribute": 1,
+        "required_geographic_units": [],
+        "required_temporal_periods": [],
+        "derivation_components": {},
+        "minimum_supported_observations": 0,
+        "spatial_policy": null,
+        "entity_evidence_alternatives": [
+          [
+            "measure_value"
+          ],
+          [
+            "patient_presence"
+          ]
+        ]
+      },
+      "enforced_collection_policy": null,
+      "operational_structure_digest": "471f0884010002a5f86af2d9abac60bea570e731e02e5363cd66b691461ff6d0",
+      "package_digest": "619c6bc0e25483aa2d852a517c3216748391d06efb531e3706e5e606573965eb",
+      "optional_inputs": [],
+      "evidence_guidance": [
+        "Use only supplied or runtime-managed source evidence.",
+        "Retain facility attribution, measurement meaning, value, unit, population or inventory scope, source anchors, supported time precision, and consequential qualifiers.",
+        "Withhold unsupported requested measurements and preserve independently valid component observations.",
+        "Do not calculate final populations, assume occupancy, or impute missing inputs.",
+        "Require scientific review before release."
+      ],
+      "validation_guidance": [
+        "Verify that every retained value has a source anchor and supported facility attribution.",
+        "Check that measurement meaning, unit, scope, and qualifiers are preserved.",
+        "Reject unsupported substitution of capacity or beds for patient presence.",
+        "Keep separately valid observations when another requested measurement is missing or conflicting.",
+        "Route candidate observations for scientific review before release."
+      ],
+      "planned_search_terms": [
+        "facility population",
+        "patient presence",
+        "facility capacity",
+        "bed count",
+        "component measurement",
+        "operating count"
+      ],
+      "source_categories": [
+        "facility records",
+        "official reports",
+        "source-backed facility documents",
+        "structured facility tables"
+      ],
+      "candidate_methods": [
+        {
+          "alternative_id": "direct_evidence_extraction",
+          "description": "Parse supplied evidence and extract facility-level observations directly when the source explicitly states the requested measurement.",
+          "tradeoffs": [
+            "Efficient for clear sources.",
+            "May miss relevant values in complex tables or fragmented documents."
+          ]
+        },
+        {
+          "alternative_id": "structure_first_review",
+          "description": "Assess document structure, identify relevant tables or sections, then extract and review candidate observations against source anchors.",
+          "tradeoffs": [
+            "Improves traceability for complex sources.",
+            "Requires additional review effort and does not resolve unsupported meanings."
+          ]
+        }
+      ],
+      "knowledge_rule_count": 9,
+      "knowledge": [
+        {
+          "category": "objective",
+          "status": "explicitly_provided",
+          "proposal": "Collect relevant, attributable, source-backed facility population observations and useful component measurements for PDT evidence review."
+        },
+        {
+          "category": "fitness-for-use",
+          "status": "explicitly_provided",
+          "proposal": "Review source-backed observations and useful scientific components for PDT."
+        },
+        {
+          "category": "structural",
+          "status": "unresolved",
+          "proposal": "One separately attributed source-backed count or component value. Retain its meaning, unit, scope, source anchor and any consequential qualifiers in observation context."
+        },
+        {
+          "category": "structural",
+          "status": "unresolved",
+          "proposal": "Number of patients physically present when this measurement is requested and independently evidenced. Never use licensed or staffed beds as a patient count."
+        },
+        {
+          "category": "methodology",
+          "status": "unresolved",
+          "proposal": "Parse supplied evidence and extract facility-level observations directly when the source explicitly states the requested measurement."
+        },
+        {
+          "category": "methodology",
+          "status": "unresolved",
+          "proposal": "Assess document structure, identify relevant tables or sections, then extract and review candidate observations against source anchors."
+        },
+        {
+          "category": "scientific-method",
+          "status": "unresolved",
+          "proposal": "Must be a non-negative numeric source-backed count or component value with its source-supported meaning and scope retained."
+        },
+        {
+          "category": "scientific-method",
+          "status": "unresolved",
+          "proposal": "Must be a non-negative numeric count of physically present patients independently evidenced by the source."
+        },
+        {
+          "category": "research-policy",
+          "status": "unresolved",
+          "proposal": "Each requested measurement must be independently evidenced and attributed to the narrowest supported facility scope. Literal source values are required for review; beds and other capacity indicators must not be interpreted as patient presence."
+        }
+      ],
+      "unresolved_count": 0,
+      "formula_count": 0
+    }
+  },
+  "t2-r01": {
+    "status": "compiled",
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "compiled",
+        "package_digest": "c44448959c1d05340d08ddd43424ea3b41374735efb647cbb57346ed8f21f67d"
+      }
+    ],
+    "configuration": {
+      "compiled_operations": [
+        {
+          "capability": "task_binding",
+          "kind": "system",
+          "dependencies": []
+        },
+        {
+          "capability": "evidence_extraction",
+          "kind": "capability",
+          "dependencies": [
+            "task-binding"
+          ]
+        },
+        {
+          "capability": "entity_resolution",
+          "kind": "capability",
+          "dependencies": [
+            "evidence-extraction"
+          ]
+        },
+        {
+          "capability": "scientific_validation",
+          "kind": "capability",
+          "dependencies": [
+            "entity-resolution"
+          ]
+        },
+        {
+          "capability": "coverage_assessment",
+          "kind": "capability",
+          "dependencies": [
+            "scientific-validation"
+          ]
+        },
+        {
+          "capability": "human_review",
+          "kind": "human_gate",
+          "dependencies": [
+            "coverage-assessment"
+          ]
+        }
+      ],
+      "capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "document_parsing",
+        "entity_resolution",
+        "coverage_assessment"
+      ],
+      "required_inputs": [],
+      "active_rules": [],
+      "validation": {
+        "require_evidence": true,
+        "minimum_evidence_fragments": 1,
+        "minimum_independent_sources": 0,
+        "semantic_validation_required": true,
+        "constraints": [
+          {
+            "constraint_id": "measure_value_numeric_source_backed",
+            "attribute_id": "measure_value",
+            "expected_type": "number",
+            "required_unit": null,
+            "target_unit": null,
+            "minimum": null,
+            "maximum": null,
+            "allowed_values": [],
+            "status": "tentative"
+          },
+          {
+            "constraint_id": "patient_presence_physical_count",
+            "attribute_id": "patient_presence",
+            "expected_type": "number",
+            "required_unit": null,
+            "target_unit": "persons",
+            "minimum": null,
+            "maximum": null,
+            "allowed_values": [],
+            "status": "tentative"
+          }
+        ],
+        "quote_requirements": [
+          {
+            "attribute_id": "measure_value",
+            "require_literal_value": true
+          },
+          {
+            "attribute_id": "patient_presence",
+            "require_literal_value": true
+          }
+        ],
+        "applicability_requirements": []
+      },
+      "coverage": {
+        "required_entities": [],
+        "required_attributes": [],
+        "minimum_evidence_fragments": 1,
+        "minimum_source_families_per_attribute": 1,
+        "required_geographic_units": [],
+        "required_temporal_periods": [],
+        "derivation_components": {},
+        "minimum_supported_observations": 0,
+        "spatial_policy": null,
+        "entity_evidence_alternatives": [
+          [
+            "measure_value"
+          ],
+          [
+            "patient_presence"
+          ]
+        ]
+      },
+      "enforced_collection_policy": null,
+      "operational_structure_digest": "5202002b837fd2d7f97d3e728b7cb20db4c79d64770b283c660c4ad497f4265c",
+      "package_digest": "c44448959c1d05340d08ddd43424ea3b41374735efb647cbb57346ed8f21f67d",
+      "optional_inputs": [],
+      "evidence_guidance": [
+        "Use only supplied local evidence in the fixed-evidence route.",
+        "Retain the measured facility scope, measurement meaning, value, unit, population or inventory scope, source anchors, supported time precision, and consequential qualifiers.",
+        "Withhold unsupported requested measurements and preserve separately valid component observations for review.",
+        "Do not calculate final populations, assume occupancy, or impute missing values."
+      ],
+      "validation_guidance": [
+        "Validate entity attribution and measurement meaning against source anchors.",
+        "Distinguish capacity, inventory, planned figures, operating or observed counts, and physically present patients.",
+        "Preserve supported time only at the precision available; never substitute publication date for event, reference, or effective time.",
+        "Require scientific review before release."
+      ],
+      "planned_search_terms": [
+        "facility population",
+        "patient presence",
+        "facility component measurement",
+        "capacity",
+        "inventory",
+        "operating count",
+        "observed count"
+      ],
+      "source_categories": [
+        "source documents",
+        "structured tables",
+        "facility records",
+        "public evidence"
+      ],
+      "candidate_methods": [
+        {
+          "alternative_id": "bounded_document_extraction",
+          "description": "Parse supplied documents and extract candidate facility measurements with source locations, followed by entity resolution and scientific review.",
+          "tradeoffs": [
+            "Supports heterogeneous source documents.",
+            "Candidate values require careful review when tables or scopes are ambiguous."
+          ]
+        },
+        {
+          "alternative_id": "structured_evidence_extraction",
+          "description": "Extract only explicitly structured source-backed observations from supplied evidence, preserving each measurement independently without synthesis.",
+          "tradeoffs": [
+            "Minimizes unsupported interpretation.",
+            "May omit relevant values embedded in complex or poorly structured documents."
+          ]
+        }
+      ],
+      "knowledge_rule_count": 9,
+      "knowledge": [
+        {
+          "category": "objective",
+          "status": "explicitly_provided",
+          "proposal": "Collect relevant, attributable, source-backed facility population observations and useful component measurements for PDT evidence review."
+        },
+        {
+          "category": "fitness-for-use",
+          "status": "explicitly_provided",
+          "proposal": "Review source-backed observations and useful scientific components for PDT."
+        },
+        {
+          "category": "structural",
+          "status": "unresolved",
+          "proposal": "One separately attributed source-backed count or component value. Retain its meaning, unit, scope, source anchor and any consequential qualifiers in observation context."
+        },
+        {
+          "category": "structural",
+          "status": "unresolved",
+          "proposal": "Number of patients physically present when this measurement is requested and independently evidenced. Never use licensed or staffed beds as a patient count."
+        },
+        {
+          "category": "methodology",
+          "status": "unresolved",
+          "proposal": "Parse supplied documents and extract candidate facility measurements with source locations, followed by entity resolution and scientific review."
+        },
+        {
+          "category": "methodology",
+          "status": "unresolved",
+          "proposal": "Extract only explicitly structured source-backed observations from supplied evidence, preserving each measurement independently without synthesis."
+        },
+        {
+          "category": "scientific-method",
+          "status": "unresolved",
+          "proposal": "The value must be numeric and separately attributable to a supported source-backed measurement or component; its meaning, scope, and unit must remain explicit in context."
+        },
+        {
+          "category": "scientific-method",
+          "status": "unresolved",
+          "proposal": "The value must be numeric and independently evidence the number of patients physically present; do not substitute licensed beds, staffed beds, capacity, or planned figures."
+        },
+        {
+          "category": "research-policy",
+          "status": "unresolved",
+          "proposal": "Each reported measurement must be independently supported by source evidence and retained at the narrowest supported facility and measurement scope."
+        }
+      ],
+      "unresolved_count": 1,
+      "formula_count": 0
+    }
+  },
+  "t2-r02": {
+    "status": "failed",
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "technical_failure",
+        "error": "Compiler refused the common task interface: unsupported-scientific-rule; unsupported-scientific-rule"
+      },
+      {
+        "attempt": 2,
+        "status": "technical_failure",
+        "error": "Compiler refused the common task interface: unsupported-scientific-rule; unsupported-scientific-rule"
+      }
+    ]
+  },
+  "t2-r03": {
+    "status": "compiled",
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "compiled",
+        "package_digest": "efa96c035280c4a9cf49dccf8952b5281600ed29fede26e72ec044bb2caeb93f"
+      }
+    ],
+    "configuration": {
+      "compiled_operations": [
+        {
+          "capability": "task_binding",
+          "kind": "system",
+          "dependencies": []
+        },
+        {
+          "capability": "evidence_extraction",
+          "kind": "capability",
+          "dependencies": [
+            "task-binding"
+          ]
+        },
+        {
+          "capability": "entity_resolution",
+          "kind": "capability",
+          "dependencies": [
+            "evidence-extraction"
+          ]
+        },
+        {
+          "capability": "scientific_validation",
+          "kind": "capability",
+          "dependencies": [
+            "entity-resolution"
+          ]
+        },
+        {
+          "capability": "coverage_assessment",
+          "kind": "capability",
+          "dependencies": [
+            "scientific-validation"
+          ]
+        },
+        {
+          "capability": "human_review",
+          "kind": "human_gate",
+          "dependencies": [
+            "coverage-assessment"
+          ]
+        }
+      ],
+      "capabilities": [
+        "evidence_extraction",
+        "scientific_validation",
+        "document_parsing",
+        "entity_resolution",
+        "coverage_assessment"
+      ],
+      "required_inputs": [],
+      "active_rules": [],
+      "validation": {
+        "require_evidence": true,
+        "minimum_evidence_fragments": 1,
+        "minimum_independent_sources": 0,
+        "semantic_validation_required": true,
+        "constraints": [
+          {
+            "constraint_id": "measure_value_nonnegative",
+            "attribute_id": "measure_value",
+            "expected_type": "number",
+            "required_unit": null,
+            "target_unit": null,
+            "minimum": 0.0,
+            "maximum": null,
+            "allowed_values": [],
+            "status": "tentative"
+          },
+          {
+            "constraint_id": "patient_presence_nonnegative",
+            "attribute_id": "patient_presence",
+            "expected_type": "number",
+            "required_unit": null,
+            "target_unit": null,
+            "minimum": 0.0,
+            "maximum": null,
+            "allowed_values": [],
+            "status": "tentative"
+          }
+        ],
+        "quote_requirements": [
+          {
+            "attribute_id": "measure_value",
+            "require_literal_value": true
+          },
+          {
+            "attribute_id": "patient_presence",
+            "require_literal_value": true
+          }
+        ],
+        "applicability_requirements": []
+      },
+      "coverage": {
+        "required_entities": [],
+        "required_attributes": [],
+        "minimum_evidence_fragments": 1,
+        "minimum_source_families_per_attribute": 1,
+        "required_geographic_units": [],
+        "required_temporal_periods": [],
+        "derivation_components": {},
+        "minimum_supported_observations": 0,
+        "spatial_policy": null,
+        "entity_evidence_alternatives": [
+          [
+            "measure_value"
+          ],
+          [
+            "patient_presence"
+          ]
+        ]
+      },
+      "enforced_collection_policy": null,
+      "operational_structure_digest": "c8cf24ff8da849439c56b8aa9d6ecfa6e0892b1738676416f41da03302f66522",
+      "package_digest": "efa96c035280c4a9cf49dccf8952b5281600ed29fede26e72ec044bb2caeb93f",
+      "optional_inputs": [],
+      "evidence_guidance": [
+        "Use only supplied or runtime-managed evidence documents and preserve source locations or anchors.",
+        "Attribute each observation to the narrowest source-supported facility and measurement scope.",
+        "Keep capacity, inventory, planned, staffing, event aggregates, and observed populations distinct.",
+        "Withhold unsupported requested measurements and preserve independently valid component observations.",
+        "Retain supported temporal precision without substituting publication date for event or effective time.",
+        "Require scientific review before release."
+      ],
+      "validation_guidance": [
+        "Verify literal values against source anchors.",
+        "Check facility attribution and measurement scope.",
+        "Distinguish observed patients from beds, capacity, staffing, and planned figures.",
+        "Record unsupported or conflicting requested measurements as unresolved rather than imputing them.",
+        "Require human scientific review before release."
+      ],
+      "planned_search_terms": [
+        "facility population",
+        "patient presence",
+        "facility component measurement",
+        "capacity",
+        "inventory",
+        "staffing",
+        "employees",
+        "beds",
+        "rooms"
+      ],
+      "source_categories": [
+        "scientific_document",
+        "structured_table",
+        "spreadsheet",
+        "HTML",
+        "JSON",
+        "delimited_text"
+      ],
+      "candidate_methods": [
+        {
+          "alternative_id": "direct_source_extraction",
+          "description": "Parse bounded source documents and extract separately attributable facility measurements and patient-presence observations directly from supporting text or tables.",
+          "tradeoffs": [
+            "Preserves source context closely.",
+            "May yield incomplete coverage when relevant values are distributed across multiple documents."
+          ]
+        },
+        {
+          "alternative_id": "structured_table_first",
+          "description": "Prioritize structured tables or machine-readable evidence, then use document parsing and targeted review to resolve meaning, scope, and attribution.",
+          "tradeoffs": [
+            "Improves consistency for repeated measurements.",
+            "May underrepresent relevant narrative evidence and requires careful semantic review."
+          ]
+        }
+      ],
+      "knowledge_rule_count": 9,
+      "knowledge": [
+        {
+          "category": "objective",
+          "status": "explicitly_provided",
+          "proposal": "Collect relevant, attributable, source-backed facility population observations and useful component measurements for PDT evidence review."
+        },
+        {
+          "category": "fitness-for-use",
+          "status": "explicitly_provided",
+          "proposal": "Review source-backed observations and useful scientific components for PDT."
+        },
+        {
+          "category": "structural",
+          "status": "unresolved",
+          "proposal": "One separately attributed source-backed count or component value. Retain its meaning, unit, scope, source anchor and any consequential qualifiers in observation context."
+        },
+        {
+          "category": "structural",
+          "status": "unresolved",
+          "proposal": "Number of patients physically present when this measurement is requested and independently evidenced. Never use licensed or staffed beds as a patient count."
+        },
+        {
+          "category": "methodology",
+          "status": "unresolved",
+          "proposal": "Parse bounded source documents and extract separately attributable facility measurements and patient-presence observations directly from supporting text or tables."
+        },
+        {
+          "category": "methodology",
+          "status": "unresolved",
+          "proposal": "Prioritize structured tables or machine-readable evidence, then use document parsing and targeted review to resolve meaning, scope, and attribution."
+        },
+        {
+          "category": "scientific-method",
+          "status": "unresolved",
+          "proposal": "Numeric source-backed count or component value; retain the source-defined unit and measurement meaning without imposing a cross-source unit."
+        },
+        {
+          "category": "scientific-method",
+          "status": "unresolved",
+          "proposal": "Nonnegative numeric count of patients physically present, supported independently by the source; never interpret beds, staffing, or licensed capacity as patient presence."
+        },
+        {
+          "category": "research-policy",
+          "status": "unresolved",
+          "proposal": "Evidence should retain literal source-supported values and narrow facility attribution. Coordinates and canonical identifiers are conditional and are not required for these cases."
+        }
+      ],
+      "unresolved_count": 0,
+      "formula_count": 0
+    }
+  }
+}

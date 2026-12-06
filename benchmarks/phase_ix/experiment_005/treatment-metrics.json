@@ -1,0 +1,224 @@
+{
+  "development/t0": {
+    "scheduled": 2,
+    "completed": 2,
+    "completed_and_reviewed": 2,
+    "supported_distinct_targets": 3,
+    "scientifically_attained": 0,
+    "supported_targets_per_scheduled_cell": 1.5,
+    "supported_targets_per_completed_and_reviewed_cell": 1.5,
+    "attainment_per_scheduled_cell": 0.0,
+    "attainment_per_completed_and_reviewed_cell": 0.0,
+    "production_states": {
+      "execution_completed": 2
+    },
+    "independent_human_decisions": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 3,
+    "unsupported_claims": 4,
+    "incorrect_measurements": 0,
+    "claims": 8,
+    "explicit_abstention_dispositions": {}
+  },
+  "development/t1": {
+    "scheduled": 6,
+    "completed": 4,
+    "completed_and_reviewed": 4,
+    "supported_distinct_targets": 5,
+    "scientifically_attained": 0,
+    "supported_targets_per_scheduled_cell": 0.833,
+    "supported_targets_per_completed_and_reviewed_cell": 1.25,
+    "attainment_per_scheduled_cell": 0.0,
+    "attainment_per_completed_and_reviewed_cell": 0.0,
+    "production_states": {
+      "unavailable_initialization": 2,
+      "execution_completed": 4
+    },
+    "independent_human_decisions": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 5,
+    "unsupported_claims": 5,
+    "incorrect_measurements": 2,
+    "claims": 10,
+    "explicit_abstention_dispositions": {}
+  },
+  "development/t2": {
+    "scheduled": 6,
+    "completed": 4,
+    "completed_and_reviewed": 4,
+    "supported_distinct_targets": 6,
+    "scientifically_attained": 0,
+    "supported_targets_per_scheduled_cell": 1.0,
+    "supported_targets_per_completed_and_reviewed_cell": 1.5,
+    "attainment_per_scheduled_cell": 0.0,
+    "attainment_per_completed_and_reviewed_cell": 0.0,
+    "production_states": {
+      "execution_completed": 4,
+      "unavailable_initialization": 2
+    },
+    "independent_human_decisions": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 6,
+    "unsupported_claims": 4,
+    "incorrect_measurements": 3,
+    "claims": 12,
+    "explicit_abstention_dispositions": {}
+  },
+  "prospective/t0": {
+    "scheduled": 3,
+    "completed": 3,
+    "completed_and_reviewed": 3,
+    "supported_distinct_targets": 3,
+    "scientifically_attained": 0,
+    "supported_targets_per_scheduled_cell": 1.0,
+    "supported_targets_per_completed_and_reviewed_cell": 1.0,
+    "attainment_per_scheduled_cell": 0.0,
+    "attainment_per_completed_and_reviewed_cell": 0.0,
+    "production_states": {
+      "execution_completed": 3
+    },
+    "independent_human_decisions": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 3,
+    "unsupported_claims": 2,
+    "incorrect_measurements": 1,
+    "claims": 6,
+    "explicit_abstention_dispositions": {
+      "unnecessary": 1,
+      "unresolved": 1
+    }
+  },
+  "prospective/t1": {
+    "scheduled": 9,
+    "completed": 6,
+    "completed_and_reviewed": 6,
+    "supported_distinct_targets": 6,
+    "scientifically_attained": 0,
+    "supported_targets_per_scheduled_cell": 0.667,
+    "supported_targets_per_completed_and_reviewed_cell": 1.0,
+    "attainment_per_scheduled_cell": 0.0,
+    "attainment_per_completed_and_reviewed_cell": 0.0,
+    "production_states": {
+      "execution_completed": 6,
+      "unavailable_initialization": 3
+    },
+    "independent_human_decisions": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 6,
+    "unsupported_claims": 1,
+    "incorrect_measurements": 0,
+    "claims": 9,
+    "explicit_abstention_dispositions": {
+      "unnecessary": 2,
+      "unresolved": 2
+    }
+  },
+  "prospective/t2": {
+    "scheduled": 9,
+    "completed": 6,
+    "completed_and_reviewed": 6,
+    "supported_distinct_targets": 6,
+    "scientifically_attained": 0,
+    "supported_targets_per_scheduled_cell": 0.667,
+    "supported_targets_per_completed_and_reviewed_cell": 1.0,
+    "attainment_per_scheduled_cell": 0.0,
+    "attainment_per_completed_and_reviewed_cell": 0.0,
+    "production_states": {
+      "execution_completed": 6,
+      "unavailable_initialization": 3
+    },
+    "independent_human_decisions": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 6,
+    "unsupported_claims": 2,
+    "incorrect_measurements": 1,
+    "claims": 11,
+    "explicit_abstention_dispositions": {
+      "unnecessary": 1,
+      "unresolved": 2
+    }
+  },
+  "overall/t0": {
+    "scheduled": 5,
+    "completed": 5,
+    "completed_and_reviewed": 5,
+    "supported_distinct_targets": 6,
+    "scientifically_attained": 0,
+    "supported_targets_per_scheduled_cell": 1.2,
+    "supported_targets_per_completed_and_reviewed_cell": 1.2,
+    "attainment_per_scheduled_cell": 0.0,
+    "attainment_per_completed_and_reviewed_cell": 0.0,
+    "production_states": {
+      "execution_completed": 5
+    },
+    "independent_human_decisions": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 6,
+    "unsupported_claims": 6,
+    "incorrect_measurements": 1,
+    "claims": 14,
+    "explicit_abstention_dispositions": {
+      "unnecessary": 1,
+      "unresolved": 1
+    },
+    "production_calls": 7,
+    "reported_production_tokens": 94883,
+    "observed_supported_targets_per_million_reported_production_tokens": 63.236
+  },
+  "overall/t1": {
+    "scheduled": 15,
+    "completed": 10,
+    "completed_and_reviewed": 10,
+    "supported_distinct_targets": 11,
+    "scientifically_attained": 0,
+    "supported_targets_per_scheduled_cell": 0.733,
+    "supported_targets_per_completed_and_reviewed_cell": 1.1,
+    "attainment_per_scheduled_cell": 0.0,
+    "attainment_per_completed_and_reviewed_cell": 0.0,
+    "production_states": {
+      "unavailable_initialization": 5,
+      "execution_completed": 10
+    },
+    "independent_human_decisions": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 11,
+    "unsupported_claims": 6,
+    "incorrect_measurements": 2,
+    "claims": 19,
+    "explicit_abstention_dispositions": {
+      "unnecessary": 2,
+      "unresolved": 2
+    },
+    "production_calls": 17,
+    "reported_production_tokens": 241439,
+    "observed_supported_targets_per_million_reported_production_tokens": 45.56
+  },
+  "overall/t2": {
+    "scheduled": 15,
+    "completed": 10,
+    "completed_and_reviewed": 10,
+    "supported_distinct_targets": 12,
+    "scientifically_attained": 0,
+    "supported_targets_per_scheduled_cell": 0.8,
+    "supported_targets_per_completed_and_reviewed_cell": 1.2,
+    "attainment_per_scheduled_cell": 0.0,
+    "attainment_per_completed_and_reviewed_cell": 0.0,
+    "production_states": {
+      "execution_completed": 10,
+      "unavailable_initialization": 5
+    },
+    "independent_human_decisions": 0,
+    "scoped_complete_records": 0,
+    "useful_partial_targets": 12,
+    "unsupported_claims": 6,
+    "incorrect_measurements": 4,
+    "claims": 23,
+    "explicit_abstention_dispositions": {
+      "unnecessary": 1,
+      "unresolved": 2
+    },
+    "production_calls": 19,
+    "reported_production_tokens": 265299,
+    "observed_supported_targets_per_million_reported_production_tokens": 45.232
+  }
+}

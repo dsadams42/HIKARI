@@ -1,0 +1,56 @@
+{
+  "T0": [],
+  "T1": [],
+  "T2": [
+    {
+      "episode": "demo-63e945d18058257f4a24",
+      "rows": 10,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_01_stadiums/input.json",
+      "task_sha256": "e7ca9fbaaa5227ae32f33dcf9c0d93b5fb2375f44262db2959a63f233147e3ee",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_01_stadiums/output.csv",
+      "product_sha256": "d3241fe68022cea8edf2993f4356ce8e3e9ea99375323df282dee2f6bfd2fe44"
+    },
+    {
+      "episode": "demo-32df6d4da7fc7914a1aa",
+      "rows": 8,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_02_restaurants/input.json",
+      "task_sha256": "b6d3b292c33e2c34a4147f3338db4641993af70d11277a60c061a770716f25a1",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_02_restaurants/output.csv",
+      "product_sha256": "c251d0f8454ab4ed82719aea8ab911d700a783fec7729cb1f312583031ab57fb"
+    },
+    {
+      "episode": "demo-e9c1e16ecb6994fdcf3c",
+      "rows": 8,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_03_light-manufacturing/input.json",
+      "task_sha256": "ae4e360c565b7e942f87be34265fd01500a164c551abb7559fa32d4bbd3e33ae",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_03_light-manufacturing/output.csv",
+      "product_sha256": "e8b73b92648cf63be75fdeadf838301f9836dcecb1521b78d3dc8ab031188e76"
+    },
+    {
+      "episode": "demo-8d5e255512047ca6be22",
+      "rows": 10,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_04_hotels-and-motels/input.json",
+      "task_sha256": "d38b7a14a3cf40cad78a2a2c24695666bca14200ed5e34cdb528118e73179bdd",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_04_hotels-and-motels/output.csv",
+      "product_sha256": "4f37244bc10bbfbc6a7a841ddefc3ce38ee507f27846c193ce738ac863fd80ca"
+    },
+    {
+      "episode": "demo-b2c54b48e846ae1051fd",
+      "rows": 6,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_05_schools/input.json",
+      "task_sha256": "753fa7cbb1379b30063c9584635388ea719ca063c203ca6ed7478e5612258a91",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_05_schools/output.csv",
+      "product_sha256": "8992263c5979f8e358c2cbf0d8a96e3653b0be669ca117b410c3e44bf10d1548"
+    },
+    {
+      "episode": "demo-ba2febdae833420064e9",
+      "rows": 8,
+      "task": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_06_hospitals/input.json",
+      "task_sha256": "d286dab5eb87c66670ccc3cf8d37f6690f0c8e5d2fa7346db10b4bcbd6005843",
+      "product": "benchmarks/phase_vi/oasis/germany-demonstrations/demo_06_hospitals/output.csv",
+      "product_sha256": "768c86fb414bf57d2ccc511208db98c777cf663f7efc28ea74271c7d64f763cc"
+    }
+  ],
+  "T3": "Unavailable",
+  "methodological_exposure": []
+}

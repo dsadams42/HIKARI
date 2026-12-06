@@ -1,0 +1,266 @@
+{
+  "common_prompt_without_supervision_sha256": "59f41f0f7d747214a2abac7b2792912a83f1cd5241b4d0c1ed9cb7ec90e6aa30",
+  "model": "gpt-5.6-luna",
+  "codex_cli": "codex-cli 0.147.0",
+  "attempts": [
+    {
+      "arm": "t1-r01",
+      "attempt": "attempt-1",
+      "request_sha256": "88b4c9f3f891a2d43a5ded4c19286c6e3824b20fc8c110154ea6a9f93be7a2b3",
+      "response_sha256": "d5c5cf03f9b62be7148e38b9762ada8e14b1e81fe5bd4c7f5f5d2d32aea2c045",
+      "reasoning_status": "succeeded",
+      "compiled": false,
+      "visible_episode_ids": [],
+      "compiler_gap_reasons": [
+        "'patients' is not defined in the unit registry"
+      ],
+      "technical_repair": false,
+      "model": "gpt-5.6-luna",
+      "usage": {
+        "input_tokens": 33536,
+        "cached_input_tokens": 11008,
+        "output_tokens": 1621,
+        "reasoning_calls": 1
+      }
+    },
+    {
+      "arm": "t1-r01",
+      "attempt": "attempt-2",
+      "request_sha256": "58998056e9bde3117154b2ac1d00d211d490aec07944164b2eb5f32cc9d3e651",
+      "response_sha256": "81ee3264f658c93bba35948c2763dc829c6b8bde1327541397831c815dc788b2",
+      "reasoning_status": "succeeded",
+      "compiled": false,
+      "visible_episode_ids": [],
+      "compiler_gap_reasons": [
+        "'patients' is not defined in the unit registry"
+      ],
+      "technical_repair": true,
+      "model": "gpt-5.6-luna",
+      "usage": {
+        "input_tokens": 34808,
+        "cached_input_tokens": 0,
+        "output_tokens": 1111,
+        "reasoning_calls": 1
+      }
+    },
+    {
+      "arm": "t1-r02",
+      "attempt": "attempt-1",
+      "request_sha256": "88b4c9f3f891a2d43a5ded4c19286c6e3824b20fc8c110154ea6a9f93be7a2b3",
+      "response_sha256": "9cbc47fa4aaa248271aa0595c02ae89ebda8e50469429a5947c01fb1bc2b62b1",
+      "reasoning_status": "succeeded",
+      "compiled": true,
+      "visible_episode_ids": [],
+      "compiler_gap_reasons": [],
+      "technical_repair": false,
+      "model": "gpt-5.6-luna",
+      "usage": {
+        "input_tokens": 33530,
+        "cached_input_tokens": 0,
+        "output_tokens": 1480,
+        "reasoning_calls": 1
+      }
+    },
+    {
+      "arm": "t1-r03",
+      "attempt": "attempt-1",
+      "request_sha256": "88b4c9f3f891a2d43a5ded4c19286c6e3824b20fc8c110154ea6a9f93be7a2b3",
+      "response_sha256": "9ea1c3586b8659d3c6e2555ce4888c546653ea5e9bc63573e0b2f2d0fbc28db4",
+      "reasoning_status": "succeeded",
+      "compiled": true,
+      "visible_episode_ids": [],
+      "compiler_gap_reasons": [],
+      "technical_repair": false,
+      "model": "gpt-5.6-luna",
+      "usage": {
+        "input_tokens": 33530,
+        "cached_input_tokens": 0,
+        "output_tokens": 1433,
+        "reasoning_calls": 1
+      }
+    },
+    {
+      "arm": "t2-r01",
+      "attempt": "attempt-1",
+      "request_sha256": "d1fa0f20ef408d2395cb3ae5a80e14e436140fde5d80cb7efc86457d87f87a1a",
+      "response_sha256": "1a5096c0e00806a3b90b5a1fba32edb530837c130cd5dcf58276998ce80a8842",
+      "reasoning_status": "succeeded",
+      "compiled": true,
+      "visible_episode_ids": [
+        "demo-32df6d4da7fc7914a1aa",
+        "demo-63e945d18058257f4a24",
+        "demo-8d5e255512047ca6be22",
+        "demo-b2c54b48e846ae1051fd",
+        "demo-ba2febdae833420064e9",
+        "demo-e9c1e16ecb6994fdcf3c"
+      ],
+      "compiler_gap_reasons": [],
+      "technical_repair": false,
+      "model": "gpt-5.6-luna",
+      "usage": {
+        "input_tokens": 37564,
+        "cached_input_tokens": 0,
+        "output_tokens": 1608,
+        "reasoning_calls": 1
+      }
+    },
+    {
+      "arm": "t2-r02",
+      "attempt": "attempt-1",
+      "request_sha256": "d1fa0f20ef408d2395cb3ae5a80e14e436140fde5d80cb7efc86457d87f87a1a",
+      "response_sha256": "e58923c01d379a54e0910b84bce90b7916b5753ae0c2679c05cb21e6f03bebb9",
+      "reasoning_status": "succeeded",
+      "compiled": false,
+      "visible_episode_ids": [
+        "demo-32df6d4da7fc7914a1aa",
+        "demo-63e945d18058257f4a24",
+        "demo-8d5e255512047ca6be22",
+        "demo-b2c54b48e846ae1051fd",
+        "demo-ba2febdae833420064e9",
+        "demo-e9c1e16ecb6994fdcf3c"
+      ],
+      "compiler_gap_reasons": [
+        "Cannot add or subtract units in a unit expression",
+        "'patients' is not defined in the unit registry"
+      ],
+      "technical_repair": false,
+      "model": "gpt-5.6-luna",
+      "usage": {
+        "input_tokens": 37561,
+        "cached_input_tokens": 0,
+        "output_tokens": 1900,
+        "reasoning_calls": 1
+      }
+    },
+    {
+      "arm": "t2-r02",
+      "attempt": "attempt-2",
+      "request_sha256": "0c20e00de37257079c636df858bf298624261b52042c5f1aa6dc105b505e522b",
+      "response_sha256": "ca03e7eb061ceadc733f65a57a082cea229fa70f4d367e3fdd98b59ce1a2d54d",
+      "reasoning_status": "succeeded",
+      "compiled": false,
+      "visible_episode_ids": [
+        "demo-32df6d4da7fc7914a1aa",
+        "demo-63e945d18058257f4a24",
+        "demo-8d5e255512047ca6be22",
+        "demo-b2c54b48e846ae1051fd",
+        "demo-ba2febdae833420064e9",
+        "demo-e9c1e16ecb6994fdcf3c"
+      ],
+      "compiler_gap_reasons": [
+        "Cannot add or subtract units in a unit expression",
+        "'patients' is not defined in the unit registry"
+      ],
+      "technical_repair": true,
+      "model": "gpt-5.6-luna",
+      "usage": {
+        "input_tokens": 38981,
+        "cached_input_tokens": 0,
+        "output_tokens": 1446,
+        "reasoning_calls": 1
+      }
+    },
+    {
+      "arm": "t2-r03",
+      "attempt": "attempt-1",
+      "request_sha256": "d1fa0f20ef408d2395cb3ae5a80e14e436140fde5d80cb7efc86457d87f87a1a",
+      "response_sha256": "3fe5f770650dee87f229ebb9417a9f4bc8cbe3174bcc3594f89ecea916ab0225",
+      "reasoning_status": "succeeded",
+      "compiled": true,
+      "visible_episode_ids": [
+        "demo-32df6d4da7fc7914a1aa",
+        "demo-63e945d18058257f4a24",
+        "demo-8d5e255512047ca6be22",
+        "demo-b2c54b48e846ae1051fd",
+        "demo-ba2febdae833420064e9",
+        "demo-e9c1e16ecb6994fdcf3c"
+      ],
+      "compiler_gap_reasons": [],
+      "technical_repair": false,
+      "model": "gpt-5.6-luna",
+      "usage": {
+        "input_tokens": 37567,
+        "cached_input_tokens": 0,
+        "output_tokens": 1819,
+        "reasoning_calls": 1
+      }
+    }
+  ],
+  "matched_production_corpus_checks": {
+    "dev-a": true,
+    "dev-b": true,
+    "pros-a": true,
+    "pros-b": true,
+    "pros-c": true
+  },
+  "trace_operations_by_cluster": {
+    "dev-a": [
+      "extract",
+      "semantic"
+    ],
+    "dev-b": [
+      "extract",
+      "semantic"
+    ],
+    "pros-a": [
+      "extract"
+    ],
+    "pros-b": [
+      "extract",
+      "semantic"
+    ],
+    "pros-c": [
+      "extract",
+      "semantic"
+    ]
+  },
+  "distinct_fresh_production_receipts": 25,
+  "draft_runtime_gate_counts": {
+    "development/t0": {
+      "numeric_drafts": 8,
+      "supported_draft": 2,
+      "review_status:draft": 8,
+      "requires_human_review": 1,
+      "conflicting_evidence": 5
+    },
+    "development/t1": {
+      "numeric_drafts": 10,
+      "supported_draft": 2,
+      "review_status:draft": 10,
+      "conflicting_evidence": 8
+    },
+    "development/t2": {
+      "numeric_drafts": 12,
+      "rejected_technical": 2,
+      "review_status:draft": 12,
+      "supported_draft": 4,
+      "conflicting_evidence": 4,
+      "requires_human_review": 2
+    },
+    "prospective/t0": {
+      "numeric_drafts": 6,
+      "conflicting_evidence": 8,
+      "review_status:draft": 8,
+      "null_drafts": 2
+    },
+    "prospective/t1": {
+      "null_drafts": 4,
+      "conflicting_evidence": 6,
+      "review_status:draft": 13,
+      "numeric_drafts": 9,
+      "supported_draft": 5,
+      "insufficient_evidence": 2
+    },
+    "prospective/t2": {
+      "null_drafts": 3,
+      "conflicting_evidence": 7,
+      "review_status:draft": 14,
+      "numeric_drafts": 11,
+      "supported_draft": 5,
+      "insufficient_evidence": 2
+    }
+  },
+  "no_raw_demonstrations_in_production_requests": true,
+  "source_first_payload_checked": true,
+  "opaque_submission_payload_checked": true
+}
