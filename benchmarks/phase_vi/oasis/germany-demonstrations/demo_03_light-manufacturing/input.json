@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "project_id": "oasis-germany-public-demonstrations",
+  "dataset_origin": "synthetic",
+  "task_type": "facility_occupancy_evidence_acquisition",
+  "profile_id": "light-manufacturing",
+  "country": "Germany",
+  "count_method": "population_subcomponent",
+  "scientific_output": "employee_count",
+  "objective": "Collect employee counts for individual light manufacturing sites. Distinguish site headcount from corporate totals and from people present during a shift.",
+  "target_accepted_observations": 10
+}

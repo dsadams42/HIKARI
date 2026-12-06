@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "project_id": "oasis-germany-public-demonstrations",
+  "dataset_origin": "synthetic",
+  "task_type": "facility_occupancy_evidence_acquisition",
+  "profile_id": "hospitals",
+  "country": "Germany",
+  "count_method": "population_subcomponent",
+  "scientific_output": "beds_and_staffing",
+  "objective": "Collect comparable bed, patient and staffing components at the hospital site. Distinguish inventory from people present and confirm time and population scope before combining people counts.",
+  "target_accepted_observations": 10
+}

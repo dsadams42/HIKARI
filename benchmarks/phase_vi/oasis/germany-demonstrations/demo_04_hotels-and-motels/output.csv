@@ -1,0 +1,11 @@
+row_id,facility_id,population_scope,record_status,component_TotalNumberRooms
+example-04-01,illustrative-site-04-01,property_guest_rooms,synthetic_example,102
+example-04-02,illustrative-site-04-02,property_guest_rooms,synthetic_example,67
+example-04-03,illustrative-site-04-03,partial_guest_room_inventory,synthetic_example,24
+example-04-04,illustrative-site-04-04,property_guest_rooms,synthetic_example,153
+example-04-05,illustrative-site-04-05,property_guest_rooms,synthetic_example,88
+example-04-06,illustrative-site-04-06,property_guest_rooms,synthetic_example,216
+example-04-07,illustrative-site-04-07,property_guest_rooms,synthetic_example,124
+example-04-08,illustrative-site-04-08,partial_guest_room_inventory,synthetic_example,38
+example-04-09,illustrative-site-04-09,property_guest_rooms,synthetic_example,95
+example-04-10,illustrative-site-04-10,property_guest_rooms,synthetic_example,181

@@ -23,6 +23,10 @@ Open `scientist-review.md` beside `review-package.json` and `scientist-decisions
 | Evidence and corrections | Recover authorized original or verifiably archived source bytes and precise locations for priority claims. Record later captures, automated flags, reviewer decisions and replacements separately. |
 | Completion and abstention | Determine whether partial evidence may remain in a draft. Define when a candidate counts toward the target and when review, further discovery or abstention is appropriate. |
 
+## Public demonstrations
+
+The [portable OASIS Germany bundle](../benchmarks/phase_vi/oasis/germany-demonstrations) represents all six campaign tasks with 50 synthetic output rows. It is available for exploration and training preparation alongside the separate local research collections described below.
+
 ## Reproduce the local preparation
 
 Run from the HIKARI checkout with its Python environment active. Keep the full Germany archive in the ignored `benchmarks/phase_vi/oasis/local/` directory. Set `ORIGINAL_ARCHIVE` to the bundle directory inside it. Use a private output directory outside the repository. Each preparation command below uses a separate output directory. The tracked frozen public development cases are under [OASIS development](../benchmarks/phase_vi/oasis/development).

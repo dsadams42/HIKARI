@@ -1,0 +1,9 @@
+row_id,facility_id,population_scope,record_status,component_emp
+example-03-01,illustrative-site-03-01,site_employees,synthetic_example,78
+example-03-02,illustrative-site-03-02,site_employees,synthetic_example,214
+example-03-03,illustrative-site-03-03,site_employees,synthetic_example,137
+example-03-04,illustrative-site-03-04,site_employees,synthetic_example,480
+example-03-05,illustrative-site-03-05,site_employees,synthetic_example,56
+example-03-06,illustrative-site-03-06,site_employees,synthetic_example,312
+example-03-07,illustrative-site-03-07,site_employees,synthetic_example,169
+example-03-08,illustrative-site-03-08,site_employees,synthetic_example,275

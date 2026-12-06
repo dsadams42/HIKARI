@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "project_id": "oasis-germany-public-demonstrations",
+  "dataset_origin": "synthetic",
+  "task_type": "facility_occupancy_evidence_acquisition",
+  "profile_id": "hotels-and-motels",
+  "country": "Germany",
+  "count_method": "population_subcomponent",
+  "scientific_output": "room_inventory",
+  "objective": "Collect counts of guest rooms for individual lodging properties. Keep rooms separate from beds and people, and distinguish whole-property counts from partial inventory.",
+  "target_accepted_observations": 10
+}

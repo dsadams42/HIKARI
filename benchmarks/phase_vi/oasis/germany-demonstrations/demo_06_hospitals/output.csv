@@ -1,0 +1,9 @@
+row_id,facility_id,population_scope,record_status,component_beds,component_TotalPatients,component_emp,component_doctors,component_nurses,component_staff
+example-06-01,illustrative-site-06-01,hospital_population_components,synthetic_example,220,,610,,,116
+example-06-02,illustrative-site-06-02,hospital_population_components,synthetic_example,148,112,,43,156,
+example-06-03,illustrative-site-06-03,hospital_population_components,synthetic_example,365,,,97,268,
+example-06-04,illustrative-site-06-04,hospital_population_components,synthetic_example,92,,246,,,
+example-06-05,illustrative-site-06-05,hospital_population_components,synthetic_example,283,,724,,,
+example-06-06,illustrative-site-06-06,hospital_population_components,synthetic_example,124,,,35,129,
+example-06-07,illustrative-site-06-07,hospital_population_components,synthetic_example,176,,468,,,85
+example-06-08,illustrative-site-06-08,hospital_population_components,synthetic_example,308,233,,83,216,

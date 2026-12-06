@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "project_id": "oasis-germany-public-demonstrations",
+  "dataset_origin": "synthetic",
+  "task_type": "facility_occupancy_evidence_acquisition",
+  "profile_id": "stadiums",
+  "country": "Germany",
+  "count_method": "direct_count",
+  "scientific_output": "event_attendance",
+  "objective": "Collect a direct count of attendees present at a bounded event at a stadium. Keep attendance separate from venue capacity and attendance summed across events.",
+  "target_accepted_observations": 10
+}

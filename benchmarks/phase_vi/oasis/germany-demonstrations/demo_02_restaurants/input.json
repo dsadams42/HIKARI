@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "project_id": "oasis-germany-public-demonstrations",
+  "dataset_origin": "synthetic",
+  "task_type": "facility_occupancy_evidence_acquisition",
+  "profile_id": "restaurants",
+  "country": "Germany",
+  "count_method": "direct_count",
+  "scientific_output": "event_headcount",
+  "objective": "Collect a direct headcount for a bounded time or event at a restaurant. Distinguish diners from staff and combine separately measured groups only when they are disjoint.",
+  "target_accepted_observations": 10
+}

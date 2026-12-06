@@ -1,0 +1,11 @@
+row_id,facility_id,population_scope,record_status,count
+example-01-01,illustrative-site-01-01,single_event_attendance,synthetic_example,18200
+example-01-02,illustrative-site-01-02,single_event_attendance,synthetic_example,4130
+example-01-03,illustrative-site-01-03,single_event_attendance,synthetic_example,27600
+example-01-04,illustrative-site-01-04,single_event_attendance,synthetic_example,6340
+example-01-05,illustrative-site-01-05,single_event_attendance,synthetic_example,11750
+example-01-06,illustrative-site-01-06,single_event_attendance,synthetic_example,32100
+example-01-07,illustrative-site-01-07,single_event_attendance,synthetic_example,5260
+example-01-08,illustrative-site-01-08,single_event_attendance,synthetic_example,8950
+example-01-09,illustrative-site-01-09,single_event_attendance,synthetic_example,15400
+example-01-10,illustrative-site-01-10,single_event_attendance,synthetic_example,21900

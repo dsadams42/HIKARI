@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "project_id": "oasis-germany-public-demonstrations",
+  "dataset_origin": "synthetic",
+  "task_type": "facility_occupancy_evidence_acquisition",
+  "profile_id": "schools",
+  "country": "Germany",
+  "count_method": "population_subcomponent",
+  "scientific_output": "enrollment_and_staffing",
+  "objective": "Collect student enrollment and staffing counts for individual schools. Keep employee, faculty and staff populations distinct. Align campus and school year before combining compatible measurements.",
+  "target_accepted_observations": 10
+}

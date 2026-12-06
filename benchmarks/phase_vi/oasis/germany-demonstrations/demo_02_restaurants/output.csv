@@ -1,0 +1,9 @@
+row_id,facility_id,population_scope,record_status,count,count_guests,count_employees,count_relationship
+example-02-01,illustrative-site-02-01,guests,synthetic_example,36,36,,single_group
+example-02-02,illustrative-site-02-02,guests_and_employees,synthetic_example,56,48,8,sum_disjoint_groups
+example-02-03,illustrative-site-02-03,guests,synthetic_example,72,72,,single_group
+example-02-04,illustrative-site-02-04,guests,synthetic_example,29,29,,single_group
+example-02-05,illustrative-site-02-05,guests_and_employees,synthetic_example,91,79,12,sum_disjoint_groups
+example-02-06,illustrative-site-02-06,guests,synthetic_example,53,53,,single_group
+example-02-07,illustrative-site-02-07,diners,synthetic_example,44,44,,single_group
+example-02-08,illustrative-site-02-08,diners,synthetic_example,64,64,,single_group

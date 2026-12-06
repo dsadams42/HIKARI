@@ -1,0 +1,7 @@
+row_id,facility_id,population_scope,record_status,component_students,component_emp,component_faculty,component_staff
+example-05-01,illustrative-site-05-01,school_population_components,synthetic_example,317,,27,
+example-05-02,illustrative-site-05-02,school_population_components,synthetic_example,582,,,
+example-05-03,illustrative-site-05-03,school_population_components,synthetic_example,,63,,
+example-05-04,illustrative-site-05-04,school_population_components,synthetic_example,761,,,19
+example-05-05,illustrative-site-05-05,school_population_components,synthetic_example,228,,,
+example-05-06,illustrative-site-05-06,school_population_components,synthetic_example,463,,41,
