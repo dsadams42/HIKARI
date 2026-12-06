@@ -1,0 +1,46 @@
+{
+  "parent": {
+    "state": "requires_human_input",
+    "error": null,
+    "checkpoint": "872b5b89bfdf3f4cbe7e7698e95f4600bf8448f3",
+    "candidate_sha256": "84510c7526723ca4f380cc09ef6e5dae746a03b5d1a62001f05617ac31699af4",
+    "published_input_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+    "source_excerpt_hashes": [
+      "b79e52f39ae9be2199a7feeb04ea5469b10b5fffce77675eacc5f405f2f8d3c6",
+      "2b15172ce887a91795a69be4a560b95de4d5bc604ae5848424beb7f2f034ab73",
+      "47aeab49bb4467b92a135fc74888a6f2a5e162948053a561e92216514d764a59"
+    ],
+    "extraction_request_bytes": 22129,
+    "evidence_fragments": 3,
+    "multilingual_entries": 3,
+    "attempted_calls": 3,
+    "observations": 3,
+    "numeric": 3,
+    "internal_supported": 2,
+    "extraction_input_tokens": 17456,
+    "reported_tokens": 46937
+  },
+  "revised": {
+    "state": "requires_human_input",
+    "error": null,
+    "checkpoint": "5305d3dc21f15c90b230ee54070c564a9aff1f71",
+    "candidate_sha256": "84510c7526723ca4f380cc09ef6e5dae746a03b5d1a62001f05617ac31699af4",
+    "published_input_sha256": "5df876aa1897e8a13b128f8e49b39b222260694ecbdf4bd3fdb1bce507c2802c",
+    "source_excerpt_hashes": [
+      "b79e52f39ae9be2199a7feeb04ea5469b10b5fffce77675eacc5f405f2f8d3c6",
+      "2b15172ce887a91795a69be4a560b95de4d5bc604ae5848424beb7f2f034ab73",
+      "47aeab49bb4467b92a135fc74888a6f2a5e162948053a561e92216514d764a59"
+    ],
+    "extraction_request_bytes": 19577,
+    "evidence_fragments": 3,
+    "multilingual_entries": 0,
+    "attempted_calls": 3,
+    "observations": 3,
+    "numeric": 3,
+    "internal_supported": 2,
+    "extraction_input_tokens": 16920,
+    "reported_tokens": 46349
+  },
+  "different_source_snapshot_exact_same_evidence": true,
+  "original_captured_page_replay": "No dispatch. Automatic approval review did not establish permission to send specific potentially sensitive archived publisher captures. This published-excerpts pair is a separate, narrower benchmark."
+}

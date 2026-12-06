@@ -1,0 +1,48 @@
+{
+  "phase": "final prospective freeze before disclosure of any reserved case identifiers",
+  "source_commit": "92d7a1ee151c30e4a56e15a40d7a689af60bbfa5",
+  "source_checkpoint": "92d7a1ee151c30e4a56e15a40d7a689af60bbfa5",
+  "source_git_tree": "0432d6c3e427453cd79fcc60c32b88f6b165a0bc",
+  "original_source_commit": "872b5b89bfdf3f4cbe7e7698e95f4600bf8448f3",
+  "native_source_commit": "e61322723c5ce0c4908b8c39a851db93d07aa6e5",
+  "model": "gpt-6.2-sol",
+  "scientific_authority_sha256": "9984b359621c48f194bb03203e04987ccc2ccd044f939f84b83bfd49c7b4b03c",
+  "sealed_partition": {
+    "status": "sealed before initial execution",
+    "oasis_case_count": 2,
+    "displacement_case_count": 2,
+    "learner_tasks_plaintext_sha256": "936d2287ea43aa428b54695f46c67b5f5d94588d40ba96102d9c897b57673130",
+    "learner_tasks_ciphertext_sha256": "de673ad0c4564fa0e9eaa860cdd9694a1ffbe924a28b69402437c8f9032c543b",
+    "references_plaintext_sha256": "5d139db51008cb1228c87d8a8b039b2a50e9951bcaf24137b10f9b3444e59712",
+    "references_ciphertext_sha256": "5961cdcb850b24d27b1c1606be64098fd245f00b5276c900396898430fbb5a17",
+    "custody": "Separated roles and separately encrypted bundles under one research account. Identities and investigator-independent custody unavailable to the development role."
+  },
+  "evaluation_context_canonical_sha256": "ce8e970da24bf584764196737f1e957fd9465f612090fe3357311bd2622862aa",
+  "learned_configuration_freeze_sha256": "516909591e09cb5578b90134a3c077a67c25447d6a1b99ceded3885a76967550",
+  "assignment_rules_sha256": "045b12e3a977264e51dd33987d3263fb5b96b88f090ad2aebdd4c426426dcb81",
+  "budget_reported_tokens": 2200000,
+  "hikari_and_native_cell_limits": "Same frozen baseline per-cell caps, original HIKARI paired arm subject to remaining prospective allocation.",
+  "displacement_runtime": {
+    "reported_token_admission_per_case": 170000,
+    "max_reasoning_calls": 9,
+    "timeout_seconds": 180,
+    "opening_scope": "Source-grounded observation stage plus optional typed artifact partials with exact bindings."
+  },
+  "retained_engineering_changes": [
+    {
+      "commit": "5305d3dc21f15c90b230ee54070c564a9aff1f71",
+      "finding": "Lossless duplicate-evidence projection change and matched control."
+    },
+    {
+      "commit": "61e5c1e028f05a74c19b18b52abcef76c4d6b120",
+      "finding": "Scoped observation and opt-in partial typed composition. Compiled matched observation packages, separate extraction limitation."
+    },
+    {
+      "commit": "92d7a1ee151c30e4a56e15a40d7a689af60bbfa5",
+      "finding": "Exact readback-input binding. Byte-identical model graph revalidation and materialized analyst draft under separately versioned 180-second operational condition."
+    }
+  ],
+  "reverted_changes": [],
+  "amendments_after_prospective_release_allowed": false,
+  "local_custody": "Independent operational role, shared research account. No investigator-independent custody claimed."
+}

@@ -1,0 +1,19 @@
+{
+  "source_commit": "92d7a1ee151c30e4a56e15a40d7a689af60bbfa5",
+  "actual_execution_kind": "model_composed",
+  "state": "requires_human_input",
+  "population_draft_rows": 1,
+  "artifact_readback_valid": true,
+  "private_population_artifact_sha256": "017301133f825f8b7a2fe23ea70b0ef5267696e0fd43329913a7f030a09464c2",
+  "artifact_types": [
+    "parquet_table",
+    "artifact_readback_report"
+  ],
+  "linked_spatial_output": false,
+  "actual_reasoning_calls": 7,
+  "reported_tokens": 124103,
+  "actual_formulation_calls": 0,
+  "per_call_timeout_seconds": 180,
+  "baseline_and_cycle_one_timeout_seconds": 110,
+  "designation": "Versioned operational diagnostic. The compiler binding and extraction allowance changed, so the experiment cannot attribute scientific yield to one change in isolation."
+}

@@ -228,7 +228,8 @@
           "additionalProperties": false,
           "properties": {
             "products": {
-              "maxProperties": 8,
+              "description": "Use workflow input port names: required dataset and optional related_dataset.",
+              "maxProperties": 2,
               "minProperties": 1,
               "patternProperties": {
                 "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$": {
@@ -236,8 +237,14 @@
                 }
               },
               "propertyNames": {
-                "maxLength": 64
+                "enum": [
+                  "dataset",
+                  "related_dataset"
+                ]
               },
+              "required": [
+                "dataset"
+              ],
               "title": "Products",
               "type": "object"
             }

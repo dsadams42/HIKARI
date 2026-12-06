@@ -1,0 +1,13 @@
+{
+  "state": "operationally_sealed",
+  "root_oasis_projection_commit": "5305d3dc21f15c90b230ee54070c564a9aff1f71",
+  "combined_checkpoint": "61e5c1e028f05a74c19b18b52abcef76c4d6b120",
+  "preserved_runtime_receipts": {
+    "03_development_cycle_01/oasis-matched-control.json": "8d436cf11eeb951207a05d7d64a70e53216b9899e8b871e8f577e5d35fabd1e4",
+    "03_development_cycle_01/reevaluation/displacement/maui-congregate-relocation/summary.json": "82141fb8136d656663364b3d1036d82e1da9b9110bde1ed6f27f6cb11073cc62",
+    "03_development_cycle_01/reevaluation/displacement/mozambique-idai-r2/summary.json": "d2373b997f054bff529570e485a005422e0f593d6fb4ad67e99bda9a4bf0ef6b"
+  },
+  "oasis": "Tracked public excerpts compared under identical configuration and source bytes. Raw source snapshots rejected for transfer were not sent.",
+  "displacement": "Both observation stages compiled after the engineering change. Both execution calls timed out. Both model artifact descriptions had exact downstream readback port-binding errors.",
+  "cycle_2_root_cause": "Publication deliverable name used as a key where the readback operator requires input port name, with a unique binding proven by the graph."
+}
